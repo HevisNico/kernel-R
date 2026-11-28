@@ -1,0 +1,4 @@
+solo=1 by the owner's decision on 2026-11-28, to match step 1; this differs from campaign.py, which adds solo=1 only for d4_audit seeds.
+History: a first run without solo=1 (started 2026-11-28T16:23:12Z, stopped 2026-11-28T16:25:32Z, while in the inverters step, before stage D) is kept outside the records in /home/user/h5_aborted_nosolo/ (its ABORT_NOTE.txt and SHA256SUMS.txt). Nothing from it is reused: deck, inverters and D are all rerun from fresh folders.
+Correction: in step 1, XOR3_88529 (K01) was calibrated with solo=1 and XOR3_27735 (K03) without it; solo=1 is kept by the owner's decision; at 5d02acce solo only adds scans after the training and test slots, so the slot-2 read does not depend on it.
+Verified by H5: evidence/combined-rehearsal-K03 out_K03/XOR3_27735/status.json D argv has no solo=1 (d4_audit []); out_K01/XOR3_88529 D argv has solo=1 (d4_audit [88529]).
