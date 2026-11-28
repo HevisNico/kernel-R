@@ -10,15 +10,22 @@ Dated 2026-11-28. Written before any m_cal of the new seeds was known.
 - **A record completed after the deadline** is a diagnostic only: m_cal_diagnostic_ns. It issues no F or s call and
   enters no count.
 
-**How predict_step2.py applies it.** D/ alone does not show the deadline.
-- **The timing file.** The integrator assembles D_TIMING.json from the helpers' reports: per seed, the real stage-D start
-  and end (UTC), the cause, and the source of the report.
-- **Past the deadline.** A seed is past its deadline if its cause is `timeout`, its end is missing, or end − start
-  exceeds 7200 s. Exactly 7200 s is within the limit.
-  - Such a seed gives "no prediction", reason "timeout", before any other reason. Its diagnostic m_cal is kept if a
-    record exists.
-  - Missing files with a reported timeout also give reason "timeout", not "stage-D records missing".
-- **A missing entry.** A seed whose records exist but which has no timing entry stops the script.
+**How predict_step2.py applies it** (corrected 2026-11-28 by the owner's decision: one entry per attempt).
+- **The timing file.** D_TIMING.json (format xor-step2-timing/2) has one entry per stage-D ATTEMPT: seed, machine,
+  attempt number, official (true/false), d_start_utc, d_end_utc, the observed cause, and the source. The integrator
+  assembles it from the helpers' reports.
+- **Which attempt counts.** Every attempt is published in PREDICTION_STEP2.json. Only the official attempt of a seed is
+  used.
+- **Only one official attempt.** A seed with more than one stops the script. A seed with none is PENDING, so the script
+  stops and writes nothing: every decision must be sealed.
+- **The 7200 s check** covers the official attempt alone. The times of different machines or attempts are never added.
+- **The reason**, for the official attempt, in this order. Each gives "no prediction" for the seed's 18 readings, with
+  its diagnostic m_cal kept if a record exists:
+  - `timeout`: end − start > 7200 s, or the helper reported `timeout`. Exactly 7200 s is within.
+  - `interrupted`: a documented cut.
+  - `deadline unverifiable`: the end time is unknown and nothing else applies. An unknown end alone does not prove a
+    timeout.
+- **Records with no attempt.** Records present for a seed with no attempt at all stop the script.
 
 **The extra cost of solo=1.** The wall time of each seed's stage D (end − start, from D_TIMING.json) is published per
 seed in PREDICTION_STEP2.json (`stage_d_wall_s`) and in the integration report. This is the measured cost of running

@@ -3,25 +3,35 @@
   predict_step2.py DRAW_STEP2.json INST_ROOT D_TIMING.json PREDICTION_STEP2.json
 
 INST_ROOT/XOR3_<seed>/D/{record.json, prediction.json} are the helpers' stage-D records, verified by sha256 beforehand.
-D_TIMING.json gives, per seed, the stage-D wall-time window and cause the helper reported (the owner's decision of
-2026-11-28: 7200 s of wall time from the start of stage D, as campaign_template.json "D": 7200 at 5d02acce, not raised):
-  {"format": "xor-step2-timing/1", "limit_s": 7200,
-   "seeds": {"<seed>": {"helper": "Hn", "d_start_utc": "YYYY-MM-DDTHH:MM:SSZ", "d_end_utc": "...Z" or null,
-                        "cause": "done" | "timeout" | "failed" | ..., "source": "<where the helper reported it>"}}}
-A seed whose records exist must have an entry (else the script stops). A seed is past its deadline if the cause is
-"timeout", or d_end_utc is null, or d_end_utc - d_start_utc > limit_s.
+D_TIMING.json lists every stage-D ATTEMPT reported by the helpers (the owner's decisions of 2026-11-28: 7200 s of wall
+time from the start of stage D, as campaign_template.json "D": 7200 at 5d02acce, not raised; one entry per attempt):
+  {"format": "xor-step2-timing/2", "limit_s": 7200,
+   "attempts": [{"seed": S, "machine": "Hn", "attempt": k, "official": true|false,
+                 "d_start_utc": "YYYY-MM-DDTHH:MM:SSZ", "d_end_utc": "...Z" or null,
+                 "cause": "done" | "timeout" | "interrupted" | "failed" | ... | null, "source": "<the helper's report>"}]}
+Every attempt is published (PREDICTION_STEP2.json `attempts`); only the OFFICIAL attempt of a seed is used.
+  - Each seed has at most one official attempt (else the script stops). A seed with no official attempt is PENDING: the
+    script stops and lists it, since every one of the 180 decisions must be sealed.
+  - INST_ROOT/XOR3_<seed>/D holds the official attempt's records. Records present for a seed with no attempt at all
+    stop the script.
+  - The deadline is checked on the official attempt alone; times of different attempts or machines are never added.
+    Reason for the official attempt, in this order:
+      "timeout"               if d_end_utc - d_start_utc > limit_s, or the reported cause is "timeout";
+      "interrupted"           if the reported cause is "interrupted" (a documented cut);
+      "deadline unverifiable" if d_end_utc is null (an unknown end alone does not prove a timeout).
+    Exactly limit_s is within. Any of these gives "no prediction" for the seed's 18 readings.
 
 For each of the 10 seeds and each `both` cell (c1_0, c1_1):
   - The GLOBAL stage-D status is record.json's `status`, which stage_d.py copies into prediction.json. Both files are read
     and must agree; if they disagree the script stops with an error. A single scan's message is never used.
   - "no prediction" (§5: a reading that did not occur), for both cells of the seed, with its reason, in this order:
-    "timeout" (past the deadline, with or without records), "stage-D records missing", "stage D failed: <status>",
-    or "eligible_K0 false".
+    the official attempt's "timeout" / "interrupted" / "deadline unverifiable" (with or without records), then
+    "stage-D records missing", "stage D failed: <status>", or "eligible_K0 false".
   - m_cal = (first arrival + 20 us) - latch, in integer ns, from stage D's slot-2 read of the cell (the third read).
     The read must be a two-port read at T + 2.4/2.4 us, and it must be F (a latch and an emission). Otherwise m_cal is
     undefined and the cell is "no prediction", with reason "slot 2 missing", "no slot-2 read of the cell", "slot-2 read
     is not a two-port read at T+2.4/T+2.4 us" or "slot-2 read is not F (no latch)".
-  - DIAGNOSTIC ONLY: for a seed past its deadline, or whose stage D failed or is not eligible_K0, a usable slot-2 latch
+  - DIAGNOSTIC ONLY: for a seed with any of the reasons above, a usable slot-2 latch
     (from a record that exists, even one completed after the deadline) is still measured and
     kept as `m_cal_diagnostic_ns`. It issues no call and enters no count. It tells "measurement absent" apart from
     "measurement present, seed not admissible".
@@ -61,23 +71,32 @@ def decide(e):
 draw_p, root, timing_p, out_p = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4])
 draw = json.loads(draw_p.read_text())
 timing = json.loads(timing_p.read_text())
-assert timing.get("format") == "xor-step2-timing/1", timing.get("format")
+assert timing.get("format") == "xor-step2-timing/2", timing.get("format")
 LIMIT_S = timing["limit_s"]
 assert LIMIT_S == 7200, LIMIT_S
+ATT = timing["attempts"]
 
 
 def utc(s):
     return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ")
 
 
-def window(seed):
-    """(entry or None, wall_s or None, past_deadline) for a seed, from D_TIMING.json."""
-    e = timing["seeds"].get(str(seed))
-    if e is None:
-        return None, None, False
-    wall = None if e.get("d_end_utc") is None else (utc(e["d_end_utc"]) - utc(e["d_start_utc"])).total_seconds()
-    past = e.get("cause") == "timeout" or wall is None or wall > LIMIT_S
-    return e, wall, past
+def official(seed):
+    """(official attempt or None, wall_s or None, reason or None) for a seed, from D_TIMING.json."""
+    off = [a for a in ATT if a["seed"] == seed and a["official"] is True]
+    if len(off) > 1:
+        sys.exit(f"ERROR: seed {seed}: {len(off)} official attempts in {timing_p.name}")
+    if not off:
+        return None, None, None
+    a = off[0]
+    wall = None if a.get("d_end_utc") is None else (utc(a["d_end_utc"]) - utc(a["d_start_utc"])).total_seconds()
+    if (wall is not None and wall > LIMIT_S) or a.get("cause") == "timeout":
+        return a, wall, "timeout"
+    if a.get("cause") == "interrupted":
+        return a, wall, "interrupted"
+    if wall is None:
+        return a, wall, "deadline unverifiable"
+    return a, wall, None
 
 
 def slot2(rec, c):
@@ -98,17 +117,21 @@ def slot2(rec, c):
     return s2["T"] + SIM_NS + TU_NS - r["latch"], None, detail
 
 
-cal, rows = [], []
+cal, rows, pending = [], [], []
 for d in draw["seeds"]:
     seed, helper = d["seed"], d["helper"]
     D = root / f"XOR3_{seed}" / "D"
     seed_reason, files, rec, status = None, {}, None, None
     have = (D / "record.json").exists() and (D / "prediction.json").exists()
-    tent, wall, past = window(seed)
-    if have and tent is None:
-        sys.exit(f"ERROR: seed {seed}: stage-D records present but no entry in {timing_p.name}")
+    tent, wall, treason = official(seed)
+    if tent is None:
+        if have and not any(a["seed"] == seed for a in ATT):
+            sys.exit(f"ERROR: seed {seed}: stage-D records present but no attempt in {timing_p.name}")
+        pending.append(seed)
+        continue
+    helper = tent["machine"]
     if not have:
-        seed_reason = "timeout" if past else "stage-D records missing"
+        seed_reason = treason or "stage-D records missing"
     else:
         files = {f: sha(D / f) for f in ("record.json", "prediction.json")}
         pj = json.loads((D / "prediction.json").read_text())
@@ -116,8 +139,8 @@ for d in draw["seeds"]:
         status = rec.get("status")
         if status != pj.get("status"):
             sys.exit(f"ERROR: seed {seed}: record.json status {status!r} != prediction.json status {pj.get('status')!r}")
-        if past:
-            seed_reason = "timeout"
+        if treason:
+            seed_reason = treason
         elif status != "done":
             seed_reason = f"stage D failed: {status}"
         elif pj.get("eligible_K0") is not True:
@@ -130,8 +153,8 @@ for d in draw["seeds"]:
                 m, reason = mm, creason
             else:
                 m_diag = mm
-        cal.append(dict(seed=seed, helper=helper, cell=c, stage_d_status=status, stage_d_timing=tent, stage_d_wall_s=wall,
-                        past_deadline=past, m_cal_ns=m, no_prediction_reason=reason,
+        cal.append(dict(seed=seed, helper=helper, cell=c, stage_d_status=status, drawn_helper=d["helper"], official_attempt=tent,
+                        stage_d_wall_s=wall, deadline_reason=treason, m_cal_ns=m, no_prediction_reason=reason,
                         m_cal_diagnostic_ns=m_diag, stage_d=detail, files_sha256=files))
         for sep, mean, order in POINTS:
             row = dict(seed=seed, helper=helper, cell=c, sep_us=sep, mean_us=mean,
@@ -146,13 +169,15 @@ for d in draw["seeds"]:
                 e = m - round(sep * 1000) // 2
                 row.update(expected_margin_ns=e, decision=decide(e))
             rows.append(row)
+if pending:
+    sys.exit(f"ERROR: PENDING seeds (no official attempt): {pending}. Nothing written; every decision must be sealed.")
 cnt = {k: sum(1 for r in rows if r["decision"] == k) for k in ("F", "s", "abstain", "no prediction")}
 out = dict(format="xor-step2-prediction/1", rule=__doc__.split("\n\n", 1)[1].strip(), A_ns=A_NS, B_ns=B_NS,
            draw=dict(file=draw_p.name, sha256=sha(draw_p)), timing=dict(file=timing_p.name, sha256=sha(timing_p),
-                                                                       limit_s=LIMIT_S), calibration=cal, readings=rows, targeted=len(rows),
+                                                                       limit_s=LIMIT_S), attempts=ATT, calibration=cal, readings=rows, targeted=len(rows),
            counts=cnt)
 out_p.write_bytes(canon(out))
 print(len(rows), cnt)
 for x in cal:
     print(x["seed"], x["helper"], x["cell"], "m_cal", x["m_cal_ns"], "|", x["no_prediction_reason"] or "-",
-          "| diagnostic", x["m_cal_diagnostic_ns"], "| wall_s", x["stage_d_wall_s"], "| past", x["past_deadline"])
+          "| diagnostic", x["m_cal_diagnostic_ns"], "| machine", x["helper"], "| wall_s", x["stage_d_wall_s"])
