@@ -1,4 +1,4 @@
-# XOR step 2: predicting the third-read symbol at imposed times on ten new seeds. Report (DRAFT)
+# XOR step 2: predicting the third-read symbol at imposed times on ten new seeds. Report
 
 At non-zero separation, all 104 sealed F calls were verified and correct (104/104). The rule issued a prediction for 104 of 160 targeted readings (65%), across 13 cells from 7 seeds. An always-`F` baseline would have made the same calls on those 104 readings. No s call was issued, so s accuracy could not be estimated.
 
@@ -89,17 +89,31 @@ There were 90 runs, 9 per seed, 0 rejected, all with status done and deck_identi
 
 | What | Commit | When (UTC) |
 |---|---|---|
-| Plan | cc9db43c | published |
-| Draw | 37e0f03d | published |
-| Driver and prediction writer | 273195ed / 483924cf | public before any calibration record |
+| Plan, with the exclusion set | cc9db43c | pushed 16:11:43Z |
+| Draw | 37e0f03d | pushed 16:16:39Z |
+| Driver and prediction writer | 273195ed / 483924cf | 273195ed committed locally 16:28:57Z and pushed with 483924cf at 16:33:39Z: after the calibration chains had started (deck and inverters from 16:25:46Z; first aborted no-solo chains from 16:23Z), before any stage-D run started (first at 16:30:47Z), and before any calibration record existed |
 | Deadline and attempt rules | 9b1d67db / fe7fca11 | decided 17:35–17:45Z; committed locally 17:36:02Z and 17:40:31Z, before any m_cal was known; pushed about 19:39Z, after the helper calibration branches went public (NOTE_TIMELINE.md) |
 | Calibrations (stage D, solo=1) | — | 16:30Z to 19:56Z |
 | Seal | 08c0258b | pushed 20:00:59Z |
 | analyze_step2.py | 687ad230 | committed locally 20:07:16Z, after the first replays started (20:03:57Z) and before any finished; pushed 20:40:53Z, after H5's and H3's replay outputs went public and about when H4's did |
-| Replays | — | 20:03:57Z to the last run |
+| Replays | — | 20:03:57Z (first start) to 21:14:21Z (last end, H2) |
 | Tables | — | opened after all four replay branches were pushed and verified |
 
 No replay result had been read by the integrator or the coordinator before analyze_step2.py was pushed.
+
+**Sources for the push times.** They come from the integrator's own push log (the reflog of origin/research/xor-step1).
+- They agree with GitHub's push activity, as read by the audit session, which gives 16:11:43Z for the plan and
+  16:16:38Z for the draw.
+- The local log gives 16:16:39Z for the draw.
+- The last replay end time comes from the helpers' run records: run.json, RUN.json, times.txt and RUN_META.json.
+
+## Departures from the plan, all decided before the data they could affect
+
+- **solo=1 for all calibrations.** See NOTE_SOLO1.md.
+- **The 7200 s deadline and the per-attempt timing.** Commits 9b1d67db and fe7fca11; see NOTE_DEADLINE.md.
+- **The H1 → H2 reassignment under §8.** See NOTE_REASSIGNMENT.md.
+- **The §6(d) single-line JSON.** See the sentence under "The sealed file".
+- **analyze_step2.py was made public after some replay outputs.** See the timeline.
 
 ## H1, kept apart and never counted
 
@@ -112,5 +126,8 @@ No replay result had been read by the integrator or the coordinator before analy
 
 - **No s call was issued**, so the rule's s side is untested on new cells. The tightest admitted margin (+329 ns) stays
   far from the s boundary.
+- **Observed against expected margins.** 107 of the 117 observed margins sit below their expected margin, 6 equal it
+  and 4 exceed it (−95 to +15 ns). The 10 that are not below are all at 0 µs except one (76876 c1_0 at 0.8 µs, +5 ns).
+  This is reported, not modelled, and is the subject of a separate, preregistered follow-up.
 - **Coverage.** It is limited by the seeds' admissibility (3 of 10 seeds are eligible_K0 false), not by abstentions.
 - **Scope.** The results hold at the tested points only. No verdict changes.
