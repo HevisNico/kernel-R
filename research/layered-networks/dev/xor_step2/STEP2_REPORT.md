@@ -1,5 +1,7 @@
 # XOR step 2: predicting the third-read symbol at imposed times on ten new seeds. Report (DRAFT)
 
+At non-zero separation, all 104 sealed F calls were verified and correct (104/104). The rule issued a prediction for 104 of 160 targeted readings (65%), across 13 cells from 7 seeds. An always-`F` baseline would have made the same calls on those 104 readings. No s call was issued, so s accuracy could not be estimated.
+
 Dated 2026-11-28. This is a prospective descriptive evaluation (PLAN_STEP2.md, as amended). No success criterion was set,
 and no global "success" verdict is given. It changes no verdict.
 
