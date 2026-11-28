@@ -1,40 +1,72 @@
-# XOR step 1: the port-order grid. Results and reading
+# XOR step 1: the port-order grid. Results and reading (main grid and secondary points)
 
-Run on 2026-11-28 by the XOR step-1 worker, per PLAN_STEP1.md (committed before any grid run, d506b7f6). This is
-exploratory and construction only. It validates nothing and changes no verdict. Under the preregistration, `ssFF`
-against `sssFF` stays a full refutation.
+Run on 2026-11-28 by the XOR step-1 worker. This is exploratory and construction only. It validates nothing and changes
+no verdict. Under the preregistration, `ssFF` against `sssFF` stays a full refutation.
 
-## Chain and check
+## Timeline and plans
+
+- **d506b7f6, PLAN_STEP1.md (the main grid).** The plan was committed locally before the results, with no prior public
+  timestamp. The main grid ran from 14:19 to 15:03 UTC. Its first version of this report was committed at eea104de.
+- **a944062d, PLAN_STEP1_ADDENDUM.md (the secondary points at 0.4 and 1.2 µs).**
+  - The points were requested at 14:18 UTC, before the main grid's results existed.
+  - Their reading plan was written after the main grid had been seen in full. The request reached this worker at
+    15:07, after the main results had been read and reported.
+  - The addendum was committed before any secondary run. The 16 runs went from 15:08 to 15:40.
+  - This report replaces eea104de's version.
+
+## Chain and the step-2 check
 
 - **The chain.** ngspice 42+ds-3build1 (sha256 820658317b0b…), PDK sky130_fd_pr 1232782c, Python 3.13.18, numpy 2.3.5,
-  Lean 4.35.0 (binary bf8d54e4…). The stage-D code is the freeze 5d02acce (a clean local clone). envcheck_layered4.py
-  check passes. See env/.
-- **The check (case 1 and case 3 of 88529).** Symbols, latch (Δ 0.000 µs), u (Δ 0.0 µV) and the common max
-  (Δ 0.000 mV) match REPLAY_TABLE.json. The raw data blocks are byte-identical to the published raws. See
-  CHECK_88529_case1_case3.json and runs/RAW_SHA256SUMS.txt.
-- **Built-in checks of the grid** (PLAN_STEP1.md):
-  - s = 0 reproduces the published case 2 for all four cells: the same symbols, Δ latch 0.000 µs, Δ common max
-    0.000 mV.
-  - Each cell in its network order at 1.6 µs reproduces the published case 3: the same symbols, |Δ latch| ≤ 0.001 µs,
-    |Δ common max| ≤ 0.0005 mV. Only the other studied cell's dates differ in these runs, so the cross-cell effect
-    through the shared deck is at most that size. It changes no symbol, and the order reading is not suspended.
-  - All 10 runs ended with `status: done` and `deck_identical: true`.
+  Lean 4.35.0 (binary bf8d54e4…). The stage-D code is the freeze 5d02acce (a clean local clone).
+  envcheck_layered4.py check passes. See env/.
+- **The check.** replay.py's cases 1 and 3 on XOR3_88529 match REPLAY_TABLE.json: the symbols, the latch
+  (Δ 0.000 µs), u (Δ 0.0 µV) and the common max (Δ 0.000 mV). The raw data blocks are byte-identical to the published
+  raws; only the ngspice Date header differs. See CHECK_88529_case1_case3.json and runs/RAW_SHA256SUMS.txt.
 
-## The grid
+## The two controls, cell by cell
 
-Slot 2 only, at a mean arrival of 12.0 µs, as in replay.py.
-- **Separations.** The only noise-grid-legal values at this mean up to 1.6 µs are 0, 0.8 and 1.6 µs. The grid step is
-  0.4 µs from T, so ±s/2 must be a multiple of 0.4.
-- **Orders.**
-  - p1first: port 1 at 12 − s/2.
-  - p2first: the reverse.
-  - "network": the order the cell had in the rehearsal network (c1_0 p1first, c1_1 p2first).
-  - "swapped": the other order.
+The plan fixed the controls on the symbol only. The numbers are compared below against the step-2 criteria (latch
+within 0.1 µs, u within 1 µV). Every comparison is published value / this grid.
 
-## Table (cell × order × separation)
+| Cell | Control | Symbol | Latch (µs from T) | max |Δu| (µV) | Common max (mV) | Common max at (µs) | Δ port max p1 / p2 (mV) |
+|---|---|---|---|---|---|---|---|
+| 27735 c1_0 | case 2 | F / F | 31.606 / 31.606 | 0.000 | +392.1805 / +392.1805 (Δ +0.0000) | 31.615 / 31.615 | +0.0000 / +0.0000 |
+| 27735 c1_1 | case 2 | F / F | 29.245 / 29.245 | 0.000 | +391.6871 / +391.6871 (Δ +0.0000) | 29.255 / 29.255 | +0.0000 / +0.0000 |
+| 88529 c1_1 | case 2 | F / F | 31.363 / 31.363 | 0.000 | +405.9912 / +405.9912 (Δ +0.0000) | 31.373 / 31.373 | +0.0000 / +0.0000 |
+| 88529 c1_0 | case 2 | F / F | 27.984 / 27.984 | 0.000 | +392.1178 / +392.1178 (Δ +0.0000) | 27.993 / 27.993 | +0.0000 / +0.0000 |
+| 27735 c1_0 | case 3 | s / s | none / none | 0.000 | -6.6629 / -6.6634 (Δ -0.0005) | 31.202 / 31.202 | +0.0000 / -0.0012 |
+| 27735 c1_1 | case 3 | F / F | 29.340 / 29.341 | 0.000 | +391.6857 / +391.6856 (Δ -0.0000) | 29.350 / 29.350 | -0.0000 / +0.0000 |
+| 88529 c1_1 | case 3 | s / s | none / none | 0.000 | +7.9367 / +7.9368 (Δ +0.0002) | 31.202 / 31.202 | -0.0000 / +0.0000 |
+| 88529 c1_0 | case 3 | F / F | 28.051 / 28.051 | 0.000 | +392.1158 / +392.1155 (Δ -0.0003) | 28.061 / 28.060 | -0.0000 / +0.0000 |
 
-Times are in µs from slot 2's T. u is in mV, before the read. The port margin is vs − vrefsn and the common margin is
-vrefmn − vq. Each column gives its maximum over [T, T+240 µs].
+- **Control 1 (zero separation against case 2).** The four cells reproduce case 2 exactly: the same symbol, Δ latch
+  0.000 µs, Δu 0.000 µV, and Δ common max 0.0000 mV.
+- **Control 2 (1.6 µs in the network order against case 3).** In this condition, changing the neighbour cell's dates
+  did not change the symbol read, for any of the four cells.
+  - The latch agrees within 0.001 µs (27735 c1_1: 29.340 against 29.341), well inside 0.1 µs.
+  - u agrees to 0.000 µV.
+  - The common max moves by at most 0.0005 mV, and one port max moves by 0.0012 mV (27735 c1_0, port 2).
+  - The latch and u are therefore stable within the step-2 criteria. The plan set no criterion for the margins, so for
+    them only the differences above are reported.
+- **The runs.** All 10 main runs and 16 secondary runs ended with `status: done` and `deck_identical: true`.
+
+## Main grid (mean 12.0 µs): one row per cell
+
+Each entry is the symbol, then the latch in µs from T (when the cell fired), then the common max vrefmn − vq in mV.
+- Port 1 ahead means port 1 at 12.0 − s/2.
+- 0.4 and 1.2 µs are not legal at this mean: the noise grid step is 0.4 µs from T.
+- Network order: c1_0 had port 1 ahead and c1_1 had port 2 ahead.
+
+| Cell | Role | Port 1 ahead by 1.6 | Port 1 ahead by 0.8 | Simultaneous | Port 2 ahead by 0.8 | Port 2 ahead by 1.6 |
+|---|---|---|---|---|---|---|
+| 27735 c1_0 | refuted | **s** (-6.7) | **F** 31.635 (+391.9) | **F** 31.606 (+392.2) | **F** 31.619 (+392.0) | **s** (-6.6) |
+| 88529 c1_1 | refuted | **s** (+8.2) | **F** 31.370 (+406.0) | **F** 31.363 (+406.0) | **F** 31.395 (+406.0) | **s** (+7.9) |
+| 27735 c1_1 | witness | **F** 29.268 (+391.7) | **F** 29.243 (+391.7) | **F** 29.245 (+391.7) | **F** 29.278 (+391.7) | **F** 29.341 (+391.7) |
+| 88529 c1_0 | witness | **F** 28.051 (+392.1) | **F** 28.004 (+392.1) | **F** 27.984 (+392.1) | **F** 27.990 (+392.1) | **F** 28.022 (+392.1) |
+
+### Main grid, every recorded quantity
+
+Times are in µs from T and u in mV before the read.
 - "↑0 at": the first upward crossing of 0 by the common margin.
 - "m pre": the common margin just before the first arrival.
 
@@ -62,8 +94,52 @@ vrefmn − vq. Each column gives its maximum over [T, T+240 µs].
 | 88529 | c1_0 | witness | 1.6 | p2first (swapped) | 12.8 / 11.2 | **F** | 28.022 | -14.8891 / -13.3062 | -1.5829 | +603.3 / +603.3 | +392.116 @ 28.03 | 28.02 | -450.0 |
 
 Two columns carry no information:
-- The port margins peak at the arrival of each input, at +603.2 to +603.4 mV, in every run.
-- The common margin before the first arrival is about −450 mV in every run.
+- The port maxima are +603.2 to +603.4 mV in every run.
+- "m pre" is about −450 mV in every run.
+
+## Secondary points: mean ≠ 12.0, never pooled with the main grid
+
+There are two runs per (instance, mean, separation):
+- "net": each cell in its network order;
+- "swap": each cell in the swapped order.
+
+The dates are those each cell actually received. u before the read is identical to the main grid, for each cell, in
+every run. The port maxima lie between +603.1 and +603.4 mV.
+
+| Cell | Role | Mean | Sep | Dates p1 / p2 (µs) | Order | Sym | Latch | Common max (mV) @ µs | ↑0 at |
+|---|---|---|---|---|---|---|---|---|---|
+| 27735 c1_0 | refuted | 11.8 | 0.4 | 11.6 / 12.0 | p1 ahead (network) | **F** | 31.413 | +392.180 @ 31.42 | 31.41 |
+| 27735 c1_0 | refuted | 11.8 | 0.4 | 12.0 / 11.6 | p2 ahead (swapped) | **F** | 31.409 | +392.180 @ 31.42 | 31.41 |
+| 27735 c1_0 | refuted | 11.8 | 1.2 | 11.2 / 12.4 | p1 ahead (network) | **s** | — | -5.657 @ 31.20 | — |
+| 27735 c1_0 | refuted | 11.8 | 1.2 | 12.4 / 11.2 | p2 ahead (swapped) | **s** | — | -5.614 @ 31.20 | — |
+| 27735 c1_0 | refuted | 12.2 | 0.4 | 12.0 / 12.4 | p1 ahead (network) | **F** | 31.813 | +392.180 @ 31.82 | 31.81 |
+| 27735 c1_0 | refuted | 12.2 | 0.4 | 12.4 / 12.0 | p2 ahead (swapped) | **F** | 31.809 | +392.180 @ 31.82 | 31.81 |
+| 27735 c1_0 | refuted | 12.2 | 1.2 | 11.6 / 12.8 | p1 ahead (network) | **s** | — | -5.657 @ 31.60 | — |
+| 27735 c1_0 | refuted | 12.2 | 1.2 | 12.8 / 11.6 | p2 ahead (swapped) | **s** | — | -5.607 @ 31.60 | — |
+| 88529 c1_1 | refuted | 11.8 | 0.4 | 12.0 / 11.6 | p2 ahead (network) | **F** | 31.170 | +405.991 @ 31.18 | 29.54 |
+| 88529 c1_1 | refuted | 11.8 | 0.4 | 11.6 / 12.0 | p1 ahead (swapped) | **F** | 31.162 | +405.991 @ 31.17 | 29.62 |
+| 88529 c1_1 | refuted | 11.8 | 1.2 | 12.4 / 11.2 | p2 ahead (network) | **F** | 31.225 | +405.809 @ 31.23 | 29.54 |
+| 88529 c1_1 | refuted | 11.8 | 1.2 | 11.2 / 12.4 | p1 ahead (swapped) | **F** | 31.189 | +405.990 @ 31.20 | 29.51 |
+| 88529 c1_1 | refuted | 12.2 | 0.4 | 12.4 / 12.0 | p2 ahead (network) | **F** | 31.574 | +405.991 @ 31.58 | 29.97 |
+| 88529 c1_1 | refuted | 12.2 | 0.4 | 12.0 / 12.4 | p1 ahead (swapped) | **F** | 31.562 | +405.991 @ 31.57 | 29.92 |
+| 88529 c1_1 | refuted | 12.2 | 1.2 | 12.8 / 11.6 | p2 ahead (network) | **F** | 31.625 | +405.809 @ 31.63 | 29.96 |
+| 88529 c1_1 | refuted | 12.2 | 1.2 | 11.6 / 12.8 | p1 ahead (swapped) | **F** | 31.588 | +405.990 @ 31.60 | 29.93 |
+| 27735 c1_1 | witness | 11.8 | 0.4 | 12.0 / 11.6 | p2 ahead (network) | **F** | 29.058 | +391.687 @ 29.07 | 29.06 |
+| 27735 c1_1 | witness | 11.8 | 0.4 | 11.6 / 12.0 | p1 ahead (swapped) | **F** | 29.040 | +391.687 @ 29.05 | 29.04 |
+| 27735 c1_1 | witness | 11.8 | 1.2 | 12.4 / 11.2 | p2 ahead (network) | **F** | 29.106 | +391.686 @ 29.12 | 29.11 |
+| 27735 c1_1 | witness | 11.8 | 1.2 | 11.2 / 12.4 | p1 ahead (swapped) | **F** | 29.052 | +391.686 @ 29.06 | 29.05 |
+| 27735 c1_1 | witness | 12.2 | 0.4 | 12.4 / 12.0 | p2 ahead (network) | **F** | 29.458 | +391.687 @ 29.47 | 29.46 |
+| 27735 c1_1 | witness | 12.2 | 0.4 | 12.0 / 12.4 | p1 ahead (swapped) | **F** | 29.440 | +391.687 @ 29.45 | 29.44 |
+| 27735 c1_1 | witness | 12.2 | 1.2 | 12.8 / 11.6 | p2 ahead (network) | **F** | 29.506 | +391.686 @ 29.52 | 29.51 |
+| 27735 c1_1 | witness | 12.2 | 1.2 | 11.6 / 12.8 | p1 ahead (swapped) | **F** | 29.451 | +391.686 @ 29.46 | 29.45 |
+| 88529 c1_0 | witness | 11.8 | 0.4 | 11.6 / 12.0 | p1 ahead (network) | **F** | 27.788 | +392.118 @ 27.80 | 27.79 |
+| 88529 c1_0 | witness | 11.8 | 0.4 | 12.0 / 11.6 | p2 ahead (swapped) | **F** | 27.784 | +392.117 @ 27.79 | 27.78 |
+| 88529 c1_0 | witness | 11.8 | 1.2 | 11.2 / 12.4 | p1 ahead (network) | **F** | 27.824 | +392.117 @ 27.83 | 27.82 |
+| 88529 c1_0 | witness | 11.8 | 1.2 | 12.4 / 11.2 | p2 ahead (swapped) | **F** | 27.803 | +392.117 @ 27.81 | 27.80 |
+| 88529 c1_0 | witness | 12.2 | 0.4 | 12.0 / 12.4 | p1 ahead (network) | **F** | 28.191 | +392.117 @ 28.20 | 28.19 |
+| 88529 c1_0 | witness | 12.2 | 0.4 | 12.4 / 12.0 | p2 ahead (swapped) | **F** | 28.184 | +392.117 @ 28.19 | 28.18 |
+| 88529 c1_0 | witness | 12.2 | 1.2 | 11.6 / 12.8 | p1 ahead (network) | **F** | 28.224 | +392.117 @ 28.23 | 28.22 |
+| 88529 c1_0 | witness | 12.2 | 1.2 | 12.8 / 11.6 | p2 ahead (swapped) | **F** | 28.202 | +392.117 @ 28.21 | 28.20 |
 
 ## Pre-network quantities of the four cells
 
@@ -99,69 +175,97 @@ Class (b) quantities are measured on the isolated deck but need the arrival date
   latch, and it also crosses 0 in its two `s` runs without firing. In the three other cells the crossing coincides with
   the latch.
 
-## Reading (per PLAN_STEP1.md)
+## Reading
 
-1. **The pattern.** At 1.6 µs, the refuted cell gives `s` in both orders and the witness gives F in both orders. This
-   holds in each instance, read separately. It is the first pattern of the plan: at the tested points the `s` goes with
-   the cell, not with the port order.
-2. **Order does not change the symbol** of any of the four cells at 0.8 or 1.6 µs. Its effects stay small and get no
-   causal reading:
-   - on the latch, at most 0.073 µs (27735 c1_1 at 1.6: 29.268 against 29.341);
-   - on the common max of the `s` cells, at most 0.23 mV (88529 c1_1: +8.163 against +7.937 mV; 27735 c1_0: −6.663
-     against −6.596 mV).
-3. **Separation.** Both refuted cells give F at 0 and 0.8 µs, in both orders, and `s` at 1.6 µs. The witnesses give F
-   at every tested point.
-   - For the refuted cells, the change from F to `s` lies somewhere between 0.8 and 1.6 µs. It is not located more
-     finely, because no legal point exists between them at mean 12.0. That interval is a zone of abstention.
-   - Nothing is claimed beyond 1.6 µs.
-4. **Candidate separators, EMPIRICAL.** These hold at the tested points only. There are 4 `s` points (2 cells × 2
-   orders at 1.6 µs) against 4 F points at 1.6 µs, plus 12 F points at 0 and 0.8 µs.
-   - **Separation alone does not separate.** At 1.6 µs both `s` and F occur, so the separation needs a cell quantity
-     beside it.
-   - **A per-cell quantity can separate at 1.6 µs,** since order does not matter there. In the table above, the K0 and
-     K3 stop margins, the stage-D latch time (or L), the dose, the gain, H, the sensitivity, the early-silence slacks and
-     the silent-mask (1,) slack each put both refuted cells on one side and both witnesses on the other.
-     - These quantities are not independent. They move together (a higher dose and a lower gain go with a smaller stop
-       margin and a later latch).
-     - Two cells against two cannot rank them, so no single one is preferred.
-     - For each, the interval between the closest refuted and witness values is a zone of abstention (the table above).
-     - The K3 stop margin is the only one whose existing boundary (0, the fit's own K3 validity) falls inside its gap.
-       Both refuted cells are K3-invalid in stage D's own fit, and both witnesses are valid. This is an observation on
+### Main grid (mean 12.0 µs, per PLAN_STEP1.md)
+
+1. **The order does not change the symbol** of any of the four cells, at 0.8 µs or at 1.6 µs. The port order is
+   therefore not needed in a future rule at these points. Its effects stay small and get no causal reading:
+   - on the latch, at most 0.073 µs;
+   - on the common max of the `s` cells, at most 0.23 mV.
+2. **The `s` goes with the cell at the tested points.** At 1.6 µs, each refuted cell gives `s` in both orders, and each
+   witness gives F in both orders. This holds in each instance, read separately.
+3. **The refuted cells change between 0.8 and 1.6 µs.** Both refuted cells give F at 0.8 µs and `s` at 1.6 µs, in each
+   order. These are two measured points that bracket an observed change. A single threshold over the interval is NOT
+   established.
+4. **The witnesses give F at every point.**
+5. **Candidate separators, EMPIRICAL (main grid, 1.6 µs, 2 refuted cells against 2 witnesses).**
+   - Several pre-network per-cell quantities each put both refuted cells on one side and both witnesses on the other:
+     the K0 and K3 stop margins, the stage-D latch time (or latency L), the dose, the gain, H, the sensitivity, the
+     early-silence slacks, and the silent-mask (1,) slack.
+     - They move together, and two cells against two cannot rank them.
+     - Each has a zone of abstention between its closest refuted and witness values (the table above).
+     - Both refuted cells are K3-invalid in stage D's own fit_d, and both witnesses are valid. This is an observation on
        four cells, not a rule.
-   - **u before the read does not separate:** neither u1 − u2, nor u1 − u2 signed by the first port, nor the mean.
-     The order does not matter at these points, so the signed version adds nothing.
-   - **At 0 and 0.8 µs no quantity is needed:** every point is F.
-5. **A descriptive timing observation, not a rule.**
-   - Each input drives its cell for tu = 20 µs: the vks pulse width in run.py's pulse(), with stimulus.tu_s 2e-5.
-   - In the `s` runs, the common margin of the refuted cell peaks at T+31.20 µs, which is the first arrival
-     (11.2) + 20.0 µs. It falls from there, more steeply after T+32.8 µs (12.8 + 20.0).
-   - The stage-D latency of the refuted cells (19.6 and 19.4 µs) is close to these 20 µs, and the witnesses' latency
-     (17.2 and 16.0 µs) is further from them. This is consistent with the gap in the table.
-   - A hard rule ("the latch must come before the earlier input's drive ends") is contradicted at a tested point:
-     27735 c1_0 at 0.8 µs latched at T+31.635, after its earlier input's drive ended at T+31.6, and it gave F.
-   - No bound on the margin between tested points was established.
+   - u before the read does not separate the cells.
+
+### Secondary points (mean ≠ 12.0; per PLAN_STEP1_ADDENDUM.md, written after the main grid was seen)
+
+6. **The order does not change the symbol** of any cell, at either mean, at 0.4 µs or at 1.2 µs.
+7. **The mean** (11.8 against 12.2 µs) does not change the symbol of any cell at either separation.
+8. **At 0.4 µs every cell gives F.**
+9. **At 1.2 µs the two refuted cells differ.**
+   - 27735 c1_0 gives `s` at both means and in both orders.
+   - 88529 c1_1 gives F at both means and in both orders.
+   - The witnesses give F.
+   - Two refuted cells with the same training-word deviation therefore behave differently at this separation. The
+     result is kept as it is (the 2026-11-27 addendum rule).
+10. **No bracket with the main grid.** The means differ, so these points do not bracket anything with the main grid.
+    Only as an indication, without pooling:
+    - 27735 c1_0 already gives `s` at 1.2 µs (means 11.8 and 12.2);
+    - 88529 c1_1 still gives F there.
+11. **Order in a future rule.** Nothing in the secondary points calls for port order in a future rule at these points.
+
+### A post-hoc timing observation, not a rule
+
+This was looked for only after both grids were seen.
+- Each input drives its cell for tu = 20 µs (the vks pulse width in run.py's pulse(), stimulus.tu_s 2e-5). In the `s`
+  runs, the common margin of the refuted cell peaks at the earlier arrival + 20.0 µs and falls after it.
+- Take slack = 20 µs − L, where L is the stage-D latency from simultaneous arrival:
+
+  | Cell | Slack (µs) |
+  |---|---|
+  | 27735 c1_0 | 0.395 |
+  | 88529 c1_1 | 0.638 |
+  | 27735 c1_1 | 2.755 |
+  | 88529 c1_0 | 4.017 |
+
+- Compare the slack with half the separation:
+  - It orders every secondary point correctly. At 1.2 µs, 0.395 < 0.6 gives `s` and 0.638 > 0.6 gives F.
+  - It orders every main point at 1.6 µs correctly.
+  - It is contradicted at one tested point: 27735 c1_0 at 0.8 µs in the main grid. There 0.395 < 0.4, yet the cell
+    gives F; it latched at T+31.635, 0.035 µs after its earlier drive ended.
+- The observation rests on margins of a few tens of ns, at two `s` cells. It was found after the fact. It is not a rule
+  and is not offered as one.
 
 ## What this step cannot establish
 
-- **Four cells, two of them `s`.** It shows which pre-network quantities co-vary with the `s` on these cells, at these
-  points. It does not set a threshold that predicts a new network.
-- **The rule's own range.** A rule would have to bound each cell's arrival range before its run and justify the symbol
-  across that range. It would then be frozen and tested on new development seeds.
-- **The separation range.** Between 0.8 and 1.6 µs nothing is known. Above 1.6 µs nothing was run.
+- **The cells and the points.** It shows which pre-network quantities co-vary with the `s` on four cells, two of them
+  `s`, at the tested points only. It sets no threshold that predicts a new network.
+- **A future rule.** A rule would have to bound each cell's arrival range before its run and justify the symbol across
+  that range. It would then be frozen and tested on new development seeds.
 - **The verdict.** No verdict changes.
 
 ## Files
 
-- PLAN_STEP1.md: the plan, committed before the grid.
-- The scripts:
-  - grid_replay.py: replay.py of 9618a665 with the slot-2 dates taken from the command line.
+- **The plans.**
+  - PLAN_STEP1.md (d506b7f6).
+  - PLAN_STEP1_ADDENDUM.md (a944062d).
+- **The scripts.**
+  - grid_replay.py: the main grid.
+  - grid_replay2.py: the secondary points, with the order chosen per cell and a free mean.
   - grid_analyze.py: the reading.
   - cell_params.py: the pre-network quantities.
   - grid_fig.py: the figure.
-- GRID_TABLE.json: every number of the table.
-- CELL_PARAMS.json: the pre-network quantities, with stage D's three slots per cell.
-- CHECK_88529_case1_case3.json: the step-2 check.
-- fig_step1_common_margin.png: the common margin of the four cells over T+25 to T+40 µs, in the five runs each.
-- runs/g_<inst>_<order>_<sep>/replay.json: one per grid run.
-- runs/RAW_SHA256SUMS.txt: the raws, about 16 MB each. They are not published and are kept on the worker's machine.
-- env/: the install log, ENVCHECK.json and KERNEL_BUILD.json of this container.
+- **The tables.**
+  - GRID_TABLE.json: the main grid.
+  - GRID2_TABLE.json: the secondary points.
+  - CELL_PARAMS.json: the pre-network quantities.
+  - CHECK_88529_case1_case3.json: the step-2 check.
+- **The figure.** fig_step1_common_margin.png: the common margin of the four cells in the main grid.
+- **The runs.**
+  - runs/g_*/replay.json: the main grid.
+  - runs/h_*/replay.json: the secondary points.
+  - runs/RAW_SHA256SUMS.txt, with RAW_SHA256SUMS_2.txt for the secondary points. The raws are about 16 MB each, are not
+    published, and are kept on the worker's machine.
+- **env/.** The install log, ENVCHECK.json and KERNEL_BUILD.json.
