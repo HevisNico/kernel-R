@@ -13,7 +13,8 @@ Written 2026-11-28 before a context compaction. Nothing here is pushed.
 | research/xor-step2-helper-H5 | 6e3f4192 |
 
 Local research/xor-step1 is ahead of 1f706cd7 by: d0dfc6a3 (plan draft, inadmissible note, fit_k.py), 9deb1580 (trial,
-B_max, k, a 13-cell prediction, superseded), and the commit that adds this file (18/13 cell set, final prediction).
+B_max, k, a 13-cell prediction, superseded; the coordinator said NOT to push it alone), cb8d50ba (18/13 cell set,
+final prediction, this file), and the commit adding the 4.8 us extra trial. Push, if approved, goes up to the latest.
 
 ## 2. The owner's decisions for step 2b (relayed by the coordinator)
 
@@ -23,7 +24,8 @@ B_max, k, a 13-cell prediction, superseded), and the commit that adds this file 
   scored.
 - **Grid.** Fixed sweep at mean 12.0 us, 2.4 us to B_max in 0.8 us steps, both orders, net and swap, no adaptive stop,
   all 10 seeds. Control at 1.6 us on all 10 seeds (20 runs). Total 220 runs.
-- **Trial run first** (done). B_max fixed before the seal (9.6 us).
+- **Trial run first** (done: 2.4 and 9.6 us, plus 4.8 us added so that a latch is read at a wide separation; c1_0 F,
+  latch read in both orders). B_max fixed before the seal (9.6 us); k and B_max unchanged by the extra trial.
 - **Three predictors.** always-F; the original rule (m_cal - sep/2, s if <= -150, F if >= +50); ONE variant
   m_cal - sep/2 - k*sep^2, with k recomputed by fit_k.py (k = 22.3624 ns/us^2; fitted on sep <= 1.6 us, an
   extrapolation beyond).
@@ -37,7 +39,7 @@ B_max, k, a 13-cell prediction, superseded), and the commit that adds this file 
 ## 3. State
 
 - **Done:** PLAN_STEP2B.md (§4a, §5a filled; 18/13 cells), NOTE_INADMISSIBLE.md, fit_k.py and K_FIT.json, the trial
-  (TRIAL_STEP2B.json: 4 runs on XOR3_88529 at 2.4 and 9.6 us, all checks passed), predict_step2b.py and
+  (TRIAL_STEP2B.json: 6 runs on XOR3_88529 at 2.4, 4.8 and 9.6 us, all checks passed), predict_step2b.py and
   PREDICTION_STEP2B.json (format /2), all committed locally.
 - **In progress:** nothing running.
 - **Exact next step:** wait for the owner's approval in this session to push research/xor-step1 (fast-forward, no

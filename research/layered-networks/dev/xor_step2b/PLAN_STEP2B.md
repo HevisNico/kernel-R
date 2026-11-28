@@ -77,7 +77,8 @@ reported side by side.
 
 ### 4a. Trial result and B_max
 
-The trial ran on 2026-11-28 from 21:33:58Z to 21:42:12Z: 4 runs on XOR3_88529, recorded in TRIAL_STEP2B.json.
+The trial ran on 2026-11-28 from 21:33:58Z to 21:42:12Z: 4 runs on XOR3_88529, recorded in TRIAL_STEP2B.json
+(with the 2 extra runs below).
 - **Status.** All runs are done, with deck_identical true.
 - **Dates.** They were applied exactly as requested at both ends. At 2.4 µs the inputs came at 10.8 and 13.2 µs; at
   9.6 µs at 7.2 and 16.8 µs.
@@ -85,6 +86,12 @@ The trial ran on 2026-11-28 from 21:33:58Z to 21:42:12Z: 4 runs on XOR3_88529, r
   T + 36.8 µs at 9.6 µs, well inside the window and before the next gate (T + 380 µs).
 - **The latch.** It was read where the cell fired: c1_0 at 2.4 µs latched at T + 28.124 µs (net) and T + 28.081 µs
   (swap). c1_1 did not fire at 2.4 µs, and neither cell fired at 9.6 µs.
+- **The extra trial at 4.8 µs** (added at the coordinator's request, 21:45Z, because no latch was read at 9.6): 2 runs,
+  net and swap, from 21:47:40Z to 21:55:12Z. Both are done, with deck_identical true. The dates were applied exactly
+  (9.6 and 14.4 µs). The raw trace covers T to T + 240.2 µs, and the latest drive end is T + 34.4 µs. c1_0 fired in
+  both orders and its latch was read: T + 28.501 µs (net, observed margin +1099 ns) and T + 28.418 µs (swap,
+  +1182 ns). c1_1 is s. So a latch is read at a wide separation. For c1_0 the original rule expected +1617 ns and the
+  variant +1102 ns; this is outside every count and changes neither k nor B_max.
 - **The calls these runs would get.** For 88529 c1_0 (m_cal 4017 ns) the original rule gives +2817 ns (F) at 2.4 µs
   and −783 ns (s) at 9.6 µs. For c1_1 (638 ns) it gives −562 and −4162 ns (both s). These runs are outside every count.
 
