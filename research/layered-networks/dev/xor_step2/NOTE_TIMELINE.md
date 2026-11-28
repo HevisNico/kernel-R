@@ -11,3 +11,11 @@ not accurate.
 - **Push.** Both were pushed at about 19:39Z. That is AFTER the helper branches went public: H3 53879740 at about 19:37Z,
   H5 f1f8d49c at about 19:37Z, H4 d8f4a5b3 at about 19:38Z, H2 58cd9f79 at about 19:38Z.
 - **No stronger claim** is made.
+
+## analyze_step2.py (the table-opening script)
+
+- analyze_step2.py was committed locally at 20:07:16Z (687ad230). That was after the first replays started (20:03:57Z)
+  and before any replay finished.
+- It was pushed at 20:40:53Z. That is AFTER the replay outputs of H5 (6e3f4192, about 20:39Z) and H3 (cbae4e36, about
+  20:39Z) went public, and about when H4's (dda4319f) did.
+- No replay result had been read by the integrator or the coordinator before the push.
