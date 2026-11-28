@@ -14,7 +14,7 @@ Written 2026-11-28 before a context compaction. Nothing here is pushed.
 
 Local research/xor-step1 is ahead of 1f706cd7 by: d0dfc6a3 (plan draft, inadmissible note, fit_k.py), 9deb1580 (trial,
 B_max, k, a 13-cell prediction, superseded; the coordinator said NOT to push it alone), cb8d50ba (18/13 cell set,
-final prediction, this file), and the commit adding the 4.8 us extra trial. Push, if approved, goes up to the latest.
+final prediction, this file), 3fbbe17b (4.8 us extra trial), and the commit with the rebalanced §9. Push, if approved, goes up to the latest.
 
 ## 2. The owner's decisions for step 2b (relayed by the coordinator)
 
@@ -33,7 +33,10 @@ final prediction, this file), and the commit adding the 4.8 us extra trial. Push
 - **Out of reach** = no replacement.
 - **Report** every predictor in both analyses side by side, with what the K0 filter removes in coverage and whether it
   changes accuracy.
-- **Replays** by the §8 rule (H2 also 69446 and 69132), 4 at a time, foreground, tomorrow, after the seal.
+- **Replays**, rebalanced (owner's decision, 21:47Z; PLAN §9): H1 69446 and 69132 from H2's OFFICIAL records
+  (helper-H2 at 4cc88f30, helper_H2_reassigned_from_H1/; H1's own diagnostics unused); H2 67303 and 95656; H3 76876 and
+  50009; H4 74900 and 55211; H5 81338 and 96067. 44 runs per machine. 4 at a time, foreground, tomorrow, after the seal.
+  The 1.6 us control of 69446 and 69132 is also a cross-machine check (H1 against H2).
 - **The seal waits for the owner's direct approval in this session.**
 
 ## 3. State

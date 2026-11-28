@@ -154,9 +154,22 @@ See NOTE_INADMISSIBLE.md: the cell and the clause that make eligible_K0 false fo
 
 ## 9. Assignment and running
 
-- **Who runs what.** Replays follow the §8 rule of step 2: H2 for 69446 and 69132 (reassigned from H1), and for 67303
-  and 95656; H3 for 76876 and 50009; H4 for 74900 and 55211; H5 for 81338 and 96067. That is 22 runs per seed (20 grid,
-  2 control): H2 88, H3 44, H4 44, H5 44.
+- **Who runs what.** This is a new plan with its own assignment, fixed before the seal to balance the load (owner's
+  decision, relayed by the coordinator at 21:47Z): 44 runs per machine (20 grid + 2 control per seed, 2 seeds each),
+  5 machines.
+
+  | Helper | Seeds | Calibration records replayed |
+  |---|---|---|
+  | H1 | 69446, 69132 | H2's OFFICIAL records, research/xor-step2-helper-H2 at 4cc88f30, helper_H2_reassigned_from_H1/ |
+  | H2 | 67303, 95656 | H2's own records |
+  | H3 | 76876, 50009 | H3's own records |
+  | H4 | 74900, 55211 | H4's own records |
+  | H5 | 81338, 96067 | H5's own records |
+
+  - **Not a second attempt.** H1 replays the same official records, and the simulation is deterministic. H1's own
+    diagnostic stage-D attempts stay unused.
+  - **Cross-machine check.** The 1.6 µs control readings of 69446 and 69132 must reproduce step 2, which ran on H2, so
+    they also check H1 against H2.
 - **How.** 4 runs at a time, in the foreground, with timing logged per run.
 - **Driver and code.** grid_replay3.py at 08c0258b (sha256 45edfa73…), freeze 5d02acce.
 - **Rules.** The same identity and push rules apply. Nothing is run before the seal is pushed, by the owner's approval.
