@@ -3,26 +3,38 @@
 Dated 2026-11-28. Written before the trial and before any step-2b replay. This is exploratory development, a
 prospective descriptive evaluation with no success criterion, and it changes no verdict. B_max and k are fixed in §4 and
 §5 after the trial and before the seal. They are filled in by a later commit, and that commit's diff shows what changed.
+The cell set (§1) was widened by the owner's decision before the seal, relayed by the coordinator at 21:34:58Z: an
+18-cell primary analysis and a 13-cell secondary analysis.
 
-## 1. Cells
+## 1. Cells: two analyses, one parameter
 
-- **The 13 admitted cells.** These are the 13 admitted cells of step 2, with their sealed m_cal taken unchanged from
-  PREDICTION_STEP2.json (08c0258b, sha256 60997354…). No new calibration is run.
+The cell set is a single parameter (CELLSETS in predict_step2b.py). By the owner's decision it takes two values,
+reported side by side.
 
-  | Seed | Cells, with m_cal in ns |
-  |---|---|
-  | 50009 | c1_0 1129, c1_1 3870 |
-  | 55211 | c1_0 2692, c1_1 3461 |
-  | 69132 | c1_0 3281, c1_1 1859 |
-  | 69446 | c1_0 3394, c1_1 4376 |
-  | 74900 | c1_0 4277, c1_1 2981 |
-  | 76876 | c1_0 2514 |
-  | 81338 | c1_0 3931, c1_1 4291 |
+- **PRIMARY: 18 cells.** These are the cells with a simultaneous-F calibration and a defined m_cal. Every m_cal is the
+  official published value (H2, H3, H4 and H5 official attempts, in PREDICTION_STEP2.json at 08c0258b, sha256 60997354…),
+  unchanged. No new calibration is run.
 
-- **76876 c1_1.** Its slot-2 read is not F. It is replayed (it shares the runs) but has no prediction, and it is
-  reported apart.
-- **67303 c1_1.** It is a separate exploration, outside every count. Its seed is inadmissible, and its diagnostic m_cal
-  is 119 ns. Its runs and readings are reported in their own section.
+  | Seed | Cells, with m_cal in ns | K0 |
+  |---|---|---|
+  | 50009 | c1_0 1129, c1_1 3870 | admitted |
+  | 55211 | c1_0 2692, c1_1 3461 | admitted |
+  | 69132 | c1_0 3281, c1_1 1859 | admitted |
+  | 69446 | c1_0 3394, c1_1 4376 | admitted |
+  | 74900 | c1_0 4277, c1_1 2981 | admitted |
+  | 76876 | c1_0 2514 | admitted |
+  | 81338 | c1_0 3931, c1_1 4291 | admitted |
+  | 67303 | c1_0 2740, c1_1 119 | eligible_K0 false |
+  | 95656 | c1_0 4490, c1_1 4308 | eligible_K0 false |
+  | 96067 | c1_1 3187 | eligible_K0 false |
+
+  For the 5 cells on eligible_K0-false seeds, the m_cal is the official m_cal_diagnostic_ns of step 2. 67303 c1_1 is in
+  the primary analysis; there is no separate exploration.
+- **SECONDARY: 13 cells.** The 13 cells admitted under K0 (the first seven rows), designated secondary here, before the
+  seal.
+- **Out of both analyses: 76876 c1_1 and 96067 c1_0.** Their simultaneous calibration is not F (76876 c1_1: slot-2 read
+  not F; 96067 c1_0: m_cal undefined). They sit on seeds that are replayed anyway; their observed symbols are reported,
+  never scored.
 
 ## 2. Grid: a fixed sweep, independent of any rule
 
@@ -30,8 +42,11 @@ prospective descriptive evaluation with no success criterion, and it changes no 
 - **Separations.** Every legal separation from 2.4 µs up to B_max, in steps of 0.8 µs: 2.4, 3.2, 4.0, …, B_max.
   - All of these are legal on the 0.4 µs noise grid, since ±s/2 is a multiple of 0.4 µs.
   - Up to 9.6 µs there are 10 separations.
+- **All 10 seeds of the draw.**
 - **Both port orders.** Both cells are set in every run, with "net" and "swap" runs as in step 2. That gives
-  10 seps × 2 runs × 7 seeds = 140 runs, and 13 cells × 10 seps × 2 orders = 260 targeted readings.
+  10 seps × 2 runs × 10 seeds = 200 grid runs. Targeted readings: 18 cells × 10 seps × 2 orders = 360 (primary), of
+  which 260 are secondary; plus 40 readings of the 2 excluded cells, observed only.
+- **Total runs: 200 grid + 20 control = 220.**
 - **No adaptive stop.** Every run is made, whatever the earlier results.
 - **Non-monotone patterns.** An F after an s at a larger separation is reported as it is.
 - **If B_max is below 9.6,** the upper end is cut, never the orders.
@@ -40,7 +55,8 @@ prospective descriptive evaluation with no success criterion, and it changes no 
 
 ## 3. Control
 
-- **The runs.** 1.6 µs, both orders, on the 7 seeds: 14 runs, 26 readings of the 13 cells.
+- **The runs.** 1.6 µs, both orders, on all 10 seeds: 20 runs, 40 readings of the 20 cells (36 primary, 26 of them
+  secondary, and 4 of the excluded cells).
 - **The check.** The simulation is deterministic, so the control must reproduce the step-2 readings exactly: the same
   symbol and the same latch time in ns, for every cell, read from RESULTS_STEP2.json.
 - **A failure.** Any difference is reported, and it blocks the opening of the step-2b tables.
@@ -81,7 +97,8 @@ The trial ran on 2026-11-28 from 21:33:58Z to 21:42:12Z: 4 runs on XOR3_88529, r
 - **(iii) One corrected variant.** Expected margin = m_cal − sep/2 − k·sep², with the margin in ns and sep in µs. The
   thresholds are the same.
   - **k** is recomputed by fit_k.py: least squares of (observed − expected) against sep², with no intercept, over all
-    104 non-zero-separation F readings of step 2 (RESULTS_STEP2.json). It also reports the rms of a linear fit against
+    104 non-zero-separation F readings of step 2 (RESULTS_STEP2.json). These are the K0 cells' readings, the only
+    ones scored in step 2; the same k is applied to all 18 cells. It also reports the rms of a linear fit against
     the quadratic one.
   - The audit proposed 22.4. Our value is the one sealed, and any difference is noted.
   - **k is fitted on sep ≤ 1.6 µs.** Beyond that it is an EXTRAPOLATION, up to 6 times the measured range (9.6 against
@@ -110,15 +127,19 @@ From step 2, fit_k.py reports:
 
 ## 7. Report
 
-For each predictor:
-- coverage (calls / targeted, and calls / (targeted − no prediction));
+For each predictor (always-F, original, variant), in BOTH analyses (primary 18, secondary 13), side by side:
+- coverage (calls / targeted);
 - accuracy on F calls and on s calls, separately;
 - the distinct cells and seeds carrying each kind of call;
 - the list of wrong calls, with expected and observed margins;
-- the cells "out of reach" for each rule.
+- the cells "out of reach" for each rule (no replacement).
 
-Every table states that separations beyond 1.6 µs are not the network's regime. The control (§3) is reported first. The
-67303 c1_1 exploration and 76876 c1_1 are reported apart.
+Also stated: what the K0 filter removes in coverage (primary minus secondary: 5 cells, 3 seeds, 100 readings), and
+whether it changes accuracy (each predictor's F and s accuracy, primary against secondary, and on the 5 removed cells
+alone).
+
+Every table states that separations beyond 1.6 µs are not the network's regime. The control (§3) is reported first.
+76876 c1_1 and 96067 c1_0 are reported apart, observed only.
 
 ## 8. Inadmissible seeds
 
@@ -126,9 +147,9 @@ See NOTE_INADMISSIBLE.md: the cell and the clause that make eligible_K0 false fo
 
 ## 9. Assignment and running
 
-- **Who runs what.** Replays follow the §8 rule of step 2: H1 → H2 for 69446 and 69132; H2 for 67303 and 95656 (only
-  67303 c1_1 is used, as the exploration); H3 for 76876 and 50009; H4 for 74900 and 55211; H5 for 81338 (96067 is not
-  replayed).
+- **Who runs what.** Replays follow the §8 rule of step 2: H2 for 69446 and 69132 (reassigned from H1), and for 67303
+  and 95656; H3 for 76876 and 50009; H4 for 74900 and 55211; H5 for 81338 and 96067. That is 22 runs per seed (20 grid,
+  2 control): H2 88, H3 44, H4 44, H5 44.
 - **How.** 4 runs at a time, in the foreground, with timing logged per run.
 - **Driver and code.** grid_replay3.py at 08c0258b (sha256 45edfa73…), freeze 5d02acce.
 - **Rules.** The same identity and push rules apply. Nothing is run before the seal is pushed, by the owner's approval.
