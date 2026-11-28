@@ -42,6 +42,10 @@ the seed draw, not stage D, not a replay. It is exploratory development and chan
   - **Cross-check.** Every candidate is also checked against the already published seed lists, including rehearsal 1's
     seeds AND their noise seeds 10S+0..3. A candidate found there is rejected and listed.
   - **The guarantee holds only for the scope actually checked**: the refs and tips listed, minus the skipped files.
+  - **Size of the exclusion (EXCLUDED_STEP2.json, 48 534 numbers).** It rejects 39.6 % of the draw range: a candidate S is
+    rejected when S or one of its noise seeds is excluded. Almost all of this comes from the logs of the
+    archive/combined-campaign-stop/stage-d branch. This over-exclusion only removes candidates. No cap on the excluded
+    fraction is applied in this development step (the owner's decision).
 - **Rejection.** S_k is rejected if S_k ∈ E, if any of 10·S_k + n (n = 0..3) ∈ E, or if S_k was already accepted.
 - **Count.** The first **N = 10** accepted seeds, in draw order. No seed is added, dropped or replaced afterwards.
   N stays 10 even if few s calls result. There is no automatic extension. Any further search for fragile cells is a
@@ -183,3 +187,35 @@ Each push is made with the owner's direct approval, in the worker's session.
 - **Abstentions.** An abstained cell makes its whole word, and the network's prediction, an abstention. How that is
   counted must be preregistered.
 - **Preregistration.** As in the campaign: a frozen rule, a drawn seed list, and a pushed prediction before the runs.
+
+## 8. Distribution over machines
+
+There are six machines: the integrator (the XOR step-1 worker) and five helpers, H1 to H5.
+- The integrator alone writes and seals the plan, the exclusion set, the draw and PREDICTION_STEP2.json.
+- **Seed assignment**, fixed now, before the draw.
+  - Draw index k = 0..9 (in DRAW_STEP2.json order) goes to helper H((k mod 5) + 1). Each helper gets 2 seeds: H1 gets
+    k = 0 and 5, H2 gets k = 1 and 6, and so on.
+  - The integrator keeps no seed. It verifies, integrates and seals.
+- **The chain check, before anything runs.** Each machine, the integrator included (already done in step 1), must:
+  - pass `envcheck_layered4.py check`;
+  - reproduce the published XOR3_88529 case 3 with replay.py of 9618a665. The symbols, the latch (within 0.1 µs), u
+    (within 1 µV) and the common max must match REPLAY_TABLE.json. The replay.raw data block must be byte-identical to
+    the published raw; only its Date header line may differ.
+  - A machine that fails this check runs nothing, and the failure is reported.
+- **The hand-off.**
+  - Each helper runs the calibration (§2) on its seeds, from the freeze 5d02acce and the pushed plan and draw. It then
+    pushes its calibration records to research/xor-step2-helper-Hn, with the owner's direct approval in its own session.
+    The records are D/record.json, D/prediction.json, D/fit_d.json and D/input.spice per seed, the commands and run logs,
+    the ENVCHECK.json, and a SHA256SUMS.txt of every pushed file. No file over 50 MB.
+  - The integrator fetches each helper branch by name and verifies every sha256. It computes m_cal for all 20 cells from
+    the D/record.json files, then writes PREDICTION_STEP2.json for all 10 seeds.
+  - The prediction is sealed (pushed, §6 (d)) BEFORE ANY replay on ANY machine.
+  - The replays are then assigned by the same rule (the helper that calibrated a seed replays it). The replay outputs
+    (replay.json files, the raws' sha256, the logs) are pushed to the same helper branch. The integrator fetches them,
+    verifies them, and opens the tables.
+- **When a machine fails.** A machine fails if it cannot pass the chain check, or does not deliver a seed's records.
+  - Its seeds go to the next machine in the cycle: H1 → H2 → H3 → H4 → H5 → H1. Seeds of a failed replacement move on
+    the same way.
+  - If every helper fails, the integrator runs them.
+  - Every reassignment is reported, with its reason and time. No seed is dropped.
+  - A seed whose calibration still cannot be obtained is counted as "no prediction" (§5), never replaced.
