@@ -35,19 +35,23 @@ The records are those of the official attempts on research/xor-step2-helper-H2 (
 added at 4cc88f30), -H3 (cbae4e36), -H4 (dda4319f) and -H5 (6e3f4192). 67303 c1_1 is the only one of the 18 whose stop
 margin fails at K0 (slack −9, also "anchor (1, 2)"; NOTE_INADMISSIBLE.md).
 
+Cross-check against the audit: partial. The audit's message gave the extremes only (−9, 376, 893, 1850, 3413, then
+5009 to 10859 for m_cal 2514 to 4490), and these match the values above exactly. It gave no full list of the 18.
+
 ## 2. The 4 step-1 development cells, kept apart
 
 Development only: they are not in the 18, not in any rank correlation, and not in any count.
 
 | Seed | Cell | g0: stop margin (K0) | m_cal (ns) | Source |
 |---|---|---|---|---|
-| 27735 | c1_0 | 376 | 395 | margin: published D/fit_d.json; m_cal: the audit's value |
-| 88529 | c1_1 | 893 | 638 | margin: published D/fit_d.json; m_cal: step-1 value, as used in the 2b trial |
-| 27735 | c1_1 | 5600 | 2755 | margin: published D/fit_d.json; m_cal: the audit's value |
-| 88529 | c1_0 | 9368 | 4017 | margin: published D/fit_d.json; m_cal: step-1 value, as used in the 2b trial |
+| 27735 | c1_0 | 376 | 395 | margin: published D/fit_d.json; m_cal: recomputed by predict_step2.py (273195ed test) |
+| 88529 | c1_1 | 893 | 638 | margin: published D/fit_d.json; m_cal: recomputed by predict_step2.py (273195ed test) |
+| 27735 | c1_1 | 5600 | 2755 | margin: published D/fit_d.json; m_cal: recomputed by predict_step2.py (273195ed test) |
+| 88529 | c1_0 | 9368 | 4017 | margin: published D/fit_d.json; m_cal: recomputed by predict_step2.py (273195ed test) |
 
-The four stop margins read from fit_d.json agree exactly with NOTE_XOR_K0 (376, 893, 5600, 9368). The m_cal of the two
-27735 cells (395, 2755) are taken as given by the audit and were not recomputed here.
+The four stop margins read from fit_d.json agree exactly with NOTE_XOR_K0 (376, 893, 5600, 9368). The four m_cal (395, 638,
+2755, 4017) were recomputed by predict_step2.py on the published step-1 records (the 273195ed test), matching the
+published values.
 
 ## 3. The question, stated in advance
 
