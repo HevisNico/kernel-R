@@ -1,0 +1,9 @@
+Aborted run without solo=1 (helper H4, seeds 74900 and 55211). Not part of the records.
+- Launched 2026-11-28T16:23:50Z with run_seed_nosolo.sh (campaign.py argv, no solo=1).
+  An earlier launch at 16:23:26Z failed at once in the inverter step (ngspice: pdk/models/sky130.lib.spice not found,
+  no pdk link in the kit tree yet). Its folders were deleted before the 16:23:50Z relaunch.
+- Stop requested by the coordinator (owner's decision: solo=1), received about 16:25Z.
+  Stopped at 16:25:34Z (driver), 16:25:52Z (the last indeck and ngspice children).
+- State at the stop, for both seeds: deck done (rc=0, deck.spice sha256 28b8df45...). The inverters step was still
+  running and had no inverter_gate.json, K3_BUDGET.json or SHA256SUMS yet. Stage D never started: no D/ folder.
+- Every file left is listed with its sha256 in FILES_SHA256.txt.

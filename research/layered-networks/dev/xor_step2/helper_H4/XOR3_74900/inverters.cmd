@@ -1,0 +1,1 @@
+/opt/layered-venv/bin/python -B /home/user/freeze/kr/research/layered-networks/indeck_noise4.py /home/user/freeze/kit/research/circuit/inverter/instances /home/user/freeze/noise/research/layered-networks/noise4_budget.json /home/user/xor2_H4/XOR3_74900/inv --deck /home/user/xor2_H4/XOR3_74900/deck.spice --seed 74900

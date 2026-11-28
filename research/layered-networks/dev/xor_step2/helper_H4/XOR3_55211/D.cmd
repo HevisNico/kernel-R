@@ -1,0 +1,1 @@
+/opt/layered-venv/bin/python -B /home/user/freeze/kr/research/layered-networks/stage_d6.py run /home/user/freeze/kr/research/layered-networks/specs/xor3.json /home/user/xor2_H4/XOR3_55211/D 55211 overlay=config_inverter_c5.json rule=one-port inverters=/home/user/xor2_H4/XOR3_55211/inv/inverter_gate.json solo=1

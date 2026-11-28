@@ -1,0 +1,96 @@
+stage D lesson c1_0 group 0: ssFF
+stage D lesson c1_1 group 0: ssFF
+stage D lesson c2_0 group 0: ssFF
+stage D lesson c3_0 group 0: ssFF
+stage D lesson c2_0 group 1: sssFF
+stage D mask reads: c1_0[1]=s, c1_1[1]=s, c2_0[1]=F, c3_0[1]=F
+stage D mask reads: c1_0[2]=s, c1_1[2]=s, c2_0[2]=F
+stage D mask reads: c1_0[1, 2]=F, c1_1[1, 2]=F, c2_0[1, 2]=F
+scan c1_0 group 0: s* 1.63294 +- 0.00203 in 37 slots
+scan c1_1 group 0: s* 1.48488 +- 0.00194 in 46 slots
+scan c2_0 group 0: s* 1.74907 +- 0.00197 in 49 slots
+scan c2_0 group 1: s* 2.15346 +- 0.00205 in 41 slots
+scan c3_0 group 0: s* 1.80993 +- 0.00191 in 45 slots
+solo scan c1_0 group 0: s* 1.63491 +- 0.00002 in 14 slots
+solo scan c1_1 group 0: s* 1.48484 +- 0.00196 in 14 slots
+solo scan c2_0 group 0: s* 1.74904 +- 0.00197 in 14 slots
+solo scan c2_0 group 1: s* 2.15193 +- 0.00199 in 47 slots
+solo scan c3_0 group 0: s* 1.80987 +- 0.00189 in 14 slots
+{
+ "status": "done",
+ "cost": {
+  "wall_setup_s": 10.084720134735107,
+  "wall_train_s": 649.861492395401,
+  "wall_test_s": 128.49915623664856,
+  "wall_scan_s": 2066.7539632320404,
+  "cpu_setup_s": 10.01,
+  "cpu_train_s": 657.75,
+  "cpu_test_s": 785.84,
+  "cpu_end_s": 4431.48,
+  "simulated_s": 0.08370012248450641,
+  "lesson_slots": 9,
+  "test_slots": 3,
+  "scan_slots": 81,
+  "solo_scan_slots": 93
+ },
+ "words": {
+  "1/0/0": "ssFF",
+  "1/1/0": "ssFF",
+  "2/0/0": "ssFF",
+  "3/0/0": "ssFF",
+  "2/0/1": "sssFF"
+ }
+}
+{
+ "eligible_K0": true,
+ "room_K3": false,
+ "prediction": {
+  "words": {
+   "1/0/0": "ssFF",
+   "1/1/0": "ssFF",
+   "2/0/0": "ssFF",
+   "3/0/0": "ssFF",
+   "2/0/1": "sssFF"
+  },
+  "outputs": {
+   "0": false,
+   "1": true,
+   "2": true,
+   "3": false
+  },
+  "cells": {
+   "0": {
+    "c1_0": false,
+    "c1_1": false,
+    "c2_0": false,
+    "c3_0": false
+   },
+   "1": {
+    "c1_0": true,
+    "c1_1": false,
+    "c2_0": true,
+    "c3_0": true
+   },
+   "2": {
+    "c1_0": false,
+    "c1_1": true,
+    "c2_0": true,
+    "c3_0": true
+   },
+   "3": {
+    "c1_0": false,
+    "c1_1": false,
+    "c2_0": false,
+    "c3_0": false
+   }
+  },
+  "skew_silent": [
+   "c1_0",
+   "c1_1"
+  ],
+  "output_equals_function": true
+ }
+}
+{"label": "prediction", "seconds": 1.04, "theorems": 112, "kernel_agrees_everywhere": true, "sealed_failing_equals_mirror": true}
+{"kernel_agrees": true, "theorems": 112, "disagreements": []}
+{"testError_rule": "one-port", "eligible_K0": true, "room_K3": false}
