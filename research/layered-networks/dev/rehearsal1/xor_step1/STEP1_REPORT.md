@@ -14,6 +14,17 @@ no verdict. Under the preregistration, `ssFF` against `sssFF` stays a full refut
   - The addendum was committed before any secondary run. The 16 runs went from 15:08 to 15:40.
   - This report replaces eea104de's version.
 
+## Commit identity and signatures
+
+- The first two published commits and the three following local commits carry the owner's identity in the author field
+  and the value GitHub in the committer field. This value was taken from the identity configuration used for a merge on
+  main. The XOR session created the commits. The plan d506b7f6 was committed locally before the results eea104de; both
+  were published after the runs.
+- From 9f5c24d4 on, author and committer are both the owner. Each is checked separately before any push.
+- SSH signature: every commit is signed automatically by the container's git configuration (commit.gpgsign,
+  gpg.format=ssh, the container's signing program), as reported by the session. Its local verification is undetermined,
+  because no trusted-key file is configured.
+
 ## Chain and the step-2 check
 
 - **The chain.** ngspice 42+ds-3build1 (sha256 820658317b0b…), PDK sky130_fd_pr 1232782c, Python 3.13.18, numpy 2.3.5,
