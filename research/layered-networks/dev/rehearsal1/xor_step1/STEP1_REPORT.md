@@ -106,6 +106,29 @@ There are two runs per (instance, mean, separation):
 The dates are those each cell actually received. u before the read is identical to the main grid, for each cell, in
 every run. The port maxima lie between +603.1 and +603.4 mV.
 
+### Summary: symbol (replay margin, ns)
+
+| Cell | Role | 0.4 µs, mean 11.8, p1 ahead | 0.4 µs, mean 11.8, p2 ahead | 0.4 µs, mean 12.2, p1 ahead | 0.4 µs, mean 12.2, p2 ahead | 1.2 µs, mean 11.8, p1 ahead | 1.2 µs, mean 11.8, p2 ahead | 1.2 µs, mean 12.2, p1 ahead | 1.2 µs, mean 12.2, p2 ahead |
+|---|---|---|---|---|---|---|---|---|---|
+| 27735 c1_0 | refuted | F (+187) | F (+191) | F (+187) | F (+191) | s (undefined) | s (undefined) | s (undefined) | s (undefined) |
+| 88529 c1_1 | refuted | F (+438) | F (+430) | F (+438) | F (+426) | F (+11) | F (-25) | F (+12) | F (-25) |
+| 27735 c1_1 | witness | F (+2560) | F (+2542) | F (+2560) | F (+2542) | F (+2148) | F (+2094) | F (+2149) | F (+2094) |
+| 88529 c1_0 | witness | F (+3812) | F (+3816) | F (+3809) | F (+3816) | F (+3376) | F (+3397) | F (+3376) | F (+3398) |
+
+### The two refuted cells side by side at 1.2 µs, where they first differ in symbol
+
+| 1.2 µs condition | 27735 c1_0 (refuted) | 88529 c1_1 (refuted) |
+|---|---|---|
+| mean 11.8, p1 ahead | s (undefined), dates 11.2 / 12.4 | F (+11), dates 11.2 / 12.4 |
+| mean 11.8, p2 ahead | s (undefined), dates 12.4 / 11.2 | F (-25), dates 12.4 / 11.2 |
+| mean 12.2, p1 ahead | s (undefined), dates 11.6 / 12.8 | F (+12), dates 11.6 / 12.8 |
+| mean 12.2, p2 ahead | s (undefined), dates 12.8 / 11.6 | F (-25), dates 12.8 / 11.6 |
+
+- **Timeline.** The points were requested at 14:18 UTC, before any result. Their reading plan, a944062d, was written
+  after the main grid had been seen in full and before these runs.
+
+### Every secondary run
+
 | Cell | Role | Mean | Sep | Dates p1 / p2 (µs) | Order | Sym | Latch | Common max (mV) @ µs | ↑0 at |
 |---|---|---|---|---|---|---|---|---|---|
 | 27735 c1_0 | refuted | 11.8 | 0.4 | 11.6 / 12.0 | p1 ahead (network) | **F** | 31.413 | +392.180 @ 31.42 | 31.41 |
@@ -235,13 +258,38 @@ These were looked at only after both grids were seen.
   - The latch observed in the replay explains the result after the fact.
 - **In the `s` runs**, the common margin of the refuted cell peaks at the end of the first input and falls after it
   (fig_step1_common_margin.png).
-- **Observed in the replay.** The end of the first input is not a hard deadline. Four replay points give F with a
-  negative margin:
-  - 27735 c1_0 at 0.8 µs: −35 ns (p1 ahead) and −19 ns (p2 ahead);
-  - 88529 c1_1 at 1.2 µs (mean ≠ 12.0): −25 ns in each "net" run.
-- **The isolated calibration margins** are +395 ns and +638 ns for the refuted cells, against +2 755 ns and +4 017 ns
-  for the witnesses. They order the cells as the main 1.6 µs points and the secondary 1.2 µs points do. These are four
-  cells and margins of tens of ns. No threshold is formed.
+- **What the data show.** At the tested points, an F was observed up to 35 ns after the end of the first input. For an
+  s, no latch was observed in the window, so its margin is undefined. The data rule out a strict deadline at zero. They
+  leave open the width of any transition zone, and therefore of a future abstention zone.
+
+#### Comparison calculation: calibration and imposed separation only; no threshold chosen
+
+- At a fixed mean, a separation s moves the end of the first input s/2 earlier: 400 ns for 0.8 µs.
+- If the latch kept the same instant relative to the mean as in the simultaneous read, the expected margin would be the
+  calibration margin minus s/2.
+  - For 27735 c1_0 at 0.8 µs: 395 − 400 = −5 ns.
+  - Observed: −35 and −19 ns, both F, one in each order.
+- For the secondary points, the mean differs from 12.0. The calibration margin is used unchanged, because the latch
+  relative to the mean is unchanged at s = 0. That assumption is only a convention of this calculation.
+
+| Cell | Grid | Sep (µs) | Calibration margin (ns) | Shift of the end of the first input (ns) | Expected margin (ns) | Observed: symbol (margin, ns) per condition |
+|---|---|---|---|---|---|---|
+| 27735 c1_0 (refuted) | main | 0.8 | +395 | −400 | -5 | p1 ahead: F (-35); p2 ahead: F (-19) |
+| 27735 c1_0 (refuted) | main | 1.6 | +395 | −800 | -405 | p1 ahead: s (undefined); p2 ahead: s (undefined) |
+| 27735 c1_0 (refuted) | secondary (mean ≠ 12.0) | 0.4 | +395 | −200 | +195 | mean 11.8 p1 ahead: F (+187); mean 11.8 p2 ahead: F (+191); mean 12.2 p1 ahead: F (+187); mean 12.2 p2 ahead: F (+191) |
+| 27735 c1_0 (refuted) | secondary (mean ≠ 12.0) | 1.2 | +395 | −600 | -205 | mean 11.8 p1 ahead: s (undefined); mean 11.8 p2 ahead: s (undefined); mean 12.2 p1 ahead: s (undefined); mean 12.2 p2 ahead: s (undefined) |
+| 88529 c1_1 (refuted) | main | 0.8 | +638 | −400 | +238 | p1 ahead: F (+230); p2 ahead: F (+205) |
+| 88529 c1_1 (refuted) | main | 1.6 | +638 | −800 | -162 | p1 ahead: s (undefined); p2 ahead: s (undefined) |
+| 88529 c1_1 (refuted) | secondary (mean ≠ 12.0) | 0.4 | +638 | −200 | +438 | mean 11.8 p2 ahead: F (+430); mean 11.8 p1 ahead: F (+438); mean 12.2 p2 ahead: F (+426); mean 12.2 p1 ahead: F (+438) |
+| 88529 c1_1 (refuted) | secondary (mean ≠ 12.0) | 1.2 | +638 | −600 | +38 | mean 11.8 p2 ahead: F (-25); mean 11.8 p1 ahead: F (+11); mean 12.2 p2 ahead: F (-25); mean 12.2 p1 ahead: F (+12) |
+| 27735 c1_1 (witness) | main | 0.8 | +2755 | −400 | +2355 | p1 ahead: F (+2357); p2 ahead: F (+2322) |
+| 27735 c1_1 (witness) | main | 1.6 | +2755 | −800 | +1955 | p1 ahead: F (+1932); p2 ahead: F (+1859) |
+| 27735 c1_1 (witness) | secondary (mean ≠ 12.0) | 0.4 | +2755 | −200 | +2555 | mean 11.8 p2 ahead: F (+2542); mean 11.8 p1 ahead: F (+2560); mean 12.2 p2 ahead: F (+2542); mean 12.2 p1 ahead: F (+2560) |
+| 27735 c1_1 (witness) | secondary (mean ≠ 12.0) | 1.2 | +2755 | −600 | +2155 | mean 11.8 p2 ahead: F (+2094); mean 11.8 p1 ahead: F (+2148); mean 12.2 p2 ahead: F (+2094); mean 12.2 p1 ahead: F (+2149) |
+| 88529 c1_0 (witness) | main | 0.8 | +4017 | −400 | +3617 | p1 ahead: F (+3596); p2 ahead: F (+3610) |
+| 88529 c1_0 (witness) | main | 1.6 | +4017 | −800 | +3217 | p1 ahead: F (+3149); p2 ahead: F (+3178) |
+| 88529 c1_0 (witness) | secondary (mean ≠ 12.0) | 0.4 | +4017 | −200 | +3817 | mean 11.8 p1 ahead: F (+3812); mean 11.8 p2 ahead: F (+3816); mean 12.2 p1 ahead: F (+3809); mean 12.2 p2 ahead: F (+3816) |
+| 88529 c1_0 (witness) | secondary (mean ≠ 12.0) | 1.2 | +4017 | −600 | +3417 | mean 11.8 p1 ahead: F (+3376); mean 11.8 p2 ahead: F (+3397); mean 12.2 p1 ahead: F (+3376); mean 12.2 p2 ahead: F (+3398) |
 
 ### Isolated calibration (stage D, slot 2, inputs 2.4 / 2.4 µs): available before any network
 
