@@ -59,14 +59,34 @@ Under the published rule (§1, §2, predict_step2.py at fe7fca11), these lead to
 - **Diagnostic m_cal, recomputed.** It agrees with MCAL_DIAGNOSTIC.json: 69446 c1_0 3394, c1_1 4376; 69132 c1_0 3281,
   c1_1 1859 (eligible_K0 true, status done). These values are not used.
 
-## Timing and pending seeds
+## H2's second push: the official attempt for the reassigned seeds
 
-- **D_TIMING.json** (xor-step2-timing/2) was assembled from the helpers' D_TIMING files.
-- **The eight official attempts** all ended with cause done, within 7200 s:
+- **The branch.** research/xor-step2-helper-H2 moved to 4cc88f30, a fast-forward from 58cd9f79. It touches only
+  helper_H2_reassigned_from_H1/ (53 files).
+- **The checksums.** Its SHA256SUMS.txt (sha256 8df28215...) lists 52 files, all OK, and no file is unlisted. The 53rd
+  file is the checksum list itself.
+- **The timing**, from REASSIGNMENT.txt and COMMANDS.log. GNU timeout 7200 was in place and did not fire.
+  - 69446: D 18:19:54Z → 19:55:45Z, 5751 s, done.
+  - 69132: D 18:19:59Z → 19:44:16Z, 5057 s, done.
+
+| Machine | Seed | record / prediction status | eligible_K0 | Cell | Latch (ns from T) | My m_cal | H2's m_cal | Agree |
+|---|---|---|---|---|---|---|---|---|
+| H2 | 69446 | done / done | true | c1_0 | 19006 | 3394 | 3394 | yes |
+| H2 | 69446 | done / done | true | c1_1 | 18024 | 4376 | 4376 | yes |
+| H2 | 69132 | done / done | true | c1_0 | 19119 | 3281 | 3281 | yes |
+| H2 | 69132 | done / done | true | c1_1 | 20541 | 1859 | 1859 | yes |
+
+These values are identical to H1's diagnostic relaunch (the same frozen code and seed, on another machine). H1's values
+stay diagnostic only.
+
+## Timing
+
+- **D_TIMING.json** (xor-step2-timing/2) was assembled from the helpers' D_TIMING files, with 14 attempts.
+- **The ten official attempts** all ended with cause done, within 7200 s:
+  - 69446 (H2): 5751 s; 69132 (H2): 5057 s;
   - 67303: 5663 s; 95656: 5892 s;
   - 76876: 6174 s; 50009: 4530 s;
   - 74900: 5072 s; 55211: 4452 s;
   - 81338: 5567 s; 96067: 4824 s.
-- **H1's four attempts** are marked not official.
-- **69446 and 69132 are PENDING** until H2 delivers its official attempt. predict_step2.py refuses to write anything
-  ("PENDING seeds: [69446, 69132]"). No PREDICTION_STEP2.json exists.
+- **H1's four attempts** are not official.
+- **No seed is pending.** PREDICTION_STEP2.json was written by predict_step2.py (fe7fca11) from these records.
