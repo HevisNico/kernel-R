@@ -183,8 +183,9 @@ Class (b) quantities are measured on the isolated deck but need the arrival date
    therefore not needed in a future rule at these points. Its effects stay small and get no causal reading:
    - on the latch, at most 0.073 µs;
    - on the common max of the `s` cells, at most 0.23 mV.
-2. **The `s` goes with the cell at the tested points.** At 1.6 µs, each refuted cell gives `s` in both orders, and each
-   witness gives F in both orders. This holds in each instance, read separately.
+2. **Conclusion (main grid).** At the third read, at a mean arrival of 12.0 µs, the two previously refuted cells give F
+   at 0 and at 0.8 µs separation, then s at 1.6 µs. The two witnesses give F in all five conditions. At a fixed
+   separation, reversing the port order keeps the symbol in all four cells.
 3. **The refuted cells change between 0.8 and 1.6 µs.** Both refuted cells give F at 0.8 µs and `s` at 1.6 µs, in each
    order. These are two measured points that bracket an observed change. A single threshold over the interval is NOT
    established.
@@ -199,7 +200,12 @@ Class (b) quantities are measured on the isolated deck but need the arrival date
        four cells, not a rule.
    - u before the read does not separate the cells.
 
-### Secondary points (mean ≠ 12.0; per PLAN_STEP1_ADDENDUM.md, written after the main grid was seen)
+### Secondary points (mean ≠ 12.0; per PLAN_STEP1_ADDENDUM.md)
+
+Their reading was defined after the main grid had been seen in full, and before these runs' results. They were launched
+at 15:08, before the addendum is public, so the addendum cannot be published before them. Only 1.2 µs lies inside the
+0.8–1.6 µs interval: it tells whether the two refuted cells still agree inside it. 0.4 µs explores 0–0.8 µs, where both
+ends give F.
 
 6. **The order does not change the symbol** of any cell, at either mean, at 0.4 µs or at 1.2 µs.
 7. **The mean** (11.8 against 12.2 µs) does not change the symbol of any cell at either separation.
@@ -216,27 +222,97 @@ Class (b) quantities are measured on the isolated deck but need the arrival date
     - 88529 c1_1 still gives F there.
 11. **Order in a future rule.** Nothing in the secondary points calls for port order in a future rule at these points.
 
-### A post-hoc timing observation, not a rule
+### Time margin, descriptive only (not a rule)
 
-This was looked for only after both grids were seen.
-- Each input drives its cell for tu = 20 µs (the vks pulse width in run.py's pulse(), stimulus.tu_s 2e-5). In the `s`
-  runs, the common margin of the refuted cell peaks at the earlier arrival + 20.0 µs and falls after it.
-- Take slack = 20 µs − L, where L is the stage-D latency from simultaneous arrival:
+These were looked at only after both grids were seen.
+- **The convention.** Margin = (end of the first input) − (latch time). The end of the first input is the earlier
+  arrival + tu, with tu = 20 µs (the vks pulse width in run.py's pulse(), stimulus.tu_s 2e-5).
+  - A positive margin means the latch came before the earlier input stopped driving.
+  - For an `s` there is no latch in the window, and the margin is undefined.
+- **Two kinds of latch, kept apart.**
+  - The latch measured in ISOLATED calibration (stage D, inputs 2.4/2.4 µs) is available before any network. It is a
+    candidate predictor.
+  - The latch observed in the replay explains the result after the fact.
+- **In the `s` runs**, the common margin of the refuted cell peaks at the end of the first input and falls after it
+  (fig_step1_common_margin.png).
+- **Observed in the replay.** The end of the first input is not a hard deadline. Four replay points give F with a
+  negative margin:
+  - 27735 c1_0 at 0.8 µs: −35 ns (p1 ahead) and −19 ns (p2 ahead);
+  - 88529 c1_1 at 1.2 µs (mean ≠ 12.0): −25 ns in each "net" run.
+- **The isolated calibration margins** are +395 ns and +638 ns for the refuted cells, against +2 755 ns and +4 017 ns
+  for the witnesses. They order the cells as the main 1.6 µs points and the secondary 1.2 µs points do. These are four
+  cells and margins of tens of ns. No threshold is formed.
 
-  | Cell | Slack (µs) |
-  |---|---|
-  | 27735 c1_0 | 0.395 |
-  | 88529 c1_1 | 0.638 |
-  | 27735 c1_1 | 2.755 |
-  | 88529 c1_0 | 4.017 |
+### Isolated calibration (stage D, slot 2, inputs 2.4 / 2.4 µs): available before any network
 
-- Compare the slack with half the separation:
-  - It orders every secondary point correctly. At 1.2 µs, 0.395 < 0.6 gives `s` and 0.638 > 0.6 gives F.
-  - It orders every main point at 1.6 µs correctly.
-  - It is contradicted at one tested point: 27735 c1_0 at 0.8 µs in the main grid. There 0.395 < 0.4, yet the cell
-    gives F; it latched at T+31.635, 0.035 µs after its earlier drive ended.
-- The observation rests on margins of a few tens of ns, at two `s` cells. It was found after the fact. It is not a rule
-  and is not offered as one.
+| Cell | Role | Stage-D latch (µs from T) | Latch − first arrival (µs) | End of first input (µs) | Margin (ns) |
+|---|---|---|---|---|---|
+| 27735 c1_0 | refuted | 22.005 | 19.605 | 22.400 | +395 |
+| 88529 c1_1 | refuted | 21.762 | 19.362 | 22.400 | +638 |
+| 27735 c1_1 | witness | 19.645 | 17.245 | 22.400 | +2755 |
+| 88529 c1_0 | witness | 18.383 | 15.983 | 22.400 | +4017 |
+
+### Replay (main grid, mean 12.0 µs): explains the result
+
+| Cell | Condition | Dates p1 / p2 | Sym | Latch | Latch − first arrival (µs) | End of first input | Margin (ns) |
+|---|---|---|---|---|---|---|---|
+| 27735 c1_0 | p1 ahead 1.6 | 11.2 / 12.8 | s | — | — | 31.2 | no latch in the window (undefined) |
+| 27735 c1_0 | p1 ahead 0.8 | 11.6 / 12.4 | F | 31.635 | 20.035 | 31.6 | -35 |
+| 27735 c1_0 | simultaneous | 12.0 / 12.0 | F | 31.606 | 19.606 | 32.0 | +394 |
+| 27735 c1_0 | p2 ahead 0.8 | 12.4 / 11.6 | F | 31.619 | 20.019 | 31.6 | -19 |
+| 27735 c1_0 | p2 ahead 1.6 | 12.8 / 11.2 | s | — | — | 31.2 | no latch in the window (undefined) |
+| 88529 c1_1 | p1 ahead 1.6 | 11.2 / 12.8 | s | — | — | 31.2 | no latch in the window (undefined) |
+| 88529 c1_1 | p1 ahead 0.8 | 11.6 / 12.4 | F | 31.370 | 19.770 | 31.6 | +230 |
+| 88529 c1_1 | simultaneous | 12.0 / 12.0 | F | 31.363 | 19.363 | 32.0 | +637 |
+| 88529 c1_1 | p2 ahead 0.8 | 12.4 / 11.6 | F | 31.395 | 19.795 | 31.6 | +205 |
+| 88529 c1_1 | p2 ahead 1.6 | 12.8 / 11.2 | s | — | — | 31.2 | no latch in the window (undefined) |
+| 27735 c1_1 | p1 ahead 1.6 | 11.2 / 12.8 | F | 29.268 | 18.068 | 31.2 | +1932 |
+| 27735 c1_1 | p1 ahead 0.8 | 11.6 / 12.4 | F | 29.243 | 17.643 | 31.6 | +2357 |
+| 27735 c1_1 | simultaneous | 12.0 / 12.0 | F | 29.245 | 17.245 | 32.0 | +2755 |
+| 27735 c1_1 | p2 ahead 0.8 | 12.4 / 11.6 | F | 29.278 | 17.678 | 31.6 | +2322 |
+| 27735 c1_1 | p2 ahead 1.6 | 12.8 / 11.2 | F | 29.341 | 18.141 | 31.2 | +1859 |
+| 88529 c1_0 | p1 ahead 1.6 | 11.2 / 12.8 | F | 28.051 | 16.851 | 31.2 | +3149 |
+| 88529 c1_0 | p1 ahead 0.8 | 11.6 / 12.4 | F | 28.004 | 16.404 | 31.6 | +3596 |
+| 88529 c1_0 | simultaneous | 12.0 / 12.0 | F | 27.984 | 15.984 | 32.0 | +4016 |
+| 88529 c1_0 | p2 ahead 0.8 | 12.4 / 11.6 | F | 27.990 | 16.390 | 31.6 | +3610 |
+| 88529 c1_0 | p2 ahead 1.6 | 12.8 / 11.2 | F | 28.022 | 16.822 | 31.2 | +3178 |
+
+### Replay, secondary points (mean ≠ 12.0, never pooled with the main grid)
+
+| Cell | Condition | Dates p1 / p2 | Sym | Latch | Latch − first arrival (µs) | End of first input | Margin (ns) |
+|---|---|---|---|---|---|---|---|
+| 27735 c1_0 | mean 11.8, sep 0.4, net | 11.6 / 12.0 | F | 31.413 | 19.813 | 31.6 | +187 |
+| 27735 c1_0 | mean 11.8, sep 0.4, swap | 12.0 / 11.6 | F | 31.409 | 19.809 | 31.6 | +191 |
+| 27735 c1_0 | mean 11.8, sep 1.2, net | 11.2 / 12.4 | s | — | — | 31.2 | no latch in the window (undefined) |
+| 27735 c1_0 | mean 11.8, sep 1.2, swap | 12.4 / 11.2 | s | — | — | 31.2 | no latch in the window (undefined) |
+| 27735 c1_0 | mean 12.2, sep 0.4, net | 12.0 / 12.4 | F | 31.813 | 19.813 | 32.0 | +187 |
+| 27735 c1_0 | mean 12.2, sep 0.4, swap | 12.4 / 12.0 | F | 31.809 | 19.809 | 32.0 | +191 |
+| 27735 c1_0 | mean 12.2, sep 1.2, net | 11.6 / 12.8 | s | — | — | 31.6 | no latch in the window (undefined) |
+| 27735 c1_0 | mean 12.2, sep 1.2, swap | 12.8 / 11.6 | s | — | — | 31.6 | no latch in the window (undefined) |
+| 88529 c1_1 | mean 11.8, sep 0.4, net | 12.0 / 11.6 | F | 31.170 | 19.570 | 31.6 | +430 |
+| 88529 c1_1 | mean 11.8, sep 0.4, swap | 11.6 / 12.0 | F | 31.162 | 19.562 | 31.6 | +438 |
+| 88529 c1_1 | mean 11.8, sep 1.2, net | 12.4 / 11.2 | F | 31.225 | 20.025 | 31.2 | -25 |
+| 88529 c1_1 | mean 11.8, sep 1.2, swap | 11.2 / 12.4 | F | 31.189 | 19.989 | 31.2 | +11 |
+| 88529 c1_1 | mean 12.2, sep 0.4, net | 12.4 / 12.0 | F | 31.574 | 19.574 | 32.0 | +426 |
+| 88529 c1_1 | mean 12.2, sep 0.4, swap | 12.0 / 12.4 | F | 31.562 | 19.562 | 32.0 | +438 |
+| 88529 c1_1 | mean 12.2, sep 1.2, net | 12.8 / 11.6 | F | 31.625 | 20.025 | 31.6 | -25 |
+| 88529 c1_1 | mean 12.2, sep 1.2, swap | 11.6 / 12.8 | F | 31.588 | 19.988 | 31.6 | +12 |
+| 27735 c1_1 | mean 11.8, sep 0.4, net | 12.0 / 11.6 | F | 29.058 | 17.458 | 31.6 | +2542 |
+| 27735 c1_1 | mean 11.8, sep 0.4, swap | 11.6 / 12.0 | F | 29.040 | 17.440 | 31.6 | +2560 |
+| 27735 c1_1 | mean 11.8, sep 1.2, net | 12.4 / 11.2 | F | 29.106 | 17.906 | 31.2 | +2094 |
+| 27735 c1_1 | mean 11.8, sep 1.2, swap | 11.2 / 12.4 | F | 29.052 | 17.852 | 31.2 | +2148 |
+| 27735 c1_1 | mean 12.2, sep 0.4, net | 12.4 / 12.0 | F | 29.458 | 17.458 | 32.0 | +2542 |
+| 27735 c1_1 | mean 12.2, sep 0.4, swap | 12.0 / 12.4 | F | 29.440 | 17.440 | 32.0 | +2560 |
+| 27735 c1_1 | mean 12.2, sep 1.2, net | 12.8 / 11.6 | F | 29.506 | 17.906 | 31.6 | +2094 |
+| 27735 c1_1 | mean 12.2, sep 1.2, swap | 11.6 / 12.8 | F | 29.451 | 17.851 | 31.6 | +2149 |
+| 88529 c1_0 | mean 11.8, sep 0.4, net | 11.6 / 12.0 | F | 27.788 | 16.188 | 31.6 | +3812 |
+| 88529 c1_0 | mean 11.8, sep 0.4, swap | 12.0 / 11.6 | F | 27.784 | 16.184 | 31.6 | +3816 |
+| 88529 c1_0 | mean 11.8, sep 1.2, net | 11.2 / 12.4 | F | 27.824 | 16.624 | 31.2 | +3376 |
+| 88529 c1_0 | mean 11.8, sep 1.2, swap | 12.4 / 11.2 | F | 27.803 | 16.603 | 31.2 | +3397 |
+| 88529 c1_0 | mean 12.2, sep 0.4, net | 12.0 / 12.4 | F | 28.191 | 16.191 | 32.0 | +3809 |
+| 88529 c1_0 | mean 12.2, sep 0.4, swap | 12.4 / 12.0 | F | 28.184 | 16.184 | 32.0 | +3816 |
+| 88529 c1_0 | mean 12.2, sep 1.2, net | 11.6 / 12.8 | F | 28.224 | 16.624 | 31.6 | +3376 |
+| 88529 c1_0 | mean 12.2, sep 1.2, swap | 12.8 / 11.6 | F | 28.202 | 16.602 | 31.6 | +3398 |
 
 ## What this step cannot establish
 
