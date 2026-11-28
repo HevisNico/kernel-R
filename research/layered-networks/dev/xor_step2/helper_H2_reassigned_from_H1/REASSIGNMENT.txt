@@ -1,0 +1,12 @@
+XOR step 2, helper H2: seeds reassigned from H1 under PLAN_STEP2.md section 8 (37e0f03d).
+Reason: H1 container lost 17:28:59Z during stage D, no record.json; §8 reassignment by the owner.
+Seeds: 69446 (draw index 0) and 69132 (draw index 5), checked against DRAW_STEP2.json at 37e0f03d.
+Instruction received (coordinator message, queued 2026-11-28T17:38:57Z): read in this session at 2026-11-28T18:13:26Z. It was read late, after this session's own two stage-D runs had ended (18:07:51Z and 18:11:41Z).
+Nothing is reused from H1. Fresh folders, fresh ENV.json and kernel build, envcheck re-run before launch.
+Time limit: 7200 s of wall time from the real start of each seed's stage D on this machine (GNU timeout, see scripts/run_seed_reassigned.sh).
+The real start and end of deck, inverters and D are in each seed's COMMANDS.log, and are summarised below once the runs end.
+
+Real times (UTC, this machine's clock, from COMMANDS.log):
+XOR3_69446: deck 2026-11-28T18:14:05Z to 2026-11-28T18:14:05Z (rc 0); inverters 2026-11-28T18:14:05Z to 2026-11-28T18:19:54Z (rc 0, 349 s); D 2026-11-28T18:19:54Z to 2026-11-28T19:55:45Z (rc 0, 5751 s; deadline 2026-11-28T20:19:54Z). Observed cause: done (status done, record.json and prediction.json written), timer not reached.
+XOR3_69132: deck 2026-11-28T18:14:05Z to 2026-11-28T18:14:05Z (rc 0); inverters 2026-11-28T18:14:05Z to 2026-11-28T18:19:59Z (rc 0, 354 s); D 2026-11-28T18:19:59Z to 2026-11-28T19:44:16Z (rc 0, 5057 s; deadline 2026-11-28T20:19:59Z). Observed cause: done (status done, record.json and prediction.json written), timer not reached.
+Stop method: GNU timeout -s TERM -k 30 7200 on the stage_d6.py run step, one process group per seed (the python and its ngspice). It did not fire.

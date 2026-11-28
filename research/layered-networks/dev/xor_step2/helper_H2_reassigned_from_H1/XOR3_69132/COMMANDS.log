@@ -1,0 +1,14 @@
+# solo=1 by the owner's decision on 2026-11-28, to match step 1; this differs from campaign.py, which adds solo=1 only for d4_audit seeds
+# 2026-11-28T18:14:05Z step deck, cwd /home/user/dev/research/layered-networks
+# env added: LAYERED_ENV_SHA256=65a3cf40ef27f63f8d0c3419a7175fd9b22d5f6bf87df11fc411f51cad0d00af LAYERED_KERNEL_BUILD=/home/user/xor_step2_H2/out_reassigned/kernel_build
+/opt/layered-venv/bin/python -B /home/user/dev/research/layered-networks/stage_d6.py deck /home/user/dev/research/layered-networks/specs/xor3.json /home/user/xor_step2_H2/out_reassigned/XOR3_69132/deck.spice overlay=config_inverter_c5.json 
+# 2026-11-28T18:14:05Z step deck rc=0 wall_s=0
+# 2026-11-28T18:14:05Z step inverters, cwd /home/user/dev/research/layered-networks
+# env added: LAYERED_ENV_SHA256=65a3cf40ef27f63f8d0c3419a7175fd9b22d5f6bf87df11fc411f51cad0d00af LAYERED_KERNEL_BUILD=/home/user/xor_step2_H2/out_reassigned/kernel_build
+/opt/layered-venv/bin/python -B /home/user/dev/research/layered-networks/indeck_noise4.py /home/user/kit/research/circuit/inverter/instances /home/user/noise/research/layered-networks/noise4_budget.json /home/user/xor_step2_H2/out_reassigned/XOR3_69132/inv --deck /home/user/xor_step2_H2/out_reassigned/XOR3_69132/deck.spice --seed 69132 
+# 2026-11-28T18:19:59Z step inverters rc=0 wall_s=354
+# 2026-11-28T18:19:59Z step D, cwd /home/user/dev/research/layered-networks
+# env added: LAYERED_ENV_SHA256=65a3cf40ef27f63f8d0c3419a7175fd9b22d5f6bf87df11fc411f51cad0d00af LAYERED_KERNEL_BUILD=/home/user/xor_step2_H2/out_reassigned/kernel_build
+timeout -s TERM -k 30 7200 /opt/layered-venv/bin/python -B /home/user/dev/research/layered-networks/stage_d6.py run /home/user/dev/research/layered-networks/specs/xor3.json /home/user/xor_step2_H2/out_reassigned/XOR3_69132/D 69132 overlay=config_inverter_c5.json rule=one-port inverters=/home/user/xor_step2_H2/out_reassigned/XOR3_69132/inv/inverter_gate.json solo=1 
+# 2026-11-28T19:44:16Z step D rc=0 wall_s=5057
+# 2026-11-28T19:44:16Z done
