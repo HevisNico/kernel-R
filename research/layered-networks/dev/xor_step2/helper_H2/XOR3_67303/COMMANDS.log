@@ -1,0 +1,15 @@
+# solo=1 by the owner's decision on 2026-11-28, to match step 1; this differs from campaign.py, which adds solo=1 only for d4_audit seeds
+# 2026-11-28T16:26:43Z step deck, cwd /home/user/dev/research/layered-networks
+# env added: LAYERED_ENV_SHA256=a7c74f25cdf96c975b1c9601d28c45404e3c84dfbf531636962711ac10a7255f LAYERED_KERNEL_BUILD=/home/user/xor_step2_H2/out/kernel_build
+/opt/layered-venv/bin/python -B /home/user/dev/research/layered-networks/stage_d6.py deck /home/user/dev/research/layered-networks/specs/xor3.json /home/user/xor_step2_H2/out/XOR3_67303/deck.spice overlay=config_inverter_c5.json 
+# 2026-11-28T16:26:43Z step deck rc=0 wall_s=0
+# 2026-11-28T16:26:43Z step inverters, cwd /home/user/dev/research/layered-networks
+# env added: LAYERED_ENV_SHA256=a7c74f25cdf96c975b1c9601d28c45404e3c84dfbf531636962711ac10a7255f LAYERED_KERNEL_BUILD=/home/user/xor_step2_H2/out/kernel_build
+/opt/layered-venv/bin/python -B /home/user/dev/research/layered-networks/indeck_noise4.py /home/user/kit/research/circuit/inverter/instances /home/user/noise/research/layered-networks/noise4_budget.json /home/user/xor_step2_H2/out/XOR3_67303/inv --deck /home/user/xor_step2_H2/out/XOR3_67303/deck.spice --seed 67303 
+# 2026-11-28T16:28:58Z Correction: in step 1, XOR3_88529 (K01) was calibrated with solo=1 and XOR3_27735 (K03) without it; solo=1 is kept by the owner's decision; at 5d02acce solo only adds scans after the training and test slots, so the slot-2 read does not depend on it.
+# 2026-11-28T16:33:28Z step inverters rc=0 wall_s=405
+# 2026-11-28T16:33:28Z step D, cwd /home/user/dev/research/layered-networks
+# env added: LAYERED_ENV_SHA256=a7c74f25cdf96c975b1c9601d28c45404e3c84dfbf531636962711ac10a7255f LAYERED_KERNEL_BUILD=/home/user/xor_step2_H2/out/kernel_build
+/opt/layered-venv/bin/python -B /home/user/dev/research/layered-networks/stage_d6.py run /home/user/dev/research/layered-networks/specs/xor3.json /home/user/xor_step2_H2/out/XOR3_67303/D 67303 overlay=config_inverter_c5.json rule=one-port inverters=/home/user/xor_step2_H2/out/XOR3_67303/inv/inverter_gate.json solo=1 
+# 2026-11-28T18:07:51Z step D rc=0 wall_s=5663
+# 2026-11-28T18:07:51Z done
