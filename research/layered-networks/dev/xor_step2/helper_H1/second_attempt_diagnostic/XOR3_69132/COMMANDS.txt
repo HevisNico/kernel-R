@@ -1,0 +1,19 @@
+# cwd /home/user/freeze/research/layered-networks; env added: LAYERED_ENV_SHA256=5d63643c9342d6b56bfdbf6afbab53299b585e46c52c1dc381ad14b925084edf LAYERED_KERNEL_BUILD=/home/user/h1out/kernel_build
+# solo=1 by the owner's decision on 2026-11-28, to match step 1; this differs from campaign.py, which adds solo=1 only for d4_audit seeds
+# fresh run: new deck, new inverters, new D/ (the aborted no-solo attempt, stopped during inverters at 2026-11-28T16:25:30Z before stage D, is kept in /home/user/h1aborted/aborted_nosolo/)
+deck: /opt/layered-venv/bin/python -B /home/user/freeze/research/layered-networks/stage_d6.py deck /home/user/freeze/research/layered-networks/specs/xor3.json /home/user/h1out/XOR3_69132/deck.spice overlay=config_inverter_c5.json
+#   deck rc=0 started=2026-11-28T16:25:47Z wall_s=0
+inverters: /opt/layered-venv/bin/python -B /home/user/freeze/research/layered-networks/indeck_noise4.py /home/user/kit/research/circuit/inverter/instances /home/user/noise/research/layered-networks/noise4_budget.json /home/user/h1out/XOR3_69132/inv --deck /home/user/h1out/XOR3_69132/deck.spice --seed 69132
+# Correction: in step 1, XOR3_88529 (K01) was calibrated with solo=1 and XOR3_27735 (K03) without it; solo=1 is kept by the owner's decision; at 5d02acce solo only adds scans after the training and test slots, so the slot-2 read does not depend on it.
+#   inverters rc=0 started=2026-11-28T16:25:47Z wall_s=371
+D: /opt/layered-venv/bin/python -B /home/user/freeze/research/layered-networks/stage_d6.py run /home/user/freeze/research/layered-networks/specs/xor3.json /home/user/h1out/XOR3_69132/D 69132 overlay=config_inverter_c5.json rule=one-port inverters=/home/user/h1out/XOR3_69132/inv/inverter_gate.json solo=1
+# INTERRUPTED: the container restarted at 2026-11-28T17:28:59Z (uptime -s) during stage D's solo scans; no D/record.json was written. The interrupted D/ and D.log were moved to /home/user/h1aborted/aborted_restart/XOR3_69132/ (nothing deleted). Stage D is rerun from a fresh D/ below.
+# reused (they do not depend on solo; unchanged since written): 
+#   28b8df4502b93e7a73ebd3ba6553f1d60e8fb46669029e0a2db58359a7301c9e  deck.spice
+#   5ea041c3c56fdcbad66c5c177830aec980b76e5a10fa1171e236b491d453e489  inv/inverter_gate.json
+#   ff1accdcd21d01b4a398133e99d3b1dfa40c98ff8ac6d08435e371a6432e4625  inv/K3_BUDGET.json
+#   e40f266247f0f893ee519f4b2337cb4301bfa748053c86d1939f69ebafcaf86f  inv/SHA256SUMS
+D: /opt/layered-venv/bin/python -B /home/user/freeze/research/layered-networks/stage_d6.py run /home/user/freeze/research/layered-networks/specs/xor3.json /home/user/h1out/XOR3_69132/D 69132 overlay=config_inverter_c5.json rule=one-port inverters=/home/user/h1out/XOR3_69132/inv/inverter_gate.json solo=1
+#   D rc=0 started=2026-11-28T17:29:57Z wall_s=5261
+# DONE
+# 2026-11-28T19:08:58Z: per the owner's decisions relayed 17:34–17:38Z (read at 19:08Z), first D = interrupted (cut 17:28:59Z), relaunch = diagnostic only, moved to /home/user/h1diag/second_attempt_diagnostic/XOR3_69132/; seeds reassigned to H2. See CHRONOLOGY.txt there.

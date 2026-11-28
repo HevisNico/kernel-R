@@ -1,0 +1,21 @@
+H1, XOR step 2, seeds 69446 (k=0) and 69132 (k=5). Times UTC, from the file birth times (stat %w) and COMMANDS.txt.
+No timer was used: run_seed.sh / run_D.sh applied no time limit (no timeout, no Timer, no signal).
+
+FIRST ATTEMPT OF D (status: interrupted, by the owner's decision; seeds reassigned to H2 under PLAN_STEP2 §8)
+  69446  start 2026-11-28T16:32:00.77Z (stage_d6.py run, right after inverters ended rc=0, 373 s)
+  69132  start 2026-11-28T16:31:58.39Z (inverters rc=0, 371 s)
+  cut    2026-11-28T17:28:59Z, container lost (uptime -s of the new container). It was in the scans; no record.json.
+         Last writes before the cut: session.log at 17:27:49 (69446) and 17:28:01 (69132).
+  7200 s deadline from the first start: 18:32:00.77Z (69446) and 18:31:58.39Z (69132). The cut came before it.
+  Outputs kept in /home/user/h1aborted/aborted_restart/XOR3_<seed>/ (D/, D.log).
+
+SECOND ATTEMPT (relaunch): a DIAGNOSTIC ONLY, outside the seal.
+  Relaunched by H1 at 17:29:57Z, on its own initiative, BEFORE the coordinator's instructions on the time limit and
+  the interrupted status (first message queued 17:31:28Z, decisions 17:34:25Z and later). They reached H1 only at
+  19:08Z, after both runs had ended. Same argv, solo=1, fresh D/, the deck and inverters of the first attempt reused.
+  69446  start 17:29:57.59Z  end 19:06:58.96Z (D.log last write; record.json 19:06:57.42Z), wall 5821 s, rc 0
+  69132  start 17:29:57.58Z  end 18:57:38.61Z (record.json 18:56:19.84Z), wall 5261 s, rc 0
+  Both ended AFTER the first attempt's 7200 s deadline, so they are diagnostic on either count.
+  Diagnostic m_cal (MCAL_DIAGNOSTIC.json): 69446 c1_0 3394, c1_1 4376; 69132 c1_0 3281, c1_1 1859 (ns).
+  staged_records_WITHDRAWN/ is the record set first staged from this relaunch, withdrawn. Local commit 91fd3408 on
+  the local branch research/xor-step2-helper-H1 holds it. It is NOT pushed and must not be pushed as calibration records.
