@@ -61,7 +61,18 @@ prospective descriptive evaluation with no success criterion, and it changes no 
 
 ### 4a. Trial result and B_max
 
-(Filled after the trial, before the seal.)
+The trial ran on 2026-11-28 from 21:33:58Z to 21:42:12Z: 4 runs on XOR3_88529, recorded in TRIAL_STEP2B.json.
+- **Status.** All runs are done, with deck_identical true.
+- **Dates.** They were applied exactly as requested at both ends. At 2.4 µs the inputs came at 10.8 and 13.2 µs; at
+  9.6 µs at 7.2 and 16.8 µs.
+- **Window and gate.** The raw trace covers T to T + 240.1 µs. The latest drive end is T + 33.2 µs at 2.4 µs and
+  T + 36.8 µs at 9.6 µs, well inside the window and before the next gate (T + 380 µs).
+- **The latch.** It was read where the cell fired: c1_0 at 2.4 µs latched at T + 28.124 µs (net) and T + 28.081 µs
+  (swap). c1_1 did not fire at 2.4 µs, and neither cell fired at 9.6 µs.
+- **The calls these runs would get.** For 88529 c1_0 (m_cal 4017 ns) the original rule gives +2817 ns (F) at 2.4 µs
+  and −783 ns (s) at 9.6 µs. For c1_1 (638 ns) it gives −562 and −4162 ns (both s). These runs are outside every count.
+
+**B_max = 9.6 µs.** The grid is 2.4, 3.2, 4.0, 4.8, 5.6, 6.4, 7.2, 8.0, 8.8 and 9.6 µs: 10 separations.
 
 ## 5. Three predictors, sealed side by side on every reading
 
@@ -77,9 +88,15 @@ prospective descriptive evaluation with no success criterion, and it changes no 
     1.6 µs).
 - **Values used.** All values are unrounded, and each predictor's expected margin is published beside its call.
 
-### 5a. k (filled after fit_k.py, before the seal)
+### 5a. k (fit_k.py on RESULTS_STEP2.json, see K_FIT.json)
 
-(Filled before the seal.)
+- **k = 22.3624 ns/µs².** This is the value sealed. The audit proposed 22.4, which differs by
+  0.0376.
+- **The fits.** The rms of the quadratic fit (no intercept) is 13.06 ns. The linear fit (no
+  intercept, a = 29.68 ns/µs) gives 14.85 ns, and no correction gives
+  39.49 ns.
+- **Fitted on sep ≤ 1.6 µs.** At 9.6 µs the variant's correction is k·9.6² ≈ 2061 ns, an
+  EXTRAPOLATION 6 times beyond the measured range.
 
 ## 6. Descriptive, published but never sealed as a predictor
 
