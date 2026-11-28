@@ -1,7 +1,10 @@
 # XOR step 2: predicting the third-read symbol at IMPOSED times on new development seeds. DRAFT plan
 
-Dated 2026-11-28. This is a DRAFT for the owner's review. Nothing in it has been run: not the seed draw, not stage D,
-not a replay. It is exploratory development and changes no verdict.
+Dated 2026-11-28. First drafted in 03af68e0, then amended per the owner's validation. Nothing in it has been run: not
+the seed draw, not stage D, not a replay. It is exploratory development and changes no verdict.
+
+- **Nature of this step.** No success criterion is set. This step is a PROSPECTIVE DESCRIPTIVE EVALUATION: it reports the
+  observed counts and pronounces no global "success" verdict.
 
 ## 0. Background (step 1, research/xor-step1)
 
@@ -20,10 +23,10 @@ not a replay. It is exploratory development and changes no verdict.
 
 - **Candidates.** S_k = 10000 + (H_k mod 90000), with H_k the SHA-256 of the ASCII string `kernel-R|xor-step2|XOR3|<k>`
   read as a big-endian integer, for k = 0, 1, 2, ….
-  - No beacon is used: this is development, and the string is fixed by this commit, before any draw.
-  - Anyone can recompute the list.
-  - Cherry-picking is excluded because the rule, the string and the count are committed before any candidate is
-    computed or any cell looked at.
+  - No beacon is used: this is development, and the string is fixed in this plan, before any draw.
+  - A deterministic draw makes the selection REPRODUCIBLE, not unpredictable. Anyone can recompute the list.
+  - What prevents cherry-picking is the order of the public timestamps (§6): the rule, the string, N and the exact
+    exclusion file are pushed BEFORE any candidate seed is computed.
 - **The exclusion set E.** It is fixed and committed BEFORE the draw. It is the union of:
   1. the frozen EXCLUDED.json of the freeze 5d02acce (15 741 numbers, sha256 d9975dee…), built by draw_seeds.py's scan
      rule over every branch;
@@ -33,10 +36,16 @@ not a replay. It is exploratory development and changes no verdict.
      refs are fetched by name with `--filter=blob:none`, and the blobs are pulled one by one;
   3. explicitly, the rehearsal-1 XOR3 seeds and every seed named in the rehearsal-1 analysis, the draw, the seals and
      dev/rehearsal1. That includes 27735, 88529, 46230 and 75255, and their noise seeds 10S+0..3.
-  - The result is written as EXCLUDED_STEP2.json, with its sha256 and the refs and tips scanned. It is committed
-    locally before the draw.
+  - The result is written as EXCLUDED_STEP2.json, with its sha256 and the refs and tips scanned. The branches and
+    files skipped by the 5 MB limit are listed in EXCLUDED_STEP2_SKIPPED.txt beside it. Both are pushed before any
+    candidate is computed (§6).
+  - **Cross-check.** Every candidate is also checked against the already published seed lists, including rehearsal 1's
+    seeds AND their noise seeds 10S+0..3. A candidate found there is rejected and listed.
+  - **The guarantee holds only for the scope actually checked**: the refs and tips listed, minus the skipped files.
 - **Rejection.** S_k is rejected if S_k ∈ E, if any of 10·S_k + n (n = 0..3) ∈ E, or if S_k was already accepted.
 - **Count.** The first **N = 10** accepted seeds, in draw order. No seed is added, dropped or replaced afterwards.
+  N stays 10 even if few s calls result. There is no automatic extension. Any further search for fragile cells is a
+  SEPARATE batch, announced beforehand and reported separately.
 - **Cells.** XOR3 has two two-port cells, the `both` gates andL = c1_0 and andR = c1_1 (specs/xor3.json). So 20
   two-port cells are expected.
 - **A seed with no stage-D prediction** (status ≠ done, or eligible_K0 false) is COUNTED as such, with its two cells,
@@ -93,7 +102,18 @@ not a replay. It is exploratory development and changes no verdict.
   - **s** if the expected margin ≤ −A;
   - **F** if the expected margin ≥ +B;
   - **abstain** in between.
-- **A = 150 ns and B = 50 ns.** The abstention zone is the open interval (−150, +50) ns.
+- **A = 150 ns and B = 50 ns**, unchanged for this batch. The abstention zone is the open interval (−150, +50) ns.
+- **Exact values.** The thresholds apply to the UNROUNDED values: m_cal from the latch in integer ns as stage D records
+  it, minus exactly s/2. The computed expected margin is published beside every call. The boundaries, in m_cal:
+
+  | Sep | s called iff | F called iff | Abstain iff |
+  |---|---|---|---|
+  | 0 | m_cal ≤ −150 (cannot occur for an F calibration read) | m_cal ≥ 50 | 0 < m_cal < 50 |
+  | 0.8 | m_cal ≤ 250 | m_cal ≥ 450 | 250 < m_cal < 450 |
+  | 1.2 | m_cal ≤ 450 | m_cal ≥ 650 | 450 < m_cal < 650 |
+  | 1.6 | m_cal ≤ 650 (equality included) | m_cal ≥ 850 | 650 < m_cal < 850 |
+
+  At 1.6 µs the calculation is exact: s is called iff m_cal ≤ 650 ns, equality included.
 - **Where these values come from.** They were CHOSEN ON THE FOUR DEVELOPMENT CELLS and are NOT validated.
   - On those cells, F was observed at expected margins −5 ns (observed −35 and −19 ns) and +38 ns (observed −25 to
     +12 ns).
@@ -102,36 +122,51 @@ not a replay. It is exploratory development and changes no verdict.
   - B is set above the two F points that came closest to their input's end (−5 and +38). Both of those would be
     abstentions under this rule.
   - Zero is not used as a boundary: step 1 observed an F 35 ns past the end of the first input.
+  - **Caveat.** The development case at −162 ns lies only 12 ns from the s boundary.
 - **Applies to** two-port reads of `both` cells at the third read only.
 
-## 5. Counting, fixed in advance
+## 5. Counting and reports, fixed in advance
 
-Every count is given with its denominator, overall and split by separation (0, 0.8, 1.2 at mean ≠ 12.0, 1.6).
-
-- **Targeted readings T = 180.** They split into:
-  - **D:** readings that did not occur. The seed had no stage-D prediction, m_cal is undefined, or the replay failed
-    (status ≠ done, or deck not identical). Each is listed with its reason.
-  - **P:** predicted (F or s).
-  - **Ab:** abstained. Each is listed with its expected margin and its observed symbol.
-  - So T = D + P + Ab.
-- **Coverage** = P / T, and also P / (T − D).
-- **Accuracy** = (correct calls) / P. Every wrong call is listed with its expected and observed margins. Accuracy is
-  also given separately for the F calls and the s calls.
-- **Reported, not counted.** The observed symbol of every abstained reading.
-- **The 0 µs readings are counted like the others.** They are called F whenever m_cal ≥ +B, which holds for every cell
-  whose stage-D third read latched more than 50 ns before its input's end.
+- **First number, at the top of the results.** On how many NEW cells was an s called while the simultaneous calibration
+  gave F, and how many of those calls were verified? Both are given per cell and per reading.
+- **Two reports, both fixed now:**
+  - **The full table**: all 180 targeted readings.
+  - **The main table for the effect of separation**: the 160 readings at non-zero separation. The 20 simultaneous
+    readings are a control, reported in the full table.
+- **Decision and execution are kept apart.** Both tables separate the SEALED DECISION from the EXECUTION.
+  - The sealed decision is F, s, abstain, or "no prediction". "No prediction" means the seed had no stage-D prediction
+    or m_cal is undefined, and the reason is given.
+  - The execution is "reading done" or "missing" (the replay failed, status ≠ done, or the deck is not identical).
+  - A prediction that was issued but whose replay failed stays visible as "issued, not verified". It never disappears
+    and never becomes an abstention.
+- **Counts**, each with its denominator, overall and split by separation (0, 0.8, 1.2 at mean ≠ 12.0, 1.6):
+  - T = targeted readings (180, or 160 in the main table).
+  - N_np = no prediction.
+  - P = issued calls (F or s).
+  - Ab = abstentions.
+  - T = N_np + P + Ab.
+  - Of the P calls: V = verified (the reading was done), and P − V = issued, not verified.
+  - **Coverage** = P / T, and P / (T − N_np).
+  - **Accuracy** = correct / V, given separately for the F calls and the s calls. Every wrong call is listed with its
+    expected and observed margins.
+  - If there is no s call: "zero s calls; s accuracy not estimable". That is itself a result on the rule's coverage.
+  - The number of distinct CELLS and distinct SEEDS that carry the s calls, and the same for the F calls.
+  - Every abstention is listed with its expected margin and its observed symbol (reported, not scored).
 - **No pooling.** Step 1's four cells are not pooled with step 2. Nothing is dropped after the table is opened.
 
-## 6. Sealing
+## 6. Order, with public timestamps
 
-1. The plan is committed locally, then EXCLUDED_STEP2.json, then the draw (DRAW_STEP2.json), each before the next step.
-2. Stage D runs on the N seeds.
-3. **The prediction file** PREDICTION_STEP2.json is written AFTER calibration and BEFORE any replay. It holds one line
-   per targeted reading: seed, cell, separation, mean, order, dates, m_cal, expected margin, and call (F, s or abstain).
-   Readings that will not occur are marked with their reason.
-4. The plan, the exclusion set, the draw, the calibration records and the prediction file are pushed, each with the
-   owner's direct approval, so that GitHub timestamps the prediction before any replay runs.
-5. Only then are the replays run and the table opened.
+Each push is made with the owner's direct approval, in the worker's session.
+
+- **(a)** Push together: this amended plan (with the draw rule), EXCLUDED_STEP2.json with its sha256, and
+  EXCLUDED_STEP2_SKIPPED.txt. This happens BEFORE any candidate seed is computed.
+- **(b)** Compute the 10 seeds, and push DRAW_STEP2.json BEFORE stage D.
+- **(c)** Calibrate: stage D on the 10 seeds.
+- **(d)** Push PREDICTION_STEP2.json, covering all 180 readings, BEFORE the first replay. It has one line per targeted
+  reading: seed, cell, separation, mean, order, dates, m_cal, the unrounded expected margin, and the sealed decision
+  (F, s, abstain, or no prediction with its reason). The generalised driver, the calibration records and their sha256
+  go with it.
+- **(e)** Run the replays, then open the tables.
 
 ## 7. What step 3 will need (prediction in the network). Outline only
 
