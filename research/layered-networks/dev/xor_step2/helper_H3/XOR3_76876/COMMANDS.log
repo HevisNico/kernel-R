@@ -1,0 +1,11 @@
+2026-11-28T16:26:09Z seed 76876; LAYERED_ENV_SHA256=9722cca001be3ec3772c695acadf48f1d4adcb3ff3751a0eff4fa34fdf5737a5 LAYERED_KERNEL_BUILD=/home/user/xor2_H3/kernel_build; cwd /home/user/dev/research/layered-networks
+2026-11-28T16:26:09Z solo=1 by the owner's decision on 2026-11-28, to match step 1; this differs from campaign.py, which adds solo=1 only for d4_audit seeds
+2026-11-28T16:26:09Z START deck: /opt/layered-venv/bin/python -B /home/user/dev/research/layered-networks/stage_d6.py deck /home/user/dev/research/layered-networks/specs/xor3.json /home/user/xor2_H3/XOR3_76876/deck.spice overlay=config_inverter_c5.json
+2026-11-28T16:26:09Z END deck rc=0 wall_s=0
+2026-11-28T16:26:09Z START inverters: /opt/layered-venv/bin/python -B /home/user/dev/research/layered-networks/indeck_noise4.py /home/user/kit/research/circuit/inverter/instances /home/user/noise/research/layered-networks/noise4_budget.json /home/user/xor2_H3/XOR3_76876/inv --deck /home/user/xor2_H3/XOR3_76876/deck.spice --seed 76876
+2026-11-28T16:29:01Z Correction: in step 1, XOR3_88529 (K01) was calibrated with solo=1 and XOR3_27735 (K03) without it; solo=1 is kept by the owner's decision; at 5d02acce solo only adds scans after the training and test slots, so the slot-2 read does not depend on it.
+2026-11-28T16:31:08Z END inverters rc=0 wall_s=299
+2026-11-28T16:31:08Z START D: /opt/layered-venv/bin/python -B /home/user/dev/research/layered-networks/stage_d6.py run /home/user/dev/research/layered-networks/specs/xor3.json /home/user/xor2_H3/XOR3_76876/D 76876 overlay=config_inverter_c5.json rule=one-port inverters=/home/user/xor2_H3/XOR3_76876/inv/inverter_gate.json solo=1
+2026-11-28T18:14:02Z END D rc=0 wall_s=6174
+2026-11-28T18:14:02Z DONE
+2026-11-28T18:15:01Z Time limit (the owner's rule of 2026-11-28): stage D of seed 76876 started 2026-11-28T16:31:08Z (start of stage_d6.py run), deadline start+7200 s = 2026-11-28T18:31:08Z; it ended 2026-11-28T18:14:02Z, rc=0, wall 6174 s, within the limit. Method: no timer was set (the driver run_calib.sh applies no timeout); start and end come from this log's START D / END D lines, written by date -u.
