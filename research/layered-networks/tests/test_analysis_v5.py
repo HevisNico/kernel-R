@@ -77,33 +77,6 @@ def test_premise_violated_with_a_differing_word_is_flagged_at_the_top():
         assert res["verdict_v5"]["published"][0] == "XOR3_7"
 
 
-def test_n0_stopped_by_its_own_check():
-    """A N0 stopped by its own check is a completed comparison and counts refuted through v5_rules.verdict_table; with
-    an N0 arrival out of range it is premise-violated, not counted, and flagged at the TOP and published first."""
-    with tempfile.TemporaryDirectory() as t:
-        inst(t, "XOR3_8", True, outside=False)
-        inst(t, "XOR3_9", True, outside=True)
-        stop = dict(run_kind="noiseless", verdict=None, stopped_by_own_check=True, why="stopped: a cell fired twice")
-        rows = [dict(machine="K03", instance=n, group="XOR3", seed=int(n[-1]),
-                     K0=dict(counted=True, refuted=True, stopped_by_own_check=True), comparisons=dict(C0=dict(stop)))
-                for n in ("XOR3_8", "XOR3_9")]
-        res = V.layer_v5(dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]),
-                         {"K03": dict(R=FakeRoot(t))})
-        vt = res["verdict_v5"]
-        assert vt["per_tag"]["XOR3"] == dict(counted=1, held=0, refuted=1, verdict="refuted"), vt
-        assert vt["excluded"] == [dict(id="XOR3_9", cause="premise_violated", detail="stopped: a cell fired twice")]
-        assert vt["published"] == ["XOR3_9", "XOR3_8"]
-        assert res["instances"][0]["K0"]["refuted"] is True and res["instances"][1]["K0"] == dict(counted=False, premise_violated=True)
-        assert any(m.startswith("PREMISE VIOLATED WITH A STOP BY ITS OWN CHECK: XOR3_9") for m in res["machines_attention"])
-        assert V.verdict_input(rows[0])["N0"] == "stopped_by_check"
-        res = V.layer_counts_v5(res, None)                    # the counts and the group verdict RESULTS.json carries
-        c = res["counts"]["XOR3"]["K0"]
-        assert [x["instance"] for x in c["refuted_stopped_by_own_check"]["list"]] == ["XOR3_8"], c
-        assert [x["instance"] for x in c["premise_violated"]["list"]] == ["XOR3_9"]
-        assert res["groups"]["XOR3"]["K0"]["refuted_instances"] == ["XOR3_8"]
-        assert "refuted" in res["groups"]["XOR3"]["K0"]["verdict"], res["groups"]["XOR3"]["K0"]["verdict"]
-
-
 def test_thresholds_and_driver():
     assert V.THRESHOLDS_V5 == dict(NOT1=30, ANDOR3=20, XOR3=20) and V.DRAW_SIZES_V5 == dict(NOT1=60, ANDOR3=32, XOR3=53)
     d = V.V5_DRIVER()
@@ -175,6 +148,25 @@ def two_rehearsal_fixture(d):
     return kw, dict(announce=dict(push_utc=later)), d2
 
 
+R1_DRAW_COMMIT = "f74b75fbdf72a5e57abe4ef8c5694197df0335dd"     # evidence/combined-rehearsal-draw-result, DRAW.json
+R1_DRAW_BRANCH = "evidence/combined-rehearsal-draw-result"
+
+
+def retrieved_rehearsal1_draw():
+    """Rehearsal 1's DRAW.json retrieved at its stated commit (fetched read-only by name if this clone lacks it); it
+    must be the fixture's bytes, the published b8aaefd9…."""
+    import subprocess
+    top = V.HERE.parents[1]
+    git = lambda *a: subprocess.run(["git", "-C", str(top), *a], capture_output=True)
+    if git("cat-file", "-e", R1_DRAW_COMMIT + "^{commit}").returncode != 0:
+        git("fetch", "-q", "--depth", "1", "origin", f"refs/heads/{R1_DRAW_BRANCH}")
+    got = git("show", f"{R1_DRAW_COMMIT}:DRAW.json")
+    assert got.returncode == 0, f"rehearsal 1's DRAW.json not retrievable at {R1_DRAW_COMMIT[:12]}: {got.stderr[-200:]!r}"
+    assert got.stdout == (V.HERE / "tests" / "fixtures" / "rehearsal1" / "DRAW.json").read_bytes(), "fixture differs"
+    assert V.sha(V.HERE / "tests" / "fixtures" / "rehearsal1" / "DRAW.json").startswith("b8aaefd9")
+    return got.stdout
+
+
 def scan_stand_in(d, register):
     """A stand-in for the old procedure's second scan, in draw_seeds.scan's exact shape (its format, rule, refs with
     HEAD and main at one tip, seeds, count, seeds_sha256, canonical bytes), holding the register's seeds. The register
@@ -213,6 +205,30 @@ def test_campaign_rereads_both_rehearsals_r2_at_6_6_32():
         assert out["rehearsal1"]["seeds"] == 18 and out["rehearsal2"]["seeds"] == 44
         assert out["rehearsal1"]["signature_verified"] and out["rehearsal2"]["signature_verified"]
         assert V.A.DRAW_SIZES_REHEARSAL == dict(NOT1=6, ANDOR3=6, XOR3=6), "analysis.py's pin is restored"
+        # the source at its stated commit: every rehearsal-1 seed and noise seed is taken over into the accepted list
+        r1b = retrieved_rehearsal1_draw()
+        r1s = sorted(s for g in json.loads(r1b)["groups"].values() for s in g)
+        want = set(r1s) | {10 * s + n for s in r1s for n in range(4)}
+        accepted = set(json.loads(Path(kw["excluded"]).read_text())["seeds"])
+        assert len(r1s) == 18 and want <= accepted, sorted(want - accepted)[:5]
+        reg = json.loads((V.HERE / "EXCLUDED.json").read_text())
+        if "register" in reg:                                # the freeze's register names its source by commit
+            part = reg["register"]["parts"]["rehearsal1"]
+            assert R1_DRAW_COMMIT[:8] in part["source"] and part["sha256"] == __import__("hashlib").sha256(r1b).hexdigest()
+            assert want <= set(reg["seeds"]), sorted(want - set(reg["seeds"]))[:5]
+        # the negative case: the same list without one rehearsal-1 seed is refused, naming it
+        import draw_seeds as D_
+        import hashlib as H_
+        lst = json.loads(Path(kw["excluded"]).read_text())
+        miss = dict(lst, seeds=[s for s in lst["seeds"] if s != r1s[0]])
+        miss.update(count=len(miss["seeds"]), seeds_sha256=H_.sha256(D_.canon(miss["seeds"])).hexdigest())
+        mf = Path(d) / "LIST_WITHOUT_ONE.json"
+        mf.write_bytes(D_.canon(miss))
+        try:
+            V.check_rehearsal_seeds(dict(kw, excluded=str(mf)), info, Path(d), None, False, "campaign")
+            raise AssertionError("a list lacking a rehearsal-1 seed must be refused")
+        except SystemExit as e:
+            assert str(r1s[0]) in str(e), e
         # the scan is a cross-check only: an extra seed in it is reported, not refused, not added
         sc = Path(d) / "SCAN.json"
         listed = set(json.loads(Path(kw["excluded"]).read_text())["seeds"])
@@ -752,6 +768,7 @@ def test_n0_stopped_by_its_own_check_in_its_real_form():
     first. Only in-range arrivals before the stop: counted refuted, the dates "not verified", with the arrivals
     observed and the targeted reads without arrivals listed. In both, no letter is verified in the measures."""
     import report_v5 as RV
+    import arrival_bound as A_
     with tempfile.TemporaryDirectory() as t:
         stopped_inst(t, "XOR3_8", out_of_range=False)
         stopped_inst(t, "XOR3_9", out_of_range=True)
@@ -767,6 +784,19 @@ def test_n0_stopped_by_its_own_check_in_its_real_form():
         assert vt["published"] == ["XOR3_9", "XOR3_8"]
         assert res["instances"][1]["K0"] == dict(counted=False, premise_violated=True), res["instances"][1]["K0"]
         assert any(m.startswith("PREMISE VIOLATED WITH A STOP BY ITS OWN CHECK: XOR3_9") for m in res["machines_attention"])
+        assert not any("XOR3_8" in m for m in res["machines_attention"]), res["machines_attention"]   # flag: out of range only
+        r8 = res["instances"][0]
+        assert r8["K0"]["refuted"] is True and r8["K0"]["counted"] is True and not r8["K0"].get("premise_violated"), r8["K0"]
+        assert r8["v5"]["status"] == "eligible" and r8["v5"]["N0_arrivals_in_range"] == "not verified", r8["v5"]
+        assert [(x["slot"], x["port"]) for x in r8["v5"]["N0_partial"]["arrivals_observed"]] == [(0, 1), (0, 2), (1, 1)]
+        assert any(m["round"] == 1 for m in r8["v5"]["N0_partial"]["reads_without_arrivals"]), r8["v5"]["N0_partial"]
+        assert V.verdict_input(r8)["N0"] == "stopped_by_check" and V.verdict_input(r8)["premise_violated"] is False
+        assert res["instances"][1]["v5"]["status"] == "premise_violated"
+        res2 = V.layer_counts_v5(res, None)                   # the counts and the group verdict RESULTS.json carries
+        c = res2["counts"]["XOR3"]["K0"]
+        assert [x["instance"] for x in c["refuted_stopped_by_own_check"]["list"]] == ["XOR3_8"], c
+        assert [x["instance"] for x in c["premise_violated"]["list"]] == ["XOR3_9"]
+        assert res2["groups"]["XOR3"]["K0"]["refuted_instances"] == ["XOR3_8"]
         pred = json.loads((Path(t) / "XOR3_8" / "seal" / "XOR3_8.json").read_text())
         st = json.loads((Path(t) / "XOR3_8" / "status.json").read_text())
         n0 = RV.instance_report("XOR3_8", pred, Path(t) / "XOR3_8", st)["rounds"]["N0"]
@@ -778,6 +808,8 @@ def test_n0_stopped_by_its_own_check_in_its_real_form():
         n9 = RV.instance_report("XOR3_9", json.loads((Path(t) / "XOR3_9" / "seal" / "XOR3_9.json").read_text()),
                                 Path(t) / "XOR3_9", st)["rounds"]["N0"]
         assert n9["arrivals_in_range"] is False and n9["outside"][0]["observed_rel_ns"] == 13200, n9
+        assert A_.check_record(json.loads((Path(t) / "XOR3_8" / "N0" / "noisy_record.json").read_text()),
+                               pred["v5"]["arrival_ranges"]["cells"])["arrivals"] == 3        # check_record, partial record
         m = res["measures_v5"]["headline"]
         assert m["accuracy"]["den"] == 0 and m["issued_not_verified"] >= 1, m          # issued, never verified
 

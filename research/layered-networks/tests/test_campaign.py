@@ -1494,6 +1494,22 @@ def case_analysis_two_rehearsals(w):
     s1 = sorted(s for v in r1["groups"].values() for s in v)
     s2 = sorted(s for v in d2["groups"].values() for s in v)
     full = sorted(set(ex["seeds"]) | set(s1) | set(s2) | {10 * s + j for s in s1 + s2 for j in range(4)})
+    # rehearsal 1's DRAW.json at its stated commit (evidence/combined-rehearsal-draw-result f74b75fb, fetched read-only by
+    # name if this clone lacks it): the fixture must be its bytes, and the exact union must take over its seeds
+    r1c, top = "f74b75fbdf72a5e57abe4ef8c5694197df0335dd", HERE.parents[1]
+    if subprocess.run(["git", "-C", str(top), "cat-file", "-e", r1c + "^{commit}"], capture_output=True).returncode:
+        subprocess.run(["git", "-C", str(top), "fetch", "-q", "--depth", "1", "origin",
+                        "refs/heads/evidence/combined-rehearsal-draw-result"], capture_output=True)
+    r1_at = subprocess.run(["git", "-C", str(top), "show", f"{r1c}:DRAW.json"], capture_output=True)
+    r1_source_ok = r1_at.returncode == 0 and r1_at.stdout == (fx / "DRAW.json").read_bytes()
+    # the old procedure's second scan, as a stand-in in draw_seeds.scan's exact shape, holding the register's seeds
+    # (the register is not a scan: its refs may be tip shas only)
+    tip = "0" * 40
+    stand = dict(format=ex["format"], rule=ex["rule"], refs={"HEAD": dict(tip=tip, numbers=0),
+                                                            "refs/remotes/origin/main": dict(tip=tip, same_tree_as_scanned=True)},
+                 seeds=ex["seeds"], count=len(ex["seeds"]), seeds_sha256=hashlib.sha256(D.canon(ex["seeds"])).hexdigest())
+    ex_f = w.wd / "SCAN_STAND_IN.json"
+    ex_f.write_bytes(D.canon(stand))
 
     def listed(label, seeds):
         x = dict(ex, seeds=seeds, count=len(seeds), seeds_sha256=hashlib.sha256(D.canon(seeds)).hexdigest())
@@ -1505,7 +1521,7 @@ def case_analysis_two_rehearsals(w):
                 rehearsal1_excluded=str(fx / "EXCLUDED_PUBLISHED.json"), rehearsal1_announce=str(fx / "DRAW_ANNOUNCE.txt"),
                 second_scan=str(ex_f))
     exact = w.wd / "EXCLUDED_two_exact.json"
-    exact.write_bytes(A.campaign_list(ex, d2, f2.read_bytes(), r1, (fx / "DRAW.json").read_bytes()))
+    exact.write_bytes(A.campaign_list(stand, d2, f2.read_bytes(), r1, (fx / "DRAW.json").read_bytes()))
     resaved = w.wd / "DRAW_r1_resaved.json"
     resaved.write_text(json.dumps(r1, indent=1, sort_keys=True) + "\n")
     other_list = listed("other", sorted(set(ex["seeds"]) | {1}))
@@ -1574,6 +1590,12 @@ def case_analysis_two_rehearsals(w):
     out["rehearsal 1's announce later than the campaign's: refused"] = got
     oks.append(check(checks, "rehearsal 1's announce later than the campaign's: refused", got,
                      "rehearsal1's announce (2026-11-27T15:14:37Z) is not earlier", w.wd / "two_out", True))
+    taken = set(s1) | {10 * s + j for s in s1 for j in range(4)}
+    taken_ok = r1_source_ok and taken <= set(json.loads(exact.read_bytes())["seeds"])
+    checks.append(dict(check="rehearsal 1's DRAW.json retrieved at f74b75fb is the fixture, and the exact union takes "
+                             "over its 18 seeds and 72 noise seeds", expected="taken over",
+                       matched="taken over" if taken_ok else None, target=str(exact), target_exists=True))
+    oks.append(taken_ok)
     return all(oks), dict(checks=checks, results=out, rehearsal1_seeds=s1, rehearsal2_standin_seeds=s2)
 
 
