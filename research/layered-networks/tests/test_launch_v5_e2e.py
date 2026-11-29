@@ -486,8 +486,54 @@ def e14_analysis_on_a_launch_v5_root(w):
         forged[label] = dict(rc=a1.returncode, defects=defects(res1), held=held(res1),
                              tail=(a1.stdout + a1.stderr)[-300:])
     ok = clean and all("XOR3_46230" in f_["defects"] and "XOR3_46230" not in f_["held"] for f_ in forged.values())
+    # K09-K11 through to RESULTS.json, on consistent forgeries of 46230's N0 (the driver's real state of a stop:
+    # N0 "failed", no C0, the record's status "failed: ..."; a crash: no record)
+    stops = {}
+    for label in ("K09_stopped_in_range", "K10_stopped_out_of_range", "K11_crash"):
+        rt = TC.copy_root(root, w.wd / f"root_e14_{label}")
+        d_ = rt / "XOR3_46230"
+        st = json.loads((d_ / "status.json").read_text())
+        st["steps"]["N0"].update(status="failed", why="exit 1 (forged, test)" if label != "K11_crash" else "exit -9 (forged)")
+        st["steps"].pop("C0", None)
+        (d_ / "status.json").write_text(json.dumps(st, indent=1, sort_keys=True) + "\n")
+        (d_ / "N0" / "comparison.json").unlink(missing_ok=True)
+        rec_f = d_ / "N0" / "noisy_record.json"
+        if label == "K11_crash":
+            rec_f.unlink(missing_ok=True)
+        else:
+            rec = json.loads(rec_f.read_text())
+            rec["status"] = "failed: a cell fired twice in slot 3 (forged own-check stop, test)"
+            if label == "K10_stopped_out_of_range":
+                for sl in rec["slots"]:
+                    for rd in sl["reads"]:
+                        if rd["layer"] == 1 and sl["kind"] in ("lesson", "test") and rd["arrivals"][0] is not None:
+                            rd["arrivals"][0] += 400              # one grid step: outside the sealed range
+                            break
+                    else:
+                        continue
+                    break
+            rec_f.write_text(json.dumps(rec, indent=1, default=str) + "\n")
+        ri = json.loads((rt / "RESULT_INSTANCES.json").read_text())
+        for x in ri["instances"]:
+            if f"{x['tag']}_{x['seed']}" == "XOR3_46230":
+                x["steps"] = {k_: v["status"] for k_, v in st["steps"].items()}
+        (rt / "RESULT_INSTANCES.json").write_text(json.dumps(ri, indent=1, sort_keys=True) + "\n")
+        TC.reseal(rt)
+        a2, res2 = analyse(rt, label)
+        k0 = (res2.get("counts") or {}).get("XOR3", {}).get("K0", {})
+        names = lambda row: [x if isinstance(x, str) else x.get("instance") for x in (k0.get(row) or {}).get("list") or []]
+        stops[label] = dict(rc=a2.returncode, refuted_stopped=names("refuted_stopped_by_own_check"),
+                            premise_violated=names("premise_violated"), not_completed=names("not_completed"),
+                            group_verdict=((res2.get("groups") or {}).get("XOR3") or {}).get("K0", {}).get("verdict"),
+                            top=[n for n in (res2.get("NOTICE") or []) if "XOR3_46230" in str(n) and "PREMISE VIOLATED" in str(n)],
+                            published_first=((res2.get("verdict_v5") or {}).get("published") or [None])[0],
+                            tail=(a2.stdout + a2.stderr)[-300:])
+    k9, k10, k11 = stops["K09_stopped_in_range"], stops["K10_stopped_out_of_range"], stops["K11_crash"]
+    ok = ok and k9["rc"] == 0 and k9["refuted_stopped"] == ["XOR3_46230"] and "refuted" in str(k9["group_verdict"]) \
+        and k10["rc"] == 0 and k10["premise_violated"] == ["XOR3_46230"] and k10["top"] \
+        and k10["published_first"] == "XOR3_46230" and k11["rc"] == 0 and k11["not_completed"] == ["XOR3_46230"]
     return ok, dict(run_rc=r.returncode, analysis_rc=a0.returncode, held=held(res0), not_eligible_v5=nel,
-                    defects=defects(res0), forged=forged, analysis_tail=(a0.stdout + a0.stderr)[-300:])
+                    defects=defects(res0), forged=forged, stops=stops, analysis_tail=(a0.stdout + a0.stderr)[-300:])
 
 
 def e15_from_two_working_directories(w):
@@ -504,9 +550,10 @@ def e15_from_two_working_directories(w):
         e1 = sh(PY, "-B", HERE / "tests" / "test_launch_v5_e2e.py", wd / "e2e", "E1", cwd=cwd)
         res = jread(wd / "e2e" / "TEST_E2E.json") or {}
         good = (idf.returncode == 0 and summ.get("unexpected") == 0 and summ.get("semantic") == 0
-                and e1.returncode == 0 and (res.get("E1") or {}).get("ok") is True)
+                and e1.returncode == 0 and ((res.get("cases") or {}).get("E1") or {}).get("executed") is True
+                and ((res.get("cases") or {}).get("E1") or {}).get("passed") is True)
         out[label] = dict(identity_rc=idf.returncode, identity_summary=summ, e1_rc=e1.returncode,
-                          e1_ok=(res.get("E1") or {}).get("ok"), tail=(idf.stderr + e1.stderr)[-300:])
+                          e1_ok=((res.get("cases") or {}).get("E1") or {}).get("passed"), tail=(idf.stderr + e1.stderr)[-300:])
         ok = ok and good
     return ok, out
 
@@ -518,6 +565,28 @@ CASES = [("E1", e1_refusals), ("E2", e2_disk_start_refusal), ("E3", e3_n0_first)
          ("E15", e15_from_two_working_directories)]
 
 
+def summary(report, wd, why=None):
+    """TEST_E2E.json and the printed table: for EVERY case, executed yes/no and passed yes/no, separately. A case that
+    did not run (skipped for a missing prerequisite, or not selected) is executed: no, passed: no, never a pass."""
+    rows = {}
+    for k, f in CASES:
+        r = report.get(k)
+        rows[k] = dict(executed=r is not None, passed=bool(r and r["ok"]), seconds=(r or {}).get("seconds"),
+                       detail=(r or {}).get("detail"),
+                       why_not_executed=None if r is not None else (why or "not selected"))
+    out = dict(cases=rows, executed=sum(v["executed"] for v in rows.values()),
+               passed=sum(v["passed"] for v in rows.values()), total=len(rows),
+               skipped_reason=why)
+    if wd is not None:
+        Path(wd).mkdir(parents=True, exist_ok=True)
+        (Path(wd) / "TEST_E2E.json").write_text(json.dumps(out, indent=1, sort_keys=True, default=str) + "\n")
+    for k, v in rows.items():
+        print(f"{k:4} executed: {'yes' if v['executed'] else 'no '}  passed: {'yes' if v['passed'] else 'no '}"
+              + (f"  ({v['why_not_executed']})" if not v["executed"] else ""))
+    print(f"{out['executed']} of {out['total']} executed, {out['passed']} passed")
+    return out
+
+
 def main(*argv):
     if argv[:1] == ("--list",):
         for k, f in CASES:
@@ -527,8 +596,10 @@ def main(*argv):
         sys.exit(__doc__)
     why = missing_prerequisites()
     if why:
-        print("SKIPPED: " + "; ".join(why) + " (these tests run on the environment test session)")
-        return True
+        reason = "SKIPPED: " + "; ".join(why) + " (these tests run on the environment test session)"
+        print(reason)
+        summary({}, argv[0], reason)
+        return True                                   # nothing ran: exit 0, and every case reads executed: no, passed: no
     import test_campaign as TC
     w = TC.Work(argv[0])
     only = set(argv[1:])
@@ -543,8 +614,9 @@ def main(*argv):
             ok, det = False, dict(error=repr(e))
         report[k] = dict(ok=bool(ok), seconds=round(time.time() - t0, 1), detail=det)
         print(k, "PASS" if ok else "FAIL", round(time.time() - t0), "s", flush=True)
-        (w.wd / "TEST_E2E.json").write_text(json.dumps(report, indent=1, sort_keys=True, default=str) + "\n")
-    return all(v["ok"] for v in report.values())
+        summary(report, w.wd)
+    out = summary(report, w.wd)
+    return all(v["ok"] for v in report.values()) and out["executed"] == len(report)
 
 
 if __name__ == "__main__":

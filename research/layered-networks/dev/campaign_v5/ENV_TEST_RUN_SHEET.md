@@ -63,7 +63,7 @@ python3 -B LN/launch_v5.py raw-sha256-without-date W/chain3/replay.raw
 cd LN && for t in test_arrival_bound test_eligibility_v5 test_report_v5 test_launch_v5 test_analysis_v5 test_work_tree; do python3 -B tests/$t.py | tail -1; done
 ```
 
-- **Expected:** "10 tests passed", "12 tests passed", "8 tests passed", "15 tests passed", "8 tests passed", "4 tests passed".
+- **Expected:** "10 tests passed", "12 tests passed", "8 tests passed", "15 tests passed", "9 tests passed", "4 tests passed".
   - test_launch_v5 includes a bounded probe of 1 GB in a temporary folder, deleted afterwards, and four runs of the real scheduling loop (Runner.schedule) with stub jobs.
 
 Then the independent cases, from research/campaign-v5-tests fetched by name into W/cases (read-only):
@@ -96,6 +96,7 @@ cd LN && E2E_CHAINCHECK_DIR=W/inst/XOR3_88529 python3 -B tests/test_launch_v5_e2
 ```
 
 - It runs the cases below in order and writes W/e2e/TEST_E2E.json. `--list` prints them. Report TEST_E2E.json in full.
+- For every case, the summary gives executed yes/no and passed yes/no separately, and the totals. A case not executed (skipped or not selected) reads "passed: no", with its reason.
 - Without ngspice, Lean 4.35.0 or the PDK it prints SKIPPED and exits 0; that is not a pass.
 
 Each test uses the Work helpers of tests/test_campaign.py (a tree, a local bare seal remote, a test template, plan_split3's plans) and runs `launch_v5.py` in TEST mode. Every test also checks three things:
@@ -118,6 +119,8 @@ Each test uses the Work helpers of tests/test_campaign.py (a tree, a local bare 
 | E11 | container change, then resume | `launch` with a stub `uptime` on PATH whose output changes after the deck; then `resume` twice | CONTAINER_CHANGED.json, nothing more starts, pending jobs "not run" with that cause; resume with a chaincheck= folder that cannot replay is REFUSED (one more CHECKS.json entry, no step started); resume with chaincheck=E2E_CHAINCHECK_DIR passes the chain check, and that CHECKS.json entry precedes the first resumed step |
 | E12 | seal not public | a seal remote that accepts the push and then loses the commit (a stub remote) | N0 "refused: seal not public …"; the instance's noisy rounds are designated and not run, with that cause |
 | E13 | the probe's refusals | `probe-allowance` without --env-test-session, and while an ngspice process runs | refused, nothing written |
+| E14 | the analysis on a launch_v5 root | XOR3_46230 and XOR3_88529, one noisy round; then forged copies (test_campaign.reseal) | clean: 46230 held, 88529 not_eligible_v5, no seal defect; a byte of V5/prediction.json or a field of the sealed v5 part: a seal defect of 46230; K09, a stop by own check with every arrival in range: refuted_stopped_by_own_check and the group refuted in RESULTS.json; K10, the same with one arrival out of range: premise_violated, flagged in NOTICE, published first; K11, a crash: not_completed |
+| E15 | two working directories | identity_diff and E1 from the repository root and from inside LN | both pass from both |
 
 ## 7. What to send back
 
