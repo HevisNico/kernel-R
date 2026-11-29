@@ -1,12 +1,13 @@
 """Plan v5 fields in the sealed prediction: eligibility, sealed arrival ranges, announced letters, the noise designation.
 Development only. stage_d.py, stage_d6.py and the earlier stages are not changed.
 
-  stage_d7.py augment SPEC D_DIR [inverters=inv/inverter_gate.json]
+  stage_d7.py augment SPEC D_DIR OUT_DIR [inverters=inv/inverter_gate.json]
 
 It runs after stage_d6.py run (D/record.json and D/prediction.json written, the kernel check done) and BEFORE the
-seal. It reads D/record.json, D/prediction.json and the inverter gate, adds the fields below, and rewrites
-prediction.json canonically (stage_d.canon). Refusals: a prediction that already has `v5`, or one that is not
-canonical.
+seal. It reads D/record.json, D/prediction.json and the inverter gate, adds the fields below, and writes
+OUT_DIR/prediction.json canonically (stage_d.canon). D/ is never written: the D step's recorded outputs keep their
+sha256 (campaign.Instance.done refuses a changed output), and the seal step seals OUT_DIR. Refusals: a prediction that
+already has `v5`, one that is not canonical, an OUT_DIR that already holds a prediction.json.
 
 prediction["v5"]:
 - `eligibility`: for XOR3, eligibility_v5.xor3_eligibility (K0, the first-F margin clause on c1_0 and c1_1, with the three
@@ -80,9 +81,11 @@ def fields(s, rec, pred, gate):
     return out
 
 
-def augment(spec_path, d_dir, inverters=None):
+def augment(spec_path, d_dir, out_dir, inverters=None):
     s = specmod.load(spec_path)
-    d = Path(d_dir)
+    d, o = Path(d_dir), Path(out_dir)
+    if (o / "prediction.json").exists():
+        raise SystemExit(f"refused: {o / 'prediction.json'} exists (written once)")
     b = (d / "prediction.json").read_bytes()
     pred = json.loads(b)
     if stage_d.canon(pred) != b:
@@ -97,7 +100,8 @@ def augment(spec_path, d_dir, inverters=None):
     pred["code"]["stage_d7.py"] = stage_d.sha256_file(HERE / "stage_d7.py")
     for f in ("arrival_bound.py", "eligibility_v5.py"):
         pred["code"][f] = stage_d.sha256_file(HERE / f)
-    (d / "prediction.json").write_bytes(stage_d.canon(pred))
+    o.mkdir(parents=True, exist_ok=True)
+    (o / "prediction.json").write_bytes(stage_d.canon(pred))
     v = pred["v5"]
     print(json.dumps(dict(eligible=v["eligibility"]["eligible"], designated_noisy=v["designated_noisy"],
                           why=v["eligibility"].get("why", []))))
@@ -105,10 +109,10 @@ def augment(spec_path, d_dir, inverters=None):
 
 
 def main(argv):
-    if len(argv) < 3 or argv[0] != "augment":
+    if len(argv) < 4 or argv[0] != "augment":
         sys.exit(__doc__)
-    kw = dict(a.split("=", 1) for a in argv[3:])
-    return augment(argv[1], argv[2], kw.get("inverters"))
+    kw = dict(a.split("=", 1) for a in argv[4:])
+    return augment(argv[1], argv[2], argv[3], kw.get("inverters"))
 
 
 if __name__ == "__main__":

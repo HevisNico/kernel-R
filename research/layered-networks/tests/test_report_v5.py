@@ -63,18 +63,20 @@ def test_augment_strip_is_byte_identical():
         (D / "prediction.json").write_bytes(before)
         (D / "record.json").write_text("{}")
         rec_before = (D / "record.json").read_bytes()
-        stage_d7.augment(HERE / "specs" / "not1.json", D)
-        after = json.loads((D / "prediction.json").read_bytes())
+        V = Path(d) / "V5"
+        stage_d7.augment(HERE / "specs" / "not1.json", D, V)
+        assert (D / "prediction.json").read_bytes() == before          # D/ is never written
+        after = json.loads((V / "prediction.json").read_bytes())
         assert after["v5"]["designated_noisy"] is True
         after.pop("v5")
         for f in ("stage_d7.py", "arrival_bound.py", "eligibility_v5.py"):
             after["code"].pop(f)
         assert stage_d.canon(after) == before and (D / "record.json").read_bytes() == rec_before
         try:
-            stage_d7.augment(HERE / "specs" / "not1.json", D)
+            stage_d7.augment(HERE / "specs" / "not1.json", D, V)
             raise AssertionError("a second augment must refuse")
         except SystemExit as e:
-            assert "already has v5" in str(e)
+            assert "written once" in str(e)
 
 
 if __name__ == "__main__":

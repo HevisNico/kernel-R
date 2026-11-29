@@ -323,3 +323,21 @@ It is not assumed from df. The batch's launch reads the measured value from the 
 - The estimated peak is over the allowance minus the guard: launch refuses at start, naming both numbers.
 - The soft margin: between guard and guard + noisy raw, an N0 starts and a noisy round does not.
 - Nothing is deleted by launch_v5.py: the OUTROOT file list before and after a guard event differs only by files the chain wrote.
+
+## 12. State of the code (launch_v5.py, first version)
+
+- **Written:** launch_v5.py (launch, run, resume, estimate, probe-allowance, commit) and tests/test_launch_v5.py (8 tests, no simulation):
+  - the XOR3 limit;
+  - noisy rounds served last for cores;
+  - the extra v5 step, with the seal sealing V5/;
+  - noisy rounds deferred below the soft margin;
+  - the seal gate refusing without a pushed seal;
+  - the designation read only from the sealed V5 field;
+  - the start refusal on the disk estimate;
+  - the commit refusal (a path outside the batch).
+- **stage_d7 writes V5/, never D/.** It writes V5/prediction.json and leaves D/prediction.json alone. Augmenting D/ in place would trip the frozen "output changed after it was recorded" refusal (campaign.py:600) on any resume. The seal step's argv therefore names V5 in place of D. That is one more listed difference of §3.3.
+- **The allowance probe** (`probe-allowance DIR CAP_GB --step3-test-session`) runs ONLY on the step-3 test session, BEFORE its envcheck and chain check. It refuses while ngspice runs. It writes its start and end times, the bytes it wrote, df before, and df after deleting its files.
+- **Not yet done:**
+  - the §3.3 byte-identity diff. It needs a full test-template run with ngspice, the Lean kernel build and the PDK. This session has ngspice but neither Lean nor the PDK, so the diff runs on the prepared test session;
+  - the tests of §8 that need a real run: refusals end to end, resume, the container change, duplicates;
+  - move_plan: there are no moves until it is written, frozen, and the derived plan is shown to pass `check` unchanged (§9.2).
