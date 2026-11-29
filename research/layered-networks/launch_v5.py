@@ -522,21 +522,34 @@ def opts(rest):
     return dict(a.split("=", 1) for a in rest if "=" in a)
 
 
+CHAIN_REF = HERE / "CHAIN_CHECK_REFERENCE.json"
+
+
+def raw_without_date(b):
+    """The chain check's raw rule, on bytes: delete the single line that starts with "Date:", from "Date:" through the
+    next newline inclusive; nothing else is touched (the raw has no final newline). Refused unless exactly one."""
+    at, i = ([0] if b.startswith(b"Date:") else []), b.find(b"\nDate:")
+    while i >= 0:
+        at.append(i + 1)
+        i = b.find(b"\nDate:", i + 1)
+    if len(at) != 1:
+        raise Refused(f"refused: the raw has {len(at)} lines starting with 'Date:', not one")
+    end = b.find(b"\n", at[0])
+    if end < 0:
+        raise Refused("refused: the raw's 'Date:' line has no newline after it")
+    return b[:at[0]] + b[end + 1:]
+
+
 def raw_sha256_without_date(path):
-    """The chain check's raw reference rule: the sha256 of the raw with its single line starting with "Date:" dropped
-    (that line and its newline). Refused unless there is exactly one such line."""
-    lines = Path(path).read_bytes().split(b"\n")
-    k = [i for i, x in enumerate(lines) if x.startswith(b"Date:")]
-    if len(k) != 1:
-        raise Refused(f"refused: {path} has {len(k)} lines starting with 'Date:', not one")
-    del lines[k[0]]
-    return hashlib.sha256(b"\n".join(lines)).hexdigest()
+    out = raw_without_date(Path(path).read_bytes())
+    return hashlib.sha256(out).hexdigest(), len(out)
 
 
 def blocking_checks(root, kw, mode, campaign_mode):
     """§4.3: envcheck_layered4 and the chain check XOR3_88529 case 3, before the first run and after a container change.
     The chain check runs dev/rehearsal1/replay/replay.py of this tree on chaincheck=DIR (the published instance
-    folder) into OUTROOT/chaincheck/, and compares replay.json with the published sha256."""
+    folder) into OUTROOT/chaincheck/, and compares with CHAIN_CHECK_REFERENCE.json, with no search: replay.json's
+    sha256, and the raw's sha256 and size under the reference's rule (its Date line deleted)."""
     out = dict(at=CP.now(), host=socket.gethostname(), uptime_s=uptime_s())
     bad = [k for k, v in CP.E4.checks().items() if not v["ok"]]
     out["envcheck"] = dict(ok=not bad, failing=bad)
@@ -546,9 +559,18 @@ def blocking_checks(root, kw, mode, campaign_mode):
         tree = HERE.parent.parent
         rc = subprocess.run([PY, "-B", HERE / "dev/rehearsal1/replay/replay.py", tree, cc, "3", d], capture_output=True,
                             text=True).returncode
+        ref = json.loads(CHAIN_REF.read_text())
         got = CP.sha(d / "replay.json") if (d / "replay.json").exists() else None
-        want = "468b166c4309fb25c2785daa1cff16178869227d0e34365491e9e37055aeead2"
-        out["chain_check"] = dict(ok=rc == 0 and got == want, rc=rc, replay_json_sha256=got, want=want, dir=str(d))
+        raw = None
+        if (d / "replay.raw").exists():
+            try:
+                raw = list(raw_sha256_without_date(d / "replay.raw"))
+            except SystemExit as e:
+                raw = str(e)
+        want_raw = [ref["raw_without_date_sha256"], ref["raw_without_date_bytes"]]
+        out["chain_check"] = dict(ok=rc == 0 and got == ref["replay_json_sha256"] and raw == want_raw, rc=rc,
+                                  replay_json_sha256=got, raw_without_date=raw, reference=str(CHAIN_REF.name),
+                                  reference_sha256=CP.sha(CHAIN_REF), dir=str(d))
     else:
         out["chain_check"] = dict(ok=not campaign_mode, why="no chaincheck=DIR" + ("" if campaign_mode else " (test mode)"))
     f = Path(root) / "CHECKS.json"
@@ -781,7 +803,7 @@ if __name__ == "__main__":
     elif c == "probe-allowance" and len(a) == 3 and a[2] == "--env-test-session":
         sys.exit(0 if probe_allowance(a[0], float(a[1])) else 1)
     elif c == "raw-sha256-without-date" and len(a) == 1:
-        print(raw_sha256_without_date(a[0]))
+        print("%s  %d" % raw_sha256_without_date(a[0]))
     elif c == "commit" and len(a) == 2:
         sys.exit(0 if cmd_commit(*a) else 1)
     else:

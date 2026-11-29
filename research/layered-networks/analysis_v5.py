@@ -24,6 +24,10 @@ This is analysis.py's `main`, copied unchanged except for these listed changes:
 4. **The sizes**: DRAW_SIZES_V5 = NOT1 60, ANDOR3 32, XOR3 53 in campaign mode, and DRAW_SIZES_REHEARSAL_V5 = NOT1 6,
    ANDOR3 6, XOR3 20 in rehearsal mode (decisions of 2026-11-29). check_draw below is analysis.py's check_draw, called
    unchanged with these two size pins in place of analysis.py's DRAW_SIZES (60/32/37) and DRAW_SIZES_REHEARSAL (6/6/6).
+5. **The rehearsal-2 plans** (decision of 2026-11-29). One draw and one announce of 6/6/32. In rehearsal mode the
+   expected plans are plan_split3's 12 plans of the draw cut to its first 20 XOR3 (K01..K12), and, for the
+   complementary wave, plan_split3's 12 plans of XOR3 indices 21..32 alone (W01..W12). The wave's plans are expected
+   only when at least one root is a wave plan; a wave plan without its root is then a machine not executed.
 """
 import datetime  # noqa: F401  (used by the copied main)
 import json
@@ -39,7 +43,8 @@ import report_v5  # noqa: E402
 FORMAT_V5 = "layered-campaign-analysis-v5/1"
 THRESHOLDS_V5 = dict(NOT1=30, ANDOR3=20, XOR3=20)
 DRAW_SIZES_V5 = dict(NOT1=60, ANDOR3=32, XOR3=53)
-DRAW_SIZES_REHEARSAL_V5 = dict(NOT1=6, ANDOR3=6, XOR3=20)
+DRAW_SIZES_REHEARSAL_V5 = dict(NOT1=6, ANDOR3=6, XOR3=32)
+REHEARSAL_MAIN_XOR3_V5 = 20
 ROWS_V5 = A.ROWS + ("premise_violated", "not_eligible_v5")
 
 
@@ -51,6 +56,25 @@ def check_draw(kw, mode, outdir, tree_commit=None, **k):
         return A.check_draw(kw, mode, outdir, tree_commit, **k)
     finally:
         A.DRAW_SIZES, A.DRAW_SIZES_REHEARSAL = saved
+
+
+def expected_plans_v5(draw, mode):
+    """Listed change 5: (main plans, wave plans, template). Outside rehearsal mode: analysis.py's expected_plans, no
+    wave."""
+    if mode != "rehearsal":
+        e, t = expected_plans(draw)
+        return e, {}, t
+    import plan_split3
+    t = json.loads(CP.FROZEN_TEMPLATE.read_text())
+    g = draw["groups"]
+    x3 = list(g.get("XOR3") or [])
+    main = dict(draw, groups={k: (v[:REHEARSAL_MAIN_XOR3_V5] if k == "XOR3" else v) for k, v in g.items()})
+    plans, _ = plan_split3.split(main, t, MACHINES)
+    wave = {}
+    if x3[REHEARSAL_MAIN_XOR3_V5:]:
+        wp, _ = plan_split3.split(dict(draw, groups=dict(XOR3=x3[REHEARSAL_MAIN_XOR3_V5:])), t, MACHINES)
+        wave = {f"W{k:02d}": p for k, p in enumerate(wp, start=1)}
+    return {f"K{k:02d}": p for k, p in enumerate(plans, start=1)}, wave, t
 
 
 def V5_DRIVER():
@@ -122,7 +146,7 @@ def tag_v5(g):
 
 
 def layer_counts_v5(res, sizes):
-    """analysis.layer_counts, with the two v5 rows."""
+    """analysis.layer_counts, with the two v5 rows (and its check of every group against the expected size)."""
     failed = {}
     for f in res.get("run_failed", []):
         levels = ("K0", "K3") if f["level"] == "stage D" else (f["level"],)
@@ -161,6 +185,8 @@ def layer_counts_v5(res, sizes):
             n = {k: len(v) for k, v in row.items()}
             if sum(n.values()) != len(rs):
                 refuse(f"the counts of {g} {lv} do not sum to its instances: {n} vs {len(rs)}")
+            if sizes is not None and len(rs) != sizes[g]:
+                refuse(f"{g} has {len(rs)} instances in the analysis, not the drawn size {sizes[g]}")
             out[g][lv] = dict(instances=len(rs), counted=n["held"] + n["refuted"] + n["refuted_stopped_by_own_check"],
                               **{k: dict(n=n[k], list=row[k]) for k in ROWS_V5})
     res["counts"] = out
@@ -256,14 +282,19 @@ def main(mode, outdir, *args):
         if mode in ("campaign", "rehearsal") or (("rehearsal_draw" in kw or "rehearsal1_draw" in kw)
                                                   and draw_info.get("recomputed")):
             draw_info["rehearsal"] = check_rehearsal_seeds(kw, draw_info, out, pc.get("tree_commit"), strict, mode)
-        expected, tmpl = expected_plans(draw)
+        expected, wave, tmpl = expected_plans_v5(draw, mode)
         template_rule = tmpl["testError_rule"]
         by = {}
         for R in Rs:
-            k = match_plan(R, expected, strict)
+            k = match_plan(R, dict(expected, **wave), strict)
             if k in by:
                 refuse(f"two roots on machine {k}: {by[k].path} and {R.path}")
             by[k] = R
+        if any(k in wave for k in by):
+            expected = dict(expected, **wave)
+            notice.append("the complementary wave's plans W01..W12 are expected: at least one root is a wave plan")
+        elif mode == "rehearsal" and sizes is not None and "XOR3" in sizes:
+            sizes = dict(sizes, XOR3=min(sizes["XOR3"], REHEARSAL_MAIN_XOR3_V5))   # no wave: the first 20 XOR3
         for k, p in expected.items():
             M[k] = dict(R=by.get(k), plan=rt(p))
     else:

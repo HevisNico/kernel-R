@@ -226,7 +226,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - any fix after the freeze means a new freeze commit, an amendment pushed alone, and a new rehearsal.
 - **Changed for v5:**
   - sizes NOT1 = 60, ANDOR3 = 32, XOR3 = 53. analysis_v5.py pins them, and the v5 draw check must use them;
-  - analysis_v5.py calls analysis.py's check_draw unchanged, with its own size pins: 60/32/53 in campaign mode, and 6/6/20 (NOT1/ANDOR3/XOR3) in rehearsal mode.
+  - analysis_v5.py calls analysis.py's check_draw unchanged, with its own size pins: 60/32/53 in campaign mode, and 6/6/32 (NOT1/ANDOR3/XOR3) in rehearsal mode. In rehearsal mode the plans are those of the first 20 XOR3 indices, plus, if the wave runs, those of indices 21–32 alone; every group is checked against its expected size (20 XOR3, or 32 with the wave).
 - **Fixed at the freeze:**
   - the freeze commit and branch;
   - FREEZE_PINS.json and its sha256 (with launch_v5.py, analysis_v5.py, stage_d7.py, arrival_bound.py, eligibility_v5.py, report_v5.py and v5_rules.py added);
@@ -236,7 +236,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 - **Exclusion register, fixed at the freeze.** The register is the reference: one versioned file, whose sha256 the announcement carries. It lists:
   - rehearsal 1's 18 seeds and 72 noise seeds;
   - every seed of the XOR study, steps 1 to 3, with their noise seeds (development seeds, among them the 30 step-3 calibration and helper seeds);
-  - rehearsal 2's seeds, including its complementary wave, with their noise seeds.
+  - rehearsal 2's seeds, all 32 XOR3 included whether or not the complementary wave runs, with their noise seeds.
 - **The scan is a cross-check only.** The scan of every branch runs once at the freeze. It reports file and line for every difference from the register, and never adds a seed automatically. A seed it finds that the register lacks is reviewed and added by hand before the freeze.
 - **Machines:** 12, with plans by the pinned splitter from the draw in the fixed group order.
 
@@ -294,7 +294,8 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - XOR3: zero differing letter on the counted instances, and at least 8 counted eligible XOR3 instances (eligible, N0 finished, arrivals in their sealed ranges) with no divergent word;
   - for every group: the rate of instances lost by interruption, per machine.
 - **The complementary wave, fixed in advance** (decided):
-  - if fewer than 8 eligible XOR3 instances are counted, one further wave of 12 XOR3 seeds runs, the next indices of the same draw;
+  - rehearsal 2 has ONE draw and ONE announce, of 6/6/32 (NOT1/ANDOR3/XOR3). Its plans use the first 20 XOR3 indices;
+  - if fewer than 8 eligible XOR3 instances are counted, one further wave of 12 XOR3 seeds runs: indices 21–32 of that same draw;
   - the wave is decided on the NUMBER of counted eligible instances, from the arrival dates, before any letter is compared, and never on letters;
   - if the total is still under 8, rehearsal 2 is "not conclusive for XOR3": nothing is refuted, and what follows is decided then (see Status).
 - **What the minimum of 8 is.** It is a floor of readability, so that the rehearsal says something about XOR3 in a fresh network. It is not statistical power.
@@ -307,9 +308,9 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 - **Step-5 measurements:** the noisy-round cost (XOR3 on more than one instance, ANDOR3 at all) and the unpublished disk parts (kernel build, PDK, logs).
 - **The exact times of the decisions** marked "≈".
 - **The values "fixed at the freeze"** of §10.
-- **The chain check's frozen reference** (decided). A file in the freeze gives:
+- **The chain check's frozen reference** (decided): CHAIN_CHECK_REFERENCE.json, frozen with the code. It gives:
   - replay.json's sha256, 468b166c4309fb25c2785daa1cff16178869227d0e34365491e9e37055aeead2;
-  - the rule for the raw, "drop the single line starting with 'Date:'", and the sha256 of the raw under that rule. The raw itself was never published, so that value is computed once by the environment test session on its reproduced raw;
+  - the rule for the raw, "delete the single line starting with 'Date:', that line and its newline only", and the raw under that rule: sha256 f308736c97528434c58226645117534c3377c4d4e07a7230aadbe3a4c6ad086d, 16 170 817 bytes. The raw itself was never published; that value was computed by the environment test session on its reproduced raws, and it is the same on each;
   - beside them, as a cross-reference, the published full-file sha256 f7ae92bc901204a5f78ca15aaae367c74af2e0b34bcf6b67d869300337c09949 and the published Date line "Date: Fri Nov 27 18:48:45  2026" (two spaces before the year).
   The blocking chain check of launch_v5.py reads that file and compares, deterministically, with no search.
 - **The environment setup script.** A copy of its approved final text goes into the freeze, with its sha256. Before the rehearsal, the stored text is read back from the environment and its sha256 compared.

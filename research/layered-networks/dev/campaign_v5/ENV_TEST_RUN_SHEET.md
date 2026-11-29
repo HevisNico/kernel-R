@@ -48,13 +48,14 @@ sha256sum W/chain3/replay.json
 - **Expected:**
   - replay.json sha256 = 468b166c4309fb25c2785daa1cff16178869227d0e34365491e9e37055aeead2;
   - W/chain3/replay.raw, with its Date line replaced by the published one, "Date: Fri Nov 27 18:48:45  2026" (two spaces before the year), has sha256 f7ae92bc901204a5f78ca15aaae367c74af2e0b34bcf6b67d869300337c09949 (LN/dev/rehearsal1/replay/runs/RAW_SHA256SUMS.txt).
-- **Then compute and report the reference value**, the sha256 of the raw without its Date line (the single line starting with "Date:" dropped):
+- **Then the reference rule** (CHAIN_CHECK_REFERENCE.json): the raw without its single "Date:" line, that line and its newline only. The raw has no final newline.
 
 ```
 python3 -B LN/launch_v5.py raw-sha256-without-date W/chain3/replay.raw
 ```
 
-  - It refuses unless the raw has exactly one such line. Report the value printed; it goes into the freeze's reference file.
+  - **Expected:** `f308736c97528434c58226645117534c3377c4d4e07a7230aadbe3a4c6ad086d  16170817`. It refuses unless the raw has exactly one such line.
+  - The same comparison is what `launch_v5.py launch` makes in its blocking chain check (chaincheck=DIR).
 
 ## 4. The unit suites (no simulation)
 
@@ -62,7 +63,7 @@ python3 -B LN/launch_v5.py raw-sha256-without-date W/chain3/replay.raw
 cd LN && for t in test_arrival_bound test_eligibility_v5 test_report_v5 test_launch_v5 test_analysis_v5; do python3 -B tests/$t.py | tail -1; done
 ```
 
-- **Expected:** "10 tests passed", "12 tests passed", "5 tests passed", "12 tests passed", "4 tests passed".
+- **Expected:** "10 tests passed", "12 tests passed", "5 tests passed", "12 tests passed", "5 tests passed".
   - test_launch_v5 includes a bounded probe of 1 GB in a temporary folder, deleted afterwards, and four runs of the real scheduling loop (Runner.schedule) with stub jobs.
 
 Then the independent cases, from research/campaign-v5-tests fetched by name into W/cases (read-only):

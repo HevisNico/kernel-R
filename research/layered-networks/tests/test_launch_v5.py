@@ -238,18 +238,27 @@ def test_commit_refuses_outside():
 
 
 
-def test_raw_sha256_without_date():
+def test_raw_rule_no_final_newline_and_reference():
     import hashlib
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / "r.raw"
-        f.write_bytes(b"Title: x\nDate: Fri Nov 27 18:48:45  2026\nPlotname: y\n\x00\x01")
-        assert L.raw_sha256_without_date(f) == hashlib.sha256(b"Title: x\nPlotname: y\n\x00\x01").hexdigest()
-        f.write_bytes(b"Title: x\nPlotname: y\n")
+        body = b"Title: x\nDate: Fri Nov 27 18:48:45  2026\nPlotname: y\nBinary:\n\x00\x0aDate:\x01?"
+        f.write_bytes(body)                                     # no final newline; a "Date:" inside the binary part
+        want = b"Title: x\nPlotname: y\nBinary:\n\x00\x0aDate:\x01?"
         try:
             L.raw_sha256_without_date(f)
-            raise AssertionError("must refuse")
+            raise AssertionError("two lines start with Date: here, so it must refuse")
         except SystemExit as x:
             assert "not one" in str(x)
+        body = b"Title: x\nDate: Fri Nov 27 18:48:45  2026\nPlotname: y\nBinary:\n\x00\x01?"
+        f.write_bytes(body)
+        assert L.raw_sha256_without_date(f) == (hashlib.sha256(b"Title: x\nPlotname: y\nBinary:\n\x00\x01?").hexdigest(),
+                                                len(body) - len(b"Date: Fri Nov 27 18:48:45  2026\n"))
+        assert len(b"Date: Fri Nov 27 18:48:45  2026\n") == 32 and want
+    ref = json.loads(L.CHAIN_REF.read_text())
+    assert ref["replay_json_sha256"].startswith("468b166c") and ref["raw_without_date_sha256"].startswith("f308736c")
+    assert ref["raw_without_date_bytes"] == 16170849 - 32
+    assert ref["cross_reference"]["published_raw_sha256"].startswith("f7ae92bc")
 
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]

@@ -140,8 +140,8 @@ The disk guard during the run (disk_guard_gb; C<n> exempt, GUARD_EXEMPT.json) is
 3. **Blocking checks before the first run, and again after any container recreation:**
    - envcheck_layered4;
    - the chain check XOR3_88529 case 3, using dev/rehearsal1/replay/replay.py of the freeze on the published instance folder:
-     - replay.json byte-identical to 468b166c…;
-     - raw with the published Date line restored = f7ae92bc… (runs/RAW_SHA256SUMS.txt).
+     - compared with CHAIN_CHECK_REFERENCE.json, with no search: replay.json's sha256 468b166c…, and the raw with its single "Date:" line deleted (that line and its newline only), sha256 f308736c… and 16 170 817 bytes;
+     - the published full-raw sha256 f7ae92bc… and Date line are kept in the reference as a cross-reference only.
    - The results go to CHECKS.json. A failure means nothing starts.
 4. **The machine's plan** (PLAN_K<nn>.json, the campaign's per-machine plan; "run list" was step 3's word). Every date it implies is checked in integer ns before the start (no float; T on the 400 ns grid at offset 100; increasing). Its sha256 goes into the log.
 5. **Detached launch.**
@@ -336,4 +336,3 @@ The batch's launch reads X from that pinned file, never from df.
 - **Not yet done:**
   - the §3.3 byte-identity diff. It needs a full test-template run with ngspice, the Lean kernel build and the PDK. This session has ngspice but neither Lean nor the PDK, so the diff runs on the prepared test session;
   - the tests of §8 that need a real run: refusals end to end, resume, the container change, duplicates;
-  - the chain check's frozen reference file (replay.json sha256, and the raw's Date line with its sha256, or a hash of the raw without its Date line), read by blocking_checks with no search. Today the sha256 of replay.json is a constant in the code.

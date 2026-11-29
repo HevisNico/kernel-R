@@ -93,8 +93,22 @@ def test_check_draw_uses_the_v5_sizes():
         assert V.check_draw({}, "campaign", None) == "ok" and V.check_draw({}, "rehearsal", None) == "ok"
     finally:
         V.A.check_draw = real
-    assert seen == dict(campaign=dict(NOT1=60, ANDOR3=32, XOR3=53), rehearsal=dict(NOT1=6, ANDOR3=6, XOR3=20)), seen
+    assert seen == dict(campaign=dict(NOT1=60, ANDOR3=32, XOR3=53), rehearsal=dict(NOT1=6, ANDOR3=6, XOR3=32)), seen
     assert V.A.DRAW_SIZES == dict(NOT1=60, ANDOR3=32, XOR3=37), "analysis.py's own pins are restored"
+
+
+def test_rehearsal_plans_main_20_and_wave_12():
+    import random
+    r = random.Random(7)
+    s = r.sample(range(10000, 100000), 44)
+    draw = dict(groups=dict(NOT1=s[:6], ANDOR3=s[6:12], XOR3=s[12:44]))
+    main, wave, _ = V.expected_plans_v5(draw, "rehearsal")
+    x3 = lambda ps: sorted(x for p in ps.values() for x in (p["groups"].get("XOR3") or {}).get("seeds", []))
+    assert sorted(main) == [f"K{k:02d}" for k in range(1, 13)] and sorted(wave) == [f"W{k:02d}" for k in range(1, 13)]
+    assert x3(main) == sorted(s[12:32]) and x3(wave) == sorted(s[32:44])
+    assert sum(len(g["seeds"]) for p in main.values() for k, g in p["groups"].items() if k != "XOR3") == 12
+    e, w, _ = V.expected_plans_v5(dict(groups=dict(NOT1=s[:6], ANDOR3=s[6:12], XOR3=s[12:44])), "campaign")
+    assert w == {} and len(e) == 12
 
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
