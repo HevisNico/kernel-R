@@ -1,0 +1,12 @@
+OPS_NOTE, helper H3, XOR step 3 replays
+uptime -s at start: 2026-11-29 10:02:04 (the container restarted at 10:02:04; the step-3 calibration batch had ended at 08:35:20Z, before the restart)
+checks: envcheck ok; freeze /home/user/dev 5d02acce, clean apart from the pdk link; grid_replay3.py 45edfa73...; seal 11ef35a9 PREDICTION_STEP3.json a36253b1..., PLAN_STEP3.md 49a9656f..., analyze_step3.py ab62437a...; instance dirs from 1e7804f8 match calib_H3/SHA256SUMS.txt; dates: 216 sealed entries (192 readings, 8 control, 16 complement) covered exactly once, integer ns equal, 0 mismatches
+launch: setsid nohup ./runner.sh > runner.log 2>&1 < /dev/null &   (2026-11-29T10:03:04Z)
+ps proof (taken before PROOF_DONE, i.e. before any run started):
+  PID  PPID   SID  PGID     ELAPSED CMD
+  309   307   309   309       00:02 /bin/bash ./runner.sh
+tool shell:
+  PID   SID
+  302   302
+PROOF_DONE created 2026-11-29T10:03:15Z; runs released
+runs ended 2026-11-29T12:56:42Z; uptime -s at end 2026-11-29 10:02:04 (unchanged); runner pid 309 ran detached (sid 309) to the end; no failed run, no rerun, no interruption; nothing scored.
