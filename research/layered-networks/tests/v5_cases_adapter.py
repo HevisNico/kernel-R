@@ -235,7 +235,8 @@ def suite_measures(i):
     h, Fo, So = m["headline"], m["F_letters_only"], m["s_letters_only"]
     pn = h["per_network"]
     cat = {iid: c for c in ("agreeing", "disagreeing", "incompletely_verified") for iid in pn["lists"][c]}
-    no_pred = [r for r in reports if r["instance"] in pn["lists"]["entirely_in_abstention"]]
+    no_pred = [r for r in reports if r["instance"] in pn["lists"]["entirely_in_abstention"]
+               + pn["lists"]["no_prediction_because_of_a_failure"]]
     return dict(
         targeted_reads=h["coverage"]["den"], issued=dict(all=h["coverage"]["num"], F=Fo["coverage"]["num"],
                                                          s=So["coverage"]["num"]),
@@ -246,7 +247,9 @@ def suite_measures(i):
                   (("all", h), ("F", Fo), ("s", So))},
         issued_unverified=dict(all=h["issued_not_verified"], F=Fo["issued_not_verified"], s=So["issued_not_verified"]),
         networks=dict(with_prediction=pn["denominator_networks_with_a_prediction"],
-                      all_abstention=h["networks_entirely_in_abstention"], agreeing=pn["agreeing"]["num"],
+                      # ADAPTER.md: all_abstention counts the networks without any prediction, whatever the cause
+                      all_abstention=h["networks_entirely_in_abstention"]
+                      + h["networks_with_no_prediction_because_of_a_failure"], agreeing=pn["agreeing"]["num"],
                       disagreeing=pn["disagreeing"]["num"], incompletely_verified=pn["incompletely_verified"]["num"]),
         network_category=cat,
         networks_without_prediction_by_cause=dict(

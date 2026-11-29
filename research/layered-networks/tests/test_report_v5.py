@@ -62,7 +62,9 @@ def test_measures_decisions():
     assert pn["denominator_networks_with_a_prediction"] == 3
     assert pn["lists"]["agreeing"] == ["XOR3_1"] and pn["lists"]["disagreeing"] == ["XOR3_2"]
     assert pn["lists"]["incompletely_verified"] == ["XOR3_3"]
-    assert h["networks_entirely_in_abstention"] == 2                                      # X and the lost machine
+    assert h["networks_entirely_in_abstention"] == 1 and pn["lists"]["entirely_in_abstention"] != [L["instance"]]
+    assert h["networks_with_no_prediction_because_of_a_failure"] == 1                   # the lost machine, apart
+    assert pn["lists"]["no_prediction_because_of_a_failure"] == [L["instance"]]
     assert m["F_letters_only"]["coverage"]["den"] == 2 + 1 + 1 + 1 and m["s_letters_only"]["accuracy"]["num"] == 2
 
 
@@ -113,6 +115,24 @@ def test_augment_strip_is_byte_identical():
         except SystemExit as e:
             assert "written once" in str(e)
 
+
+
+def test_missing_noisy_time_is_not_verified_never_in_range():
+    """A designated seed whose N1 produced no observation: finished False, and its arrivals NOT VERIFIED, never in
+    range; one outside arrival makes the seed outside."""
+    def rep_(seed, n1):
+        return dict(instance=f"XOR3_{seed}", seed=seed, designated_noisy=True,
+                    rounds={"N0": dict(finished=True, compared=True, arrivals_in_range=True),
+                            "N1": n1, "N2": dict(finished=True, compared=True, arrivals_in_range=True),
+                            "N3": dict(finished=True, compared=True, arrivals_in_range=False)})
+    reports = [rep_(1, dict(finished=False, compared=False, cause="status failed")),
+               rep_(2, dict(finished=True, compared=True, arrivals_in_range=True))]
+    c = R.noise_counts(reports)
+    assert c["per_seed"]["1"]["N1"] == dict(finished=False, in_range=R.NOT_VERIFIED)
+    assert c["per_seed"]["2"]["N1"] == dict(finished=True, in_range=True)
+    assert c["per_seed"]["1"]["N3"]["in_range"] is False
+    assert c["N1"]["arrivals_in_range"] == 1 and c["N1"]["arrivals_not_verified"] == 1 and c["N1"]["arrivals_outside"] == 0
+    assert R.arrivals_verdict([]) == R.NOT_VERIFIED and R.arrivals_verdict([True, None]) == R.NOT_VERIFIED
 
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]

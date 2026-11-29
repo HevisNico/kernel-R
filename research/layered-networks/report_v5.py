@@ -187,6 +187,18 @@ def instance_report(name, pred, folder, status=None):
     return out
 
 
+NOT_VERIFIED = "not verified"
+
+
+def arrivals_verdict(values):
+    """True only when every value is True (every arrival observed and in its sealed range); False as soon as one is
+    False; otherwise NOT_VERIFIED: a missing time (no observation) is never "in range"."""
+    v = list(values)
+    if any(x is False for x in v):
+        return False
+    return True if v and all(x is True for x in v) else NOT_VERIFIED
+
+
 def noise_counts(reports):
     """DESIGNATED / FINISHED / COMPARED per noisy round, and per distinct seed."""
     out = {}
@@ -196,14 +208,16 @@ def noise_counts(reports):
         out[k] = dict(designated=len(rs), finished=sum(r["rounds"][k]["finished"] for r in rs),
                       compared=sum(r["rounds"][k]["compared"] for r in rs),
                       arrivals_in_range=sum(r["rounds"][k].get("arrivals_in_range") is True for r in rs),
+                      arrivals_outside=sum(r["rounds"][k].get("arrivals_in_range") is False for r in rs),
+                      arrivals_not_verified=sum(r["rounds"][k].get("arrivals_in_range") is None for r in rs),
                       symbols_agree=sum(r["rounds"][k]["finished"] and not r["rounds"][k].get("symbol_mismatches")
                                         for r in rs),
                       not_finished=[dict(instance=r["instance"], cause=r["rounds"][k].get("cause")) for r in rs
                                     if not r["rounds"][k]["finished"]])
     seeds = sorted({r["seed"] for r in reports if r["designated_noisy"]})
     out["per_seed"] = {str(s): {f"N{n}": dict(finished=any(r["rounds"][f"N{n}"]["finished"] for r in reports if r["seed"] == s),
-                                              in_range=all(r["rounds"][f"N{n}"].get("arrivals_in_range") is not False
-                                                           for r in reports if r["seed"] == s))
+                                              in_range=arrivals_verdict(r["rounds"][f"N{n}"].get("arrivals_in_range")
+                                                                        for r in reports if r["seed"] == s))
                                 for n in ROUNDS[1:]} for s in seeds}
     out["distinct_seeds"] = len(seeds)
     return out
@@ -218,8 +232,9 @@ def measures(reports):
     - accuracy = correct / predictions issued AND verified (the read observed in N0); issued but not verified apart;
     - per-network agreement, over ONE denominator, the networks that received at least one prediction:
       AGREEING (every issued letter verified and correct), DISAGREEING (at least one verified letter wrong),
-      INCOMPLETELY VERIFIED (every verified letter correct, at least one issued letter unverified); plus the networks
-      entirely in abstention.
+      INCOMPLETELY VERIFIED (every verified letter correct, at least one issued letter unverified); plus, apart, the
+      networks entirely in abstention by the rule and the networks with no prediction because of a failure (lost
+      before their seal), never counted together.
     The headline is over ALL sealed letters (s letters count as predictions issued); F only and s only beside it, and
     the eligible-only denominator as an extra, labelled line. A premise-violated instance is IN the measures, with its
     observed times and symbols; it is not in the verdict (analysis_v5). Reads observed past the end of a sealed word are
@@ -233,7 +248,8 @@ def _measures(reports, only_eligible, letters):
     rs = [r for r in reports if r["tag"] == "XOR3" and (r["eligible"] or not only_eligible)]
     tot = dict(targeted=0, issued=0, verified=0, correct=0, issued_not_verified=0, abstention_by_the_rule=0,
                no_prediction_failure=0)
-    nets = dict(agreeing=[], disagreeing=[], incompletely_verified=[], entirely_in_abstention=[])
+    nets = dict(agreeing=[], disagreeing=[], incompletely_verified=[], entirely_in_abstention=[],
+                no_prediction_because_of_a_failure=[])
     extra = []
     for r in rs:
         tg = r.get("targeted") or []
@@ -252,7 +268,9 @@ def _measures(reports, only_eligible, letters):
         tot["abstention_by_the_rule"] += sum(t["announced"] is None and t["cause"] == ABSTAIN for t in tg)
         tot["no_prediction_failure"] += sum(t["announced"] is None and t["cause"] == FAILURE for t in tg)
         if not iss:
-            if tg:
+            if tg and any(t["cause"] == FAILURE for t in tg):    # lost before its seal: a failure, not an abstention
+                nets["no_prediction_because_of_a_failure"].append(r["instance"])
+            elif tg:
                 nets["entirely_in_abstention"].append(r["instance"])
         elif any(t["announced"] != o["observed"] for t, o in ver):
             nets["disagreeing"].append(r["instance"])
@@ -271,7 +289,9 @@ def _measures(reports, only_eligible, letters):
                                  disagreeing=frac(len(nets["disagreeing"]), with_pred),
                                  incompletely_verified=frac(len(nets["incompletely_verified"]), with_pred),
                                  lists=nets),
-                networks_entirely_in_abstention=len(nets["entirely_in_abstention"]), extra_reads=extra)
+                networks_entirely_in_abstention=len(nets["entirely_in_abstention"]),
+                networks_with_no_prediction_because_of_a_failure=len(nets["no_prediction_because_of_a_failure"]),
+                extra_reads=extra)
 
 
 def failed_instance_report(name, tag, seed):
