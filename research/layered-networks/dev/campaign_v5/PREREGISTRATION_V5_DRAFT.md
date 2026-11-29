@@ -46,9 +46,9 @@ This document stands alone. The previous preregistration, research/layered-netwo
 - "The official verdict remains K0." (decided ≈ 15:20Z)
 - **A counted instance** must meet three conditions:
   - it is eligible before N under the frozen eligibility (§4 for XOR3; the kernel's K0 eligibility for NOT1 and ANDOR3);
-  - its N0 finished;
+  - its N0 completed: it finished, or it was stopped by its own check because of what the circuit did, which is a completed comparison and counts refuted (§9). A simulator crash, a timeout, a failure to start or an interruption is "not completed" and is not counted;
   - its N0 arrivals all lie in their sealed ranges (bound (b), §5).
-  Only counted instances enter the verdict. "The measures describe the rule. The verdict is counted separately, on counted instances." (decided 2026-11-29T15:51:01Z)
+  Only counted instances enter the verdict. The analysis decides it with v5_rules.verdict_table. A premise-violated instance stopped by its own check is not counted either; it is published first, flagged at the top of the results, like a premise-violated instance with a differing word. "The measures describe the rule. The verdict is counted separately, on counted instances." (decided 2026-11-29T15:51:01Z)
 - **Outcomes, per group:**
   - "established": at least the threshold of held instances (§3), and no counted instance refuted;
   - "refuted": at least one counted instance has a letter, cell bit or output that differs from its seal. A refutation prevails over every count;
@@ -139,7 +139,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - It uses the arrival dates only, computed before any letter comparison.
   - An arrival outside its sealed range makes the instance "premise violated, not counted".
   - Such an instance is still published, with its observed times, observed word and announced word.
-  - A premise-violated instance whose observed word differs from its sealed word is flagged at the TOP of the results as such. It is not a refutation, but it must not be lost in a table.
+  - A premise-violated instance whose observed word differs from its sealed word, or whose N0 was stopped by its own check, is flagged at the TOP of the results as such, and published first. It is not a refutation, but it must not be lost in a table.
 - **The two columns, for N0 and for every noisy round** (the commitment of PREDICTION_NOTE_2.md): for each targeted read and each network, "arrivals within the sealed ranges?" (with the observed time) and "symbol as announced?" are reported SEPARATELY. An arrival outside its range stays visible even when the symbol is right.
 
 ## 6. Noise (exploratory)

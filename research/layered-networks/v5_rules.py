@@ -1,16 +1,21 @@
 """Plan v5: the decision rules as pure functions (no I/O, no simulation). Development only.
 
-Each function is the single statement of one rule of the plan, so that the launcher, the analysis and the independent
-test cases (tests/v5_cases) read the same code:
-- `start_decision`: which jobs a machine starts now (N0 first per machine, at most 2 XOR3 in flight, duplicates before
-  noisy rounds, noisy rounds only once every own D and N0 is final with a documented status);
-- `disk_decision`: the batch refusal and the per-step disk guard (soft margin defers noisy rounds first, hard floor
-  holds everything, nothing deleted);
-- `introducing_commit`: the commit of a seal-log history that introduced a seal file, and the duplicate's equality;
-- `compare_round`: one round of one instance against its seal (bound (b) on arrival dates first, then the words);
-- `noise_table`: designation, comparisons, report counts and failed rows over N0..N3;
-- `verdict_table`: the K0 verdict per group over counted instances.
-Times in ns, separations in us, sizes in GB.
+Each function is one statement of a rule of the plan, read by the independent cases (tests/v5_cases) through
+tests/v5_cases_adapter.py. Which code the campaign itself runs:
+- EXECUTED by the running code:
+  - `start_decision` and `disk_decision`: launch_v5.Runner.schedule (through launch_v5.decide / disk_gate);
+  - `verdict_table`: analysis_v5.layer_v5 (verdict_v5), on every sealed instance; the analysis refuses if it
+    disagrees with the counting of analysis.py's rows.
+- A SPECIFICATION of a rule the running code implements elsewhere, checked equal to it on every case input by the
+  adapter (a disagreement fails the case):
+  - `compare_round` and `first_violation` (bound (b), then the words): the analysis runs arrival_bound.check_record
+    through report_v5.round_report; the adapter runs both on the same arrivals;
+  - `noise_table`: the analysis runs stage_d7.fields (the designation, sealed) and report_v5.noise_counts; the
+    adapter compares the designation, the per-round premise and the report counts;
+  - `introducing_commit` and `duplicate_check`: the duplicate runs campaign.probe on its home's seal branch; the
+    adapter replays each case's history as a real git branch and compares the introducing commit.
+- `duplicate_check` also states the duplicate's equality rule (seal sha256 and introducing commit).
+Times in ns, separations in us, sizes in GB. The seed-move rule is not used in v5 (dev/campaign_v5/move_plan_dev.py).
 """
 XOR3_IN_FLIGHT = 2
 NOISY = ("N1", "N2", "N3")
@@ -171,22 +176,38 @@ def noise_table(instances, rounds):
 
 # ================================================================================================ verdict (K)
 
+COMPLETED_N0 = ("finished", "stopped_by_check")
+
+
 def verdict_table(instances):
-    """Section K: an instance is counted only if it was eligible before N, its N0 finished, and it was not
-    premise-violated. Per tag: refuted if any counted instance is refuted; otherwise held when counted >= the
-    threshold, else below_threshold."""
-    per, excluded = {}, []
+    """Section K. An instance is counted only if it was eligible before N, its N0 COMPLETED (finished, or stopped by its
+    own check because of what the circuit did, which is a completed comparison and counts refuted), and its N0
+    arrivals were in their sealed ranges (not premise-violated). A crash, a timeout, a failure to start or an
+    interruption is not completed: "N0_not_finished", with the run's cause as detail. A finished N0 with no comparison
+    is not counted either (never held by default). Per tag: refuted if any counted instance is refuted; otherwise held
+    when counted >= the threshold, else below_threshold. `published` lists every instance in publication order,
+    the premise-violated ones first (whatever their word, stopped by their own check included), then the others in
+    input order."""
+    per, excluded, top, rest = {}, [], [], []
     for i in instances:
         t = per.setdefault(i["tag"], dict(counted=0, held=0, refuted=0))
+        (top if i.get("premise_violated") else rest).append(i["id"])
+        n0 = i["N0"]
         if not i["eligible_before_N"]:
-            excluded.append(dict(id=i["id"], cause="not_eligible"))
-        elif i["N0"] != "finished":
-            excluded.append(dict(id=i["id"], cause="N0_not_finished"))
+            excluded.append(dict(id=i["id"], cause="not_eligible", detail=None))
+        elif n0 not in COMPLETED_N0:
+            excluded.append(dict(id=i["id"], cause="N0_not_finished", detail=i.get("N0_cause")))
         elif i.get("premise_violated"):
-            excluded.append(dict(id=i["id"], cause="premise_violated"))
-        else:
+            excluded.append(dict(id=i["id"], cause="premise_violated", detail=i.get("N0_cause")))
+        elif n0 == "stopped_by_check":
             t["counted"] += 1
-            t["refuted" if i["comparison"] == "refuted" else "held"] += 1
+            t["refuted"] += 1
+        elif i.get("comparison") in ("held", "refuted"):
+            t["counted"] += 1
+            t[i["comparison"]] += 1
+        else:
+            excluded.append(dict(id=i["id"], cause="N0_not_finished",
+                                 detail=i.get("N0_cause") or "N0 finished, but no comparison"))
     for tag, t in per.items():
         t["verdict"] = ("refuted" if t["refuted"] else "held" if t["counted"] >= THRESHOLDS[tag] else "below_threshold")
-    return dict(per_tag=per, excluded=excluded)
+    return dict(per_tag=per, excluded=excluded, published=top + rest)
