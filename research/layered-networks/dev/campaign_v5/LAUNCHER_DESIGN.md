@@ -143,6 +143,7 @@ The disk guard during the run (disk_guard_gb; C<n> exempt, GUARD_EXEMPT.json) is
      - compared with CHAIN_CHECK_REFERENCE.json, with no search: replay.json's sha256 468b166c…, and the raw with its single "Date:" line deleted (that line and its newline only), sha256 f308736c… and 16 170 817 bytes;
      - the published full-raw sha256 f7ae92bc… and Date line are kept in the reference as a cross-reference only.
    - The results go to CHECKS.json. A failure means nothing starts.
+   - `run` called directly makes the same gates (run_gates): the allowance check, and in campaign mode it refuses unless the last CHECKS.json entry is ok and carries this container's `uptime -s`. `resume` also makes the allowance check. A batch refused for disk during the run (a smaller proven space at a resume) closes every pending job as "not run" with that cause, and the loop ends.
 4. **The machine's plan** (PLAN_K<nn>.json, the campaign's per-machine plan; "run list" was step 3's word). Every date it implies is checked in integer ns before the start (no float; T on the 400 ns grid at offset 100; increasing). Its sha256 goes into the log.
 5. **Detached launch.**
    - `setsid nohup` of its own `run` mode (as campaign.py:1071-1080), with DRIVER_PID and DRIVER_PIDS.log.

@@ -275,6 +275,50 @@ def test_no_test_reads_the_host_disk():
     finally:
         L.CP.free_gb = real
 
+
+def test_run_gates_in_campaign_mode():
+    """`run` called directly: the allowance, and in campaign mode the last blocking checks, ok and of this container."""
+    with tempfile.TemporaryDirectory() as d:
+        p = plan({"NOT1": dict(spec="specs/not1.json", seeds=[4])})
+        al = Path(d) / "A.json"
+        al.write_text(json.dumps(dict(proven_writable_gb=L.estimate_peak(p)["peak_gb"] + 100)))
+        kw = dict(allowance=str(al))
+
+        def refused(needle, **k):
+            try:
+                L.run_gates(p, dict(kw, **k), d, True)
+                raise AssertionError("must refuse")
+            except SystemExit as e:
+                assert needle in str(e), e
+        refused("no CHECKS.json entry")
+        ok = dict(at="t", uptime_s=L.uptime_s(), envcheck=dict(ok=True), chain_check=dict(ok=True))
+        (Path(d) / "CHECKS.json").write_text(json.dumps([dict(ok, chain_check=dict(ok=False))]))
+        refused("the last blocking checks failed")
+        (Path(d) / "CHECKS.json").write_text(json.dumps([dict(ok, uptime_s="2000-01-01 00:00:00")]))
+        refused("in another container")
+        (Path(d) / "CHECKS.json").write_text(json.dumps([ok]))
+        L.run_gates(p, kw, d, True)                                    # passes
+        al.write_text(json.dumps(dict(proven_writable_gb=1.0)))
+        refused("exceeds the proven writable")
+        L.run_gates(p, {}, d, False)                                   # test mode: no allowance needed, no checks
+
+
+def test_batch_refused_during_the_run_ends_the_loop():
+    """A proven space below peak + guard seen during the run: every pending job is not run with that cause, and the
+    loop ends (no busy loop)."""
+    with tempfile.TemporaryDirectory() as d:
+        R = runner(plan({}), d)
+        R.allowance_gb = 1.0
+        R.est = dict(R.est, peak_gb=50.0)
+        R.run_part = lambda inst, kind, steps: (_ for _ in ()).throw(AssertionError("nothing may start"))
+        i = FakeInst(d, tag="NOT1", front=False)
+        t = threading.Thread(target=lambda: schedule(R, [i]))
+        t.start()
+        t.join(10)
+        assert not t.is_alive(), "the scheduling loop did not end"
+        jobs = json.loads((Path(d) / "JOBS.json").read_text())
+        assert jobs and all(j["status"] == "not_run" and "batch refused" in j["cause"] for j in jobs), jobs
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

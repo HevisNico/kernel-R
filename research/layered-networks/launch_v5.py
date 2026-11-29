@@ -444,6 +444,15 @@ class Runner:
             free = self.plan.cores - sum(1 for j in running if j["kind"] != "dup")
             start = decide(me, free, list(jobs.values())) if not self.stop.is_set() else []
             d = self.disk_now([jobs[s] for s in start]) if start else None
+            if d and d["batch_refused"]:                  # the proven space no longer covers the batch: nothing more starts
+                cause = (f"not run: batch refused, estimated peak {self.est['peak_gb']} GB + guard {self.plan.guard_gb} GB "
+                         f"exceeds the proven writable {self.allowance_gb} GB")
+                journal(self.root, event="batch refused during the run", cause=cause)
+                for j in jobs.values():
+                    if j["status"] in ("pending", "waiting"):
+                        close(j["id"], "not_run", cause)
+                d = None
+                start = []
             if d:
                 for s in d["start"]:
                     jobs[s]["status"] = "running"
@@ -611,6 +620,24 @@ def allowance_check(plan, kw, campaign_mode):
     return dict(estimate=est, proven_writable_gb=al)
 
 
+def run_gates(plan, kw, root, campaign_mode):
+    """The gates of a run, whoever starts it (launch, resume, or `run` called directly): the allowance (§11.4), and in
+    campaign mode the blocking checks (§4.3): the last CHECKS.json entry must be ok (envcheck and the chain check) and
+    carry this container's `uptime -s`; otherwise the run refuses and says to start it with launch or resume."""
+    allowance_check(plan, kw, campaign_mode)
+    if not campaign_mode:
+        return
+    log = json.loads((Path(root) / "CHECKS.json").read_text()) if (Path(root) / "CHECKS.json").exists() else []
+    last = log[-1] if log else None
+    if last is None:
+        raise Refused("refused: campaign mode: no CHECKS.json entry; start with `launch` or `resume`, which run the checks")
+    if not (last.get("envcheck") or {}).get("ok") or not (last.get("chain_check") or {}).get("ok"):
+        raise Refused(f"refused: campaign mode: the last blocking checks failed ({last.get('at')})")
+    if last.get("uptime_s") != uptime_s():
+        raise Refused(f"refused: campaign mode: the last blocking checks ran in another container (uptime -s "
+                      f"{last.get('uptime_s')}, now {uptime_s()}); start with `resume`, which reruns them")
+
+
 def cmd_run(mode, template, plan_path, root, *rest):
     kw = opts(rest)
     plan, b, tc = prepare(mode, template, plan_path, root)
@@ -620,6 +647,7 @@ def cmd_run(mode, template, plan_path, root, *rest):
     left = CP.processes_on(root)
     if left:
         raise Refused(f"refused: processes still run on {root}: {left[:3]}")
+    run_gates(plan, kw, root, mode == "campaign")
     pf = root / "DRIVER_PID"
     if pf.exists():
         pid = int(pf.read_text().split()[0])
@@ -747,7 +775,8 @@ def cmd_launch(mode, template, plan_path, root, *rest):
 
 def cmd_resume(mode, template, plan_path, root, *rest):
     kw = opts(rest)
-    prepare(mode, template, plan_path, root)
+    plan, _, _ = prepare(mode, template, plan_path, root)
+    allowance_check(plan, kw, mode == "campaign")
     root = Path(root).resolve()
     if not (root / "PLAN_INPUT.json").exists():
         raise Refused(f"refused: {root} was never launched (no PLAN_INPUT.json)")
