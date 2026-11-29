@@ -17,6 +17,9 @@ prediction["v5"]:
   word's s; the clause bears on F reads only, and the s letters remain to be tested in the network. An F position gets
   the frozen variant's call (eligibility_v5.variant) on the cell's minimum F margin, at every combination of the sealed
   instants: one answer is that letter, two answers are an abstention.
+  An eligible instance whose F positions do not all get F stops loudly (v5 never announces a silence; at 2.0 us the
+  variant subtracts 1 089.45 ns, and the clause keeps at least 1 580 ns, so the margin is there). For an ineligible
+  instance `announced` is absent: nothing is asserted.
 - `designated_noisy`: true exactly when the frozen eligibility holds (the rule: every K0-eligible instance
   gets N1-N3, whatever N0 gives).
 `eligible_K0` keeps the kernel's value, unchanged.
@@ -71,6 +74,8 @@ def fields(s, rec, pred, gate):
                                      for ch in w)
                       for g_key, w in words.items() if g_key.startswith(f"1/{i}/")}
             ann[c]["F_reads_call"] = call
+            if call != "F":                    # v5 never announces a silence: eligible implies F at every schedule
+                raise SystemExit(f"STOP: {c} is eligible but the variant gives {call!r} at a sealed schedule")
         out["announced"] = ann
     return out
 

@@ -50,6 +50,31 @@ def test_fields_non_xor3_designation_is_k0():
     assert f["designated_noisy"] is False
 
 
+def test_augment_strip_is_byte_identical():
+    import json, tempfile
+    import stage_d
+    with tempfile.TemporaryDirectory() as d:
+        D = Path(d) / "D"
+        D.mkdir()
+        pred = dict(tag="NOT1", seed=1, eligible_K0=True, room_K3=False, prediction=None, code={"stage_d6.py": "x"})
+        before = stage_d.canon(pred)
+        (D / "prediction.json").write_bytes(before)
+        (D / "record.json").write_text("{}")
+        rec_before = (D / "record.json").read_bytes()
+        stage_d7.augment(HERE / "specs" / "not1.json", D)
+        after = json.loads((D / "prediction.json").read_bytes())
+        assert after["v5"]["designated_noisy"] is True
+        after.pop("v5")
+        for f in ("stage_d7.py", "arrival_bound.py", "eligibility_v5.py"):
+            after["code"].pop(f)
+        assert stage_d.canon(after) == before and (D / "record.json").read_bytes() == rec_before
+        try:
+            stage_d7.augment(HERE / "specs" / "not1.json", D)
+            raise AssertionError("a second augment must refuse")
+        except SystemExit as e:
+            assert "already has v5" in str(e)
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

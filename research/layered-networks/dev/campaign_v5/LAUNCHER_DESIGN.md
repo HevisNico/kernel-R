@@ -146,16 +146,15 @@ The disk guard during the run (disk_guard_gb; C<n> exempt, GUARD_EXEMPT.json) is
      - replay.json byte-identical to 468b166c…;
      - raw with the published Date line restored = f7ae92bc… (runs/RAW_SHA256SUMS.txt).
    - The results go to CHECKS.json. A failure means nothing starts.
-4. **Run list.** Read from the sealed run list, with every date checked in integer ns (no float; T on the 400 ns grid at offset 100; increasing). Its sha256 goes into the log.
+4. **The machine's plan** (PLAN_K<nn>.json, the campaign's per-machine plan; "run list" was step 3's word). Every date it implies is checked in integer ns before the start (no float; T on the 400 ns grid at offset 100; increasing). Its sha256 goes into the log.
 5. **Detached launch.**
    - `setsid nohup` of its own `run` mode (as campaign.py:1071-1080), with DRIVER_PID and DRIVER_PIDS.log.
    - A ps proof before the first run: runner pid, sid and pgid, plus the calling shell's sid, which must differ.
    - A second proof by the runner at about 2 min: `ps -o pid,ppid,sid,pgid,etime,cmd --sid SID`.
 6. **Scheduling** per §1.
-7. **Container watch.**
-   - `uptime -s` is read before every step.
-   - On a change, the runner starts nothing more, writes CONTAINER_CHANGED.json (old value, new value, time) and stops.
-   - `resume` reruns step 3 before anything starts.
+7. **Container watch.** A recreated container kills the runner with it, so the runner cannot be the one to notice.
+   - Detection is at `resume`: it compares `uptime -s` with INVENTORY_START (and with the last ENV_RESUMES.json entry), writes CONTAINER_CHANGED.json (old value, new value, time) and reruns step 3 before anything starts.
+   - As a second safeguard, the runner still reads `uptime -s` before every step, and stops without starting anything if it changed.
 8. **Resume** per §3.4.
 9. **Batch layout and commit.** One layout on every machine:
    - `<batch>/SHA256SUMS`;
@@ -218,3 +217,22 @@ It runs on 7 roots, taken read-only by name from evidence/combined-rehearsal-K<n
   - launch_v5.py and analysis.py give the same answer.
 - **Seal gate:** N0 does not start before seal_push.json says pushed, nor before the commit is fetched and found public.
 - **Duplicates:** the duplicate fetches its seal after the home branch advanced (the efa09019 path).
+
+## 9. The review of 367be6b7 (favourable), and what it adds
+
+1. **Pushes, and who makes them.** Three kinds of push exist in a batch. Each one needs an approval written in advance, naming the branch and the folder; otherwise it is either unauthorised or blocks the lot until the approval is given.
+   - Seals: sealpush2.py pushes one commit per instance to the machine's seal branch (evidence/<campaign>-seals-K<nn>, the template's `seal_push`), automatically, between D and N0.
+   - Seed moves: the move record (§4.10) must be published before the moved seed's first run on the host.
+   - The batch: one commit of `<batch>/`, pushed by a manual step, never by launch_v5.py.
+   - The wording of that approval is pending. Without an advance approval covering the first two, the seal push cannot run unattended, and there are no moves.
+2. **A moved seed and the host's plan.** `check` refuses a plan that differs from the template's per-machine shape, and `write_once` refuses an OUTROOT started with another plan. The host therefore runs a moved seed in a SECOND OUTROOT, with a plan derived mechanically by `move_plan` (the home plan's group entry for that seed alone, the host's machine keys), and that derived plan must pass `check` unchanged.
+   - The analysis then reads the second root as part of the lot, through the published move record, which names home, host, seed and the derived plan's sha256.
+   - Not yet verified that a derived plan passes `check` without any change to it. If it cannot, there are NO moves (a lost machine's seeds are "not executed"); `check` is never worked around.
+3. **The duplicate defect, chronology.** efa09019 (2026-11-27 18:26Z) is NOT an ancestor of 5d02acce (14:39Z), the tree that ran rehearsal 1; 5d02acce is an ancestor of efa09019. The NOT1_18985 defect ("DIFFERS at /seal_log/commit": K10's duplicate recorded the home branch's tip, which K09 had advanced with a later seal, instead of the commit that introduced 18985's line) therefore happened WITHOUT the fix, and efa09019 is the fix made for it.
+   - The independent test case reproduces that situation exactly: home K09 pushes the seal of NOT1_18985, then another seal; duplicate on K10. It must pass with `seal_log/commit` equal to the introducing commit. The field is compared, never excluded from the comparison.
+4. **stage_d7 is verifiable.** Test: the stage_d7 prediction.json with `v5` and its three `code` entries removed is byte-identical to stage_d6's, and record.json is unchanged (tests/test_report_v5.py, test_augment_strip_is_byte_identical). It is flag_step3.py's construction.
+5. **Eligibility and announced letters agree.** v5 never announces a silence: for an eligible instance, `announced` is F at every sealed schedule, on every two-port F read (1 580 − 1 089.45 = 490 ns of room at 2.0 µs). stage_d7 asserts it and stops loudly otherwise. For an ineligible instance `announced` is absent: nothing is asserted.
+6. **Container recreation**: see §4.7, detection at resume.
+7. **What "nothing is rerun" costs.** A container recreated when an idle session wakes loses every instance in flight on that machine: they stay "not completed" and are never resumed. The rule is unbiased and is kept. RESULT publishes, per machine, the number of instances lost by interruption. Rehearsal 2 measures that rate. In rehearsal 1, one instance was lost this way: ANDOR3_66680 on K12 (D interrupted).
+8. **K3_BUDGET no longer stops the K0 chain.** On the archived yield lot this changes no rate: the yield lot ran campaign_run3.py up to D, without any K3_BUDGET step (no inv/K3_BUDGET.json on any of evidence/yield-lot-K01..K12), and all 56 instances reached D with status "done". So 0 instances were stopped before D for that reason, and the sizes 53 / 60 / 32 rest on rates the change does not touch.
+9. **How stage_d7 runs.** `campaign.py steps` prints stage_d6's argv for D. launch_v5.py does not change that argv: it runs `stage_d7.py augment SPEC D_DIR inverters=…` as ONE EXTRA STEP, named "v5", between D and seal. status.json therefore has one more step entry than campaign.py's. That is a listed difference of the §3.3 diff.
