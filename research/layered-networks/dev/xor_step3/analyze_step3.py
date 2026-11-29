@@ -24,6 +24,13 @@ and latch, else the script stops. Observed symbol: F if the slot-2 read has an e
 4. DESCRIPTIVE, never scored: the switch point per cell and order (last F and first s if monotone, else the whole
    sequence); late latches (every observed F with a negative signed margin: cell, separation, order); the observed
    symbols of the "no prediction" cells.
+Owner decisions of 2026-11-29T09:16:18Z (before any replay):
+5. MARKED CELLS. A cell whose prediction entries carry "flag" (43683 c1_1, need1_third_read_is_second_F) stays in both
+   analyses; every tally of 2 and 3 (and the late-latch count) is given twice: "all_cells" and "without_marked_cells".
+6. OWNER TABLE (OWNER_CRITERION_STEP3.md), frozen variant, primary analysis (34 cells), per range 0.8 / 1.6 /
+   2.0 complement / widened 2.4-9.6: the cells that received an F call, an s call, abstentions only, at least one error
+   (an abstention is not an error); then the criterion's inputs evaluated mechanically. Given with all cells and without
+   43683 c1_1 and 86904 c1_1. Description only: the script decides nothing.
 """
 import hashlib
 import json
@@ -34,6 +41,7 @@ from pathlib import Path
 TU_NS = 20000
 CTRL_TOL_NS = 100
 PRED = ("always_F", "original", "variant")
+OWNER_EXCLUDE = ((43683, "c1_1"), (86904, "c1_1"))
 
 
 def canon(o):
@@ -158,12 +166,73 @@ def main():
                 out[a][p] = d
         return out
 
-    main_t = tally(rows)
-    comp_t = tally(comp, by_sep=False)
-    for a in ("primary", "secondary"):
-        for p in PRED:
-            comp_t[a][p]["network_order"] = score([x for x in comp if x["network_order"]], a, p)
-            comp_t[a][p]["observed_in_network"] = score([x for x in comp if x["observed_in_network"]], a, p)
+    marked = sorted({(x["seed"], x["cell"]) for x in P["calibration"] if x.get("flag")})
+
+    def without(rs, ex):
+        return [x for x in rs if (x["seed"], x["cell"]) not in set(ex)]
+
+    def comp_tally(cs):
+        t = tally(cs, by_sep=False)
+        for a in ("primary", "secondary"):
+            for p in PRED:
+                t[a][p]["network_order"] = score([x for x in cs if x["network_order"]], a, p)
+                t[a][p]["observed_in_network"] = score([x for x in cs if x["observed_in_network"]], a, p)
+        return t
+
+    main_t = dict(all_cells=tally(rows), without_marked_cells=tally(without(rows, marked)))
+    comp_t = dict(all_cells=comp_tally(comp), without_marked_cells=comp_tally(without(comp, marked)))
+
+    # 6. owner table (description only)
+    def owner(ex):
+        rs = [x for x in without(rows + comp, ex) if "primary" in x["analyses"]]
+        cells = sorted({(x["seed"], x["cell"]) for x in rs})
+        groups = {"0.8": [x for x in rs if x["part"] == "main" and x["sep_us"] == 0.8],
+                  "1.6": [x for x in rs if x["part"] == "main" and x["sep_us"] == 1.6],
+                  "2.0 complement": [x for x in rs if x["part"] == "complement"],
+                  "widened 2.4-9.6": [x for x in rs if x["range"] == "widened"]}
+        tab, conf = {}, {}
+        for g, gr in groups.items():
+            byc = {c: [x for x in gr if (x["seed"], x["cell"]) == c] for c in cells}
+            calls = lambda c: [callof(x, "variant") for x in byc[c]]
+            err = sorted(c for c in cells if any(x["execution"] == "reading done" and callof(x, "variant") in ("F", "s")
+                                                 and x["observed_symbol"] != callof(x, "variant") for x in byc[c]))
+            ok_s = [x for x in gr if callof(x, "variant") == "s" and x["execution"] == "reading done"
+                    and x["observed_symbol"] == "s"]
+            conf[g] = ok_s
+            tab[g] = dict(
+                readings=len(gr), calls=dict(Counter(callof(x, "variant") for x in gr)),
+                missing_readings=sum(1 for x in gr if x["execution"] == "missing"),
+                issued_not_verified=sum(1 for x in gr if x["execution"] == "missing" and callof(x, "variant") in ("F", "s")),
+                cells_with_F_call=sum(1 for c in cells if "F" in calls(c)),
+                cells_with_s_call=sum(1 for c in cells if "s" in calls(c)),
+                cells_with_abstentions_only=sum(1 for c in cells if calls(c) and set(calls(c)) == {"abstain"}),
+                cells_with_at_least_one_error=len(err), error_cells=[list(c) for c in err],
+                s_calls_right_over_verified=f"{len(ok_s)}/{sum(1 for x in gr if callof(x, 'variant') == 's' and x['execution'] == 'reading done')}",
+                F_calls_right_over_verified=f"{sum(1 for x in gr if callof(x, 'variant') == 'F' and x['execution'] == 'reading done' and x['observed_symbol'] == 'F')}/"
+                                            f"{sum(1 for x in gr if callof(x, 'variant') == 'F' and x['execution'] == 'reading done')}")
+        zone = ("0.8", "1.6", "2.0 complement")
+        zerr = sorted({tuple(c) for g in zone for c in tab[g]["error_cells"]})
+        zinv = sum(tab[g]["issued_not_verified"] for g in zone)
+        zs = [x for g in zone for x in conf[g]]
+        n_all = sum(len(v) for v in conf.values())
+        n_hi = len(conf["widened 2.4-9.6"])
+        crit = dict(
+            no_error_at_0_8_1_6_2_0=dict(value=False if zerr else (True if zinv == 0 else None),
+                                         error_cells=[list(c) for c in zerr], issued_not_verified=zinv, complete=zinv == 0,
+                                         note="value is null when no error is seen but some zone calls are unverified"),
+            correct_s_on_at_least_2_seeds_in_zone=dict(
+                value=len({x["seed"] for x in zs}) >= 2, correct_s_calls=len(zs),
+                distinct_cells=len({(x["seed"], x["cell"]) for x in zs}), distinct_seeds=len({x["seed"] for x in zs}),
+                cells=sorted([list(c) for c in {(x["seed"], x["cell"]) for x in zs}])),
+            confirmed_silences_only_above_2_0=dict(
+                value=None if n_all == 0 else n_all == n_hi, confirmed_s_total=n_all, confirmed_s_above_2_0=n_hi,
+                confirmed_s_in_zone=len(zs), widened_s_calls_right_over_verified=tab["widened 2.4-9.6"]["s_calls_right_over_verified"],
+                note="value is null when there is no confirmed silence at all"))
+        return dict(predictor="variant", analysis="primary", cells=len(cells), excluded=[list(c) for c in ex],
+                    ranges=tab, criterion_inputs=crit,
+                    note="description only; the decision is the owner's (OWNER_CRITERION_STEP3.md)")
+
+    owner_t = dict(all_cells=owner(()), without_43683_c1_1_and_86904_c1_1=owner(OWNER_EXCLUDE))
 
     # 4. descriptive
     switch = []
@@ -185,25 +254,36 @@ def main():
     allF = [x for x in rows + comp if x.get("observed_symbol") == "F"]
     late = [dict(seed=x["seed"], cell=x["cell"], part=x["part"], sep_us=x["sep_us"], order=x["order"],
                  signed_margin_ns=x["signed_margin_ns"]) for x in allF if x["signed_margin_ns"] < 0]
+    late_wm = [x for x in late if (x["seed"], x["cell"]) not in set(marked)]
+    allF_wm = [x for x in allF if (x["seed"], x["cell"]) not in set(marked)]
     obs_only = [dict(seed=x["seed"], cell=x["cell"], part=x["part"], sep_us=x["sep_us"], order=x["order"],
                      reason=x.get("reason"), observed_symbol=x.get("observed_symbol", "missing"))
                 for x in rows + comp if not x["analyses"]]
 
     out = dict(format="xor-step3-results/1", prediction=dict(file=pred_p.name, sha256=sha(pred_p)),
-               control=control, main=main_t, complement=comp_t, switch_points=switch,
-               late_latches=dict(negative=len(late), of_observed_F=len(allF), list=late),
+               marked_cells=[list(c) for c in marked], control=control, main=main_t, complement=comp_t,
+               owner_table=owner_t, switch_points=switch,
+               late_latches=dict(negative=len(late), of_observed_F=len(allF), list=late,
+                                 without_marked_cells=dict(negative=len(late_wm), of_observed_F=len(allF_wm))),
                observed_only=dict(tally=dict(Counter(x["observed_symbol"] for x in obs_only)), rows=obs_only),
                replays_used=used, replays_rejected=rejected, readings=rows, complement_readings=comp)
     out_p.write_bytes(canon(out))
-    for name, t in (("MAIN", main_t), ("COMPLEMENT", comp_t)):
+    for name, t in [(f"{n} {v}", T[v]) for n, T in (("MAIN", main_t), ("COMPLEMENT", comp_t)) for v in T]:
         for a in ("primary", "secondary"):
             for p in PRED:
                 x = t[a][p]["total"]
-                print(f"{name} {a:9s} {p:8s} s {x['s_calls']['right_over_verified']} (cells {x['s_calls']['distinct_cells']}) "
+                print(f"{name} | {a:9s} {p:8s} s {x['s_calls']['right_over_verified']} (cells {x['s_calls']['distinct_cells']}) "
                       f"abst {x['abstention']} | cov {x['coverage_all_targeted']} / {x['coverage_analysable']} "
                       f"| F {x['F_calls']['right_over_verified']} | err cells {x['cells_with_error']} seeds {x['seeds_affected']} "
                       f"| np {x['no_prediction']} inv {x['issued_not_verified']}")
-    print("late latches", len(late), "of", len(allF), "| observed-only", out["observed_only"]["tally"],
+    for v, o in owner_t.items():
+        print(f"OWNER {v} ({o['cells']} cells):")
+        for g, r in o["ranges"].items():
+            print(f"  {g:16s} F-cells {r['cells_with_F_call']} s-cells {r['cells_with_s_call']} "
+                  f"abst-only {r['cells_with_abstentions_only']} err-cells {r['cells_with_at_least_one_error']} "
+                  f"| s {r['s_calls_right_over_verified']} F {r['F_calls_right_over_verified']} inv {r['issued_not_verified']}")
+        print("  criterion inputs", json.dumps({k: d["value"] for k, d in o["criterion_inputs"].items()}))
+    print("marked cells", marked, "| late latches", len(late), "of", len(allF), "| observed-only", out["observed_only"]["tally"],
           "| replays used", len(used), "rejected", len(rejected))
 
 
