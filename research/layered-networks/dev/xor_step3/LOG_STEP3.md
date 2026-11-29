@@ -30,13 +30,31 @@ they are pushed.
 
 - **Message delivery to helpers lagged by up to about 1.5 h.** H4 received the coordinator's 06:4x messages only at
   08:32Z.
-- **Stage-D durations so far.** Every step-3 D took 2734–3333 s, with no timeout and no interruption (as of 08:36Z).
+- **Stage-D durations, final.** All 20 official D attempts finished with rc 0 and status done, in 2733.9–3654 s (the
+  coordinator's 08:36Z figure, 2734–3333 s, was partial; H5's 84377 and 75187 took 3587 and 3654 s). No timeout, no
+  interruption, no reassignment. uptime -s on every COMMANDS.log is the 06:33:39–40Z restart, so no container was lost
+  during the calibrations.
 - **H1 branch.** research/xor-step3-helper-H1 = 452b6d79, verified by the coordinator: 1 commit on 8da07aff, 109 files
   in calib_H1/, SHA256SUMS 5571002f…, static_sha256 eaa2aba9…, CHAIN_CHECK PASS; 51105, 86904, 58325, 96590 all done,
   no solo, D under the timeout. The aborted launch shows START inverters and no START D, no inverter_gate.json, no D/,
   and uptime -s unchanged.
 
-## Verification still to do when the five calibration branches are pushed
+## Integrator's verification of the five calibration branches (done before the seal)
+
+Each branch fetched by name; H1 452b6d79, H2 86e2fdfa, H3 1e7804f8, H4 343f4f9d, H5 3eb828dc.
+- One commit each on 8da07aff, author and committer the owner, one-line subject, no body; the diff touches only
+  xor_step3/calib_Hn/ (109, 107, 103, 97, 99 files).
+- `sha256sum -c SHA256SUMS.txt` passes on all five, no unlisted file, no e-mail in any file.
+- The three command lines (deck, inverters, D) of all 20 COMMANDS.log are identical once the seed and the local path
+  prefixes are normalised (one distinct form each); D runs under `timeout -k 10 7200`; no solo argument anywhere.
+- static_sha256 = eaa2aba92cceebf34b38a50c8e3f3ffc9079cbf201c606eaedc2faddaeb14021 in all 5 ENV.json and all 20 COMMANDS.log.
+- CHAIN_CHECK: XOR3_88529 case 3 reproduced on all five (replay.json identical to the published one; raw data identical
+  apart from the Date line); explicit PASS lines on H1, H3, H4.
+- The H1 aborted launch (aborted_launch_not_used/) and H5's OPS_NOTE.txt match the entries above: H5 killed nothing
+  (06:50Z "NOT SAFE, nothing killed"); chain.sh was swapped at 07:02:55Z with the coordinator's OK of 06:50:51Z.
+- D_TIMING_STEP3.json is built from the 20 COMMANDS.log by build_timing_step3.py (one official attempt per seed).
+
+## Checklist used for the verification
 
 - COMMANDS.log argv identical on all machines apart from the seed and local paths.
 - static_sha256 of every ENV.json = eaa2aba92cceebf34b38a50c8e3f3ffc9079cbf201c606eaedc2faddaeb14021 (as out_K01/ENV.json);
