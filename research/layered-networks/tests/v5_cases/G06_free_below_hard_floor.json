@@ -4,7 +4,7 @@
  "spec": [
   "G"
  ],
- "description": "Free 19.5 < 20: nothing starts; the N0 becomes held_for_disk with its cause; nothing deleted.",
+ "description": "Free 19.5 < 20: nothing starts. Every N0 candidate, own and duplicate, becomes held_for_disk with its cause; the noisy rounds are deferred_for_disk with their cause; nothing deleted.",
  "interpretation": null,
  "input": {
   "allowance_gb": 100,
@@ -36,6 +36,24 @@
   "held_for_disk": [
    {
     "id": "NOT1_2/N0",
+    "cause_nonempty": true
+   },
+   {
+    "id": "DUP_XOR3_8/N0",
+    "cause_nonempty": true
+   }
+  ],
+  "deferred": [
+   "XOR3_1/N1",
+   "NOT1_3/N2"
+  ],
+  "deferred_for_disk": [
+   {
+    "id": "XOR3_1/N1",
+    "cause_nonempty": true
+   },
+   {
+    "id": "NOT1_3/N2",
     "cause_nonempty": true
    }
   ],

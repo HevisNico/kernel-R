@@ -139,7 +139,7 @@ arithmetic is below and in each line. ADAPTER.md gives the input and output fiel
 | Case | Spec | What it checks, with the arithmetic |
 |---|---|---|
 | F01_noisy_wait_own_N0 | F | K01: XOR3_1 D and N0 done, but NOT1_2's N0 still running on K01: no noisy round of K01 starts. |
-| F02_dup_first_on_cores | F | K01's own D/N0 are final (one failed with documented cause). A pending duplicate from K02 does not block the noisy rounds but takes the cores first: 2 free cores -> the duplicate and one noisy round. |
+| F02_dup_first_on_cores | F | K01's own D/N0 are final (one failed with documented cause). A pending duplicate from K02 does not block the noisy rounds but takes the cores first: 2 free cores -> the duplicate and one noisy round. Each 'before' pair binds only if its noisy round is started; whichever noisy round starts, the duplicate starts no later. |
 | F03_running_dup_not_blocking | F | K01's own steps all done; a duplicate from K03 is still RUNNING on K01: the noisy rounds start anyway. |
 | F04_other_machine_not_blocking | F | Ordering is per machine: K02's N0 still running does not block K01's noisy rounds. |
 | F05_undocumented_failure_blocks | F | K01's N0 is 'failed' with no cause: not a documented final status, so the noisy rounds do not start. *(interpretation)* |
@@ -155,7 +155,7 @@ arithmetic is below and in each line. ADAPTER.md gives the input and output fiel
 | G03_free_equal_soft_margin | G | Soft margin 20 + 25 = 45; free 45 is not below it: everything starts. *(interpretation)* |
 | G04_free_below_soft_margin | G | Free 44 < 45: noisy rounds deferred; N0 and the duplicate start. |
 | G05_free_equal_hard_floor | G | Free 20 is not below 20: still the soft zone, noisy deferred, N0 and duplicate start. *(interpretation)* |
-| G06_free_below_hard_floor | G | Free 19.5 < 20: nothing starts; the N0 becomes held_for_disk with its cause; nothing deleted. |
+| G06_free_below_hard_floor | G | Free 19.5 < 20: nothing starts. Every N0 candidate, own and duplicate, becomes held_for_disk with its cause; the noisy rounds are deferred_for_disk with their cause; nothing deleted. |
 
 ### seed_move (H): 9 cases
 

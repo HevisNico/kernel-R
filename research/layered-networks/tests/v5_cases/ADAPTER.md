@@ -99,7 +99,7 @@ tag, origin (the machine the instance belongs to), runs_on, status (pending, run
 **Output**: `start`: the ordered list of job ids the machine starts now. Assertions:
 - `must_start` / `must_not_start`: ids in / not in `start`.
 - `start_count`: the length of `start`.
-- `before: [[a, b], ...]`: a and b both in `start`, a earlier.
+- `before: [[a, b], ...]`: if b is in `start`, then a is in `start` too, no later than b (a has priority for cores). A pair whose b is not started asserts nothing.
 - `start_count_kind`: counts in `start` by kind; `noisy` counts N1, N2 and N3 together.
 - `start_count_tag`: counts in `start` by tag.
 
@@ -109,7 +109,8 @@ tag, origin (the machine the instance belongs to), runs_on, status (pending, run
 `candidates`: list of `{id, kind}` with kind `N0`, `dup`, `N1`, `N2`, `N3`.
 
 **Output**: `batch_refused` (bool), `start` (set of ids), `deferred` (set of ids), `held_for_disk`: list of
-`{id, cause}`, `deleted`: list of whatever the guard deleted (always asserted empty).
+`{id, cause}` for the N0 candidates (own and duplicate) held below the floor, `deferred_for_disk`: list of `{id, cause}`
+for the deferred noisy rounds; both lists follow the order of `candidates`; `deleted`: list of whatever the guard deleted (always asserted empty).
 
 ## 9. Suite `seed_move` (section H)
 
