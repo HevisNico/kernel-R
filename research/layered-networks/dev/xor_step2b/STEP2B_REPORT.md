@@ -194,8 +194,9 @@ NOTE_DESCRIPTIVE_2B.md (d2bba2b3…), giving RESULTS_STEP2B.json.
 
 ## What this step does not establish
 
-- **The regime.** The separations tested are 1.2 to 6 times the largest separations observed in the network (1.6 µs,
-  and 2.0 µs on one seed of rehearsal 1). Nothing here says the network's cells
+- **The regime.** The separations tested are 1.5 to 6 times the 1.6 µs seen in most network rounds, and 1.2 to 4.8
+  times the largest separation observed in the network (2.0 µs, on one seed of rehearsal 1). Nothing here says the
+  network's cells
   behave this way at their own spacings.
 - **The variant's success is an extrapolation.** Its k comes from separations up to 1.6 µs. It made 2 wrong calls (one
   cell, one separation) out of 354, and 6 abstentions. This is a description at the tested points, not a validated
