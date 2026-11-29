@@ -34,7 +34,19 @@ Owner decisions of 2026-11-29T09:16:18Z (before any replay):
    port order counts; latch delay does not enter); then the criterion's inputs evaluated mechanically. The reference is
    all cells; informative variants: without 43683 c1_1, without 43683 c1_1 and 86904 c1_1, without the cells whose
    zero control FAILED. A call issued but not verified is neither right nor wrong, and the "no error" input is null
-   while any zone call is unverified. Description only: the script decides nothing.
+   while any zone call is unverified (an unverified call outside the zone does not touch it). Description only: the
+   script decides nothing.
+   READING RULE (the two auditors): "reference_all_cells" is the REFERENCE tally. Every "informative_without_..." variant
+   is information only and can neither rescue nor create a failure.
+   Table legend: a cell counts under each kind of call it received in the range. At 0.8, 1.6 and 2.0 the two orders
+   share one predicted margin (the mean does not enter), so no cell can count under both F and s there (asserted on the
+   sealed file); in the widened range one cell can count under both.
+   NEAR THRESHOLD: in the zone, every variant call within 100 ns of its threshold (F with margin < 50 + 100 ns, s with
+   margin > -150 - 100 ns) is listed with its predicted margin, observed symbol and observed margin, whatever the outcome.
+   MATCHING without float comparison: a reading is matched to a replay on the integer key (seed, cell, p1 ns, p2 ns),
+   p_ns = round(1000 * date_us), from the sealed reading's "dates_p1_p2_us" and the replay's "times_us" (itself checked
+   against the slot-2 arrivals, integer ns); ranges use the sealed "part" and "range" fields and the separation as an
+   integer in tenths of a microsecond, round(10 * "sep_us") of the sealed reading.
 """
 import hashlib
 import json
@@ -57,7 +69,11 @@ def sha(p):
 
 
 def key(seed, cell, d):
-    return (seed, cell, round(d[0], 3), round(d[1], 3))
+    return (seed, cell, round(d[0] * 1000), round(d[1] * 1000))
+
+
+def tenths(x):
+    return round(x["sep_us"] * 10)
 
 
 def callof(r, p):
@@ -165,8 +181,8 @@ def main():
                 for rng in sorted({x["range"] for x in rs}):
                     d[f"range_{rng}"] = score([x for x in rs if x["range"] == rng], a, p)
                 if by_sep:
-                    d["by_sep"] = {str(s): score([x for x in rs if x["sep_us"] == s], a, p)
-                                   for s in sorted({x["sep_us"] for x in rs})}
+                    d["by_sep"] = {f"{s / 10:.1f}": score([x for x in rs if tenths(x) == s], a, p)
+                                   for s in sorted({tenths(x) for x in rs})}
                 out[a][p] = d
         return out
 
@@ -190,14 +206,16 @@ def main():
     def owner(analysis, ex):
         rs = [x for x in without(rows + comp, ex) if analysis in x["analyses"]]
         cells = sorted({(x["seed"], x["cell"]) for x in rs})
-        groups = {"0.8": [x for x in rs if x["part"] == "main" and x["sep_us"] == 0.8],
-                  "1.6": [x for x in rs if x["part"] == "main" and x["sep_us"] == 1.6],
+        groups = {"0.8": [x for x in rs if x["part"] == "main" and x["range"] == "main" and tenths(x) == 8],
+                  "1.6": [x for x in rs if x["part"] == "main" and x["range"] == "main" and tenths(x) == 16],
                   "2.0 complement": [x for x in rs if x["part"] == "complement"],
                   "widened 2.4-9.6": [x for x in rs if x["range"] == "widened"]}
         tab, conf = {}, {}
         for g, gr in groups.items():
             byc = {c: [x for x in gr if (x["seed"], x["cell"]) == c] for c in cells}
             calls = lambda c: [callof(x, "variant") for x in byc[c]]
+            if g != "widened 2.4-9.6":
+                assert not any({"F", "s"} <= set(calls(c)) for c in cells), f"a cell has both F and s calls at {g}"
             err = sorted(c for c in cells if any(x["execution"] == "reading done" and callof(x, "variant") in ("F", "s")
                                                  and x["observed_symbol"] != callof(x, "variant") for x in byc[c]))
             ok_s = [x for x in gr if callof(x, "variant") == "s" and x["execution"] == "reading done"
@@ -233,11 +251,22 @@ def main():
                 confirmed_s_in_zone=len(zs), widened_s_calls_right_over_verified=tab["widened 2.4-9.6"]["s_calls_right_over_verified"],
                 note="value is null when there is no confirmed silence at all"))
         return dict(predictor="variant", analysis=analysis, cells=len(cells), excluded=[list(c) for c in ex],
-                    ranges=tab, criterion_inputs=crit,
+                    ranges=tab, criterion_inputs=crit, near_threshold=[
+                        dict(seed=x["seed"], cell=x["cell"], part=x["part"], sep_us=x["sep_us"], order=x["order"],
+                             call=x["variant"]["call"], predicted_margin_ns=x["variant"]["expected_margin_ns"],
+                             execution=x["execution"], observed_symbol=x.get("observed_symbol"),
+                             observed_signed_margin_ns=x.get("signed_margin_ns"))
+                        for g in zone for x in groups[g] if "variant" in x and (
+                            (x["variant"]["call"] == "F" and x["variant"]["expected_margin_ns"] < 150) or
+                            (x["variant"]["call"] == "s" and x["variant"]["expected_margin_ns"] > -250))],
+                    legend="a cell counts under each kind of call it received in the range; at 0.8, 1.6 and 2.0 no "
+                           "cell can count under both F and s (asserted); in the widened range one cell can",
                     note="description only; the decision is the owner's (OWNER_CRITERION_STEP3.md); the criterion "
                          "cannot be declared met while a zone call is unverified")
 
     ctrl_failed = tuple(sorted({(x["seed"], x["cell"]) for x in ctrl if x["control"] == "FAIL"}))
+    reading_rule = ('"reference_all_cells" is the REFERENCE tally; every "informative_without_..." variant is information '
+                    'only and can neither rescue nor create a failure')
     owner_t = {a: dict(reference_all_cells=owner(a, ()),
                        informative_without_43683_c1_1=owner(a, OWNER_EXCLUDE[:1]),
                        informative_without_43683_c1_1_and_86904_c1_1=owner(a, OWNER_EXCLUDE),
@@ -272,7 +301,7 @@ def main():
 
     out = dict(format="xor-step3-results/1", prediction=dict(file=pred_p.name, sha256=sha(pred_p)),
                marked_cells=[list(c) for c in marked], control=control, main=main_t, complement=comp_t,
-               owner_table=owner_t, switch_points=switch,
+               reading_rule=reading_rule, owner_table=owner_t, switch_points=switch,
                late_latches=dict(negative=len(late), of_observed_F=len(allF), list=late,
                                  informative_without_marked_cells=dict(negative=len(late_wm), of_observed_F=len(allF_wm))),
                observed_only=dict(tally=dict(Counter(x["observed_symbol"] for x in obs_only)), rows=obs_only),
@@ -286,6 +315,7 @@ def main():
                       f"abst {x['abstention']} | cov {x['coverage_all_targeted']} / {x['coverage_analysable']} "
                       f"| F {x['F_calls']['right_over_verified']} | err cells {x['cells_with_error']} seeds {x['seeds_affected']} "
                       f"| np {x['no_prediction']} inv {x['issued_not_verified']}")
+    print("READING RULE:", reading_rule)
     for v, o in [(f"{a} {v}", o) for a in owner_t for v, o in owner_t[a].items()]:
         print(f"OWNER {v} ({o['cells']} cells, excluded {o['excluded']}):")
         for g, r in o["ranges"].items():
@@ -293,6 +323,9 @@ def main():
                   f"abst-only {r['cells_with_abstentions_only']} err-cells {r['cells_with_at_least_one_error']} "
                   f"| s {r['s_calls_right_over_verified']} F {r['F_calls_right_over_verified']} inv {r['issued_not_verified']}")
         print("  criterion inputs", json.dumps({k: d["value"] for k, d in o["criterion_inputs"].items()}))
+        for x in o["near_threshold"]:
+            print(f"  near threshold: {x['seed']} {x['cell']} {x['part']} {x['sep_us']} {x['order']} call {x['call']} "
+                  f"predicted {x['predicted_margin_ns']:.2f} observed {x['observed_symbol']} {x['observed_signed_margin_ns']}")
     print("marked cells", marked, "| late latches", len(late), "of", len(allF), "| observed-only", out["observed_only"]["tally"],
           "| replays used", len(used), "rejected", len(rejected))
 

@@ -16,7 +16,11 @@ The owner's precisions, confirmed 2026-11-29T09:16:18Z:
 
 ## (ii) Reading adopted by the two auditors
 
-- **43683 c1_1 stays in.** The tally with it is the reference; the tally without it is information only and can neither rescue nor create a failure. The same applies to the K0 secondary.
+- **The reference.** The all-cells tally (`reference_all_cells` in analyze_step3.py) is the REFERENCE. Every "without …" variant (`informative_without_…`) is information only and can neither rescue nor create a failure. There are three informative variants:
+  - without 43683 c1_1;
+  - without 43683 c1_1 and 86904 c1_1 (the owner's precision c);
+  - without the cells whose zero control failed, computed from the control results.
+- **43683 c1_1 stays in.** The tally with it is the reference; the tally without it is information only. The same applies to the K0 secondary.
 - **Zero control as in PLAN §4.** A cell whose control fails stays in the reference tally and its errors count. The tally without it is informative.
 - **Predictor and population.** The predictor is the frozen variant. The reference population is the 34 cells, non-K0 included, with the K0 table (26 cells) beside it.
 - **Zone.** 0.8 and 1.6 µs of the main grid plus the two 2.0 µs complement schedules.
@@ -29,6 +33,17 @@ The calibrations and the per-range prediction totals were known. No replay was k
 
 - in the zone (0.8, 1.6, 2.0 µs), 204 readings: 164 F, 32 s, 8 abstentions;
 - s calls on 8 cells of 7 seeds.
+- At 0.8, 1.6 and 2.0 µs no cell receives both an F and an s call, because the two orders share one predicted margin. In the widened range one cell can count under both.
+- Near-threshold calls in the zone: every variant call within 100 ns of its threshold, that is F with a predicted margin below 150 ns, or s above −250 ns. They are listed below whatever the outcome; analyze_step3.py reports each one with its observed symbol and observed margin.
+
+  | seed | cell | reading | order | call | predicted margin (ns) | K0 |
+  |---|---|---|---|---|---|---|
+  | 43683 | c1_0 | main 0.8 µs | p1 ahead | F | +96.69 | yes |
+  | 43683 | c1_0 | main 0.8 µs | p2 ahead | F | +96.69 | yes |
+  | 84620 | c1_0 | main 1.6 µs | p1 ahead | s | −236.25 | no |
+  | 84620 | c1_0 | main 1.6 µs | p2 ahead | s | −236.25 | no |
+  | 88401 | c1_1 | complement 2.0 µs | p1 ahead | F | +63.55 | yes |
+  | 88401 | c1_1 | complement 2.0 µs | p2 ahead | F | +63.55 | yes |
 
 analyze_step3.py reports the owner's table per range (0.8 / 1.6 / 2.0 complement / widened 2.4–9.6) and the criterion's inputs:
 
