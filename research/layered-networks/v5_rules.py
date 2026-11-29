@@ -15,8 +15,14 @@ tests/v5_cases_adapter.py. Which code the campaign itself runs:
   - `introducing_commit` and `duplicate_check`: the duplicate runs campaign.probe on its home's seal branch; the
     adapter replays each case's history as a real git branch and compares the introducing commit.
 - `duplicate_check` also states the duplicate's equality rule (seal sha256 and introducing commit).
+- `must_be_pinned_refusal`: EXECUTED by launch_v5.prepare and analysis_v5.main in campaign mode, on the files of
+  MUST_BE_PINNED_V5.
 Times in ns, separations in us, sizes in GB. The seed-move rule is not used in v5 (dev/campaign_v5/move_plan_dev.py).
 """
+LN = "research/layered-networks/"
+MUST_BE_PINNED_V5 = tuple(LN + p for p in (
+    "launch_v5.py", "analysis_v5.py", "report_v5.py", "stage_d7.py", "arrival_bound.py", "eligibility_v5.py",
+    "v5_rules.py", "CHAIN_CHECK_REFERENCE.json", "dev/rehearsal1/replay/replay.py"))
 XOR3_IN_FLIGHT = 2
 NOISY = ("N1", "N2", "N3")
 CHAIN = ("deck", "inv", "D", "N0")
@@ -24,6 +30,18 @@ CONTROLS = ("U",)
 FINAL = ("done", "failed", "timeout", "interrupted", "refused", "held_for_disk", "not_run")
 THRESHOLDS = dict(NOT1=30, ANDOR3=20, XOR3=20)
 DIRECT_NS = 11200
+
+
+# ================================================================================================ pins
+
+def must_be_pinned_refusal(pinned, mismatched):
+    """The reason campaign mode refuses, or None: a file of MUST_BE_PINNED_V5 missing from FREEZE_PINS.json (PINNED,
+    the pinned paths), or pinned with another sha256 than the tree's (MISMATCHED, the paths that differ)."""
+    missing = [p for p in MUST_BE_PINNED_V5 if p not in pinned]
+    differ = [p for p in MUST_BE_PINNED_V5 if p in mismatched]
+    why = ([f"v5 files not in FREEZE_PINS.json: {missing}"] if missing else []) + (
+        [f"v5 files that differ from FREEZE_PINS.json: {differ}"] if differ else [])
+    return "; ".join(why) or None
 
 
 # ================================================================================================ launch (F)
@@ -182,7 +200,8 @@ COMPLETED_N0 = ("finished", "stopped_by_check")
 def verdict_table(instances):
     """Section K. An instance is counted only if it was eligible before N, its N0 COMPLETED (finished, or stopped by its
     own check because of what the circuit did, which is a completed comparison and counts refuted), and its N0
-    arrivals were in their sealed ranges (not premise-violated). A crash, a timeout, a failure to start or an
+    arrivals were in their sealed ranges (not premise-violated). The dates are judged first: an eligible instance
+    whose N0 arrivals left their sealed ranges is "premise_violated", whether or not its N0 completed. A crash, a timeout, a failure to start or an
     interruption is not completed: "N0_not_finished", with the run's cause as detail. A finished N0 with no comparison
     is not counted either (never held by default). Per tag: refuted if any counted instance is refuted; otherwise held
     when counted >= the threshold, else below_threshold. `published` lists every instance in publication order,
@@ -195,10 +214,10 @@ def verdict_table(instances):
         n0 = i["N0"]
         if not i["eligible_before_N"]:
             excluded.append(dict(id=i["id"], cause="not_eligible", detail=None))
-        elif n0 not in COMPLETED_N0:
-            excluded.append(dict(id=i["id"], cause="N0_not_finished", detail=i.get("N0_cause")))
         elif i.get("premise_violated"):
             excluded.append(dict(id=i["id"], cause="premise_violated", detail=i.get("N0_cause")))
+        elif n0 not in COMPLETED_N0:
+            excluded.append(dict(id=i["id"], cause="N0_not_finished", detail=i.get("N0_cause")))
         elif n0 == "stopped_by_check":
             t["counted"] += 1
             t["refuted"] += 1

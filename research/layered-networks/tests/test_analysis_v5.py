@@ -673,6 +673,41 @@ def test_seal_defect_matrix():
     V._REGEN_V5.clear()
     assert n_cases == 64
 
+def test_v5_pins_guard_in_the_analysis():
+    """Campaign mode refuses when a file of MUST_BE_PINNED_V5 is missing from FREEZE_PINS.json or pinned with another
+    sha256. campaign.pins_check is stubbed (a clean tree, no mismatch outside the v5 files) and PINS points to a pins
+    file outside the tree. A missing pin is refused by the v5 guard (campaign.py's must-be-pinned list does not name
+    it); a changed one by campaign.pins_refusal first, and by the v5 guard as well."""
+    import tempfile
+    top = V.HERE.parents[1]
+    old_pins, old_check = V.CP.PINS, V.CP.pins_check
+    with tempfile.TemporaryDirectory() as d:
+        root, out = Path(d) / "root", Path(d) / "out"
+        root.mkdir()
+        pins = json.loads(old_pins.read_text())
+        pins["groups"]["v5"] = {p: V.sha(top / p) for p in V.V5R.MUST_BE_PINNED_V5}
+        gone = "research/layered-networks/stage_d7.py"
+        f = Path(d) / "FREEZE_PINS.json"
+        try:
+            V.CP.PINS = f
+            for change, mismatched, word in (("drop", [], "v5 files not in FREEZE_PINS.json"), ("hash", [gone], "differ from")):
+                p2 = json.loads(json.dumps(pins))
+                if change == "drop":
+                    del p2["groups"]["v5"][gone]
+                else:
+                    p2["groups"]["v5"][gone] = "0" * 64
+                f.write_text(json.dumps(p2))
+                V.CP.pins_check = lambda m=mismatched: dict(mismatched=m, not_pinned=[], tree_clean=True,
+                                                            tree_commit="0" * 40, pins_sha256="0" * 64)
+                try:
+                    V.main("campaign", str(out), str(root))
+                    raise AssertionError("campaign mode was expected to refuse")
+                except SystemExit as e:
+                    assert word in str(e) and gone in str(e), (change, str(e)[:300])
+        finally:
+            V.CP.PINS, V.CP.pins_check = old_pins, old_check
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

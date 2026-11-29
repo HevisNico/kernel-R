@@ -470,7 +470,9 @@ def verdict_input(r):
     else:
         n0, comp = "failed_to_finish", None
     v5 = r.get("v5") or {}
-    elig = bool((r.get("K0") or {}).get("counted")) if v5.get("status") == "not established" else bool(v5.get("eligible"))
+    # v5 status not established: K0 decides; an N0 that did not complete is "N0_not_finished", as the counts file it
+    elig = (bool((r.get("K0") or {}).get("counted")) or n0 not in V5R.COMPLETED_N0
+            if v5.get("status") == "not established" else bool(v5.get("eligible")))
     return dict(id=r["instance"], tag=tag_v5(r["group"]), eligible_before_N=elig, N0=n0,
                 N0_cause=c0.get("why") or (r.get("K0") or {}).get("why"), premise_violated=v5.get("N0_arrivals_in_range") is False,
                 comparison=comp)
@@ -786,6 +788,8 @@ def main(mode, outdir, *args):
         if CP.pins_refusal(pc):
             refuse(f"{mode} mode: " + CP.pins_refusal(pc))
         pinned = {p: h for fs in json.loads(CP.PINS.read_text())["groups"].values() for p, h in fs.items()}
+        if V5R.must_be_pinned_refusal(set(pinned), set(pc["mismatched"])):
+            refuse(f"{mode} mode: " + V5R.must_be_pinned_refusal(set(pinned), set(pc["mismatched"])))
         if tf != (HERE / "thresholds.json").resolve() or pinned.get("research/layered-networks/thresholds.json") != sha(tf):
             refuse(f"{mode} mode reads the pinned thresholds.json only")
         if times != "github":                                          # B7

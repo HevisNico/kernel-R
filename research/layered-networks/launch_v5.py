@@ -594,8 +594,16 @@ def blocking_checks(root, kw, mode, campaign_mode):
         raise Refused(f"refused: the chain check XOR3_88529 case 3 fails: {out['chain_check']}")
 
 
+def pinned_v5_refusal(pc):
+    """v5_rules.must_be_pinned_refusal on this tree's FREEZE_PINS.json and campaign.pins_check's mismatches."""
+    pins = json.loads(CP.PINS.read_text()) if CP.PINS.exists() else {"groups": {}}
+    return V.must_be_pinned_refusal({p for fs in pins["groups"].values() for p in fs}, set(pc["mismatched"]))
+
+
 def prepare(mode, template, plan_path, root):
     plan, b, tc = CP.check(mode, template, plan_path)
+    if mode == "campaign" and pinned_v5_refusal(tc["pins"]):
+        raise Refused("refused: campaign mode: " + pinned_v5_refusal(tc["pins"]))
     plan.campaign.update(driver_sha256=CP.sha(Path(__file__)), steps_provider_sha256=CP.sha(HERE / "campaign.py"),
                          driver="launch_v5")
     tc.update(driver_sha256=plan.campaign["driver_sha256"], steps_provider_sha256=plan.campaign["steps_provider_sha256"],

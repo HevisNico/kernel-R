@@ -60,10 +60,10 @@ python3 -B LN/launch_v5.py raw-sha256-without-date W/chain3/replay.raw
 ## 4. The unit suites (no simulation)
 
 ```
-cd LN && for t in test_arrival_bound test_eligibility_v5 test_report_v5 test_launch_v5 test_analysis_v5 test_work_tree; do python3 -B tests/$t.py | tail -1; done
+cd LN && for t in test_arrival_bound test_eligibility_v5 test_report_v5 test_launch_v5 test_analysis_v5 test_work_tree test_seal_defect_grid_v5; do python3 -B tests/$t.py | tail -1; done
 ```
 
-- **Expected:** "10 tests passed", "12 tests passed", "8 tests passed", "15 tests passed", "16 tests passed", "5 tests passed".
+- **Expected:** "10 tests passed", "12 tests passed", "8 tests passed", "16 tests passed", "17 tests passed", "5 tests passed", "80 single-instance cases and one group of 7 run; departures from the rule: 0".
   - test_launch_v5 includes a bounded probe of 1 GB in a temporary folder, deleted afterwards, and four runs of the real scheduling loop (Runner.schedule) with stub jobs.
 
 Then the independent cases, from research/campaign-v5-tests fetched by name into W/cases (read-only):

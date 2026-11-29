@@ -319,6 +319,58 @@ def test_batch_refused_during_the_run_ends_the_loop():
         jobs = json.loads((Path(d) / "JOBS.json").read_text())
         assert jobs and all(j["status"] == "not_run" and "batch refused" in j["cause"] for j in jobs), jobs
 
+def full_pins(d):
+    """A FREEZE_PINS.json in D: this tree's pins plus every file of v5_rules.MUST_BE_PINNED_V5 at its sha256."""
+    top = HERE.parents[1]
+    pins = json.loads(L.CP.PINS.read_text())
+    pins["groups"]["v5"] = {p: L.CP.sha(top / p) for p in L.V.MUST_BE_PINNED_V5}
+    f = Path(d) / "FREEZE_PINS.json"
+    f.write_text(json.dumps(pins))
+    return f, pins
+
+
+def pins_check_of(f):
+    """campaign.pins_check's mismatches for the pins file F, outside the tree."""
+    top = HERE.parents[1]
+    files = {p: h for fs in json.loads(Path(f).read_text())["groups"].values() for p, h in fs.items()}
+    return dict(mismatched=sorted(p for p, h in files.items() if not (top / p).is_file() or L.CP.sha(top / p) != h))
+
+
+def test_v5_pins_guard_refuses_a_missing_or_changed_pin():
+    """Campaign mode refuses when a file of MUST_BE_PINNED_V5 is missing from FREEZE_PINS.json or pinned with another
+    sha256, in prepare itself (campaign.check stubbed: its own refusals are tested with campaign.py)."""
+    old_pins, old_check = L.CP.PINS, L.CP.check
+    with tempfile.TemporaryDirectory() as d:
+        f, pins = full_pins(d)
+        try:
+            L.CP.PINS = f
+            pc = pins_check_of(f)
+            assert not set(pc["mismatched"]) & set(L.V.MUST_BE_PINNED_V5), pc["mismatched"]
+            assert L.pinned_v5_refusal(pc) is None
+            gone = "research/layered-networks/analysis_v5.py"
+            del pins["groups"]["v5"][gone]
+            f.write_text(json.dumps(pins))
+            pc = pins_check_of(f)
+            why = L.pinned_v5_refusal(pc)
+            assert why and "not in FREEZE_PINS.json" in why and gone in why, why
+            L.CP.check = lambda mode, template, plan_path: (types.SimpleNamespace(campaign={}), b"", dict(pins=pc))
+            for mode, refused in (("campaign", True), ("test", False)):
+                try:
+                    L.prepare(mode, "T", "P", None)
+                    got = False
+                except L.Refused as e:
+                    got = gone in str(e)
+                except Exception:
+                    got = False                          # past the guard: the stub plan is not a real one
+                assert got == refused, (mode, got)
+            pins["groups"]["v5"][gone] = "0" * 64
+            f.write_text(json.dumps(pins))
+            why = L.pinned_v5_refusal(pins_check_of(f))
+            assert why and "differ from FREEZE_PINS.json" in why and gone in why, why
+        finally:
+            L.CP.PINS, L.CP.check = old_pins, old_check
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:
