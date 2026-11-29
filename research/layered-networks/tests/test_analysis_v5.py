@@ -436,6 +436,98 @@ def test_a_defective_seal_never_removes_a_refutation():
         assert res["instances"][0]["v5"]["eligibility_from"].startswith("the regenerated")
         V._REGEN_V5.clear()
 
+
+def test_v5_campaign_announce_read_at_the_commit():
+    """The targeted test of the online reader. A /3 announce through analysis_v5.check_draw, CAMPAIGN mode, NOT offline, with GitHub
+    simulated at the commit level only: the announce branch is a real git branch in a local repository (the frozen
+    template's remote is pointed at it), and only GitHub's activity API (the push time) and the freeze's push time are
+    stubbed. analysis.py's own announce_on_github fetches the branch and reads DRAW_ANNOUNCE.txt and every published
+    file itself at the announce commit. (a) register only: accepted; (b) register and a cited scan: accepted. On the same
+    path: a list with an added seed and its sha256 recomputed in the announce is refused when the files the reader
+    fetched are rebuilt (check_campaign_announce_v5, as check_rehearsal_seeds calls it); a cited scan whose sha256 does
+    not match the file at the commit is refused."""
+    import datetime
+    import hashlib
+    import os
+    import subprocess
+    import tempfile
+    import beacon_chain
+    import beacon_verify
+    import draw_seeds as D
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        kw2, info, d2 = two_rehearsal_fixture(d)
+        r1b = Path(kw2["rehearsal1_draw"]).read_bytes()
+        rb2 = Path(kw2["rehearsal_draw"]).read_bytes()
+        reg = (V.HERE / "EXCLUDED.json").read_bytes()
+        good = V.A.campaign_list(json.loads(reg), d2, rb2, json.loads(r1b), r1b)
+        lj = json.loads(good)
+        new = next(x for x in range(10000, 100000) if x not in set(lj["seeds"]))
+        sd = sorted(lj["seeds"] + [new])                 # a self-consistent list (count, seeds_sha256), one seed added
+        added = D.canon(dict(lj, seeds=sd, count=len(sd), seeds_sha256=hashlib.sha256(D.canon(sd)).hexdigest()))
+        h = lambda b: hashlib.sha256(b).hexdigest()
+        br = dict(round=20000000, randomness="f39c98df5525968e6622e0c63edb3d1f9c5607cf780db78abdded36e4b3dba95",
+                  signature="96892582a33552a7b67ba44ef09c3ccd535bbebe760c93ecf45be8958d0c0f06390c6d19d7bf492eb806af7eef6b125c")
+        t0 = beacon_verify.round_time(beacon_chain.QUICKNET, br["round"]) - beacon_verify.DELAY_S
+        push = datetime.datetime.fromtimestamp(t0, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        branch = V.A.ANNOUNCE_BRANCH["campaign"]
+        env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t.invalid", GIT_COMMITTER_NAME="t",
+                   GIT_COMMITTER_EMAIL="t.invalid")
+        real = V.A.activity_items, V.A.freeze_time, V.A.CP.FROZEN_TEMPLATE
+
+        def run(label, lst, scan=None, scan_named=None):
+            remote = d / f"remote_{label}.git"
+            subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+            wt = d / f"wt_{label}"
+            subprocess.run(["git", "init", "-q", "-b", branch, str(wt)], check=True)
+            (wt / V.A.ANNOUNCE_LIST_FILE).write_bytes(lst)
+            (wt / V.ANNOUNCE_REGISTER_FILE).write_bytes(reg)
+            if scan is not None:
+                (wt / V.A.ANNOUNCE_SCAN_FILE).write_bytes(scan)
+            (wt / V.A.ANNOUNCE_FILE).write_bytes(
+                (f"format layered-draw-announce/3\nmode campaign\nexcluded_sha256 {h(lst)}\nregister_sha256 {h(reg)}\n"
+                 "sizes NOT1=60 ANDOR3=32 XOR3=53\n" + (f"second_scan_sha256 {scan_named}\n" if scan_named else "")).encode())
+            subprocess.run(["git", "-C", str(wt), "add", "-A"], check=True)
+            subprocess.run(["git", "-C", str(wt), "commit", "-q", "-m", "announce"], check=True, env=env)
+            subprocess.run(["git", "-C", str(wt), "push", "-q", str(remote), f"{branch}:refs/heads/{branch}"], check=True,
+                           capture_output=True)
+            commit = subprocess.run(["git", "-C", str(wt), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+            an = dict(branch=branch, commit=commit, push_utc=push)
+            lf = d / f"LIST_{label}.json"
+            lf.write_bytes(lst)
+            dr = D.draw(br["randomness"], br["round"], json.loads(lst), dict(V.DRAW_SIZES_V5))
+            df = d / f"DRAW_{label}.json"
+            df.write_bytes(D.canon(dict(dr, beacon_round=br, announce=an)))
+            t = json.loads(V.A.CP.FROZEN_TEMPLATE.read_text())
+            t["seal_push"]["remote"] = str(remote)
+            tf = d / f"TEMPLATE_{label}.json"
+            tf.write_text(json.dumps(t))
+            V.A.CP.FROZEN_TEMPLATE = tf
+            V.A.activity_items = lambda remote_, br_, outdir: [dict(activity_type="branch_creation", after=commit,
+                                                                     timestamp=push)]
+            V.A.freeze_time = lambda c, outdir: "2000-01-01T00:00:00Z"
+            V._ANNOUNCE_V5.clear()
+            try:
+                out = V.check_draw(dict(draw=str(df), excluded=str(lf)), "campaign", d, "f" * 40)
+                at = dict(V._ANNOUNCE_V5["at"])
+                return out, at, V.check_campaign_announce_v5(at, V._ANNOUNCE_V5["announce"], d2, rb2, json.loads(r1b), r1b)
+            except SystemExit as e:
+                return str(e)
+            finally:
+                V.A.activity_items, V.A.freeze_time, V.A.CP.FROZEN_TEMPLATE = real
+        r = run("a", good)                                                      # (a) register only
+        assert isinstance(r, tuple) and r[0][1]["recomputed"] and r[0][1]["signature_verified"], r
+        assert set(k for k, v in r[1].items() if v is not None) == {V.A.ANNOUNCE_LIST_FILE, V.ANNOUNCE_REGISTER_FILE}
+        assert r[2]["rebuilt_equal"]
+        scan = b'{"seeds": [1]}\n'
+        r = run("b", good, scan=scan, scan_named=h(scan))                       # (b) register and a cited scan
+        assert isinstance(r, tuple) and r[1][V.A.ANNOUNCE_SCAN_FILE] == scan and r[2]["rebuilt_equal"], r
+        r = run("added", added)                                                 # an added seed, its sha256 recomputed
+        assert isinstance(r, str) and "1 added" in r and str(new) in r, r
+        r = run("badscan", good, scan=scan, scan_named=h(b"another scan"))     # a cited scan with the wrong sha256
+        assert isinstance(r, str) and "EXCLUDED_SECOND_SCAN.json has sha256" in r, r
+        assert V.A.CP.FROZEN_TEMPLATE == real[2] and V.A.ANNOUNCE_PUBLISHED == (V.A.ANNOUNCE_LIST_FILE, V.A.ANNOUNCE_SCAN_FILE)
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:
