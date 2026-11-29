@@ -9,7 +9,7 @@ ADAPTER.md §2 and §11. It never changes a case. Each suite calls the implement
 - grid: arrival_bound.arrival_rel; letter: eligibility_v5.letters_over_seps;
 - noise: v5_rules.noise_table; launch: launch_v5.decide (v5_rules.start_decision, as the running loop calls it);
   disk: launch_v5.disk_gate (v5_rules.disk_decision, as the running loop calls it);
-- seed_move: v5_rules.move_plan; duplicate: v5_rules.duplicate_check;
+- seed_move: dev/campaign_v5/move_plan_dev.move_plan (not used in v5, not frozen); duplicate: v5_rules.duplicate_check;
 - measures: report_v5.measures; verdict: v5_rules.verdict_table; probe: launch_v5.probe_core.
 Prints one line per case (PASS / FAIL with the first differences) and a summary; exit 1 if any case fails.
 """
@@ -28,6 +28,8 @@ import spec as specmod  # noqa: E402
 import stage_d  # noqa: E402
 import stage_d7  # noqa: E402
 import v5_rules as V  # noqa: E402
+sys.path.insert(0, str(HERE / "dev" / "campaign_v5"))
+import move_plan_dev as MOVES  # noqa: E402  (not used in v5, not frozen)
 
 SETS = {"reasons", "must_start", "must_not_start", "start", "deferred", "triggered", "mismatch",
         "publish_before_first_run"}
@@ -198,7 +200,7 @@ def suite_disk(i):
 
 
 def suite_seed_move(i):
-    return V.move_plan(i["now_min"], i["check_interval_min"], i["machine_order"], i["machines"], i["seeds"])
+    return MOVES.move_plan(i["now_min"], i["check_interval_min"], i["machine_order"], i["machines"], i["seeds"])
 
 
 def suite_duplicate(i):

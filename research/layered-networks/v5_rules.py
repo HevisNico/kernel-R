@@ -6,15 +6,12 @@ test cases (tests/v5_cases) read the same code:
   noisy rounds, noisy rounds only once every own D and N0 is final with a documented status);
 - `disk_decision`: the batch refusal and the per-step disk guard (soft margin defers noisy rounds first, hard floor
   holds everything, nothing deleted);
-- `move_plan`: the seed-move rule (check times, triggers, target, which seeds may move);
 - `introducing_commit`: the commit of a seal-log history that introduced a seal file, and the duplicate's equality;
 - `compare_round`: one round of one instance against its seal (bound (b) on arrival dates first, then the words);
 - `noise_table`: designation, comparisons, report counts and failed rows over N0..N3;
 - `verdict_table`: the K0 verdict per group over counted instances.
 Times in ns, separations in us, sizes in GB.
 """
-import statistics
-
 XOR3_IN_FLIGHT = 2
 NOISY = ("N1", "N2", "N3")
 CHAIN = ("deck", "inv", "D", "N0")
@@ -99,41 +96,6 @@ def disk_decision(allowance_gb, estimated_peak_gb, free_gb, largest_noisy_raw_gb
             out["deferred"].append(c["id"])
         else:
             out["start"].append(c["id"])
-    return out
-
-
-# ================================================================================================ seed moves (H)
-
-def move_plan(now_min, check_interval_min, machine_order, machines, seeds):
-    """The seed-move rule.
-    - Checks happen only at multiples of check_interval_min after the batch start (now > 0).
-    - A machine's trigger fires when its session is lost, or when its progress is below half the median progress of
-      the other machines.
-    - A seed of a triggered machine moves only if no part of its chain has started (deck, inverters, D, N), it has no
-      status entry, and it has never been moved before.
-    - It moves to the first machine in the fixed order that has finished its batch (and is not the triggered one); if
-      none has finished, it does not move.
-    - Every move is published before the seed's first run on its new machine."""
-    is_check = now_min > 0 and now_min % check_interval_min == 0
-    out = dict(is_check_time=is_check, triggered=[], moves=[], publish_before_first_run=[])
-    if not is_check:
-        return out
-    for m in machine_order:
-        st = machines[m]
-        others = [machines[o]["progress"] for o in machine_order if o != m]
-        if st["session_lost"] or (others and st["progress"] < statistics.median(others) / 2):
-            out["triggered"].append(m)
-    for s in sorted(seeds, key=lambda x: x["seed"]):
-        if s["machine"] not in out["triggered"]:
-            continue
-        if any(s["chain_started"].values()) or s["status_entries"] or s["moved_before"]:
-            continue
-        to = next((m for m in machine_order if m != s["machine"] and machines[m]["batch_finished"]
-                   and not machines[m]["session_lost"]), None)
-        if to is None:
-            continue
-        out["moves"].append(dict(seed=s["seed"], to=to, **{"from": s["machine"]}))
-        out["publish_before_first_run"].append(s["seed"])
     return out
 
 

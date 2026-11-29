@@ -80,6 +80,22 @@ def test_thresholds_and_driver():
     assert d["driver"] == "launch_v5" and d["driver_sha256"] != d["steps_provider_sha256"]
 
 
+
+def test_check_draw_uses_the_v5_sizes():
+    seen = {}
+
+    def fake(kw, mode, outdir, tree_commit=None, **k):
+        seen[mode] = dict(V.A.DRAW_SIZES if mode == "campaign" else V.A.DRAW_SIZES_REHEARSAL)
+        return "ok"
+    real = V.A.check_draw
+    V.A.check_draw = fake
+    try:
+        assert V.check_draw({}, "campaign", None) == "ok" and V.check_draw({}, "rehearsal", None) == "ok"
+    finally:
+        V.A.check_draw = real
+    assert seen == dict(campaign=dict(NOT1=60, ANDOR3=32, XOR3=53), rehearsal=dict(NOT1=6, ANDOR3=6, XOR3=20)), seen
+    assert V.A.DRAW_SIZES == dict(NOT1=60, ANDOR3=32, XOR3=37), "analysis.py's own pins are restored"
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

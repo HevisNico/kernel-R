@@ -106,10 +106,7 @@ The disk guard during the run (disk_guard_gb; C<n> exempt, GUARD_EXEMPT.json) is
 - **Container recreation** (uptime -s changed):
   - the steps that were running become "interrupted" at the next run, by the same rule;
   - the checks of §4 step 3 rerun before anything starts.
-- **Combined with the seed-move rule:**
-  - A seed moves only if NO step of its chain has a status entry on its home machine. An interrupted seed has one, so it never moves, and it stays "not completed" at home.
-  - A moved seed starts from nothing on the host. Its home folder must not exist, or must be empty.
-  - Moves happen only at the fixed 30-min checks.
+- **No moves.** v5 moves no seed; a lost machine's unstarted seeds are "not executed" and stay in the report with their cause.
 
 ### 3.5 Cross-machine duplicates and the wait for the home seal
 
@@ -138,7 +135,7 @@ The disk guard during the run (disk_guard_gb; C<n> exempt, GUARD_EXEMPT.json) is
 1. **Freeze.**
    - It takes the freeze id (a full 40-hex commit) and runs only from a clean detached worktree at that commit.
    - FREEZE_PINS.json is verified by `check` (pins_check).
-   - launch_v5.py and the v5 modules (arrival_bound.py, eligibility_v5.py, the stage-D wrapper, the move module) are added to FREEZE_PINS.json.
+   - launch_v5.py and the v5 modules (arrival_bound.py, eligibility_v5.py, stage_d7.py, report_v5.py, v5_rules.py) are added to FREEZE_PINS.json.
 2. **Inventory.** INVENTORY_START via `inventory`, plus hostname. Then UTC time in the batch log.
 3. **Blocking checks before the first run, and again after any container recreation:**
    - envcheck_layered4;
@@ -164,12 +161,9 @@ The disk guard during the run (disk_guard_gb; C<n> exempt, GUARD_EXEMPT.json) is
    - the OUTROOT.
    - One commit. It is refused if any staged path lies outside `<batch>/`.
    - launch_v5.py never pushes the batch. Pushing it is a manual step. The seal pushes of §3.6 are sealpush2's, as today.
-10. **Seed moves.**
-    - One pure function, `move_plan(state, order, now)`, in a module imported by launch_v5.py and by analysis.py.
-    - Checks at fixed times, every 30 min from the batch start.
-    - A seed moves only if no step of its chain has a status entry, only once, to the first finished machine in the fixed order.
-    - The move is published before its first run, and the host reruns step 3.
-    - If the module is not frozen, there are no moves, and a lost machine's seeds are "not executed".
+10. **Seed moves: none.** v5 moves no seed; a lost machine's unstarted seeds are "not executed" and stay in the report with their cause.
+    - Decided 2026-11-29: a plan derived for a moved seed passes `check`, but the analysis accepts only the 12 plans of the split, byte for byte, so a moved seed's root would refuse the whole analysis. No whole-plan move either.
+    - The rule `move_plan` is kept in development only (dev/campaign_v5/move_plan_dev.py, with the cases H01–H09). Only the case adapter imports it; no launcher or analysis code does, and it is not frozen.
 
 ## 5. The rehearsal-1 regression (step 1, item 9)
 
@@ -210,24 +204,16 @@ It runs on 7 roots, taken read-only by name from evidence/combined-rehearsal-K<n
 - **Resume:** an interrupted step is never rerun; a done step with a changed output refuses.
 - **Container watch:** uptime -s changes between two steps, so the runner stops, and resume reruns the checks first.
 - **Commit:** a staged path outside the batch is refused.
-- **move_plan:**
-  - a seed with any status entry never moves;
-  - a seed moves only once;
-  - the first finished machine in order takes it;
-  - launch_v5.py and analysis.py give the same answer.
 - **Seal gate:** N0 does not start before seal_push.json says pushed, nor before the commit is fetched and found public.
 - **Duplicates:** the duplicate fetches its seal after the home branch advanced (the efa09019 path).
 
 ## 9. The review of 367be6b7 (favourable), and what it adds
 
-1. **Pushes, and who makes them.** Three kinds of push exist in a batch. Each one needs an approval written in advance, naming the branch and the folder; otherwise it is either unauthorised or blocks the lot until the approval is given.
+1. **Pushes, and who makes them.** Two kinds of push exist in a batch. Each one needs an approval written in advance, naming the branch and the folder; otherwise it is either unauthorised or blocks the lot until the approval is given.
    - Seals: sealpush2.py pushes one commit per instance to the machine's seal branch (evidence/<campaign>-seals-K<nn>, the template's `seal_push`), automatically, between D and N0.
-   - Seed moves: the move record (§4.10) must be published before the moved seed's first run on the host.
    - The batch: one commit of `<batch>/`, pushed by a manual step, never by launch_v5.py.
-   - The wording of that approval is pending. Without an advance approval covering the first two, the seal push cannot run unattended, and there are no moves.
-2. **A moved seed and the host's plan.** `check` refuses a plan that differs from the template's per-machine shape, and `write_once` refuses an OUTROOT started with another plan. The host therefore runs a moved seed in a SECOND OUTROOT, with a plan derived mechanically by `move_plan` (the home plan's group entry for that seed alone, the host's machine keys), and that derived plan must pass `check` unchanged.
-   - The analysis then reads the second root as part of the lot, through the published move record, which names home, host, seed and the derived plan's sha256.
-   - Not yet verified that a derived plan passes `check` without any change to it. If it cannot, there are NO moves (a lost machine's seeds are "not executed"); `check` is never worked around.
+   - The wording of that approval is pending. Without an advance approval covering the seal pushes, the seal push cannot run unattended.
+2. **Seed moves.** v5 moves no seed; a lost machine's unstarted seeds are "not executed" and stay in the report with their cause (§4.10).
 3. **The duplicate defect, chronology.** efa09019 (2026-11-27 18:26Z) is NOT an ancestor of 5d02acce (14:39Z), the tree that ran rehearsal 1; 5d02acce is an ancestor of efa09019. The NOT1_18985 defect ("DIFFERS at /seal_log/commit": K10's duplicate recorded the home branch's tip, which K09 had advanced with a later seal, instead of the commit that introduced 18985's line) therefore happened WITHOUT the fix, and efa09019 is the fix made for it.
    - The independent test case reproduces that situation exactly: home K09 pushes the seal of NOT1_18985, then another seal; duplicate on K10. It must pass with `seal_log/commit` equal to the introducing commit. The field is compared, never excluded from the comparison.
 4. **stage_d7 is verifiable.** Test: the stage_d7 prediction.json with `v5` and its three `code` entries removed is byte-identical to stage_d6's, and record.json is unchanged (tests/test_report_v5.py, test_augment_strip_is_byte_identical). It is flag_step3.py's construction.
@@ -350,5 +336,4 @@ The batch's launch reads X from that pinned file, never from df.
 - **Not yet done:**
   - the §3.3 byte-identity diff. It needs a full test-template run with ngspice, the Lean kernel build and the PDK. This session has ngspice but neither Lean nor the PDK, so the diff runs on the prepared test session;
   - the tests of §8 that need a real run: refusals end to end, resume, the container change, duplicates;
-  - move_plan: there are no moves until it is written, frozen, and the derived plan is shown to pass `check` unchanged (§9.2).
   - the chain check's frozen reference file (replay.json sha256, and the raw's Date line with its sha256, or a hash of the raw without its Date line), read by blocking_checks with no search. Today the sha256 of replay.json is a constant in the code.

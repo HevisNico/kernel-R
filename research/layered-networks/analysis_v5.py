@@ -21,8 +21,9 @@ This is analysis.py's `main`, copied unchanged except for these listed changes:
 3. **The thresholds** (decision of 2026-11-29): "established" at K0 needs at least 30 held instances and no
    refutation for NOT1, and at least 20 held instances and no refutation for ANDOR3 and for XOR3. They replace
    thresholds.json's K0 values, which are still read and checked as analysis.py does.
-4. **The sizes**: DRAW_SIZES_V5 = NOT1 60, ANDOR3 32, XOR3 53 (decision of 2026-11-29); analysis.py's check_draw reads its
-   own DRAW_SIZES (60/32/37), so the v5 draw check is still to be made consistent before the freeze (listed, not done).
+4. **The sizes**: DRAW_SIZES_V5 = NOT1 60, ANDOR3 32, XOR3 53 in campaign mode, and DRAW_SIZES_REHEARSAL_V5 = NOT1 6,
+   ANDOR3 6, XOR3 20 in rehearsal mode (decisions of 2026-11-29). check_draw below is analysis.py's check_draw, called
+   unchanged with these two size pins in place of analysis.py's DRAW_SIZES (60/32/37) and DRAW_SIZES_REHEARSAL (6/6/6).
 """
 import datetime  # noqa: F401  (used by the copied main)
 import json
@@ -38,7 +39,18 @@ import report_v5  # noqa: E402
 FORMAT_V5 = "layered-campaign-analysis-v5/1"
 THRESHOLDS_V5 = dict(NOT1=30, ANDOR3=20, XOR3=20)
 DRAW_SIZES_V5 = dict(NOT1=60, ANDOR3=32, XOR3=53)
+DRAW_SIZES_REHEARSAL_V5 = dict(NOT1=6, ANDOR3=6, XOR3=20)
 ROWS_V5 = A.ROWS + ("premise_violated", "not_eligible_v5")
+
+
+def check_draw(kw, mode, outdir, tree_commit=None, **k):
+    """Listed change 4: analysis.py's check_draw, unchanged, with the v5 size pins in place of its own for this call."""
+    saved = A.DRAW_SIZES, A.DRAW_SIZES_REHEARSAL
+    A.DRAW_SIZES, A.DRAW_SIZES_REHEARSAL = dict(DRAW_SIZES_V5), dict(DRAW_SIZES_REHEARSAL_V5)
+    try:
+        return A.check_draw(kw, mode, outdir, tree_commit, **k)
+    finally:
+        A.DRAW_SIZES, A.DRAW_SIZES_REHEARSAL = saved
 
 
 def V5_DRIVER():

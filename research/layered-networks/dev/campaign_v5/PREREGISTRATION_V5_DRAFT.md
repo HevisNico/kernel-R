@@ -30,7 +30,7 @@ This document stands alone. The previous preregistration, research/layered-netwo
 | §4 "established" and its thresholds | replaced, §1 and §3 (K0 only; NOT1 30, ANDOR3 and XOR3 20) |
 | §4 the K3 rows | removed: K3 is not counted in v5; the noise report is exploratory (§6) |
 | §4 the P(not established) table | replaced, §3 |
-| §5 machines, budget, fallback, moves of whole plans | replaced, §7 (the launcher) and §11 |
+| §5 machines, budget, fallback, moves of whole plans | replaced, §7 (the launcher; v5 moves no seed) and §11 |
 | §5a noise, in one place | kept for the injected model and the noise seeds, §6; the selection rule is replaced |
 | §6 controls U, S, duplicate | kept, §9 |
 | §7 seeds, beacon, exclusion, template, FREEZE_PINS, blinding, data kept | kept, §10, with the v5 sizes, branches and pins |
@@ -156,6 +156,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 ## 7. Launch (launch_v5.py; dev/campaign_v5/LAUNCHER_DESIGN.md)
 
 - "No N0 will be sacrificed to run a noisy round. A failure can still prevent an N0 from finishing." (decided ≈ 16:05Z)
+- **No moves.** v5 moves no seed; a lost machine's unstarted seeds are "not executed" and stay in the report with their cause.
 - The instances designated for N1–N3 stay designated from the seal on.
 - (decided ≈ 16:05Z; wording to check) "The noisy rounds start when every instance planned for D and N0 has either finished or received a documented final status."
   - **Per machine:** each launcher knows only its own plan. This precision was adopted after review; it may still be revised before the freeze.
@@ -225,10 +226,10 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - any fix after the freeze means a new freeze commit, an amendment pushed alone, and a new rehearsal.
 - **Changed for v5:**
   - sizes NOT1 = 60, ANDOR3 = 32, XOR3 = 53. analysis_v5.py pins them, and the v5 draw check must use them;
-  - analysis.check_draw still pins 60/32/37 (§15).
+  - analysis_v5.py calls analysis.py's check_draw unchanged, with its own size pins: 60/32/53 in campaign mode, and 6/6/20 (NOT1/ANDOR3/XOR3) in rehearsal mode.
 - **Fixed at the freeze:**
   - the freeze commit and branch;
-  - FREEZE_PINS.json and its sha256 (with launch_v5.py, analysis_v5.py, stage_d7.py, arrival_bound.py, eligibility_v5.py and report_v5.py added);
+  - FREEZE_PINS.json and its sha256 (with launch_v5.py, analysis_v5.py, stage_d7.py, arrival_bound.py, eligibility_v5.py, report_v5.py and v5_rules.py added);
   - the Lean kernel sources' sha256;
   - each machine's ENV.json static_sha256;
   - the announcement and result branches.
@@ -267,6 +268,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - the 12 Python wheels are pinned by trust on first use: their hashes were taken from PyPI on 2026-11-29;
   - the transitive package versions of rehearsal 1 are not known;
   - the ngspice binary is pinned, but its apt dependencies are not pinned one by one.
+  - What protects the result against them is the blocking chain check (§7): before the first run and after any container recreation, a replay must be byte-identical to the published one, or nothing starts.
 
 ## 13. Order of steps
 
@@ -300,9 +302,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 
 ## 15. Open before the freeze
 
-- **Advance approvals for pushes:** a written approval, in advance, naming branch and folder, for the automatic seal pushes (one per instance) and for any seed-move record.
-- **Seed moves:** the rule must be written, and the plan derived for a moved seed shown to pass `check` unchanged, before the freeze. Otherwise there are no moves, and a lost machine's seed is "not executed" (decided).
-- **The draw check:** analysis.check_draw's DRAW_SIZES 60/32/37 → 60/32/53.
+- **Advance approvals for pushes:** a written approval, in advance, naming branch and folder, for the automatic seal pushes (one per instance).
 - **The environment test session:** the byte-identity diff, the end-to-end tests and the bounded probe.
 - **Step-5 measurements:** the noisy-round cost (XOR3 on more than one instance, ANDOR3 at all) and the unpublished disk parts (kernel build, PDK, logs).
 - **The exact times of the decisions** marked "≈".
