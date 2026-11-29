@@ -28,6 +28,14 @@ This is analysis.py's `main`, copied unchanged except for these listed changes:
    expected plans are plan_split3's 12 plans of the draw cut to its first 20 XOR3 (K01..K12), and, for the
    complementary wave, plan_split3's 12 plans of XOR3 indices 21..32 alone (W01..W12). The wave's plans are expected
    only when at least one root is a wave plan; a wave plan without its root is then a machine not executed.
+6. **The rehearsals re-read by the campaign** (check_rehearsal_seeds below, in place of analysis.py's). Each rehearsal
+   draw is checked by analysis.py's check_draw, unchanged, at its OWN sizes: rehearsal 1 at its historical 6/6/6
+   (against its own freeze, analysis.REHEARSAL1), rehearsal 2 at 6/6/32. The exclusion follows the v5 register: the
+   campaign's excluded= list must be byte for byte the exact union of the freeze's EXCLUDED.json (the register at the
+   freeze) and both rehearsals' verified seeds with their noise seeds (analysis.campaign_list with the register in
+   place of the second scan). second_scan= is not required; when it is given, it is a cross-check only: its seeds that
+   the list lacks are reported, never added and never a refusal. Rehearsal 2's own list (rehearsal_excluded=) is
+   checked as analysis.py checks it, the exact union of the register and rehearsal 1.
 """
 import datetime  # noqa: F401  (used by the copied main)
 import json
@@ -75,6 +83,80 @@ def expected_plans_v5(draw, mode):
         wp, _ = plan_split3.split(dict(draw, groups=dict(XOR3=x3[REHEARSAL_MAIN_XOR3_V5:])), t, MACHINES)
         wave = {f"W{k:02d}": p for k, p in enumerate(wp, start=1)}
     return {f"K{k:02d}": p for k, p in enumerate(plans, start=1)}, wave, t
+
+
+def _check_draw_at(sizes, rkw, mode, outdir, tree_commit, **k):
+    """analysis.py's check_draw, unchanged, with its rehearsal size pin set to SIZES for this call only."""
+    saved = A.DRAW_SIZES_REHEARSAL
+    A.DRAW_SIZES_REHEARSAL = dict(sizes)
+    try:
+        return A.check_draw(rkw, mode, outdir, tree_commit, **k)
+    finally:
+        A.DRAW_SIZES_REHEARSAL = saved
+
+
+def check_rehearsal_seeds(kw, draw_info, outdir, tree_commit, strict, mode=None, pre_announce=False):
+    """Listed change 6 (docstring): analysis.py's check_rehearsal_seeds, with each rehearsal at its own sizes and the
+    exclusion by the v5 register. The other refusals are analysis.py's, in the same order and words."""
+    mode = mode if mode is not None else ("campaign" if strict else "test")
+    pinned = json.loads((HERE / "EXCLUDED.json").read_text())
+    required = dict(campaign=("rehearsal2", "rehearsal1"), rehearsal=("rehearsal1",)).get(mode, ())
+    whose = "the campaign's" if mode != "rehearsal" else "rehearsal 2's"
+    ex = set(json.loads(Path(kw["excluded"]).read_text())["seeds"])
+    out, verified = {}, {}
+    for name, pre, past, sz in (("rehearsal2", "rehearsal_", None, DRAW_SIZES_REHEARSAL_V5),
+                                ("rehearsal1", "rehearsal1_", A.REHEARSAL1, A.DRAW_SIZES_REHEARSAL)):
+        if mode == "rehearsal" and name == "rehearsal2":
+            continue
+        if f"{pre}draw" not in kw:
+            if name in required:
+                refuse(f"{mode} mode: {pre}draw= ({name}'s published DRAW.json) is required (its seeds must be excluded)")
+            continue
+        rkw = dict(draw=kw[f"{pre}draw"])
+        if f"{pre}excluded" in kw:
+            rkw["excluded"] = kw[f"{pre}excluded"]
+        elif past is None:
+            rkw["excluded"] = str(HERE / "EXCLUDED.json")
+        else:
+            refuse(f"{pre}excluded= is required: rehearsal 1's published list (sha256 {past['excluded_sha256'][:12]})")
+        for k in ("announce", "activity"):
+            if f"{pre}{k}" in kw:
+                rkw[k] = kw[f"{pre}{k}"]
+        rdraw, rinfo, _ = _check_draw_at(sz, rkw, "rehearsal", outdir, tree_commit, offline=not strict, past=past)
+        verified[name] = (rdraw, Path(rkw["draw"]).read_bytes())
+        seeds = draw_seeds_of(rdraw)
+        missing = [x for x in seeds if x not in ex]
+        missing_noise = [10 * x + j for x in seeds for j in range(4) if 10 * x + j not in ex]
+        if missing or missing_noise:
+            refuse(f"{whose} excluded= list lacks {name} seeds {missing} and noise seeds {missing_noise} "
+                   f"(the list must add the earlier rehearsals' seeds)")
+        if not parse_utc(rinfo["announce"]["push_utc"]) < parse_utc(draw_info["announce"]["push_utc"]):
+            refuse(f"{name}'s announce ({rinfo['announce']['push_utc']}) is not earlier than {whose} announce "
+                   f"({draw_info['announce']['push_utc']})")
+        out[name] = dict(rinfo, seeds=len(seeds), all_excluded_with_noise_seeds=True, sizes_checked=dict(sz))
+    of_r2 = "the freeze's EXCLUDED.json and rehearsal 1's verified seeds and noise seeds ([block rehearsal2-list])"
+    if mode == "rehearsal":
+        check_exact_list(kw["excluded"], rehearsal2_list(pinned, *verified["rehearsal1"]), f"{whose} excluded= list", of_r2)
+        out["exact_union"] = dict(of="EXCLUDED.json + rehearsal 1", sha256=sha(kw["excluded"]))
+    elif mode == "campaign":
+        r2x = kw.get("rehearsal_excluded", str(HERE / "EXCLUDED.json"))
+        check_exact_list(r2x, rehearsal2_list(pinned, *verified["rehearsal1"]),
+                         "rehearsal 2's list (rehearsal_excluded=)", of_r2)
+        check_exact_list(kw["excluded"], campaign_list(pinned, *verified["rehearsal2"], *verified["rehearsal1"]),
+                         f"{whose} excluded= list",
+                         "the register (the freeze's EXCLUDED.json) and both rehearsals' verified seeds and noise seeds")
+        out["exact_union"] = dict(of="register + rehearsal 2 + rehearsal 1", sha256=sha(kw["excluded"]),
+                                  register_sha256=sha(HERE / "EXCLUDED.json"),
+                                  rehearsal2_list=dict(file=Path(r2x).name, sha256=sha(r2x)))
+    if "second_scan" in kw:                                  # a cross-check only: reported, never added, never refused
+        try:
+            sc = json.loads(Path(kw["second_scan"]).read_text())
+            extra = sorted(set(sc.get("seeds") or []) - ex)
+            out["second_scan_cross_check"] = dict(file=Path(kw["second_scan"]).name, sha256=sha(kw["second_scan"]),
+                                                  seeds_not_in_list=extra[:200], n_not_in_list=len(extra))
+        except (OSError, ValueError) as e:
+            out["second_scan_cross_check"] = dict(file=str(kw["second_scan"]), unreadable=repr(e))
+    return out
 
 
 def V5_DRIVER():
@@ -256,8 +338,7 @@ def main(mode, outdir, *args):
             refuse(f"roots whose driver checked another FREEZE_PINS.json than this tree's ({pc['pins_sha256'][:12]}): {bad}")
         if "draw" not in kw:
             refuse(f"{mode} mode: draw=DRAW.json is required")
-        if mode == "campaign" and "second_scan" not in kw:
-            second_scan_refusal_missing()
+        # listed change 6: second_scan= is not required in v5 (the register is the reference; the scan a cross-check)
     if mode != "campaign" and "second_scan" in kw:
         refuse(f"{mode} mode: second_scan= is for campaign mode only")
     th = json.loads(tf.read_text())

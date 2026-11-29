@@ -110,6 +110,81 @@ def test_rehearsal_plans_main_20_and_wave_12():
     e, w, _ = V.expected_plans_v5(dict(groups=dict(NOT1=s[:6], ANDOR3=s[6:12], XOR3=s[12:44])), "campaign")
     assert w == {} and len(e) == 12
 
+
+def two_rehearsal_fixture(d):
+    """Rehearsal 1's published files (tests/fixtures/rehearsal1) and a stand-in rehearsal 2 of 6/6/32 on the published
+    quicknet round 20000000 (the round tests/test_campaign.py uses), over rehearsal 2's exact list."""
+    import datetime
+    import hashlib
+    import beacon_chain
+    import beacon_verify
+    import draw_seeds as D
+    fx = V.HERE / "tests" / "fixtures" / "rehearsal1"
+    ex = json.loads((V.HERE / "EXCLUDED.json").read_text())
+    r1b = (fx / "DRAW.json").read_bytes()
+    r1 = json.loads(r1b)
+    br = dict(round=20000000, randomness="f39c98df5525968e6622e0c63edb3d1f9c5607cf780db78abdded36e4b3dba95",
+              signature="96892582a33552a7b67ba44ef09c3ccd535bbebe760c93ecf45be8958d0c0f06390c6d19d7bf492eb806af7eef6b125c")
+    t0 = beacon_verify.round_time(beacon_chain.QUICKNET, br["round"]) - beacon_verify.DELAY_S
+    push = datetime.datetime.fromtimestamp(t0, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    r2l = Path(d) / "R2_LIST.json"
+    r2l.write_bytes(V.A.rehearsal2_list(ex, r1, r1b))
+    a2 = Path(d) / "R2_ANNOUNCE.txt"
+    a2.write_text(f"format layered-draw-announce/1\nmode rehearsal\nexcluded_sha256 {hashlib.sha256(r2l.read_bytes()).hexdigest()}\n"
+                  "sizes NOT1=6 ANDOR3=6 XOR3=32\n")
+    d2 = D.draw(br["randomness"], br["round"], json.loads(r2l.read_bytes()), dict(NOT1=6, ANDOR3=6, XOR3=32))
+    f2 = Path(d) / "R2_DRAW.json"
+    f2.write_bytes(D.canon(dict(d2, beacon_round=br, announce=dict(branch=V.A.ANNOUNCE_BRANCH["rehearsal"],
+                                                                    commit="0" * 40, push_utc=push))))
+    exact = Path(d) / "CAMPAIGN_LIST.json"
+    exact.write_bytes(V.A.campaign_list(ex, d2, f2.read_bytes(), r1, r1b))
+    kw = dict(rehearsal_draw=str(f2), rehearsal_excluded=str(r2l), rehearsal_announce=str(a2),
+              rehearsal1_draw=str(fx / "DRAW.json"), rehearsal1_excluded=str(fx / "EXCLUDED_PUBLISHED.json"),
+              rehearsal1_announce=str(fx / "DRAW_ANNOUNCE.txt"), excluded=str(exact))
+    later = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return kw, dict(announce=dict(push_utc=later)), d2
+
+
+def test_campaign_rereads_both_rehearsals_r2_at_6_6_32():
+    """The campaign path re-reads rehearsal 1 at its historical 6/6/6 and rehearsal 2 at 6/6/32, with the exclusion by
+    the register and no second scan; analysis.py's own verifier refuses that rehearsal 2."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        kw, info, d2 = two_rehearsal_fixture(d)
+        assert {g: len(v) for g, v in d2["groups"].items()} == dict(NOT1=6, ANDOR3=6, XOR3=32)
+        try:
+            V.A.check_rehearsal_seeds(dict(kw, second_scan=str(V.HERE / "EXCLUDED.json")),
+                                      dict(announce=dict(info["announce"], second_scan_sha256=V.sha(V.HERE / "EXCLUDED.json"))),
+                                      Path(d), None, False, "campaign")
+            raise AssertionError("analysis.py's verifier was expected to refuse a 6/6/32 rehearsal 2")
+        except SystemExit as e:
+            assert "sizes" in str(e), e
+        out = V.check_rehearsal_seeds(dict(kw), info, Path(d), None, False, "campaign")
+        assert out["rehearsal2"]["sizes_checked"] == dict(NOT1=6, ANDOR3=6, XOR3=32)
+        assert out["rehearsal1"]["sizes_checked"] == dict(NOT1=6, ANDOR3=6, XOR3=6)
+        assert out["rehearsal1"]["seeds"] == 18 and out["rehearsal2"]["seeds"] == 44
+        assert out["rehearsal1"]["signature_verified"] and out["rehearsal2"]["signature_verified"]
+        assert V.A.DRAW_SIZES_REHEARSAL == dict(NOT1=6, ANDOR3=6, XOR3=6), "analysis.py's pin is restored"
+        # the scan is a cross-check only: an extra seed in it is reported, not refused, not added
+        sc = Path(d) / "SCAN.json"
+        listed = set(json.loads(Path(kw["excluded"]).read_text())["seeds"])
+        new = next(x for x in range(10000, 100000) if x not in listed)
+        sc.write_text(json.dumps(dict(seeds=[new])))
+        out = V.check_rehearsal_seeds(dict(kw, second_scan=str(sc)), info, Path(d), None, False, "campaign")
+        assert out["second_scan_cross_check"]["seeds_not_in_list"] == [new]
+        assert new not in set(json.loads(Path(kw["excluded"]).read_text())["seeds"]), "never added"
+        # a rehearsal 2 seed (one of the 12 wave seeds) missing from the campaign's list: refused, naming it
+        lst = json.loads(Path(kw["excluded"]).read_text())
+        w12 = d2["groups"]["XOR3"][-1]
+        lst["seeds"] = [x for x in lst["seeds"] if x != w12]
+        bad = Path(d) / "BAD_LIST.json"
+        bad.write_text(json.dumps(lst))
+        try:
+            V.check_rehearsal_seeds(dict(kw, excluded=str(bad)), info, Path(d), None, False, "campaign")
+            raise AssertionError("must refuse")
+        except SystemExit as e:
+            assert f"lacks rehearsal2 seeds [{w12}]" in str(e), e
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:
