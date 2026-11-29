@@ -106,3 +106,53 @@ local commits on top of 415c3561.
 - **D. Replay gate.**
   - Replays start only after the seal is pushed and verified by the audit.
   - Each machine must give the ps-line proof of a detached launch before its replay starts.
+
+## The audit's further additions (coordinator, 09:23–09:26Z), before any replay
+
+These are new local commits on top of 4937c182. The earlier commits are not amended.
+1. **Reference wording.** analyze_step3.py writes a "reading_rule" and prints it, and OWNER_CRITERION_STEP3.md (ii) says
+   the same: reference_all_cells is the REFERENCE, and every informative_without_… variant is information only and can
+   neither rescue nor create a failure. There are three informative variants:
+   - without 43683 c1_1;
+   - without 43683 c1_1 and 86904 c1_1;
+   - without the control-failed cells.
+2. **More dry-run scenarios**, each with a hand-written EXPECTED file:
+   - S2, an s→F error in the widened range only: no_error stays true, and the error shows in the widened column;
+   - S3, a zone error on 43683 c1_1 only: the reference is false, and the variants without the cell are true;
+   - S4, an unverified call outside the zone: no_error stays true, not null.
+   - S1 (the five plants) also gets a hand-written near-threshold expectation.
+3. **No float comparison.** Readings match replays on the integer key (seed, cell, p1 ns, p2 ns), with
+   p_ns = round(1000 × date):
+   - the prediction side uses the sealed reading's "dates_p1_p2_us";
+   - the replay side uses "times_us", already checked against the slot-2 arrivals in integer ns.
+   The ranges use the sealed "part" and "range" fields, and the separation as round(10 × "sep_us").
+4. **No cell has both an F and an s call at 0.8, 1.6 or 2.0.** analyze_step3.py asserts this on every run and states
+   it in the table legend; in the widened range one cell can count under both.
+5. **Folder renamed** dryrun_step3/ → dryrun_SYNTHETIC_not_replays/, with one sub-folder per scenario. run_dryrun.sh
+   rebuilds the fabricated inputs and checks them byte for byte, runs the analysis, and compares with EXPECTED.
+   Result: S1 485 fields, S2 55, S3 60, S4 37, all with 0 differences on the first run.
+6. **Near threshold (second auditor).**
+   - In the zone, every variant call within 100 ns of its threshold (F < 150 ns, s > −250 ns) is listed with its
+     predicted margin, observed symbol and observed margin.
+   - On the sealed file there are six rows: 43683 c1_0 at 0.8 µs, +96.69 ns; 84620 c1_0 at 1.6 µs, −236.25 ns;
+     88401 c1_1 at 2.0 µs, +63.55 ns; each in both orders.
+   - They are written in OWNER_CRITERION_STEP3.md (iii) before any data.
+
+## Independent cross-check by the second auditor (reported by the coordinator, 09:25:58Z), before the seal
+
+The second auditor (session_01TzF7ZUAahYPJ4HiW67EjSv) had read access from the owner, and recomputed everything from the
+raw simulator journal: D/session.log, with the arrivals from the alter commands and the latch from the slot-2
+"when v(xc1_X.p)=0.9 rise=1" measure. The auditor cross-checked the symbols with D.log, without seeing the first audit's table,
+PREDICTION_STEP3.json or analyze_step3.py.
+
+Results, all with no difference:
+- the 34 m_cal agree cell by cell;
+- the same 6 no-prediction cells, all with the word "sssFF";
+- 43683 c1_1 is the only cell with the word "sFF"; the other 33 are "ssFF";
+- the draw is reproduced, and so is the assignment;
+- the per-range F / s / abstain totals agree in both the primary (34) and K0 (26) analyses, and so do the near-threshold
+  margins.
+
+Declared limits: K0 eligibility was read from D.log, not recomputed; latch precision is 1 ns.
+
+m_cal has now been computed three times, by three independent paths, with no difference.
