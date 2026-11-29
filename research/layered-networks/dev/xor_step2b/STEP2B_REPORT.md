@@ -1,10 +1,11 @@
-# XOR step 2b: widened separations on the step-2 cells. Report (DRAFT)
+# XOR step 2b: widened separations on the step-2 cells. Report
 
 Dated 2026-11-29. This is exploratory development: a prospective descriptive evaluation with no success criterion
 (PLAN_STEP2B.md, sealed at 29d1ec4b). It changes no verdict.
 
-**Every number below is at separations of 2.4 to 9.6 µs, which are NOT the network's regime (the network spaces its
-inputs by 1.6 µs at most).** The variant's k was fitted on separations up to 1.6 µs; here it is an extrapolation up to
+**Every number below is at separations of 2.4 to 9.6 µs, which are NOT the network's regime (in the network, inputs
+are spaced by 1.6 µs in most observed rounds, and by 2.0 µs on one seed of rehearsal 1: 29179 c1_1, and once on
+75255 N2).** The variant's k was fitted on separations up to 1.6 µs; here it is an extrapolation up to
 6 times that range.
 
 ## The reading
@@ -193,7 +194,8 @@ NOTE_DESCRIPTIVE_2B.md (d2bba2b3…), giving RESULTS_STEP2B.json.
 
 ## What this step does not establish
 
-- **The regime.** The separations tested are 1.5 to 6 times the network's. Nothing here says the network's cells
+- **The regime.** The separations tested are 1.2 to 6 times the largest separations observed in the network (1.6 µs,
+  and 2.0 µs on one seed of rehearsal 1). Nothing here says the network's cells
   behave this way at their own spacings.
 - **The variant's success is an extrapolation.** Its k comes from separations up to 1.6 µs. It made 2 wrong calls (one
   cell, one separation) out of 354, and 6 abstentions. This is a description at the tested points, not a validated
