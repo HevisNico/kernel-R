@@ -447,6 +447,7 @@ class Runner:
             if d:
                 for s in d["start"]:
                     jobs[s]["status"] = "running"
+                    journal(self.root, job=s, status="running", kind=jobs[s]["kind"], started=CP.now())
                     futs[ex.submit(fns[s])] = s
                 note = (tuple(h["id"] for h in d["held_for_disk"]), tuple(d["deferred"]))
                 if note != last and any(note):

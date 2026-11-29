@@ -202,26 +202,58 @@ def e5_xor3_cap(w):
                                                                              split_rc=p.returncode, common=det)
 
 
+def journal_of(root):
+    f = Path(root) / "JOURNAL.jsonl"
+    return [json.loads(ln) for ln in f.read_text().splitlines()] if f.exists() else []
+
+
+def utc_of_mtime(p):
+    import datetime
+    return datetime.datetime.fromtimestamp(Path(p).stat().st_mtime, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
 def e6_duplicate_first_never_blocking(w):
-    """E6: K03 holds the duplicate of K01's NOT1_6212; K01 seals late (run after K03 starts). K03's own noisy rounds do
-    not wait for the duplicate; once the seal is there, the duplicate's N0 starts before any noisy round still pending."""
+    """E6: the host plan is K02 (own NOT1_6213) plus K03's duplicate of K01's NOT1_6212, on 1 core. The home K01 starts
+    only once the host's first own noisy round has started, so its seal arrives while the host's other noisy rounds
+    are pending. From the start times (JOURNAL.jsonl "running" events, seal_wait.json, seal_fetch.json):
+    - not blocking: an own noisy round started before the seal was found;
+    - first on cores: no own noisy round started between the seal being found and the duplicate's N0 being fetched to
+      run (seal_fetch.json, written just before its N0 asks for a core, with priority over noisy rounds).
+    If the timing leaves no own noisy round pending when the seal arrives, the ordering is not exercised: FAIL, with
+    that reason (rerun the case)."""
     tr = w.tree("main")["tree"]
     rem = w.remote("e6")
-    tt = w.template("e6", rem)
+    tt = w.template("e6", rem, cores=1)
     pl = w.plans("e6", tr, tt)
-    r3 = w.wd / "root_e6_K03"
-    p3 = launcher_bg(tr, "run", "test", tt, pl["K03"], r3)
-    time.sleep(60)
-    r1 = launcher(tr, "run", "test", tt, pl["K01"], w.wd / "root_e6_K01")
-    p3.wait(timeout=7200)
-    rows = runs_table(r3)
-    own_noisy = [x for x in rows if x["step"] in ("N1", "N2", "N3") and not x["instance"].startswith("DUPX_")]
-    jobs = {j["id"]: j for j in jread(r3 / "JOBS.json") or []}
+    host = json.loads(pl["K02"].read_text())
+    host["remote_duplicates"] = json.loads(pl["K03"].read_text())["remote_duplicates"]
+    hp = w.wd / "PLAN_e6_host.json"
+    hp.write_text(json.dumps(host))
+    rh = w.wd / "root_e6_host"
+    ph = launcher_bg(tr, "run", "test", tt, hp, rh)
+    started = lambda: [e for e in journal_of(rh) if e.get("status") == "running" and e.get("kind") in ("N1", "N2", "N3")]
+    if not wait_for(lambda: bool(started()), 7200):
+        ph.kill()
+        return False, dict(error="the host's first noisy round never started")
+    r1 = launcher(tr, "run", "test", tt, pl["K01"], w.wd / "root_e6_home")
+    ph.wait(timeout=7200)
+    noisy_starts = sorted(e["started"] for e in started())
+    dupx = next(iter(sorted(rh.glob("DUPX_*"))), None)
+    sw = jread(dupx / "seal_wait.json") if dupx else None
+    found = next((a["utc"] for a in (sw or {}).get("attempts", []) if a.get("found")), None)
+    fetched = utc_of_mtime(dupx / "seal_fetch.json") if dupx and (dupx / "seal_fetch.json").exists() else None
+    jobs = {j["id"]: j for j in jread(rh / "JOBS.json") or []}
     dup = [j for j in jobs.values() if j["kind"] == "dup"]
-    journal = [json.loads(ln) for ln in (r3 / "JOURNAL.jsonl").read_text().splitlines()] if (r3 / "JOURNAL.jsonl").exists() else []
-    ok_c, det = common_checks(r3)
-    ok = r1.returncode == 0 and p3.returncode == 0 and len(dup) == 1 and dup[0]["status"] == "done" and ok_c
-    return ok, dict(own_noisy=len(own_noisy), dup=dup, journal_events=len(journal), common=det)
+    ok_c, det = common_checks(rh)
+    pending_at_seal = [t for t in noisy_starts if found and t > found]
+    exercised = bool(found and fetched and pending_at_seal)
+    overtook = [t for t in noisy_starts if found and fetched and found < t <= fetched]
+    not_blocking = bool(found and noisy_starts and noisy_starts[0] < found)
+    ok = (r1.returncode == 0 and ph.returncode == 0 and len(dup) == 1 and dup[0]["status"] == "done" and exercised
+          and not_blocking and not overtook and ok_c)
+    return ok, dict(noisy_starts=noisy_starts, seal_found=found, dup_fetched=fetched, exercised=exercised,
+                    not_blocking=not_blocking, noisy_overtaking_the_duplicate=overtook, dup=dup, common=det,
+                    why=None if exercised else "ordering not exercised: no own noisy round was pending when the seal arrived")
 
 
 def e7_u_not_blocking(w):
@@ -304,8 +336,13 @@ def e10_interrupt_resume(w):
 
 
 def e11_container_change(w):
-    """E11: a stub `uptime` on PATH whose output changes after the first step: CONTAINER_CHANGED.json, nothing more
-    starts, pending jobs not run with that cause; resume reruns CHECKS.json first."""
+    """E11: launched with a stub `uptime` on PATH, whose output changes after the first step. The runner records
+    CONTAINER_CHANGED.json and starts nothing more; its pending jobs are not run, with that cause. Then `resume`:
+    - with chaincheck= on a folder that cannot replay, the rerun chain check fails and the resume is REFUSED: CHECKS.json
+      has one more entry, and no step starts;
+    - with chaincheck= on the published XOR3_88529 folder (E2E_CHAINCHECK_DIR, as in run sheet §3), the chain check
+      reruns and passes, and the restart proceeds: CHECKS.json has one more entry, written before the first step the
+      resumed runner starts. Without E2E_CHAINCHECK_DIR this second resume is not run, and the case FAILS saying so."""
     tr = w.tree("main")["tree"]
     tt = w.template("e11", w.remote("e11"))
     pl = w.plans("e11", tr, tt)
@@ -316,16 +353,41 @@ def e11_container_change(w):
     (stub / "uptime").chmod(0o755)
     env = dict(os.environ, PATH=f"{stub}:{os.environ['PATH']}")
     root = w.wd / "root_e11"
-    p = launcher_bg(tr, "run", "test", tt, pl["K02"], root, env=env)
-    assert wait_for(lambda: status(root, "NOT1_6213").get("deck", {}).get("status") == "done", 1800)
+    r = launcher(tr, "launch", "test", tt, pl["K02"], root, env=env)
+    if r.returncode:
+        return False, dict(launch=(r.stdout + r.stderr)[-300:])
+    if not wait_for(lambda: status(root, "NOT1_6213").get("deck", {}).get("status") == "done", 1800):
+        return False, dict(error="the deck never finished")
     flag.write_text("x")
-    p.wait(timeout=3600)
+    pid = int((root / "DRIVER_PID").read_text().split()[0])
+    wait_for(lambda: not Path(f"/proc/{pid}").exists(), 3600)
     jobs = jread(root / "JOBS.json") or []
     notrun = [j for j in jobs if j["status"] in ("not_run", "interrupted") and "container" in (j.get("cause") or "")]
-    checks_before = len(jread(root / "CHECKS.json") or [])
-    ok = (root / "CONTAINER_CHANGED.json").exists() and bool(notrun)
+    stopped = (root / "CONTAINER_CHANGED.json").exists() and bool(notrun)
+    n_checks0, n_rows0 = len(jread(root / "CHECKS.json") or []), len(runs_table(root))
+    bogus = w.wd / "e11_no_instance"
+    bogus.mkdir(exist_ok=True)
+    rb = launcher(tr, "resume", "test", tt, pl["K02"], root, f"chaincheck={bogus}", env=env)
+    time.sleep(5)
+    gated = rb.returncode != 0 and "chain check" in (rb.stdout + rb.stderr) and \
+        len(jread(root / "CHECKS.json") or []) == n_checks0 + 1 and len(runs_table(root)) == n_rows0
+    good = os.environ.get("E2E_CHAINCHECK_DIR")
+    resumed = None
+    if good:
+        rg = launcher(tr, "resume", "test", tt, pl["K02"], root, f"chaincheck={good}", env=env)
+        wait_for(lambda: (root / "DONE").exists(), 7200)
+        checks = jread(root / "CHECKS.json") or []
+        new_rows = runs_table(root)[n_rows0:]
+        first_new = min((x["start_utc"] for x in new_rows if x["start_utc"]), default=None)
+        resumed = dict(rc=rg.returncode, checks=len(checks), last_check_ok=checks[-1]["chain_check"]["ok"] if checks else None,
+                       last_check_at=checks[-1]["at"] if checks else None, first_new_step=first_new)
+        resumed["ok"] = (rg.returncode == 0 and len(checks) == n_checks0 + 2 and resumed["last_check_ok"] is True
+                         and first_new is not None and checks[-1]["at"] < first_new)
     ok_c, det = common_checks(root)
-    return ok and ok_c, dict(not_run=len(notrun), checks_before_resume=checks_before, common=det)
+    ok = stopped and gated and bool(resumed and resumed["ok"]) and ok_c
+    return ok, dict(stopped=stopped, not_run=len(notrun), gated_by_failing_chain_check=gated,
+                    refusal=(rb.stdout + rb.stderr)[-200:], resumed=resumed, common=det,
+                    why=None if good else "E2E_CHAINCHECK_DIR not set: the passing resume was not run")
 
 
 def e12_seal_not_public(w):
