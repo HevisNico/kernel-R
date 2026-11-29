@@ -405,38 +405,6 @@ def test_v5_campaign_announce_online_path():
         assert V.A.parse_announce is not V.parse_announce_v5 and V.A.DRAW_SIZES["XOR3"] == 37
 
 
-def test_a_defective_seal_never_removes_a_refutation():
-    """I4: a refuted row under a defective v5 seal. Without regenerated v5 fields, the sealed v5 part (ineligible, or
-    an arrival out of its sealed range) does not requalify it: it stays counted and refuted, flagged at the top. With
-    regenerated fields that give "not eligible", it is requalified from THEM."""
-    with tempfile.TemporaryDirectory() as t:
-        inst(t, "XOR3_4", False)                              # the SEAL says ineligible
-        inst(t, "XOR3_5", True, outside=True)                 # the SEAL's ranges put an arrival outside
-        mk = lambda n: dict(machine="K04", instance=n, group="XOR3", seed=int(n[-1]),
-                            K0=dict(counted=True, refuted=True, seal_defect=True), comparisons=dict(C0=dict(verdict="refuted")),
-                            seal=dict(regenerated_identical=False, regeneration_why="regeneration failed: test"))
-        rows = [mk("XOR3_4"), mk("XOR3_5")]
-        V._REGEN_V5.clear()
-        res = V.layer_v5(dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]),
-                         {"K04": dict(R=FakeRoot(t))})
-        for r in res["instances"]:
-            assert r["K0"] == dict(counted=True, refuted=True, seal_defect=True), r["K0"]
-        assert sum(m.startswith("REFUTED WITH A SEAL DEFECT") for m in res["machines_attention"]) == 2
-        res = V.layer_counts_v5(res, None)
-        assert "refuted" in res["groups"]["XOR3"]["K0"]["verdict"]
-        # the other way: regenerated fields that say "not eligible" requalify it
-        import copy
-        regen = json.loads((Path(t) / "XOR3_5" / "seal" / "XOR3_5.json").read_text())
-        regen["v5"]["eligibility"] = dict(eligible=False, why=["regenerated: not eligible"])
-        V._REGEN_V5[(str(Path(t)), "XOR3_5")] = regen
-        rows = [copy.deepcopy(mk("XOR3_5"))]
-        res = V.layer_v5(dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]),
-                         {"K04": dict(R=FakeRoot(t))})
-        assert res["instances"][0]["K0"] == dict(counted=False, not_eligible_v5=True)
-        assert res["instances"][0]["v5"]["eligibility_from"].startswith("the regenerated")
-        V._REGEN_V5.clear()
-
-
 def test_v5_campaign_announce_read_at_the_commit():
     """The targeted test of the online reader. A /3 announce through analysis_v5.check_draw, CAMPAIGN mode, NOT offline, with GitHub
     simulated at the commit level only: the announce branch is a real git branch in a local repository (the frozen
@@ -529,32 +497,109 @@ def test_v5_campaign_announce_read_at_the_commit():
         assert V.A.CP.FROZEN_TEMPLATE == real[2] and V.A.ANNOUNCE_PUBLISHED == (V.A.ANNOUNCE_LIST_FILE, V.A.ANNOUNCE_SCAN_FILE)
 
 
-def test_a_seal_log_defect_with_an_identical_regeneration():
-    """I5: a defect of the seal LOG only (the v5 seal regenerated identical). Its v5 fields ARE the regenerated fields,
-    so they classify: an instance they make ineligible is not_eligible_v5 (its differing N0 refutes nothing, as in
-    analysis.py, where an ineligible instance is never counted); an eligible one in range stays refuted, flagged at the
-    top with the exact cause."""
+
+def seal_row(n, machine, identical, refuted=True, why_log="2 lines for this instance in the seal log, not exactly one"):
+    k0 = dict(counted=True, refuted=True, seal_defect=True) if refuted else dict(counted=False, not_sealed=True)
+    return dict(machine=machine, instance=n, group="XOR3", seed=int(n.split("_")[1]), K0=k0,
+                comparisons=dict(C0=dict(verdict="refuted" if refuted else "agrees")),
+                seal=dict(regenerated_identical=identical, log_ok=False if identical else True,
+                          regeneration_why=None if identical else "regeneration failed: test",
+                          log=dict(why=why_log) if identical else dict(why="ok")))
+
+
+def run_v5(t, rows, machine):
+    res = V.layer_v5(dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]), {machine: dict(R=FakeRoot(t))})
+    return V.layer_counts_v5(res, None)
+
+
+def test_seal_defect_a_ineligible_identical_regeneration_log_defect():
+    """(a) Ineligible by the clause, N0 differing, the v5 seal regenerated identical, the seal log defective:
+    not_eligible_v5, not counted, the defect at the top, the group NOT refuted (counts and groups)."""
     with tempfile.TemporaryDirectory() as t:
-        inst(t, "XOR3_6", False)                              # the reproduced seal says ineligible
-        inst(t, "XOR3_7", True)                               # eligible, arrivals in range
-        mk = lambda n: dict(machine="K05", instance=n, group="XOR3", seed=int(n[-1]),
-                            K0=dict(counted=True, refuted=True, seal_defect=True), comparisons=dict(C0=dict(verdict="refuted")),
-                            seal=dict(regenerated_identical=True, regeneration_why=None, log_ok=False,
-                                      log=dict(why="2 lines for this instance in the seal log, not exactly one")))
+        inst(t, "XOR3_61", False)
         V._REGEN_V5.clear()
-        res = V.layer_v5(dict(instances=[mk("XOR3_6"), mk("XOR3_7")], groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]),
-                         {"K05": dict(R=FakeRoot(t))})
-        a, b = res["instances"]
-        assert a["K0"] == dict(counted=False, not_eligible_v5=True), a["K0"]
-        assert a["v5"]["eligibility_from"].startswith("the seal, regenerated identical")
-        assert b["K0"] == dict(counted=True, refuted=True, seal_defect=True), b["K0"]
-        flags = [m for m in res.get("machines_attention", []) if m.startswith("REFUTED WITH A SEAL DEFECT")]
-        assert flags == ["REFUTED WITH A SEAL DEFECT: XOR3_7 on K05: the v5 seal regenerated identical; the defect is in "
-                         "the seal log (2 lines for this instance in the seal log, not exactly one); the refutation "
-                         "stands, counted"], flags
-        assert not any("could not be regenerated" in m for m in res.get("machines_attention", []))
-        res = V.layer_counts_v5(res, None)
-        assert res["groups"]["XOR3"]["K0"]["refuted_instances"] == ["XOR3_7"]
+        res = run_v5(t, [seal_row("XOR3_61", "K06", True)], "K06")
+        assert res["instances"][0]["K0"] == dict(counted=False, not_eligible_v5=True)
+        att = res["machines_attention"]
+        assert any(m.startswith("SEAL-LOG DEFECT: XOR3_61 on K06: the v5 seal regenerated identical; the defect is in "
+                                "the seal log (2 lines") and m.endswith("not eligible in v5, not counted") for m in att), att
+        assert not any("could not be regenerated" in m for m in att)
+        g, c = res["groups"]["XOR3"]["K0"], res["counts"]["XOR3"]["K0"]
+        assert g["refuted_instances"] == [] and g["counted"] == 0 and "refuted" not in g["verdict"], g
+        assert c["refuted"]["n"] == 0 and c["not_eligible_v5"]["n"] == 1
+
+
+def test_seal_defect_b_eligible_identical_regeneration_log_defect():
+    """(b) Eligible, N0 differing, the v5 seal regenerated identical, the seal log defective: refuted (seal_defect),
+    counted, the defect at the top, the group refuted (counts and groups)."""
+    with tempfile.TemporaryDirectory() as t:
+        inst(t, "XOR3_62", True)
+        V._REGEN_V5.clear()
+        res = run_v5(t, [seal_row("XOR3_62", "K06", True)], "K06")
+        assert res["instances"][0]["K0"] == dict(counted=True, refuted=True, seal_defect=True)
+        assert any(m.startswith("SEAL-LOG DEFECT: XOR3_62") and m.endswith("the refutation stands, counted")
+                   for m in res["machines_attention"])
+        g, c = res["groups"]["XOR3"]["K0"], res["counts"]["XOR3"]["K0"]
+        assert g["refuted_instances"] == ["XOR3_62"] and "refuted" in g["verdict"] and c["refuted"]["n"] == 1, g
+
+
+def test_seal_defect_c_failed_or_different_regeneration_keeps_the_refutation():
+    """(c) N0 differing, the regeneration failed, then the regeneration differing with either eligibility: the
+    refutation stands, counted, flagged at the top; neither the sealed fields (ineligible, or an arrival out of range)
+    nor the regenerated fields (eligible or not) reclassify it; the regenerated fields are published for information."""
+    with tempfile.TemporaryDirectory() as t:
+        inst(t, "XOR3_63", False)                             # the seal says ineligible
+        inst(t, "XOR3_64", True, outside=True)                # the seal's ranges put an arrival outside
+        inst(t, "XOR3_65", True)
+        inst(t, "XOR3_66", False)
+        V._REGEN_V5.clear()
+        for n, el in (("XOR3_65", False), ("XOR3_66", True)):  # regenerations that differ, both ways
+            g = json.loads((Path(t) / n / "seal" / f"{n}.json").read_text())
+            g["v5"]["eligibility"] = dict(eligible=el, why=[] if el else ["regenerated: not eligible"])
+            V._REGEN_V5[(str(Path(t)), n)] = g
+        res = run_v5(t, [seal_row(n, "K07", False) for n in ("XOR3_63", "XOR3_64", "XOR3_65", "XOR3_66")], "K07")
+        for r in res["instances"]:
+            assert r["K0"] == dict(counted=True, refuted=True, seal_defect=True), (r["instance"], r["K0"])
+        att = res["machines_attention"]
+        assert sum("could not be regenerated" in m for m in att) == 2 and sum("regenerates differently" in m for m in att) == 2
+        info = {r["instance"]: r["v5"]["regenerated_for_information"] for r in res["instances"]}
+        assert info["XOR3_63"] is None and info["XOR3_65"]["eligible"] is False and info["XOR3_66"]["eligible"] is True
+        assert res["groups"]["XOR3"]["K0"]["refuted_instances"] == ["XOR3_63", "XOR3_64", "XOR3_65", "XOR3_66"]
+        assert res["counts"]["XOR3"]["K0"]["refuted"]["n"] == 4
+        V._REGEN_V5.clear()
+
+
+def test_seal_defect_rows_agree_with_counts_and_groups():
+    """Every seal-defect case at once: each instance's row agrees with its place in counts and in groups, and the v5
+    verdict excludes exactly the rows that are not counted."""
+    with tempfile.TemporaryDirectory() as t:
+        specs = [("XOR3_71", False, False, True, True), ("XOR3_72", True, False, True, True),
+                 ("XOR3_73", True, True, True, True), ("XOR3_74", False, False, False, True),
+                 ("XOR3_75", True, False, False, True), ("XOR3_76", True, False, True, False),
+                 ("XOR3_77", True, False, False, False)]
+        V._REGEN_V5.clear()
+        rows = []
+        for n, el, out, identical, refuted in specs:
+            inst(t, n, el, outside=out)
+            rows.append(seal_row(n, "K08", identical, refuted=refuted))
+        res = run_v5(t, rows, "K08")
+        c, g = res["counts"]["XOR3"]["K0"], res["groups"]["XOR3"]["K0"]
+        names = lambda k: sorted(x if isinstance(x, str) else x["instance"] for x in c[k]["list"])
+        for r in res["instances"]:
+            k0, n = r["K0"], r["instance"]
+            if k0.get("counted") and k0.get("refuted"):
+                assert n in names("refuted") and n in g["refuted_instances"], (n, k0)
+            elif k0.get("not_eligible_v5"):
+                assert n in names("not_eligible_v5") and n not in g["refuted_instances"], (n, k0)
+            elif k0.get("premise_violated"):
+                assert n in names("premise_violated") and n not in g["refuted_instances"], (n, k0)
+            elif k0.get("not_sealed"):
+                assert n in names("not_sealed") and n in g["not_sealed"], (n, k0)
+            else:
+                raise AssertionError((n, k0))
+        assert g["counted"] == c["counted"] == sum(1 for r in res["instances"] if r["K0"].get("counted"))
+        assert sorted(x["id"] for x in res["verdict_v5"]["excluded"]) == sorted(
+            r["instance"] for r in res["instances"] if not r["K0"].get("counted") and not r["K0"].get("not_sealed"))
 
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]

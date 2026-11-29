@@ -302,28 +302,30 @@ def layer_v5(res, M):
                 R.file(f"{name}/N{n}/noisy_record.json")          # under a verified manifest, or refused
         rep = report_v5.instance_report(name, pred, R.path / name, status)
         reports.append(rep)
-        # a defective seal never removes a refutation. Three cases:
-        # - the v5 seal REGENERATED IDENTICAL (a defect of the seal log only): its v5 fields are the regenerated fields,
-        #   and they classify as usual; a counted refutation that stays is flagged at the top;
-        # - the regeneration DIFFERS: the regenerated v5 fields classify, never the sealed ones;
-        # - the regeneration FAILED (no regenerated fields): a counted refutation stays counted and refuted, flagged.
+        # a seal defect (decision of 2026-11-29): the v5 status comes from the seal only when the v5 seal regenerated
+        # IDENTICAL, byte for byte (the defect is then in the seal log alone: the recomputation establishes what the
+        # rule would have announced; the log only establishes when the seal was published). When the regeneration
+        # failed or differs, a refutation already observed stays counted and refuted, flagged at the top; the
+        # regenerated fields are published beside it, for information only, and reclassify nothing. A failed
+        # regeneration keeps an observed refutation; on its own it creates none.
         seal = r.get("seal") or {}
         identical = seal.get("regenerated_identical", True) is True
         defect = not identical or bool((r.get("K0") or {}).get("seal_defect"))
-        regen = _REGEN_V5.get((str(R.path), name)) if defect and not identical else None
-        source = "the seal"
-        if defect and identical:
-            source = "the seal, regenerated identical (the defect is in the seal log)"
-        elif defect and regen is not None:
-            rep = report_v5.instance_report(name, regen, R.path / name, status)
-            source = "the regenerated v5 fields (the seal is defective)"
-        elif defect and (r.get("K0") or {}).get("counted") and r["K0"].get("refuted"):
+        source = "the seal" if not defect else "the seal, regenerated identical (the defect is in the seal log)"
+        if defect and not identical and (r.get("K0") or {}).get("counted") and r["K0"].get("refuted"):
+            regen = _REGEN_V5.get((str(R.path), name))
+            info = None
+            if regen is not None:
+                rr = report_v5.instance_report(name, regen, R.path / name, status)
+                info = dict(eligible=rr["eligible"], N0_arrivals_in_range=rr["rounds"]["N0"].get("arrivals_in_range"))
             res.setdefault("machines_attention", []).append(
-                f"REFUTED WITH A SEAL DEFECT: {name} on {r['machine']}: the v5 seal could not be regenerated "
-                f"({seal.get('regeneration_why')}); its v5 fields are not used, and the refutation stands, counted")
-            r["v5"] = dict(eligible=True, eligibility_from="none: the seal is defective and was not regenerated; "
-                                                         "the refutation stands", designated_noisy=rep["designated_noisy"],
-                           N0_arrivals_in_range=None, N0_outside=None, rounds={})
+                f"REFUTED WITH A SEAL DEFECT: {name} on {r['machine']}: the v5 seal "
+                + ("could not be regenerated" if regen is None else "regenerates differently")
+                + f" ({seal.get('regeneration_why')}); no v5 field reclassifies it, and the refutation stands, counted")
+            r["v5"] = dict(eligible=True, eligibility_from="none: the seal is defective and does not reproduce; the "
+                                                         "observed refutation stands", designated_noisy=rep["designated_noisy"],
+                           N0_arrivals_in_range=None, N0_outside=None, rounds={},
+                           regenerated_for_information=info)
             continue
         n0 = rep["rounds"]["N0"]
         r["v5"] = dict(eligible=rep["eligible"], designated_noisy=rep["designated_noisy"],
@@ -334,6 +336,8 @@ def layer_v5(res, M):
                                                                                       "arrivals_in_range")}
                                                              for k, v in rep["rounds"].items()})
         if (r.get("K0") or {}).get("not_sealed"):         # an agreement under a defective seal counts for nothing
+            pass
+        elif defect and not identical:                    # a seal that does not reproduce classifies nothing
             pass
         elif not rep["eligible"]:
             r["K0"] = dict(counted=False, not_eligible_v5=True)
@@ -348,13 +352,16 @@ def layer_v5(res, M):
                     f"PREMISE VIOLATED WITH {'A DIFFERING WORD' if n0.get('symbol_mismatches') else 'A STOP BY ITS OWN CHECK'}: "
                     f"{name} on {r['machine']}: an N0 arrival outside its sealed range and {what}. Not a refutation, "
                     f"not counted; published in full under counts.premise_violated")
-        if defect and (r.get("K0") or {}).get("counted") and r["K0"].get("refuted"):
+        if defect and identical:                          # the seal-log defect, at the top, whatever the outcome
+            k0 = r.get("K0") or {}
+            outcome = ("the refutation stands, counted" if k0.get("counted") and k0.get("refuted") else
+                       "not eligible in v5, not counted" if k0.get("not_eligible_v5") else
+                       "premise violated, not counted" if k0.get("premise_violated") else
+                       "an agreement under a defective seal counts for nothing" if k0.get("not_sealed") else
+                       "not counted")
             res.setdefault("machines_attention", []).append(
-                f"REFUTED WITH A SEAL DEFECT: {name} on {r['machine']}: "
-                + ("the v5 seal regenerated identical; the defect is in the seal log "
-                   f"({(seal.get('log') or {}).get('why') or 'see seal_defects'})" if identical else
-                   "classified from the regenerated v5 fields, which differ from the seal")
-                + "; the refutation stands, counted")
+                f"SEAL-LOG DEFECT: {name} on {r['machine']}: the v5 seal regenerated identical; the defect is in the "
+                f"seal log ({(seal.get('log') or {}).get('why') or 'see seal_defects'}); {outcome}")
     res["verdict_v5"] = verdict_v5(res)
     res["noise_v5"] = report_v5.noise_counts(reports)
     res["measures_v5"] = report_v5.measures(reports)
