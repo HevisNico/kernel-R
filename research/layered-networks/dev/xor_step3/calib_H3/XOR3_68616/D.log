@@ -1,0 +1,91 @@
+stage D lesson c1_0 group 0: ssFF
+stage D lesson c1_1 group 0: ssFF
+stage D lesson c2_0 group 0: sssFF
+stage D lesson c3_0 group 0: sssFF
+stage D lesson c2_0 group 1: sssFF
+stage D mask reads: c1_0[1]=s, c1_1[1]=s, c2_0[1]=F, c3_0[1]=F
+stage D mask reads: c1_0[2]=s, c1_1[2]=s, c2_0[2]=F
+stage D mask reads: c1_0[1, 2]=F, c1_1[1, 2]=F, c2_0[1, 2]=F
+scan c1_0 group 0: s* 1.52597 +- 0.00212 in 37 slots
+scan c1_1 group 0: s* 1.95098 +- 0.00195 in 45 slots
+scan c2_0 group 0: s* 2.60985 +- 0.00181 in 42 slots
+scan c2_0 group 1: s* 2.78145 +- 0.00215 in 42 slots
+scan c3_0 group 0: s* 2.10625 +- 0.00188 in 41 slots
+{
+ "status": "done",
+ "cost": {
+  "wall_setup_s": 11.209645748138428,
+  "wall_train_s": 719.7273066043854,
+  "wall_test_s": 134.43798160552979,
+  "wall_scan_s": 1960.9275805950165,
+  "cpu_setup_s": 11.15,
+  "cpu_train_s": 728.24,
+  "cpu_test_s": 862.08,
+  "cpu_end_s": 2854.14,
+  "simulated_s": 0.038820276253270454,
+  "lesson_slots": 10,
+  "test_slots": 3,
+  "scan_slots": 75,
+  "solo_scan_slots": null
+ },
+ "words": {
+  "1/0/0": "ssFF",
+  "1/1/0": "ssFF",
+  "2/0/0": "sssFF",
+  "3/0/0": "sssFF",
+  "2/0/1": "sssFF"
+ }
+}
+{
+ "eligible_K0": true,
+ "room_K3": false,
+ "prediction": {
+  "words": {
+   "1/0/0": "ssFF",
+   "1/1/0": "ssFF",
+   "2/0/0": "sssFF",
+   "3/0/0": "sssFF",
+   "2/0/1": "sssFF"
+  },
+  "outputs": {
+   "0": false,
+   "1": true,
+   "2": true,
+   "3": false
+  },
+  "cells": {
+   "0": {
+    "c1_0": false,
+    "c1_1": false,
+    "c2_0": false,
+    "c3_0": false
+   },
+   "1": {
+    "c1_0": true,
+    "c1_1": false,
+    "c2_0": true,
+    "c3_0": true
+   },
+   "2": {
+    "c1_0": false,
+    "c1_1": true,
+    "c2_0": true,
+    "c3_0": true
+   },
+   "3": {
+    "c1_0": false,
+    "c1_1": false,
+    "c2_0": false,
+    "c3_0": false
+   }
+  },
+  "skew_silent": [
+   "c1_0",
+   "c1_1"
+  ],
+  "output_equals_function": true
+ }
+}
+{"label": "prediction", "seconds": 1.08, "theorems": 116, "kernel_agrees_everywhere": true, "sealed_failing_equals_mirror": true}
+{"kernel_agrees": true, "theorems": 116, "disagreements": []}
+{"testError_rule": "one-port", "eligible_K0": true, "room_K3": false}
