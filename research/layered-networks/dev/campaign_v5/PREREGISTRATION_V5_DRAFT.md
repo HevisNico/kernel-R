@@ -160,6 +160,8 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 - The instances designated for N1–N3 stay designated from the seal on.
 - (decided ≈ 16:05Z) "The noisy rounds start when every instance planned for D and N0 has either finished or received a documented final status."
 - **Per machine**, a precision adopted after review: each launcher knows only its own plan, so "every instance planned" means every instance of that machine's own plan.
+  - **What it means in operation.** Machines do not wait for each other. K01 may start its first N1 as soon as its own D and N0 steps are final, while K12 is still running stage D. Not all 145 instances need a final status before the first noisy round anywhere.
+  - This protects the official result on each machine: no N0 of that machine is ever delayed by its own noisy rounds. A slow or lost machine does not hold back the others.
 - Cross-machine duplicates do not block the noisy rounds. They run as soon as their seal is available, with priority over noisy rounds for cores.
 - At most 2 XOR3 instances are in flight at once on a machine.
 - **Before the first run, and again after any container recreation**, both are blocking:

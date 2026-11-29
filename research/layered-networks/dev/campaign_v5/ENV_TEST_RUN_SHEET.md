@@ -63,7 +63,7 @@ python3 -B LN/launch_v5.py raw-sha256-without-date W/chain3/replay.raw
 cd LN && for t in test_arrival_bound test_eligibility_v5 test_report_v5 test_launch_v5 test_analysis_v5; do python3 -B tests/$t.py | tail -1; done
 ```
 
-- **Expected:** "10 tests passed", "12 tests passed", "5 tests passed", "12 tests passed", "5 tests passed".
+- **Expected:** "10 tests passed", "12 tests passed", "6 tests passed", "13 tests passed", "6 tests passed".
   - test_launch_v5 includes a bounded probe of 1 GB in a temporary folder, deleted afterwards, and four runs of the real scheduling loop (Runner.schedule) with stub jobs.
 
 Then the independent cases, from research/campaign-v5-tests fetched by name into W/cases (read-only):
@@ -92,7 +92,7 @@ python3 -B LN/dev/campaign_v5/identity_diff.py W/identity K02
 ## 6. End-to-end tests, which need a real run (tests/test_launch_v5_e2e.py)
 
 ```
-cd LN && python3 -B tests/test_launch_v5_e2e.py W/e2e
+cd LN && E2E_CHAINCHECK_DIR=W/inst/XOR3_88529 python3 -B tests/test_launch_v5_e2e.py W/e2e
 ```
 
 - It runs the cases below in order and writes W/e2e/TEST_E2E.json. `--list` prints them. Report TEST_E2E.json in full.
@@ -110,12 +110,12 @@ Each test uses the Work helpers of tests/test_campaign.py (a tree, a local bare 
 | E3 | N0 first, then the noisy rounds | the home plan K01 (NOT1_6212, with U) | in RUNS_TABLE.tsv, the first N1 starts after the last own N0/C0 ends |
 | E4 | a failed N0 still gets N1–N3 | a test template whose N0 limit kills one designated instance's N0 | that N0 "timeout"; its N1–N3 run after the other chains are final |
 | E5 | at most 2 XOR3 in flight | a plan with 3 XOR3 instances | from RUNS_TABLE.tsv times, never more than 2 XOR3 instances between their first chain step's start and their last noisy round's end, counting the gaps between chain steps |
-| E6 | the duplicate first, never blocking | a duplicate whose home seal arrives late (pushed by the test after the own N0s) | the own noisy rounds start before the duplicate's N0; once the seal is there, the duplicate's N0 starts before any noisy round still pending |
+| E6 | the duplicate first, never blocking | host = K02 plus K03's duplicate, on 1 core; the home K01 starts once the host's first own noisy round has started | from the start times (JOURNAL.jsonl, seal_wait.json, seal_fetch.json): an own noisy round started before the seal was found, and none started between the seal being found and the duplicate's N0; if no noisy round was pending when the seal came, FAIL "not exercised" (rerun) |
 | E7 | U after the chains, not blocking | a plan with U_groups | U starts after its group's chains are final, and the noisy rounds do not wait for it |
 | E8 | the soft margin | one XOR3 instance, a test template whose guard is 1 GB below the free space at the start (NOT1's noisy raw, 0.034 GB, is a narrower window than its own chain's writes) | noisy rounds "deferred for disk … below the soft margin …"; N0 not held |
 | E9 | the floor | free space below the guard from the start (a guard larger than the free space) | every N0 "held_for_disk … below the floor …", every noisy round deferred with its cause, nothing started, nothing deleted |
 | E10 | interruption and resume | SIGTERM to the runner during D, then `resume` | D "interrupted", never rerun; its later parts "not run"; RESULT lost = 1 |
-| E11 | container change | a stub `uptime` on PATH whose output changes between two steps | CONTAINER_CHANGED.json; nothing more starts; pending jobs "not run" with that cause; `resume` reruns CHECKS.json first |
+| E11 | container change, then resume | `launch` with a stub `uptime` on PATH whose output changes after the deck; then `resume` twice | CONTAINER_CHANGED.json, nothing more starts, pending jobs "not run" with that cause; resume with a chaincheck= folder that cannot replay is REFUSED (one more CHECKS.json entry, no step started); resume with chaincheck=E2E_CHAINCHECK_DIR passes the chain check, and that CHECKS.json entry precedes the first resumed step |
 | E12 | seal not public | a seal remote that accepts the push and then loses the commit (a stub remote) | N0 "refused: seal not public …"; the instance's noisy rounds are designated and not run, with that cause |
 | E13 | the probe's refusals | `probe-allowance` without --env-test-session, and while an ngspice process runs | refused, nothing written |
 
