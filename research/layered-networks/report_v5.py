@@ -1,5 +1,5 @@
 """Plan v5 per-instance report: arrivals against the sealed ranges, then symbols; the noise report; the three measures
-of PREDICTION_NOTE_2.md ("Next question — XOR"). Development only. analysis.py calls it (v5); it reads no trace.
+of PREDICTION_NOTE_2.md ("Next question — XOR"). Pinned by the v5 freeze (FREEZE_PINS.json). analysis.py calls it (v5); it reads no trace.
 
 Inputs per instance: the SEALED prediction (with prediction["v5"], stage_d7.py), the network records
 N<n>/noisy_record.json that exist, and the instance's status.json steps (for the cause of a round that did not finish).

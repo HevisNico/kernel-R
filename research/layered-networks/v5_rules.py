@@ -1,4 +1,4 @@
-"""Plan v5: the decision rules as pure functions (no I/O, no simulation). Development only.
+"""Plan v5: the decision rules as pure functions (no I/O, no simulation). Pinned by the v5 freeze (FREEZE_PINS.json).
 
 Each function is one statement of a rule of the plan, read by the independent cases (tests/v5_cases) through
 tests/v5_cases_adapter.py. Which code the campaign itself runs:

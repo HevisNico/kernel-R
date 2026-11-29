@@ -1,5 +1,5 @@
 """Plan v5 fields in the sealed prediction: eligibility, sealed arrival ranges, announced letters, the noise designation.
-Development only. stage_d.py, stage_d6.py and the earlier stages are not changed.
+Pinned by the v5 freeze (FREEZE_PINS.json). stage_d.py, stage_d6.py and the earlier stages are not changed.
 
   stage_d7.py augment SPEC D_DIR OUT_DIR [inverters=inv/inverter_gate.json]
 

@@ -1,4 +1,4 @@
-"""Timing bounds of the first-layer two-port reads (plan v5, step 1, items 3, 4, 6 and 7). Development only.
+"""Timing bounds of the first-layer two-port reads (plan v5, step 1, items 3, 4, 6 and 7). Pinned by the v5 freeze (FREEZE_PINS.json).
 
 Exact arithmetic (fractions.Fraction) throughout; no float enters a decision.
 

@@ -1,4 +1,4 @@
-"""Plan v5 campaign analysis: analysis.py's checks, with the v5 counting. Development only.
+"""Plan v5 campaign analysis: analysis.py's checks, with the v5 counting. Pinned by the v5 freeze (FREEZE_PINS.json).
 
   analysis_v5.py MODE OUTDIR ROOT [ROOT ...] [the keys of analysis.py]
 

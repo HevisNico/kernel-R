@@ -1,4 +1,4 @@
-"""Plan v5 single launcher (dev/campaign_v5/LAUNCHER_DESIGN.md). Development only, not frozen.
+"""Plan v5 single launcher (dev/campaign_v5/LAUNCHER_DESIGN.md). Pinned by the v5 freeze (FREEZE_PINS.json).
 
   launch_v5.py launch  MODE TEMPLATE PLAN OUTROOT [chaincheck=DIR] [allowance=FILE]   checks, then `run` detached
   launch_v5.py run     MODE TEMPLATE PLAN OUTROOT [chaincheck=DIR] [allowance=FILE]   the run, in the foreground

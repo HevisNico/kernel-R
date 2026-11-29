@@ -1,4 +1,4 @@
-"""XOR3 eligibility of plan v5 (step 1, items 1 and 2), outside the Lean kernel. Development only.
+"""XOR3 eligibility of plan v5 (step 1, items 1 and 2), outside the Lean kernel. Pinned by the v5 freeze (FREEZE_PINS.json).
 
 A declared empirical premise. No silence is ever announced from it. This clause bears on the F reads; the s letters
 of the word remain to be tested in the network. (The amendment of 2026-11-29: the minimum over the F reads.
