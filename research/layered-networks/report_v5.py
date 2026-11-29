@@ -95,12 +95,22 @@ def targeted_reads(pred, spec_path=None):
         rails = specmod.rails(s, x)
         for i, n in enumerate(s["layers"][0]):
             if all(rails[n["source"][a]] for a in range(2)):
+                if f"c1_{i}" in tests:            # one test pattern per both cell, by the design; anything else stops
+                    raise SystemExit(f"STOP: c1_{i} receives both inputs at two test patterns "
+                                     f"({tests[f'c1_{i}']} and {specmod.code(x)}); the targeted reads assume one")
                 tests[f"c1_{i}"] = str(specmod.code(x))
+    for i in range(len(s["layers"][0])):
+        if f"c1_{i}" not in tests:
+            raise SystemExit(f"STOP: c1_{i} receives both inputs at no test pattern; the targeted reads assume one")
     v5 = (pred or {}).get("v5") or {}
     ann = v5.get("announced") or {}
     eligible = (v5.get("eligibility") or {}).get("eligible")
     words = ((pred or {}).get("prediction") or {}).get("words") or \
         ((pred or {}).get("stage_d_observed_not_a_prediction") or {}).get("words") or {}
+    for i in range(2):                         # one lesson word per both cell (key 1/i/0), by the design
+        keys = sorted(k for k in words if k.startswith(f"1/{i}/"))
+        if len(keys) > 1:
+            raise SystemExit(f"STOP: c1_{i} has {len(keys)} lesson words {keys}; the targeted reads assume one (1/{i}/0)")
     cells = ((pred or {}).get("prediction") or {}).get("cells") or {}
     out = []
 

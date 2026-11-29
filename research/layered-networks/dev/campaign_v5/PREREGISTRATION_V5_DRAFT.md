@@ -184,7 +184,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - At each test pattern where a both cell receives both inputs, the cell's expected letter is the sealed prediction's cell bit at that pattern, which is stage D's composed table at the simultaneous mask (1, 2).
   - A bit F gets the cell's variant call at the sealed schedules. A bit s stays s.
   - A missing bit stops the seal loudly; no letter is invented.
-- **The letters.** "The sealed s letters count as predictions issued." (decided 2026-11-29T15:51:01Z) The headline is over ALL sealed letters. F only and s only are given alongside.
+- **The letters.** "The sealed s letters count as predictions issued." (decided 2026-11-29T15:51:01Z) The headline is over ALL sealed letters. F only and s only are given alongside. A targeted read with no sealed letter (an instance that failed before its seal, counted at the design minimum) has no letter, so it is in neither the F-only nor the s-only denominator; it is in the headline's, with the cause "no prediction produced because of a failure".
 - **Coverage** = targeted reads that received a prediction / targeted reads of ALL drawn XOR3 instances, eligible or not. The detail keeps two causes apart; both reduce coverage, for different reasons:
   - "abstention by the rule";
   - "no prediction produced because of a failure".

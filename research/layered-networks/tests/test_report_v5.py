@@ -159,6 +159,19 @@ def test_missing_noisy_time_is_not_verified_never_in_range():
     assert c["N1"]["arrivals_in_range"] == 1 and c["N1"]["arrivals_not_verified"] == 1 and c["N1"]["arrivals_outside"] == 0
     assert R.arrivals_verdict([]) == R.NOT_VERIFIED and R.arrivals_verdict([True, None]) == R.NOT_VERIFIED
 
+
+def test_targeted_reads_stop_unless_one_lesson_word_per_cell():
+    pred = dict(prediction=dict(words={"1/0/0": "ssFF", "1/0/1": "ssFF", "1/1/0": "ssFF"}, cells={}),
+                v5=dict(eligibility=dict(eligible=True), announced={}))
+    try:
+        R.targeted_reads(pred)
+        raise AssertionError("must stop")
+    except SystemExit as e:
+        assert "2 lesson words" in str(e), e
+    c = R.noise_counts([dict(instance="XOR3_1", seed=1, designated_noisy=True,
+                             rounds={f"N{n}": dict(finished=False, compared=False) for n in range(4)})])
+    assert c["per_seed"]["1"]["N1"]["in_range"] == R.NOT_VERIFIED       # no round finished: never "in range"
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

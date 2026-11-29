@@ -22,7 +22,7 @@ This is analysis.py's `main`, copied unchanged except for these listed changes:
    refutation for NOT1, and at least 20 held instances and no refutation for ANDOR3 and for XOR3. They replace
    thresholds.json's K0 values, which are still read and checked as analysis.py does.
 4. **The sizes**: DRAW_SIZES_V5 = NOT1 60, ANDOR3 32, XOR3 53 in campaign mode, and DRAW_SIZES_REHEARSAL_V5 = NOT1 6,
-   ANDOR3 6, XOR3 20 in rehearsal mode (decisions of 2026-11-29). check_draw below is analysis.py's check_draw, called
+   ANDOR3 6, XOR3 32 in rehearsal mode (decisions of 2026-11-29; the plans use 20, plus the optional wave of 12). check_draw below is analysis.py's check_draw, called
    unchanged with these two size pins in place of analysis.py's DRAW_SIZES (60/32/37) and DRAW_SIZES_REHEARSAL (6/6/6).
 5. **The rehearsal-2 plans** (decision of 2026-11-29). One draw and one announce of 6/6/32. In rehearsal mode the
    expected plans are plan_split3's 12 plans of the draw cut to its first 20 XOR3 (K01..K12), and, for the

@@ -60,10 +60,10 @@ python3 -B LN/launch_v5.py raw-sha256-without-date W/chain3/replay.raw
 ## 4. The unit suites (no simulation)
 
 ```
-cd LN && for t in test_arrival_bound test_eligibility_v5 test_report_v5 test_launch_v5 test_analysis_v5; do python3 -B tests/$t.py | tail -1; done
+cd LN && for t in test_arrival_bound test_eligibility_v5 test_report_v5 test_launch_v5 test_analysis_v5 test_work_tree; do python3 -B tests/$t.py | tail -1; done
 ```
 
-- **Expected:** "10 tests passed", "12 tests passed", "6 tests passed", "13 tests passed", "6 tests passed".
+- **Expected:** "10 tests passed", "12 tests passed", "8 tests passed", "15 tests passed", "8 tests passed", "4 tests passed".
   - test_launch_v5 includes a bounded probe of 1 GB in a temporary folder, deleted afterwards, and four runs of the real scheduling loop (Runner.schedule) with stub jobs.
 
 Then the independent cases, from research/campaign-v5-tests fetched by name into W/cases (read-only):
@@ -72,7 +72,7 @@ Then the independent cases, from research/campaign-v5-tests fetched by name into
 cd LN && python3 -B tests/v5_cases_adapter.py W/cases/research/layered-networks/tests/v5_cases W/cases_result.json | tail -1
 ```
 
-- **Expected:** "96 of 96 cases pass" with the case fix of G06; "95 of 96" with only G06 failing at 84a35ead.
+- **Expected:** "99 of 99 cases pass" at research/campaign-v5-tests 4117af7d.
 
 ## 5. The byte-identity diff (§3.3)
 
