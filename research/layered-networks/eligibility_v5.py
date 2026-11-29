@@ -55,18 +55,20 @@ def cell_reads(rec, index):
 
 def cell_margins(rec, index):
     """Points 1-5 for one cell: dict(measurable, why, anomaly, reads, first_F_margin_ns, lesson_min_ns, min_ns, ok)."""
-    rows, why = [], []
+    rows, why, codes = [], [], []
     for kind, k, T, r in cell_reads(rec, index):
         if r["arrivals"] != [T + STAGE_D_ARRIVAL_NS, T + STAGE_D_ARRIVAL_NS]:
             why.append(f"slot {k} ({kind}): arrivals {[a - T for a in r['arrivals']]} after T, not [2400, 2400]")
+            codes.append("off_schedule")
             continue
         em, la = r["emission"] is not None, r["latch"] is not None
         if em != la:
             why.append(f"slot {k} ({kind}): emission {r['emission']} with latch {r['latch']}")
+            codes.append("emission_latch_mismatch")
             continue
         m = min(r["arrivals"]) + int(A.C["tu_ns"]) - r["latch"] if em else None
         rows.append(dict(slot=k, kind=kind, symbol="F" if em else "s", margin_ns=m))
-    out = dict(cell=f"c1_{index}", reads=rows, measurable=not why, why=why, anomaly=False,
+    out = dict(cell=f"c1_{index}", reads=rows, measurable=not why, why=why, codes=sorted(set(codes)), anomaly=False,
                first_F_margin_ns=None, lesson_min_ns=None, min_ns=None, ok=False)
     if why:
         return out
@@ -76,16 +78,20 @@ def cell_margins(rec, index):
         if x["symbol"] == "F":
             seen_F = True
         elif seen_F:
+            if not out["anomaly"]:
+                out["codes"].append("abnormal_word")
             out["anomaly"] = True
             out["why"].append(f"ABNORMAL WORD: two-port s at slot {x['slot']} after a two-port F in the lesson")
     Fs = [x["margin_ns"] for x in rows if x["symbol"] == "F"]
     lF = [x["margin_ns"] for x in lesson if x["symbol"] == "F"]
-    out.update(first_F_margin_ns=Fs[0] if Fs else None, lesson_min_ns=min(lF) if lF else None,
+    out.update(first_F_margin_ns=lF[0] if lF else None, lesson_min_ns=min(lF) if lF else None,
                min_ns=min(Fs) if Fs else None)
     if not Fs:
         out["why"].append("no two-port F read")
+        out["codes"].append("no_two_port_F")
     elif min(Fs) < THRESHOLD_NS:
         out["why"].append(f"minimum F margin {min(Fs)} ns < {THRESHOLD_NS}")
+        out["codes"].append("margin_below_1580")
     out["ok"] = not out["why"]
     return out
 
@@ -95,12 +101,16 @@ def xor3_eligibility(rec, pred, gate):
     cells = {c["cell"]: c for c in (cell_margins(rec, i) for i in (0, 1))}
     L = A.inverter_latches(gate)
     a_ok, a_rows = A.bound_a(L)
-    why = []
+    why, codes = [], []
     if not pred["eligible_K0"]:
         why.append("not eligible at K0 (stage D)")
+        codes.append("eligible_K0_false")
+    codes += [f"{c}:{k}" for c, v in cells.items() for k in v["codes"]]
+    if not a_ok:
+        codes.append("timing_bound")
     why += [f"{c}: {w}" for c, v in cells.items() for w in v["why"]]
     why += [f"{r['inverter']}: latch {float(F(r['latch_ns'])):.2f} ns + {A.GUARD_NS} > {A.LIMIT_NS}" for r in a_rows if r["over"]]
-    return dict(eligible=not why, eligible_K0=pred["eligible_K0"], cells=cells, bound_a=a_rows,
+    return dict(eligible=not why, eligible_K0=pred["eligible_K0"], cells=cells, bound_a=a_rows, codes=codes,
                 anomaly=any(v["anomaly"] for v in cells.values()), why=why, latches=L)
 
 
@@ -108,6 +118,22 @@ def variant(m_ns, sep_ns):
     sep = sep_ns / 1000
     e = m_ns - 500 * sep - K_VARIANT * sep * sep
     return e, "F" if e >= F_AT else "s" if e <= S_AT else "abstention"
+
+
+def letters_over_seps(m_ns, seps_us):
+    """The frozen rule as a function of a margin and a list of separations: per separation e and its letter (F, s,
+    abstain, or uncovered beyond MAX_SEP_NS), and the announced letter: F if every separation gives F, s if every one
+    gives s, otherwise abstain."""
+    per = []
+    for sep in seps_us:
+        sep_ns = round(sep * 1000)
+        if sep_ns > MAX_SEP_NS:
+            per.append(dict(sep_us=sep, e=None, letter="uncovered"))
+            continue
+        e, call = variant(m_ns, sep_ns)
+        per.append(dict(sep_us=sep, e=e, letter="abstain" if call == "abstention" else call))
+    ls = {x["letter"] for x in per}
+    return dict(per_sep=per, announced=ls.pop() if ls in ({"F"}, {"s"}) else "abstain")
 
 
 def schedules(latch_ns, guard=A.GUARD_NS):

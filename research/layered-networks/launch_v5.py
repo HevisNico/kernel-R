@@ -108,33 +108,53 @@ def estimate_peak(plan, fixed_gb=0.0):
                 largest_noisy_raw_gb=noisy[0] if noisy else 0.0, counts=count)
 
 
-def probe_allowance(d, cap_gb):
-    """§11.4, BOUNDED (the test session's permission layer refused a fill-until-full probe): write CAP_GB in 1 GB files,
-    fsync each, record, delete them. The result is a lower bound: "at least X GB writable, proven at <time>", X = the
-    bytes actually written. CAP_GB is chosen as the plan's estimated peak + guard + a margin. Only on the step-3 test
-    session, after the install and before its envcheck and chain check."""
+def probe_core(cap_gb, test_session_flag, write_1gb):
+    """The bounded probe's decision, with the writing given as a callable (write_1gb(k) writes the k-th 1 GB file, or
+    raises OSError when the space is spent). Refuses without the test-session flag and without a cap. Never writes
+    more than the cap."""
+    if not test_session_flag:
+        return dict(refused=True, reason="no_test_session_flag", max_written_gb=0, err=None)
+    if cap_gb is None:
+        return dict(refused=True, reason="no_cap", max_written_gb=0, err=None)
+    written, err = 0, None
+    try:
+        for k in range(int(cap_gb)):
+            write_1gb(k)
+            written += 1
+    except OSError as e:
+        err = repr(e)
+    return dict(refused=False, reason=None, max_written_gb=written, err=err)
+
+
+def probe_allowance(d, cap_gb, test_session_flag=True):
+    """§11.4, BOUNDED (a fill-until-full probe was refused as destructive): write CAP_GB in 1 GB files (10^9 bytes),
+    fsync each, record, delete them. The result is a lower bound: "at least X GB writable, proven at <time>". CAP_GB is
+    chosen as the plan's estimated peak + guard + a margin. Only on the step-3 test session, after the install and
+    before its envcheck and chain check."""
     d = Path(d)
     if CP.ngspice_running():
         raise Refused("refused: ngspice is running: the probe runs only on a session with nothing else running")
+    pre = probe_core(cap_gb, test_session_flag, lambda k: None) if not test_session_flag or cap_gb is None else None
+    if pre and pre["refused"]:
+        raise Refused(f"refused: {pre['reason']}")
     d.mkdir(parents=True, exist_ok=True)
     pr = d / "allowance_probe"
     pr.mkdir(exist_ok=False)
     out = dict(start=CP.now(), df_before=shutil.disk_usage(d)._asdict(), cap_gb=cap_gb)
-    block, written, err = b"\0" * (1 << 20), 0, None
+    block = b"\0" * 1000000
+
+    def write_1gb(k):
+        with (pr / f"probe_{k:04d}").open("wb") as fh:
+            for _ in range(1000):
+                fh.write(block)
+            fh.flush()
+            os.fsync(fh.fileno())
     try:
-        for k in range(int(cap_gb)):
-            with (pr / f"probe_{k:04d}").open("wb") as fh:
-                for _ in range(1000):                      # 1 GB = 1e9 bytes, the unit of every GB figure here
-                    fh.write(block[:1000000])
-                    written += 1000000
-                fh.flush()
-                os.fsync(fh.fileno())
-    except OSError as e:
-        err = repr(e)
+        r = probe_core(cap_gb, test_session_flag, write_1gb)
     finally:
         shutil.rmtree(pr, ignore_errors=True)
-    proven = written / 1e9
-    out.update(end=CP.now(), bytes_written=written, stopped_by=err or "cap reached",
+    err, proven = r["err"], float(r["max_written_gb"])
+    out.update(end=CP.now(), bytes_written=r["max_written_gb"] * 10 ** 9, stopped_by=err or "cap reached",
                df_after_delete=shutil.disk_usage(d)._asdict(), proven_writable_gb=round(proven, 3),
                statement=f"at least {proven:.3f} GB writable, proven at {CP.now()}" + (f" (stopped early: {err})" if err else ""))
     (d / "ALLOWANCE.json").write_text(CP.dumps(out))
