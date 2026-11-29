@@ -215,4 +215,15 @@ calibration."
 - If a reading arrives twice, both copies are published, and analyze_step3.py requires them to agree (it stops if two
   usable replays of the same reading differ in symbol or latch).
 
+**Seed 88401** (coordinator's text, written before any result; logged 2026-11-29T13:13:24Z). "Seed 88401 carries the owner
+criterion's most exposed reading: c1_1 at the 2.0 µs complement, call F, +63.55 ns. It will be produced on H3 from H2's
+official calibration, under the §7 deviation the owner decided at about 13:10Z. No one has read any result. The move is
+neutral because:
+- the chain check is byte-identical on H2 and on H3;
+- deck_identical is required for every run;
+- the instances come from the public commit 86e2fdfa;
+- the zero-separation control of 88401, played on H3 and compared with H2's calibration (same symbol, delay within
+  0.1 µs), is the plan's own test for this."
+(The integrator has not re-checked the H2/H3 chain-check comparison itself; it is the coordinator's statement.)
+
 **Outcome: to be filled.** (H2's confirmation times; the first moved-run start times.)
