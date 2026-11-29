@@ -47,7 +47,8 @@ def test_layer_v5_and_counts():
         for n, e, o in (("XOR3_1", True, False), ("XOR3_2", True, True), ("XOR3_3", False, False)):
             inst(t, n, e, o)
         rows = [dict(machine="K01", instance=n, group="XOR3", seed=int(n[-1]), K0=dict(counted=True, refuted=False),
-                     K3=dict(counted=True, refuted=False)) for n in ("XOR3_1", "XOR3_2", "XOR3_3")]
+                     K3=dict(counted=True, refuted=False), comparisons=dict(C0=dict(verdict="agrees")))
+                for n in ("XOR3_1", "XOR3_2", "XOR3_3")]
         res = dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[])
         res = V.layer_v5(res, {"K01": dict(R=FakeRoot(t))})
         res = V.layer_counts_v5(res, None)
@@ -67,11 +68,34 @@ def test_premise_violated_with_a_differing_word_is_flagged_at_the_top():
         rec = json.loads((Path(t) / "XOR3_7" / "N0" / "noisy_record.json").read_text())
         rec["slots"][0]["reads"][0]["emission"] = 5           # observed F where the seal says s
         (Path(t) / "XOR3_7" / "N0" / "noisy_record.json").write_text(json.dumps(rec))
-        rows = [dict(machine="K02", instance="XOR3_7", group="XOR3", seed=7, K0=dict(counted=True, refuted=True))]
+        rows = [dict(machine="K02", instance="XOR3_7", group="XOR3", seed=7, K0=dict(counted=True, refuted=True),
+                     comparisons=dict(C0=dict(verdict="refuted")))]
         res = V.layer_v5(dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]),
                          {"K02": dict(R=FakeRoot(t))})
         assert res["instances"][0]["K0"] == dict(counted=False, premise_violated=True)
         assert any(m.startswith("PREMISE VIOLATED WITH A DIFFERING WORD: XOR3_7") for m in res["machines_attention"])
+        assert res["verdict_v5"]["published"][0] == "XOR3_7"
+
+
+def test_n0_stopped_by_its_own_check():
+    """A N0 stopped by its own check is a completed comparison and counts refuted through v5_rules.verdict_table; with
+    an N0 arrival out of range it is premise-violated, not counted, and flagged at the TOP and published first."""
+    with tempfile.TemporaryDirectory() as t:
+        inst(t, "XOR3_8", True, outside=False)
+        inst(t, "XOR3_9", True, outside=True)
+        stop = dict(run_kind="noiseless", verdict=None, stopped_by_own_check=True, why="stopped: a cell fired twice")
+        rows = [dict(machine="K03", instance=n, group="XOR3", seed=int(n[-1]),
+                     K0=dict(counted=True, refuted=True, stopped_by_own_check=True), comparisons=dict(C0=dict(stop)))
+                for n in ("XOR3_8", "XOR3_9")]
+        res = V.layer_v5(dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]),
+                         {"K03": dict(R=FakeRoot(t))})
+        vt = res["verdict_v5"]
+        assert vt["per_tag"]["XOR3"] == dict(counted=1, held=0, refuted=1, verdict="refuted"), vt
+        assert vt["excluded"] == [dict(id="XOR3_9", cause="premise_violated", detail="stopped: a cell fired twice")]
+        assert vt["published"] == ["XOR3_9", "XOR3_8"]
+        assert res["instances"][0]["K0"]["refuted"] is True and res["instances"][1]["K0"] == dict(counted=False, premise_violated=True)
+        assert any(m.startswith("PREMISE VIOLATED WITH A STOP BY ITS OWN CHECK: XOR3_9") for m in res["machines_attention"])
+        assert V.verdict_input(rows[0])["N0"] == "stopped_by_check"
 
 
 def test_thresholds_and_driver():

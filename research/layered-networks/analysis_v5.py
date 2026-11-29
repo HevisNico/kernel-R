@@ -55,6 +55,7 @@ sys.path.insert(0, str(HERE))
 from analysis import *  # noqa: E402,F401,F403  (analysis.py's checks, unchanged)
 import analysis as A  # noqa: E402
 import report_v5  # noqa: E402
+import v5_rules as V5R  # noqa: E402
 
 FORMAT_V5 = "layered-campaign-analysis-v5/1"
 THRESHOLDS_V5 = dict(NOT1=30, ANDOR3=20, XOR3=20)
@@ -215,11 +216,15 @@ def layer_v5(res, M):
         elif n0.get("arrivals_in_range") is False:
             r["K0"] = dict(counted=False, premise_violated=True)
             r["v5"]["published"] = dict(observed=n0.get("announced"), outside=n0.get("outside"))
-            if n0.get("symbol_mismatches"):                  # flagged at the TOP of the results (preregistration §5)
+            stopped0 = bool(((r.get("comparisons") or {}).get("C0") or {}).get("stopped_by_own_check"))
+            if n0.get("symbol_mismatches") or stopped0:     # flagged at the TOP of the results (preregistration §5)
+                what = (f"{len(n0['symbol_mismatches'])} letter(s) differing from the seal" if n0.get("symbol_mismatches")
+                        else "its N0 stopped by its own check")
                 res.setdefault("machines_attention", []).append(
-                    f"PREMISE VIOLATED WITH A DIFFERING WORD: {name} on {r['machine']}: an N0 arrival outside its sealed "
-                    f"range and {len(n0['symbol_mismatches'])} letter(s) differing from the seal. Not a refutation, "
+                    f"PREMISE VIOLATED WITH {'A DIFFERING WORD' if n0.get('symbol_mismatches') else 'A STOP BY ITS OWN CHECK'}: "
+                    f"{name} on {r['machine']}: an N0 arrival outside its sealed range and {what}. Not a refutation, "
                     f"not counted; published in full under counts.premise_violated")
+    res["verdict_v5"] = verdict_v5(res)
     res["noise_v5"] = report_v5.noise_counts(reports)
     res["measures_v5"] = report_v5.measures(reports)
     regroup(res, lambda g, level: THRESHOLDS_V5[tag_v5(g)] if level == "K0" else 10 ** 9)
@@ -229,6 +234,38 @@ def layer_v5(res, M):
     res["family"]["K3"] = "not counted in v5"
     res["thresholds_v5"] = THRESHOLDS_V5
     return rt(res)
+
+
+def verdict_input(r):
+    """One instance as v5_rules.verdict_table reads it (ADAPTER.md K), from analysis.py's row and the v5 layer."""
+    c0 = (r.get("comparisons") or {}).get("C0") or {}
+    if c0.get("stopped_by_own_check"):
+        n0, comp = "stopped_by_check", None
+    elif c0.get("verdict") in ("agrees", "refuted"):
+        n0, comp = "finished", ("held" if c0["verdict"] == "agrees" else "refuted")
+    else:
+        n0, comp = "failed_to_finish", None
+    v5 = r.get("v5") or {}
+    return dict(id=r["instance"], tag=tag_v5(r["group"]), eligible_before_N=bool(v5.get("eligible")), N0=n0,
+                N0_cause=c0.get("why") or (r.get("K0") or {}).get("why"), premise_violated=v5.get("N0_arrivals_in_range") is False,
+                comparison=comp)
+
+
+def verdict_v5(res):
+    """The K0 verdict as v5_rules.verdict_table decides it, on every sealed instance without a seal defect; it must
+    agree with the counting of analysis.py's rows as the v5 layer sets them, or the analysis refuses."""
+    rows = [r for r in res["instances"] if r.get("v5") is not None and not (r.get("K0") or {}).get("not_sealed")]
+    vt = V5R.verdict_table([verdict_input(r) for r in rows])
+    counted_rows = sorted(r["instance"] for r in rows if (r.get("K0") or {}).get("counted"))
+    excluded = {x["id"] for x in vt["excluded"]}
+    counted_vt = sorted(r["instance"] for r in rows if r["instance"] not in excluded)
+    if counted_rows != counted_vt:
+        refuse(f"the v5 verdict (v5_rules.verdict_table) and the counted rows differ: {counted_vt} vs {counted_rows}")
+    for r in rows:
+        if r["instance"] in counted_rows and bool(r["K0"].get("refuted")) != (verdict_input(r)["N0"] == "stopped_by_check"
+                                                                              or verdict_input(r)["comparison"] == "refuted"):
+            refuse(f"{r['instance']}: refuted differs between the v5 verdict and analysis.py's row")
+    return vt
 
 
 def tag_v5(g):

@@ -145,6 +145,18 @@ def suite_instance(i):
         if v is not None:
             o["violation"] = v
         out["outcome"] = o
+        # equivalence with the analysis's own path (arrival_bound.check_record on a noisy record built from the same
+        # arrivals, with the sealed ranges as stage_d7 seals them): the premise must be judged the same way
+        slots = []
+        for c, idx in (("c1_0", 0), ("c1_1", 1)):
+            for a in i["observed_N0"].get("arrivals", {}).get(c) or []:
+                d_, v_ = a.get("direct"), a.get("inverter")
+                ports = [d_, v_] if c == "c1_0" else [v_, d_]
+                slots.append(dict(kind="lesson", T=0, reads=[dict(layer=1, index=idx, arrivals=ports)]))
+        real = A.check_record(dict(slots=slots), rg)["premise_violated"] if slots else False
+        if real != (status == "premise_violated_not_counted"):
+            out["_equivalence_error"] = (f"arrival_bound.check_record says premise_violated={real}, "
+                                         f"v5_rules.compare_round says {status}")
     return out
 
 
@@ -157,7 +169,42 @@ def suite_letter(i):
 
 
 def suite_noise(i):
-    return V.noise_table(i["instances"], i["rounds"])
+    out = V.noise_table(i["instances"], i["rounds"])
+    # equivalence with the analysis's own path: the designation as stage_d7.fields seals it, the arrivals as
+    # arrival_bound.check_record judges them, and the report counts as report_v5.noise_counts makes them
+    errs, reports = [], []
+    for x in i["instances"]:
+        spec = specmod.load(HERE / "specs" / f"{x['tag'].lower()}.json")
+        des = bool(x.get("eligible")) if x["tag"] == "XOR3" else \
+            stage_d7.fields(spec, {}, dict(eligible_K0=bool(x.get("eligible_K0")), room_K3=False), None)["designated_noisy"]
+        if des != (x["id"] in out["designated"]["N1"]):
+            errs.append(f"{x['id']}: designation {des} by stage_d7, {x['id'] in out['designated']['N1']} by noise_table")
+        sr = x.get("sealed_ranges") or {}
+        rg = {"c1_0": [[V.DIRECT_NS], sr.get("c1_0")], "c1_1": [sr.get("c1_1"), [V.DIRECT_NS]]} if sr else None
+        rounds = {}
+        for n in ("N0", "N1", "N2", "N3"):
+            o = (i["rounds"].get(n) or {}).get(x["id"])
+            fin = bool(o and o.get("status") == "finished")
+            inr = None
+            if fin and rg:
+                slots = [dict(kind="lesson", T=0, reads=[dict(layer=1, index=idx, arrivals=([a_.get("direct"), a_.get("inverter")]
+                                                                                       if c == "c1_0" else [a_.get("inverter"), a_.get("direct")]))])
+                         for c, idx in (("c1_0", 0), ("c1_1", 1)) for a_ in (o.get("arrivals") or {}).get(c) or []]
+                inr = not A.check_record(dict(slots=slots), rg)["premise_violated"] if slots else None
+                c_ = out["comparisons"][n].get(x["id"]) if des or n == "N0" else None
+                if c_ is not None and (c_ == "premise_violated_not_counted") != (inr is False):
+                    errs.append(f"{x['id']} {n}: check_record in_range={inr}, noise_table {c_}")
+            rounds[n] = dict(finished=fin, compared=fin, arrivals_in_range=inr)
+        reports.append(dict(instance=x["id"], seed=x["seed"], designated_noisy=des, rounds=rounds))
+    nc = report_v5.noise_counts(reports)
+    for n in ("N1", "N2", "N3"):
+        a_, b_ = nc[n], out["report"][n]
+        if (a_["designated"], a_["finished"], a_["compared"]) != (b_["designated"], b_["finished"], b_["compared"]):
+            errs.append(f"{n}: report_v5.noise_counts {a_['designated'], a_['finished'], a_['compared']}, "
+                        f"noise_table {b_['designated'], b_['finished'], b_['compared']}")
+    if errs:
+        out["_equivalence_error"] = "; ".join(errs)
+    return out
 
 
 def suite_launch(i):
@@ -204,7 +251,34 @@ def suite_seed_move(i):
 
 
 def suite_duplicate(i):
-    return V.duplicate_check(i["seal_path"], i["origin_log"], i["history"], i["fetch_tip"], i["fetched_seal_sha256"])
+    out = V.duplicate_check(i["seal_path"], i["origin_log"], i["history"], i["fetch_tip"], i["fetched_seal_sha256"])
+    # equivalence with the campaign's own path: the case's history replayed as a real git branch (SEALS.txt, one line
+    # "<instance> <seal sha256>" per seal), and campaign.probe's introducing commit mapped back to the case's ids
+    import subprocess
+    import tempfile
+    import campaign as CP
+    inst = Path(i["seal_path"]).parent.name
+    with tempfile.TemporaryDirectory() as g:
+        run = lambda *a, **k: subprocess.run(["git", "-C", g, *a], capture_output=True, text=True, check=True, **k)
+        run("init", "-q", "-b", "seals")
+        env = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t.invalid", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t.invalid")
+        import os
+        env = dict(os.environ, **env)
+        seals, real = {}, {}
+        for h in i["history"]:
+            for path, sha in h["changes"].items():
+                seals[Path(path).parent.name] = sha
+            (Path(g) / "SEALS.txt").write_text("".join(f"{k} {v}\n" for k, v in seals.items()))
+            run("add", "SEALS.txt")
+            run("commit", "-q", "-m", h["commit"][:8], env=env)
+            real[run("rev-parse", "HEAD").stdout.strip()] = h["commit"]
+            if h["commit"] == i["fetch_tip"]:
+                break
+        tip, line, intro = CP.probe(g, "seals", inst)
+        if line is not None and line.split()[1] == i["fetched_seal_sha256"] and real.get(intro) != out["introduced_commit"]:
+            out["_equivalence_error"] = (f"campaign.probe gives introducing commit {real.get(intro)}, "
+                                         f"v5_rules.introducing_commit {out['introduced_commit']}")
+    return out
 
 
 def suite_measures(i):
@@ -285,7 +359,13 @@ def run_case(case):
     diffs = []
     if case["suite"] == "launch":
         diffs += launch_assertions({k: exp.pop(k) for k in LAUNCH_KEYS if k in exp}, got)
+    if "published_first" in exp:                      # ADAPTER.md K: `published` starts with exactly these ids
+        want = exp.pop("published_first")
+        if got.get("published", [])[:len(want)] != want:
+            diffs.append(f"published_first: expected {want} first, got {got.get('published')}")
     diffs += match(exp, got)
+    if isinstance(got, dict) and got.get("_equivalence_error"):
+        diffs.append("equivalence: " + got["_equivalence_error"])
     return diffs, got
 
 
