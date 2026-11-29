@@ -55,8 +55,16 @@ sha256sum W/chain3/replay.json
 cd LN && for t in test_arrival_bound test_eligibility_v5 test_report_v5 test_launch_v5 test_analysis_v5; do python3 -B tests/$t.py | tail -1; done
 ```
 
-- **Expected:** "10 tests passed", "12 tests passed", "4 tests passed", "9 tests passed", "2 tests passed".
-  - test_launch_v5 includes a bounded probe of 1 GB in a temporary folder, deleted afterwards.
+- **Expected:** "10 tests passed", "12 tests passed", "5 tests passed", "11 tests passed", "4 tests passed".
+  - test_launch_v5 includes a bounded probe of 1 GB in a temporary folder, deleted afterwards, and four runs of the real scheduling loop (Runner.schedule) with stub jobs.
+
+Then the independent cases, from research/campaign-v5-tests fetched by name into W/cases (read-only):
+
+```
+cd LN && python3 -B tests/v5_cases_adapter.py W/cases/research/layered-networks/tests/v5_cases W/cases_result.json | tail -1
+```
+
+- **Expected:** "96 of 96 cases pass" with the case fix of G06; "95 of 96" with only G06 failing at 84a35ead.
 
 ## 5. The byte-identity diff (§3.3)
 
@@ -73,20 +81,28 @@ python3 -B LN/dev/campaign_v5/identity_diff.py W/identity K02
   - W/identity/IDENTITY_DIFF.json lists every differing file with its reason.
 - **Report:** IDENTITY_DIFF.json in full, and any UNEXPECTED or SEMANTIC line as it is.
 
-## 6. End-to-end tests of §8 and §10, which need a real run
+## 6. End-to-end tests, which need a real run (tests/test_launch_v5_e2e.py, to be written)
 
-Each test uses the same Work helpers (tests/test_campaign.py) and launch_v5.py in test mode. They are to be written as tests/test_launch_v5_e2e.py and are not yet written. The sheet lists what each must show:
+Each test uses the Work helpers of tests/test_campaign.py (a tree, a local bare seal remote, a test template, plan_split3's plans) and runs `launch_v5.py` in TEST mode. Every test also checks three things:
+- JOBS.json gives every job a final status, with a non-empty cause unless it is "done";
+- RESULT.json's noisy_not_run and stopped_for_disk agree with JOBS.json;
+- no file outside OUTROOT changed.
 
-| Test | How | Expected |
-|---|---|---|
-| refusals | each row of LAUNCHER_DESIGN.md §3.1, through `launch_v5.py launch` | the row's message, and nothing started |
-| N0 fails, the noisy rounds still run | a test template whose N0 limit kills one designated instance's N0 | its N1–N3 start after the machine's other D/N0 steps are final |
-| a third XOR3 waits | a plan with 3 XOR3 instances | never more than 2 XOR3 chains running (RUNS_TABLE.tsv times) |
-| the duplicate does not block | a K03 duplicate whose home seal comes late | the noisy rounds of K03's own instances start before the duplicate's N0 |
-| interruption and resume | SIGTERM to the runner during D | D "interrupted", never rerun; RESULT lost = 1 |
-| container change | change what `uptime -s` returns (a stub on PATH) between two steps | CONTAINER_CHANGED.json; nothing more starts; resume reruns CHECKS first |
-| disk | a test template whose guard is just below the free space after N0 | noisy rounds deferred with their cause, N0 not held |
-| seal not public | a seal remote that accepts the push and then loses the commit (a stub remote) | N0 "refused: seal not public" |
+| # | Test | How | Expected |
+|---|---|---|---|
+| E1 | refusals | each row of LAUNCHER_DESIGN.md §3.1, through `launch_v5.py launch` | the row's message, exit 1, nothing started (no status.json) |
+| E2 | the start refusal on disk | allowance=FILE whose proven_writable_gb < estimated peak + guard | "refused: estimated peak … exceeds the proven writable …", nothing started |
+| E3 | N0 first, then the noisy rounds | a plan with 2 NOT1 and 1 XOR3, all designated | in RUNS_TABLE.tsv, the first N1 starts after the last own N0/C0 ends |
+| E4 | a failed N0 still gets N1–N3 | a test template whose N0 limit kills one designated instance's N0 | that N0 "timeout"; its N1–N3 run after the other chains are final |
+| E5 | at most 2 XOR3 in flight | a plan with 3 XOR3 instances | from RUNS_TABLE.tsv times, never more than 2 XOR3 instances between their first chain step's start and their last noisy round's end, counting the gaps between chain steps |
+| E6 | the duplicate first, never blocking | a duplicate whose home seal arrives late (pushed by the test after the own N0s) | the own noisy rounds start before the duplicate's N0; once the seal is there, the duplicate's N0 starts before any noisy round still pending |
+| E7 | U after the chains, not blocking | a plan with U_groups | U starts after its group's chains are final, and the noisy rounds do not wait for it |
+| E8 | the soft margin | a test template whose guard is just below the free space after N0 | noisy rounds "deferred for disk … below the soft margin …"; N0 not held |
+| E9 | the floor | free space below the guard from the start (a guard larger than the free space) | every N0 "held_for_disk … below the floor …", every noisy round deferred with its cause, nothing started, nothing deleted |
+| E10 | interruption and resume | SIGTERM to the runner during D, then `resume` | D "interrupted", never rerun; its later parts "not run"; RESULT lost = 1 |
+| E11 | container change | a stub `uptime` on PATH whose output changes between two steps | CONTAINER_CHANGED.json; nothing more starts; pending jobs "not run" with that cause; `resume` reruns CHECKS.json first |
+| E12 | seal not public | a seal remote that accepts the push and then loses the commit (a stub remote) | N0 "refused: seal not public …"; the instance's noisy rounds are designated and not run, with that cause |
+| E13 | the probe's refusals | `probe-allowance` without --env-test-session, and while an ngspice process runs | refused, nothing written |
 
 ## 7. What to send back
 
