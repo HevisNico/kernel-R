@@ -1,0 +1,110 @@
+"""Plan v5 fields in the sealed prediction: eligibility, sealed arrival ranges, announced letters, the noise designation.
+Development only. stage_d.py, stage_d6.py and the earlier stages are not changed.
+
+  stage_d7.py augment SPEC D_DIR [inverters=inv/inverter_gate.json]
+
+It runs after stage_d6.py run (D/record.json and D/prediction.json written, the kernel check done) and BEFORE the
+seal. It reads D/record.json, D/prediction.json and the inverter gate, adds the fields below, and rewrites
+prediction.json canonically (stage_d.canon). Refusals: a prediction that already has `v5`, or one that is not
+canonical.
+
+prediction["v5"]:
+- `eligibility`: for XOR3, eligibility_v5.xor3_eligibility (K0, the first-F margin clause on c1_0 and c1_1, with the three
+  margins per cell, and bound (a)). For NOT1 and ANDOR3, the kernel's eligible_K0 alone. This is the frozen eligibility.
+- `arrival_ranges` (XOR3): the sealed per-port arrival instants after T of the first-layer cells (arrival_bound), with
+  GUARD_NS and the pre-network latches.
+- `announced` (XOR3, when eligible): per both cell, the letter of each word position. An s position keeps the sealed
+  word's s; the clause bears on F reads only, and the s letters remain to be tested in the network. An F position gets
+  the frozen variant's call (eligibility_v5.variant) on the cell's minimum F margin, at every combination of the sealed
+  instants: one answer is that letter, two answers are an abstention.
+- `designated_noisy`: true exactly when the frozen eligibility holds (the rule: every K0-eligible instance
+  gets N1-N3, whatever N0 gives).
+`eligible_K0` keeps the kernel's value, unchanged.
+"""
+from fractions import Fraction as F
+import json
+from pathlib import Path
+import sys
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import arrival_bound as A  # noqa: E402
+import eligibility_v5 as E  # noqa: E402
+import spec as specmod  # noqa: E402
+import stage_d  # noqa: E402
+
+FORMAT = "layered-v5-prediction-fields/1"
+
+
+def js(x):
+    if isinstance(x, F):
+        return str(x)
+    if isinstance(x, dict):
+        return {str(k): js(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [js(v) for v in x]
+    return x
+
+
+def fields(s, rec, pred, gate):
+    if s["tag"] != "XOR3":
+        el = bool(pred["eligible_K0"])
+        return dict(format=FORMAT, eligibility=dict(eligible=el, rule="eligible_K0 (kernel)"), designated_noisy=el)
+    el = E.xor3_eligibility(rec, pred, gate)
+    rg = A.first_layer_ranges(s, el["latches"])
+    out = dict(format=FORMAT,
+               eligibility=dict(eligible=el["eligible"], rule="K0 and min F margin >= 1580 on c1_0, c1_1 and bound (a)",
+                                eligible_K0=el["eligible_K0"], anomaly=el["anomaly"], why=el["why"],
+                                cells={c: {k: v[k] for k in ("measurable", "first_F_margin_ns", "lesson_min_ns", "min_ns",
+                                                             "ok", "anomaly", "why")} for c, v in el["cells"].items()},
+                                bound_a=el["bound_a"], threshold_ns=E.THRESHOLD_NS),
+               arrival_ranges=dict(guard_ns=str(A.GUARD_NS), latches_ns={n: str(v) for n, v in el["latches"].items()},
+                                   cells=rg, direct_ns=int(A.C["direct_ns"])),
+               designated_noisy=el["eligible"])
+    if el["eligible"]:
+        ann = {}
+        words = pred["prediction"]["words"]
+        for i, c in enumerate(("c1_0", "c1_1")):
+            m = el["cells"][c]["min_ns"]
+            call = A.announce(rg[c], lambda a: E.variant(m, abs(a[0] - a[1]))[1])
+            ann[c] = {g_key: "".join(ch if ch == "s" else ("F" if call == "F" else "?" if call == "abstention" else "s")
+                                     for ch in w)
+                      for g_key, w in words.items() if g_key.startswith(f"1/{i}/")}
+            ann[c]["F_reads_call"] = call
+        out["announced"] = ann
+    return out
+
+
+def augment(spec_path, d_dir, inverters=None):
+    s = specmod.load(spec_path)
+    d = Path(d_dir)
+    b = (d / "prediction.json").read_bytes()
+    pred = json.loads(b)
+    if stage_d.canon(pred) != b:
+        raise SystemExit("refused: D/prediction.json is not canonical")
+    if "v5" in pred:
+        raise SystemExit("refused: D/prediction.json already has v5 fields")
+    rec = json.loads((d / "record.json").read_text())
+    gate = json.loads(Path(inverters).read_text()) if inverters else None
+    if s["tag"] == "XOR3" and gate is None:
+        raise SystemExit("refused: XOR3 needs inverters=inv/inverter_gate.json")
+    pred["v5"] = js(fields(s, rec, pred, gate))
+    pred["code"]["stage_d7.py"] = stage_d.sha256_file(HERE / "stage_d7.py")
+    for f in ("arrival_bound.py", "eligibility_v5.py"):
+        pred["code"][f] = stage_d.sha256_file(HERE / f)
+    (d / "prediction.json").write_bytes(stage_d.canon(pred))
+    v = pred["v5"]
+    print(json.dumps(dict(eligible=v["eligibility"]["eligible"], designated_noisy=v["designated_noisy"],
+                          why=v["eligibility"].get("why", []))))
+    return True
+
+
+def main(argv):
+    if len(argv) < 3 or argv[0] != "augment":
+        sys.exit(__doc__)
+    kw = dict(a.split("=", 1) for a in argv[3:])
+    return augment(argv[1], argv[2], kw.get("inverters"))
+
+
+if __name__ == "__main__":
+    sys.exit(0 if main(sys.argv[1:]) else 1)
