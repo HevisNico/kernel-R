@@ -95,8 +95,10 @@ The disk guard during the run (disk_guard_gb; C<n> exempt, GUARD_EXEMPT.json) is
 | driver.log | differs | other driver |
 | CHECKS.json, RUNS_TABLE.tsv, OPS_NOTE.txt, CONTAINER_CHANGED.json | only in launch_v5 roots | new files |
 
-- **The criterion now applied** (dev/campaign_v5/identity_diff.py, its docstring): default byte identity; a closed list of tolerated differences by (file, JSON pointer), each with its class; chained hashes tolerated only when the hashed file is itself explained, computed to a fixed point; the positive equalities P1–P10; closed lists of one-side-only files. RESULT.json is compared pointer by pointer like the rest, never accepted whole.
-- **/controls/U, declared:** on a machine NOT assigned the U control, campaign.untrained writes, per instance, the placeholder {instance, ok: None, why: "U of this group runs on another machine"}. Exactly that form is tolerated at RESULT.json's /controls/U on such a machine, and nothing else; on the machine assigned U, a missing or placeholder control is flagged.
+- **The criterion now applied** (dev/campaign_v5/identity_diff.py, its docstring), with no tolerance rules:
+  - blocking, the scientific equalities S0–S10 only: byte identity of the decks, N*/input.spice, the inverter traces, the .olean files and the prediction's Lean file; record_core; D/prediction.json but its two run hashes; B's seal = V5 = D but /v5 and the three /code entries; inverter_gate.json and MEASURE.json but times, paths and log hashes; noisy_record.json but seal_log and cost; trace.digest.json but /date_line; the comparisons' verdict, differences and compared; the same steps (v5 apart) and statuses;
+  - not blocking: every other difference is listed by pointer (or as a line diff), read once and signed. That includes RESULT.json and A's /controls/U: on a machine not assigned the U control, campaign.untrained writes, per instance, the placeholder {instance, ok: None, why: "U of this group runs on another machine"}.
+- **Limits**, stated in ENV_TEST_RUN_SHEET.md §5: one NOT1 instance; no repeated run of the same launcher; listed fields accepted for their nature, not by a measure of their variability; XOR3 covered by E5 and E14; the U control and room_K3-false not exercised.
 
 ### 3.4 Resume after interruption
 

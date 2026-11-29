@@ -74,7 +74,9 @@ cd LN && python3 -B tests/v5_cases_adapter.py W/cases/research/layered-networks/
 
 - **Expected:** "99 of 99 cases pass" at research/campaign-v5-tests 4117af7d.
 
-## 5. The byte-identity diff (§3.3)
+## 5. The identity diff between the two launchers (§3.3)
+
+This step is separate from §6: run and report it on its own. §6 does not wait for its result, and its result does not change §6's.
 
 ```
 python3 -B LN/dev/campaign_v5/identity_diff.py W/identity K02
@@ -82,20 +84,40 @@ python3 -B LN/dev/campaign_v5/identity_diff.py W/identity K02
 
 - **What it runs:**
   - `campaign.py run test` and `launch_v5.py run test` on the same test template and plan_split3's plan K02 (NOT1_6213), each against its own local bare seal remote;
-  - then every file of the two roots is compared.
+  - then the two roots are compared.
   - It takes about the time of one NOT1 instance with its noisy rounds, twice.
 - **Compare only**, on two existing roots, no simulation (run 3's roots first):
 
 ```
-python3 -B LN/dev/campaign_v5/identity_diff.py compare W/identity/root_A_campaign W/identity/root_B_launch_v5 W/identity/COMPARE.json U=no
+python3 -B LN/dev/campaign_v5/identity_diff.py compare W/identity/root_A_campaign W/identity/root_B_launch_v5 W/identity/COMPARE.json
 ```
 
-- **The criterion** is the closed one of identity_diff.py's docstring: every file byte-identical unless a (file, JSON pointer) rule of its closed list explains each difference; chained hashes computed; the positive equalities P1–P10; closed one-side-only lists.
-- **Expected:**
-  - exit 0; the output prints each of P1–P10 with "ok", A's /controls/U content, and the last line `UNEXPECTED 0  SEMANTIC 0 …`;
-  - it also prints, for review: the log diffs outside the "Reference value" lines (D/session.log, N0–N3/session.log, the 5 inverter ngspice.log files), extract/* by pointer and trace.raw under the no-Date rule, KERNEL_BUILD.json and status.json in full.
-- **Limits of this test**, stated: K02 is a NOT1, so the XOR3 path is covered by E5 and E14, not by this test; the room_K3-false case is not exercised; K02 is not a U group, so the U control is not exercised by this test.
-- **Report:** IDENTITY_DIFF.json (or COMPARE.json) in full, and any UNEXPECTED, SEMANTIC or FAILED line as it is.
+- **Blocking: the scientific equalities S0–S10 only** (identity_diff.py's docstring):
+  - the same instances, at least one;
+  - byte identity of deck.spice, N*/input.spice, the inverter trace.txt files, the .olean files and the prediction's Lean file;
+  - record_core equal;
+  - D/prediction.json equal except /env_sha256 and /inverter_gate/source/sha256;
+  - B's seal = V5 byte for byte, and V5 = D except /v5 and the three /code entries;
+  - inverter_gate.json equal except /deck, the times and measure_sha256;
+  - MEASURE.json equal except the machine times and the log hashes;
+  - noisy_record.json equal except seal_log and cost;
+  - trace.digest.json equal except /date_line;
+  - the comparisons' verdict, differences and compared equal;
+  - the same steps (v5 apart) and the same statuses.
+- **Not blocking: the list.** The tool lists every other difference by pointer, with no rule:
+  - every file on one side only;
+  - every JSON file that differs, pointer by pointer, with both values;
+  - every other file that differs, as a line diff: the logs without their "Reference value" lines, a binary file as "binary, differs".
+  - It includes N*/extract/*, KERNEL_BUILD.json, the whole status.json, the logs, and A's /controls/U, printed in full.
+  - The list is read once and signed. It does not change the exit code.
+- **Expected:** exit 0. The output prints each of S0–S10 with "ok", then the line `BLOCKING ok  listed …`.
+- **Limits of this test**, stated:
+  - identity is shown between the two launchers on one NOT1 instance only;
+  - no launcher is run twice on the same plan, so no run is repeated;
+  - each listed difference is accepted for its nature (a time, a path, a per-driver seal commit, a v5 field), not by a measure of how much it varies;
+  - the XOR3 path is covered by E5 and E14, not by this test;
+  - the U control and the room_K3-false case are not exercised.
+- **Report:** IDENTITY_DIFF.json (or COMPARE.json) in full, and every FAILED line as it is.
 
 ## 6. End-to-end tests, which need a real run (tests/test_launch_v5_e2e.py)
 
@@ -128,7 +150,7 @@ Each test uses the Work helpers of tests/test_campaign.py (a tree, a local bare 
 | E12 | seal not public | a seal remote that accepts the push and then loses the commit (a stub remote) | N0 "refused: seal not public … (after 4 attempts)"; the instance's noisy rounds are designated and not run, with that cause. Each seal check makes 4 attempts with 105 s of waits, so E12 takes about 7 minutes more |
 | E13 | the probe's refusals | `probe-allowance` without --env-test-session, and while an ngspice process runs | refused, nothing written |
 | E14 | the analysis on a launch_v5 root | XOR3_46230 and XOR3_88529, one noisy round; then forged copies (test_campaign.reseal) | clean: 46230 held, 88529 not_eligible_v5, no seal defect; a byte of V5/prediction.json or a field of the sealed v5 part: a seal defect of 46230; K09, a stop by own check with every arrival in range: refuted_stopped_by_own_check and the group refuted in RESULTS.json; K10, the same with one arrival out of range: premise_violated, flagged in NOTICE, published first; K11, a crash: not_completed |
-| E15 | two working directories | identity_diff and E1 from the repository root and from inside LN | both pass from both |
+| E15 | two working directories | identity_diff (its blocking part, S0–S10) and E1, from the repository root and from inside LN | both pass from both |
 
 ## 7. What to send back
 

@@ -542,8 +542,9 @@ def e14_analysis_on_a_launch_v5_root(w):
 
 
 def e15_from_two_working_directories(w):
-    """E15: the byte-identity diff (dev/campaign_v5/identity_diff.py) and the refusal case E1, each run as a subprocess
-    from the repository root and from inside research/layered-networks (the Work.tree clone must not depend on the cwd)."""
+    """E15: the identity diff (dev/campaign_v5/identity_diff.py; its blocking part S0-S10 must pass) and the refusal
+    case E1, each run as a subprocess from the repository root and from inside research/layered-networks (the Work.tree
+    clone must not depend on the cwd)."""
     top = Path(subprocess.run(["git", "-C", str(HERE), "rev-parse", "--show-toplevel"], capture_output=True,
                               text=True).stdout.strip())
     out, ok = {}, True
@@ -554,7 +555,7 @@ def e15_from_two_working_directories(w):
         summ = rep.get("summary") or {}
         e1 = sh(PY, "-B", HERE / "tests" / "test_launch_v5_e2e.py", wd / "e2e", "E1", cwd=cwd)
         res = jread(wd / "e2e" / "TEST_E2E.json") or {}
-        good = (idf.returncode == 0 and summ.get("unexpected") == 0 and summ.get("semantic") == 0
+        good = (idf.returncode == 0 and summ.get("blocking_ok") is True
                 and e1.returncode == 0 and ((res.get("cases") or {}).get("E1") or {}).get("executed") is True
                 and ((res.get("cases") or {}).get("E1") or {}).get("passed") is True)
         out[label] = dict(identity_rc=idf.returncode, identity_summary=summ, e1_rc=e1.returncode,

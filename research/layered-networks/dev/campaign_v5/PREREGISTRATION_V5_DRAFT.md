@@ -282,6 +282,9 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   Rehearsal 2 is the first sealed test in a fresh network.
 - **Under noise,** the gap between the law and the network ranged from −201 to +338 ns on one instance. Nothing is asserted under noise.
 - **ANDOR3's either cell** has one two-port test read with a real separation in the network of 0.8 or 2.4 µs. Five rehearsal-1 networks gave 2.4, 2.4, 0.8, 0.8 and 2.4 µs, all F. It is calibrated at zero separation, a limit already declared. ANDOR3's both cell and all of NOT1 see no arrival gap.
+- **Two limits of the per-instance report (report_v5.py), stated and not changed:**
+  - a noisy round that did not finish but left a partial record with every recorded arrival in range reads "not verified" for its dates. The noise report's three arrival counters (in range, outside, not verified) do not count it, since the third counts only rounds with no judgement at all; it is listed under not_finished with its cause, and its seed reads "not verified" for that round;
+  - "k reads judged out of n planned" counts the planned targeted two-port reads only. The other test reads of a round that did not finish are in neither k nor n.
 - **The limits of PREDICTION.md §8 are carried.**
 - **Simulation only:** one simulator, one corner, injected noise, no parasitics, no silicon.
 - **Declared facts about the environment.** None of them is changed:
