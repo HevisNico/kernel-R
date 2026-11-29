@@ -1,0 +1,54 @@
+XOR step 3 replays, helper H2: operations note
+uptime -s: 2026-11-29 10:02:04 (the container restarted before these replays; envcheck and the XOR3_88529 case 3 chain check passed after it, 10:02:44Z to 10:14:37Z: replay.json identical, data block byte-identical, sha256 3208e1ba..., only the Date line differs)
+freeze /home/user/dev at 5d02acce299de86f885a5b3d22ee86d08bcfafad, status: ?? research/circuit/pdk 
+driver: grid_replay3.py at 08c0258b, sha256 45edfa730d66dfaa500967a97b7dbd8d538c1d0dbe8a63d77d6ddb6fb45e55ee
+instances: git show 86e2fdfa:research/layered-networks/dev/xor_step3/calib_H2/XOR3_<seed>/D/{record.json,input.spice}, checked against calib_H2/SHA256SUMS.txt
+date check: 216 sealed entries (54 per seed), each covered by exactly one run, 0 mismatches in integer ns (scripts/runs_step3.py)
+launch: cd /home/user/xor_step3_H2/replay_H2 && setsid nohup ./runner.sh > runner.log 2>&1 < /dev/null &   (the runner waits for the file GO before any run)
+
+proof, taken 2026-11-29T10:15:06Z, before GO (no run started yet):
+runner: ps -o pid,ppid,sid,pgid,etime,cmd -p 713
+  PID  PPID   SID  PGID     ELAPSED CMD
+  713   711   713   713       00:02 /bin/bash ./runner.sh
+tool shell: ps -o pid,sid -p 679
+  PID   SID
+  679   679
+runs dir entries at proof time: 0
+GO released 2026-11-29T10:15:18Z
+
+Supplement (coordinator, 10:03Z; read in this session only at 12:49Z, after the launch):
+- 4 runs at a time is deliberate. PLAN §7's limit of two applies to stage-D calibrations only. The 2b replays ran 4 at a time, and the plan's time estimate assumes it.
+- Container: uptime -s 2026-11-29 10:02:04, later than the end of the calibration batch (08:43:08Z). envcheck_layered4.py check passed (about 10:02Z). The chain check (XOR3_88529 case 3) ran 10:02:44Z to 10:14:37Z and passed: replay.json identical, data block byte-identical (3208e1ba...), only the Date line differs. The runs started at 10:15:19Z, AFTER the end of the chain check, in the same container.
+- hostname: vm. The runner.log start line (10:15:04Z) has the UTC time, pid, sid and uptime -s but not the hostname. The hostname was recorded here at 2026-11-29T12:49:17Z; uptime -s was unchanged then, so this is the same container. Per-run start and end in UTC are in each END line of runner.log (and runs/<case>.end). The batch end line is added at the end.
+- First run started 10:15:19Z, after the seal push (09:57:34Z).
+
+second proof, 2026-11-29T12:49:17Z: ps -o pid,ppid,sid,pgid,etime,cmd --sid 713
+  PID  PPID   SID  PGID     ELAPSED CMD
+  713   711   713   713    02:34:13 /bin/bash ./runner.sh
+  760   713   713   713    02:33:58 xargs -P 4 -L 1 bash -c run_case "$@" _
+ 4646   760   713   713       14:43 bash -c run_case "$@" _ 66072 12.0 5.6 p1first p2first
+ 4650  4646   713   713       14:43 bash -c run_case "$@" _ 66072 12.0 5.6 p1first p2first
+ 4651  4650   713   713       14:43 /opt/layered-venv/bin/python -B /home/user/xor_step2_H2/seal/grid_replay3.py /home/user/dev /home/user/xor_step3_H2/inst_replay/XOR3_66072 12.0 5.6 p1first p2first /home/user/xor_step3_H2/replay_H2/runs/XOR3_66072_m12.0_s5.6_c10p1first_c11p2first
+ 4653  4651   713   713       14:43 /usr/bin/ngspice -p input.spice
+ 4707   760   713   713       12:45 bash -c run_case "$@" _ 66072 12.0 5.6 p2first p1first
+ 4711  4707   713   713       12:45 bash -c run_case "$@" _ 66072 12.0 5.6 p2first p1first
+ 4712  4711   713   713       12:45 /opt/layered-venv/bin/python -B /home/user/xor_step2_H2/seal/grid_replay3.py /home/user/dev /home/user/xor_step3_H2/inst_replay/XOR3_66072 12.0 5.6 p2first p1first /home/user/xor_step3_H2/replay_H2/runs/XOR3_66072_m12.0_s5.6_c10p2first_c11p1first
+ 4714  4712   713   713       12:45 /usr/bin/ngspice -p input.spice
+ 4731   760   713   713       12:39 bash -c run_case "$@" _ 66072 12.0 6.4 p1first p2first
+ 4735  4731   713   713       12:39 bash -c run_case "$@" _ 66072 12.0 6.4 p1first p2first
+ 4736  4735   713   713       12:39 /opt/layered-venv/bin/python -B /home/user/xor_step2_H2/seal/grid_replay3.py /home/user/dev /home/user/xor_step3_H2/inst_replay/XOR3_66072 12.0 6.4 p1first p2first /home/user/xor_step3_H2/replay_H2/runs/XOR3_66072_m12.0_s6.4_c10p1first_c11p2first
+ 4738  4736   713   713       12:39 /usr/bin/ngspice -p input.spice
+ 4771   760   713   713       11:35 bash -c run_case "$@" _ 66072 12.0 6.4 p2first p1first
+ 4775  4771   713   713       11:35 bash -c run_case "$@" _ 66072 12.0 6.4 p2first p1first
+ 4776  4775   713   713       11:35 /opt/layered-venv/bin/python -B /home/user/xor_step2_H2/seal/grid_replay3.py /home/user/dev /home/user/xor_step3_H2/inst_replay/XOR3_66072 12.0 6.4 p2first p1first /home/user/xor_step3_H2/replay_H2/runs/XOR3_66072_m12.0_s6.4_c10p2first_c11p1first
+ 4778  4776   713   713       11:35 /usr/bin/ngspice -p input.spice
+tool shell: ps -o pid,sid -p 5056
+  PID   SID
+ 5056  5056
+- the chain check took 11 min 53 s here (10:02:44 → 10:14:37Z) against 6 min 51 s on H4; this machine has been slower since the 10:02:04 restart; results unaffected (deterministic, deck_identical true)
+
+Owner decision about 13:10Z, relayed by the coordinator at 13:11:51Z and read here at 13:18Z: 88401 moves whole to H3 and 97683 whole to H4. Markers (one line each, MOVED_TO_H3 / MOVED_TO_H4) were placed at 13:18:43Z as runs/<name>.end for all 27 runs of each seed. None of those runs had a START, an .argv or a run directory (checked at 13:18Z). The runner (line 12 of runner.sh) skips a run whose .end exists, and it was not touched.
+
+Batch end: runner end line at 2026-11-29T13:39:16Z. Checked at 2026-11-29T13:39:30Z: hostname vm, uptime -s 2026-11-29 10:02:04, unchanged since before the launch.
+The runner's final line 'END lines: 108' counts *.end files and includes the 54 MOVED markers. Those markers are now in moved/ (27 MOVED_TO_H3 for 88401, 27 MOVED_TO_H4 for 97683) and are not runs.
+54 runs done here (79439 and 66072, 27 each). 54 runs moved (88401 to H3, 97683 to H4).
