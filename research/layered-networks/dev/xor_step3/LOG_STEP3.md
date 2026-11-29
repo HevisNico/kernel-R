@@ -183,3 +183,36 @@ New local commit on top of 082ed40f.
   differences on the first run.
   - S1–S4's FABRICATED_OBSERVATIONS.json changed only in their recorded "rule" text, because the generator's docstring
     grew. Their replays are byte-identical.
+
+## Replay reassignment from H2 (owner decision, before any moved run)
+
+**The owner's message**, received in the coordinator's session between 13:08:38Z and 13:10:13Z (the exact second is
+not available), verbatim:
+
+« ok on peut donner des graines de H2 à H3 alors? je suis pour vois comment avec lauditeur stp »
+
+**PLAN §7 departure.** This departs from the PLAN §7 sentence "Replays go to the machine that holds the official
+calibration."
+
+**Reason.** H2 has been about 1.8 times slower since its 10:02:04Z container restart.
+- The chain check (XOR3_88529 case 3) took 11 min 53 s on H2, against 6 min 51 s on H4.
+- The replays ran about 14.5 min per batch of 4 on H2, against about 7.75 min on H5.
+- Results are unaffected: the computation is deterministic and deck_identical is true.
+
+**The audit's conditions.**
+- Only WHOLE seeds with no START line move.
+- 88401 goes to H3.
+- 97683 goes to H4 only if H2 confirms the hand-over by 13:30Z; otherwise it stays with H2.
+- 66072 and 79439 stay with H2.
+- H2 skips a moved run through a marker file runs/<name>.end ("MOVED_TO_Hx ..."), checked at the start of each run,
+  without stopping its runner. The markers are later filed in moved/.
+- The receiving machine:
+  - extracts H2's instances from the public commit 86e2fdfa and checks them against calib_H2/SHA256SUMS.txt;
+  - uses the same driver and freeze;
+  - checks coverage of the 54 sealed entries before launching;
+  - works in a separate folder, from_H2_XOR3_<seed>/.
+- No moved run starts before H2's written confirmation.
+- If a reading arrives twice, both copies are published, and analyze_step3.py requires them to agree (it stops if two
+  usable replays of the same reading differ in symbol or latch).
+
+**Outcome: to be filled.** (H2's confirmation times; the first moved-run start times.)
