@@ -1,0 +1,95 @@
+{
+ "about": "Written BY HAND before analyze_step3.py was run on the FABRICATED set. Prediction-side counts (readings, calls, cells with F/s/abstentions-only calls, zone s cells) were read from PREDICTION_STEP3.json (a36253b1) with an independent one-off query, not with analyze_step3.py; the effects of the five plants (P1-P5, make_fabricated.py) were added by hand. Range row fields: [readings, calls, missing_readings, issued_not_verified, cells_with_F_call, cells_with_s_call, cells_with_abstentions_only, cells_with_at_least_one_error, error_cells, s_calls_right_over_verified, F_calls_right_over_verified].",
+ "control": {"tally": {"pass": 33, "FAIL": 1, "no prediction (observed only)": 6}, "flagged_cells": [[86904, "c1_1"]]},
+ "owner_table": {
+  "primary": {
+   "reference_all_cells": {"cells": 34, "excluded": [],
+    "ranges": {
+     "0.8":             [68,  {"F": 60, "s": 2, "abstain": 6},     1, 1, 30, 1, 3, 0, [],                 "2/2",     "59/59"],
+     "1.6":             [68,  {"F": 52, "s": 14, "abstain": 2},    0, 0, 26, 7, 1, 1, [[88401, "c1_1"]], "14/14",   "51/52"],
+     "2.0 complement":  [68,  {"F": 52, "s": 16},                  0, 0, 26, 8, 0, 1, [[43683, "c1_1"]], "15/16",   "52/52"],
+     "widened 2.4-9.6": [680, {"F": 198, "s": 466, "abstain": 16}, 0, 0, 25, 34, 0, 1, [[58325, "c1_0"]], "465/466", "198/198"]},
+    "criterion_inputs": {
+     "no_error_at_0_8_1_6_2_0": {"value": false, "error_cells": [[43683, "c1_1"], [88401, "c1_1"]], "issued_not_verified": 1, "complete": false},
+     "correct_s_on_at_least_2_seeds_in_zone": {"value": true, "correct_s_calls": 31, "distinct_cells": 8, "distinct_seeds": 7,
+      "cells": [[43683, "c1_0"], [43683, "c1_1"], [66072, "c1_1"], [68616, "c1_1"], [69315, "c1_0"], [75187, "c1_0"], [84620, "c1_0"], [86904, "c1_1"]]},
+     "confirmed_silences_only_above_2_0": {"value": false, "confirmed_s_total": 496, "confirmed_s_above_2_0": 465, "confirmed_s_in_zone": 31, "widened_s_calls_right_over_verified": "465/466"}}},
+   "informative_without_43683_c1_1": {"cells": 33, "excluded": [[43683, "c1_1"]],
+    "ranges": {
+     "0.8":             [66,  {"F": 60, "s": 2, "abstain": 4},     1, 1, 30, 1, 2, 0, [],                 "2/2",     "59/59"],
+     "1.6":             [66,  {"F": 52, "s": 12, "abstain": 2},    0, 0, 26, 6, 1, 1, [[88401, "c1_1"]], "12/12",   "51/52"],
+     "2.0 complement":  [66,  {"F": 52, "s": 14},                  0, 0, 26, 7, 0, 0, [],                 "14/14",   "52/52"],
+     "widened 2.4-9.6": [660, {"F": 198, "s": 446, "abstain": 16}, 0, 0, 25, 33, 0, 1, [[58325, "c1_0"]], "445/446", "198/198"]},
+    "criterion_inputs": {
+     "no_error_at_0_8_1_6_2_0": {"value": false, "error_cells": [[88401, "c1_1"]], "issued_not_verified": 1, "complete": false},
+     "correct_s_on_at_least_2_seeds_in_zone": {"value": true, "correct_s_calls": 28, "distinct_cells": 7, "distinct_seeds": 7,
+      "cells": [[43683, "c1_0"], [66072, "c1_1"], [68616, "c1_1"], [69315, "c1_0"], [75187, "c1_0"], [84620, "c1_0"], [86904, "c1_1"]]},
+     "confirmed_silences_only_above_2_0": {"value": false, "confirmed_s_total": 473, "confirmed_s_above_2_0": 445, "confirmed_s_in_zone": 28, "widened_s_calls_right_over_verified": "445/446"}}},
+   "informative_without_43683_c1_1_and_86904_c1_1": {"cells": 32, "excluded": [[43683, "c1_1"], [86904, "c1_1"]],
+    "ranges": {
+     "0.8":             [64,  {"F": 60, "abstain": 4},             1, 1, 30, 0, 2, 0, [],                 "0/0",     "59/59"],
+     "1.6":             [64,  {"F": 52, "s": 10, "abstain": 2},    0, 0, 26, 5, 1, 1, [[88401, "c1_1"]], "10/10",   "51/52"],
+     "2.0 complement":  [64,  {"F": 52, "s": 12},                  0, 0, 26, 6, 0, 0, [],                 "12/12",   "52/52"],
+     "widened 2.4-9.6": [640, {"F": 198, "s": 426, "abstain": 16}, 0, 0, 25, 32, 0, 1, [[58325, "c1_0"]], "425/426", "198/198"]},
+    "criterion_inputs": {
+     "no_error_at_0_8_1_6_2_0": {"value": false, "error_cells": [[88401, "c1_1"]], "issued_not_verified": 1, "complete": false},
+     "correct_s_on_at_least_2_seeds_in_zone": {"value": true, "correct_s_calls": 22, "distinct_cells": 6, "distinct_seeds": 6,
+      "cells": [[43683, "c1_0"], [66072, "c1_1"], [68616, "c1_1"], [69315, "c1_0"], [75187, "c1_0"], [84620, "c1_0"]]},
+     "confirmed_silences_only_above_2_0": {"value": false, "confirmed_s_total": 447, "confirmed_s_above_2_0": 425, "confirmed_s_in_zone": 22, "widened_s_calls_right_over_verified": "425/426"}}},
+   "informative_without_control_failed_cells": {"cells": 33, "excluded": [[86904, "c1_1"]],
+    "ranges": {
+     "0.8":             [66,  {"F": 60, "abstain": 6},             1, 1, 30, 0, 3, 0, [],                 "0/0",     "59/59"],
+     "1.6":             [66,  {"F": 52, "s": 12, "abstain": 2},    0, 0, 26, 6, 1, 1, [[88401, "c1_1"]], "12/12",   "51/52"],
+     "2.0 complement":  [66,  {"F": 52, "s": 14},                  0, 0, 26, 7, 0, 1, [[43683, "c1_1"]], "13/14",   "52/52"],
+     "widened 2.4-9.6": [660, {"F": 198, "s": 446, "abstain": 16}, 0, 0, 25, 33, 0, 1, [[58325, "c1_0"]], "445/446", "198/198"]},
+    "criterion_inputs": {
+     "no_error_at_0_8_1_6_2_0": {"value": false, "error_cells": [[43683, "c1_1"], [88401, "c1_1"]], "issued_not_verified": 1, "complete": false},
+     "correct_s_on_at_least_2_seeds_in_zone": {"value": true, "correct_s_calls": 25, "distinct_cells": 7, "distinct_seeds": 6,
+      "cells": [[43683, "c1_0"], [43683, "c1_1"], [66072, "c1_1"], [68616, "c1_1"], [69315, "c1_0"], [75187, "c1_0"], [84620, "c1_0"]]},
+     "confirmed_silences_only_above_2_0": {"value": false, "confirmed_s_total": 470, "confirmed_s_above_2_0": 445, "confirmed_s_in_zone": 25, "widened_s_calls_right_over_verified": "445/446"}}}},
+  "secondary": {
+   "reference_all_cells": {"cells": 26, "excluded": [],
+    "ranges": {
+     "0.8":             [52,  {"F": 46, "abstain": 6},             1, 1, 23, 0, 3, 0, [],                 "0/0",     "45/45"],
+     "1.6":             [52,  {"F": 40, "s": 10, "abstain": 2},    0, 0, 20, 5, 1, 1, [[88401, "c1_1"]], "10/10",   "39/40"],
+     "2.0 complement":  [52,  {"F": 40, "s": 12},                  0, 0, 20, 6, 0, 1, [[43683, "c1_1"]], "11/12",   "40/40"],
+     "widened 2.4-9.6": [520, {"F": 136, "s": 372, "abstain": 12}, 0, 0, 19, 26, 0, 1, [[58325, "c1_0"]], "371/372", "136/136"]},
+    "criterion_inputs": {
+     "no_error_at_0_8_1_6_2_0": {"value": false, "error_cells": [[43683, "c1_1"], [88401, "c1_1"]], "issued_not_verified": 1, "complete": false},
+     "correct_s_on_at_least_2_seeds_in_zone": {"value": true, "correct_s_calls": 21, "distinct_cells": 6, "distinct_seeds": 5,
+      "cells": [[43683, "c1_0"], [43683, "c1_1"], [66072, "c1_1"], [68616, "c1_1"], [69315, "c1_0"], [75187, "c1_0"]]},
+     "confirmed_silences_only_above_2_0": {"value": false, "confirmed_s_total": 392, "confirmed_s_above_2_0": 371, "confirmed_s_in_zone": 21, "widened_s_calls_right_over_verified": "371/372"}}},
+   "informative_without_43683_c1_1": {"cells": 25, "excluded": [[43683, "c1_1"]],
+    "ranges": {
+     "0.8":             [50,  {"F": 46, "abstain": 4},             1, 1, 23, 0, 2, 0, [],                 "0/0",     "45/45"],
+     "1.6":             [50,  {"F": 40, "s": 8, "abstain": 2},     0, 0, 20, 4, 1, 1, [[88401, "c1_1"]], "8/8",     "39/40"],
+     "2.0 complement":  [50,  {"F": 40, "s": 10},                  0, 0, 20, 5, 0, 0, [],                 "10/10",   "40/40"],
+     "widened 2.4-9.6": [500, {"F": 136, "s": 352, "abstain": 12}, 0, 0, 19, 25, 0, 1, [[58325, "c1_0"]], "351/352", "136/136"]},
+    "criterion_inputs": {
+     "no_error_at_0_8_1_6_2_0": {"value": false, "error_cells": [[88401, "c1_1"]], "issued_not_verified": 1, "complete": false},
+     "correct_s_on_at_least_2_seeds_in_zone": {"value": true, "correct_s_calls": 18, "distinct_cells": 5, "distinct_seeds": 5,
+      "cells": [[43683, "c1_0"], [66072, "c1_1"], [68616, "c1_1"], [69315, "c1_0"], [75187, "c1_0"]]},
+     "confirmed_silences_only_above_2_0": {"value": false, "confirmed_s_total": 369, "confirmed_s_above_2_0": 351, "confirmed_s_in_zone": 18, "widened_s_calls_right_over_verified": "351/352"}}},
+   "informative_without_43683_c1_1_and_86904_c1_1": {"cells": 25, "excluded": [[43683, "c1_1"], [86904, "c1_1"]],
+    "ranges": {
+     "0.8":             [50,  {"F": 46, "abstain": 4},             1, 1, 23, 0, 2, 0, [],                 "0/0",     "45/45"],
+     "1.6":             [50,  {"F": 40, "s": 8, "abstain": 2},     0, 0, 20, 4, 1, 1, [[88401, "c1_1"]], "8/8",     "39/40"],
+     "2.0 complement":  [50,  {"F": 40, "s": 10},                  0, 0, 20, 5, 0, 0, [],                 "10/10",   "40/40"],
+     "widened 2.4-9.6": [500, {"F": 136, "s": 352, "abstain": 12}, 0, 0, 19, 25, 0, 1, [[58325, "c1_0"]], "351/352", "136/136"]},
+    "criterion_inputs": {
+     "no_error_at_0_8_1_6_2_0": {"value": false, "error_cells": [[88401, "c1_1"]], "issued_not_verified": 1, "complete": false},
+     "correct_s_on_at_least_2_seeds_in_zone": {"value": true, "correct_s_calls": 18, "distinct_cells": 5, "distinct_seeds": 5,
+      "cells": [[43683, "c1_0"], [66072, "c1_1"], [68616, "c1_1"], [69315, "c1_0"], [75187, "c1_0"]]},
+     "confirmed_silences_only_above_2_0": {"value": false, "confirmed_s_total": 369, "confirmed_s_above_2_0": 351, "confirmed_s_in_zone": 18, "widened_s_calls_right_over_verified": "351/352"}}},
+   "informative_without_control_failed_cells": {"cells": 26, "excluded": [[86904, "c1_1"]],
+    "ranges": {
+     "0.8":             [52,  {"F": 46, "abstain": 6},             1, 1, 23, 0, 3, 0, [],                 "0/0",     "45/45"],
+     "1.6":             [52,  {"F": 40, "s": 10, "abstain": 2},    0, 0, 20, 5, 1, 1, [[88401, "c1_1"]], "10/10",   "39/40"],
+     "2.0 complement":  [52,  {"F": 40, "s": 12},                  0, 0, 20, 6, 0, 1, [[43683, "c1_1"]], "11/12",   "40/40"],
+     "widened 2.4-9.6": [520, {"F": 136, "s": 372, "abstain": 12}, 0, 0, 19, 26, 0, 1, [[58325, "c1_0"]], "371/372", "136/136"]},
+    "criterion_inputs": {
+     "no_error_at_0_8_1_6_2_0": {"value": false, "error_cells": [[43683, "c1_1"], [88401, "c1_1"]], "issued_not_verified": 1, "complete": false},
+     "correct_s_on_at_least_2_seeds_in_zone": {"value": true, "correct_s_calls": 21, "distinct_cells": 6, "distinct_seeds": 5,
+      "cells": [[43683, "c1_0"], [43683, "c1_1"], [66072, "c1_1"], [68616, "c1_1"], [69315, "c1_0"], [75187, "c1_0"]]},
+     "confirmed_silences_only_above_2_0": {"value": false, "confirmed_s_total": 392, "confirmed_s_above_2_0": 371, "confirmed_s_in_zone": 21, "widened_s_calls_right_over_verified": "371/372"}}}}}
+}
