@@ -115,7 +115,9 @@ class Work:
         branch = git("rev-parse", "--abbrev-ref", "HEAD")
         head = git("rev-parse", "HEAD")
         common = git("rev-parse", "--path-format=absolute", "--git-common-dir")   # absolute: the cwd plays no part
-        url = f"file://{Path(common).parent}"
+        bare = subprocess.run(["git", "-C", common, "rev-parse", "--is-bare-repository"], capture_output=True,
+                              text=True).stdout.strip() == "true"
+        url = f"file://{common if bare else src}"     # always a repository: the bare one, or this checkout's toplevel
         if branch == "HEAD":                         # a detached HEAD: fetch that commit by its sha
             assert sh("git", "init", "-q", t).returncode == 0
             sh("git", "-C", t, "remote", "add", "origin", url)
