@@ -1,0 +1,16 @@
+OPS_NOTE, helper H4, step-3 replays
+uptime -s at preparation: 2026-11-29 10:02:04  (was 2026-11-29 06:33:40 during the calibration; the machine restarted between the calibration push and these replays; no replay was running)
+chain check redone after that restart: 2026-11-29T10:02:43Z -> 10:09:34Z, XOR3_88529 case 3 with replay.py 9618a665: symbols and latches identical (0 ns), u identical, 3 slots byte-equal, raw identical except the Date line (sha256 f7ae92bc... with the published Date line). PASS
+envcheck_layered4.py check rc=0; freeze /home/user/freeze/kr 5d02acce299de86f885a5b3d22ee86d08bcfafad, status: ?? research/circuit/pdk 
+inputs: PREDICTION_STEP3.json a36253b1..., PLAN_STEP3.md 49a9656f..., analyze_step3.py ab62437a... (11ef35a9, not run); grid_replay3.py 45edfa73... (08c0258b)
+INSTANCE_DIR: D/record.json and D/input.spice of calib_H4/XOR3_<seed> by git show from 343f4f9d, sha256 equal to calib_H4/SHA256SUMS.txt (8 files)
+dates: 108 runs cover exactly the 216 sealed entries of my 4 seeds (192 readings, 8 control, 16 complement), integer ns, 0 mismatch
+--- detach proof, taken 2026-11-29T10:09:52Z, before the runner's first run (it waits for GO)
+$ ps -o pid,ppid,sid,pgid,etime,cmd -p 411
+  PID  PPID   SID  PGID     ELAPSED CMD
+  411   409   411   411       00:02 /bin/bash /home/user/xor3_H4/replay_H4/run_replays_step3.sh
+$ ps -o pid,sid -p $$   (tool shell)
+  PID   SID
+  406   406
+DETACH OK
+GO 2026-11-29T10:09:52Z
