@@ -110,10 +110,23 @@ class Work:
         t = self.wd / f"tree_{name}"
         if t.exists():
             shutil.rmtree(t)
-        src = subprocess.run(["git", "-C", str(HERE), "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
-        branch = subprocess.run(["git", "-C", str(HERE), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True).stdout.strip()
-        common = subprocess.run(["git", "-C", str(HERE), "rev-parse", "--git-common-dir"], capture_output=True, text=True).stdout.strip()
-        assert sh("git", "clone", "-q", "--depth", "1", "--branch", branch, f"file://{Path(common).resolve().parent}", t).returncode == 0
+        git = lambda *a: subprocess.run(["git", "-C", str(HERE), *a], capture_output=True, text=True).stdout.strip()
+        src = git("rev-parse", "--show-toplevel")
+        branch = git("rev-parse", "--abbrev-ref", "HEAD")
+        head = git("rev-parse", "HEAD")
+        common = git("rev-parse", "--path-format=absolute", "--git-common-dir")   # absolute: the cwd plays no part
+        url = f"file://{Path(common).parent}"
+        if branch == "HEAD":                         # a detached HEAD: fetch that commit by its sha
+            assert sh("git", "init", "-q", t).returncode == 0
+            sh("git", "-C", t, "remote", "add", "origin", url)
+            f = sh("git", "-C", t, "fetch", "-q", "--depth", "1", "origin", head)
+            assert f.returncode == 0, f"detached HEAD {head}: it cannot be fetched by sha from {url}: {f.stderr.strip()}"
+            assert sh("git", "-C", t, "checkout", "-q", "--detach", "FETCH_HEAD").returncode == 0
+        else:
+            c = sh("git", "clone", "-q", "--depth", "1", "--branch", branch, url, t)
+            assert c.returncode == 0, f"git clone of {branch} from {url} failed: {c.stderr.strip()}"
+        got = sh("git", "-C", t, "rev-parse", "HEAD").stdout.strip()
+        assert got == head, f"the test tree is at {got}, not at this tree's HEAD {head} (commit or push first)"
         tmpl = json.loads((HERE / "campaign_template.json").read_text())
         for c in (tmpl["kit_commit"], tmpl["noise_commit"]):
             sh("git", "-C", t, "fetch", "-q", "--depth", "1", "origin", c)
