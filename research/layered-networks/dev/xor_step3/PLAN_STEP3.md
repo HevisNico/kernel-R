@@ -1,8 +1,9 @@
-# XOR step 3: the 2b variant, frozen, on fresh seeds. Plan (DRAFT)
+# XOR step 3: the 2b variant, frozen, on fresh seeds. Plan
 
-Dated 2026-11-29. DRAFT for the owner's reading, revised with the owner's decisions of 2026-11-29. Nothing is drawn,
-calibrated or sealed before the owner has approved this plan and it has been pushed publicly. It is exploratory
-development, a prospective descriptive evaluation with no success criterion; it changes no verdict.
+Dated 2026-11-29. Approved by the owner on 2026-11-29. The reviewed text (sha256
+8dd7131417deb95fae56b87924f238b4116ea229a04b8cfb61386e120b1a0578) was pushed publicly at 2026-11-29T06:09:31Z as
+0b051ac8; this commit changes only the plan's status. Nothing is drawn, calibrated or sealed before this approved plan
+is public. It is exploratory development, a prospective descriptive evaluation with no success criterion; it changes no verdict.
 
 ## 0. The question
 
