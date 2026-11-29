@@ -252,3 +252,74 @@ It runs on 7 roots, taken read-only by name from evidence/combined-rehearsal-K<n
   - a duplicate still waiting for its seal does not delay the noisy phase;
   - a duplicate whose seal arrives during the noisy phase takes the next free core before any queued noisy round;
   - a designated instance whose N0 failed still gets N1–N3.
+
+## 11. Disk (requirement of 2026-11-29)
+
+### 11.1 Measured sizes, rehearsal 1
+
+Raw sizes come from each round's trace.digest.json `size` on evidence/combined-rehearsal-K01..K12 (out_K<nn>/<instance>/N<n>/trace.digest.json). Published folder sizes come from `git ls-tree -l` of the same branches.
+
+| Item | XOR3 | ANDOR3 | NOT1 |
+|---|---|---|---|
+| N0 trace.raw | 1.47–1.85 GB (6 instances + DUPX) | 0.87–1.10 GB (5 + DUPX) | 0.019–0.020 GB |
+| noisy round trace.raw | 2.16–2.18 GB (75255 N1–N3) | not measured; estimated 1.3 GB (N0 × the XOR3 noisy/N0 ratio 1.18) | 0.033–0.034 GB |
+| extract/ per round (kept) | ~0.08 GB (75255: 0.334 GB for 4 rounds) | ~0.04 GB | ~0.005 GB |
+| inv/ (kept) | 0.014 GB | none | 0.008 GB |
+| D/, seal/, N<n> records (kept) | < 0.005 GB | < 0.005 GB | < 0.001 GB |
+
+REHEARSAL13.md:40-46 gives 1.2 GB per XOR3 N0 raw, 2.7 GB per noisy round and ~9 GB for an XOR3 original kept with room. Those figures come from an earlier deck. Rehearsal 1 measures 1.85 and 2.18 GB at most, so an XOR3 keep_raw original is 1.85 + 3 × 2.18 = 8.4 GB.
+
+Not published, so NOT measured from the records: the kernel build (OUTROOT/kernel_build, the Lean .olean files), the PDK links, the D/ session logs, and the run folders' session.log. They are measured on the step-5 development case, before the freeze.
+
+### 11.2 What stays on disk
+
+The frozen chain decides this, and launch_v5.py does not change it. After each completed comparison, `after_comparison` writes the extract and then deletes the raw. The raw is KEPT:
+- for every keep_raw instance (all rounds of it, as REHEARSAL13.md notes);
+- for every comparison that does not agree (a refuted round keeps its raw);
+- for an extract that fails;
+- for U when U fails;
+- for every duplicate.
+
+### 11.3 The per-machine peak estimate
+
+`estimate_peak(plan)` in launch_v5.py, in GB, from the sizes of §11.1 (the maxima):
+- transient: the raws of the steps that can run at once. With 4 cores and at most 2 XOR3, that is 2 × 2.18 + 2 × (the largest other noisy raw) at most;
+- kept, certain: the extracts and inv/ of every instance, plus the keep_raw originals (8.4 GB per XOR3 original, about 5 GB per ANDOR3 original), plus every duplicate's N0 raw;
+- kept, contingent: a refuted round keeps its raw. The estimate counts the plan's XOR3 and ANDOR3 instances at the yield lot's refutation-free rate as zero. It ALSO reports a worst case where every eligible XOR3 instance of the machine keeps N0 + 3 noisy raws (8.4 GB each);
+- fixed: the kernel build, the PDK and the logs, from the step-5 measure.
+
+Example, a machine with one XOR3 keep_raw original and one XOR3 duplicate:
+- 8.4 GB (original) + 1.85 GB (duplicate) + about 7 GB transient + about 4 GB of extracts for 12 instances: about 21 GB before the fixed part;
+- every further refuted XOR3 instance adds up to 8.4 GB;
+- rehearsal 1's DISK_AT_LAUNCH.json showed 51.3–58.4 GB free on the machines (K01, K06, K08, K12), against disk_launch_gb = 40 and the guard at 20 GB.
+
+### 11.4 The session allowance
+
+A cloud session's writable disk is a fixed allowance per session. `df` can mislead: a low Used with Avail at 0 means the allowance is spent. The allowance is therefore MEASURED once, on the step-3 test session:
+- write 1 GB files into the batch folder until a write fails (ENOSPC) or a stated cap is reached;
+- record the bytes written, then delete the probe files;
+- record the measure in CHECKS.json, with df's view beside it.
+
+It is not assumed from df. The batch's launch reads the measured value from the freeze (a pinned file), not from df.
+
+### 11.5 Logging
+
+- Before every step: free space by `shutil.disk_usage` on the OUTROOT and the bytes of the OUTROOT. Both go to the journal and to RUNS_TABLE.tsv (columns free_gb_before and outroot_gb_before).
+- At the end of every step: the same two numbers again.
+
+### 11.6 Guard behaviour
+
+- **At start:** launch_v5.py refuses to START a batch if `estimate_peak(plan)` (the certain part, plus transient, plus fixed) exceeds the measured allowance minus the guard (disk_guard_gb = 20). The refusal names both numbers. The worst case of §11.3 is reported beside it, and does not refuse.
+- **During the run:** the frozen guard (`Machine.guard`: no new step below disk_guard_gb; C<n> exempt; nothing deleted) is kept. launch_v5.py adds a soft margin above it, at guard + the largest noisy raw of the plan (20 + 2.18 GB for a plan with XOR3):
+  - below the soft margin, noisy rounds are DEFERRED first: they wait, and do not start. N0 steps and duplicates still start, so no N0 is sacrificed to a noisy round;
+  - below the guard itself, nothing new starts, N0 included. That N0 is "held for disk", with its cause written, and it starts on a later run if space returns. Under "nothing is rerun" a held step has no status entry yet, so it is not lost: it was never started.
+- Every deferral and every stop is written with its cause (free GB, the threshold, the step) in RESULT.json stopped_for_disk and in the journal.
+- Nothing is ever deleted automatically except what the frozen chain already deletes after the digest (§11.2).
+
+### 11.7 Tests (added to §8)
+
+- The guard is reached during the noisy phase: the noisy rounds are deferred, a waiting duplicate still starts, and the cause is written.
+- The guard is reached before an N0: the N0 does not start, its cause is written, and it starts on a later run once space returns.
+- The estimated peak is over the allowance minus the guard: launch refuses at start, naming both numbers.
+- The soft margin: between guard and guard + noisy raw, an N0 starts and a noisy round does not.
+- Nothing is deleted by launch_v5.py: the OUTROOT file list before and after a guard event differs only by files the chain wrote.
