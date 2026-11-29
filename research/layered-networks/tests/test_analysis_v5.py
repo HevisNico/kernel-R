@@ -685,6 +685,8 @@ def test_v5_pins_guard_in_the_analysis():
         root, out = Path(d) / "root", Path(d) / "out"
         root.mkdir()
         pins = json.loads(old_pins.read_text())
+        pins["groups"] = {k: {p: h for p, h in v.items() if p not in V.V5R.MUST_BE_PINNED_V5}
+                          for k, v in pins["groups"].items()}
         pins["groups"]["v5"] = {p: V.sha(top / p) for p in V.V5R.MUST_BE_PINNED_V5}
         gone = "research/layered-networks/stage_d7.py"
         f = Path(d) / "FREEZE_PINS.json"

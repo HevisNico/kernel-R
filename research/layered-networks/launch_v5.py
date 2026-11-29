@@ -186,6 +186,23 @@ def seal_public(remote, branch, commit):
         return a.returncode == 0, "public" if a.returncode == 0 else f"{commit[:12]} not on {branch}"
 
 
+SEAL_PUBLIC_WAITS_S = (15, 30, 60)      # 4 attempts: the waits before the 2nd, 3rd and 4th
+
+
+def seal_public_retry(remote, branch, commit, on_attempt, waits=SEAL_PUBLIC_WAITS_S, sleep=time.sleep):
+    """seal_public, at most len(waits) + 1 times, with the growing waits between; each attempt is passed to
+    on_attempt(attempt, public, why) (the journal). Data-independent and fail-closed: (False, the last why, attempts)
+    after the last failure, which refuses the N0 as one failed attempt did."""
+    for k in range(1, len(waits) + 2):
+        ok, why = seal_public(remote, branch, commit)
+        on_attempt(k, ok, why)
+        if ok:
+            return True, why, k
+        if k <= len(waits):
+            sleep(waits[k - 1])
+    return False, why, k
+
+
 # ================================================================================================ the run
 
 def decide(machine, free_cores, jobs):
@@ -268,10 +285,12 @@ class Runner:
             if seal is None:
                 why = "no pushed seal-log commit (seal_push.json)"
             else:
-                ok, w = seal_public(self.plan.remote, seal[1], seal[0])
-                journal(self.root, instance=inst.dir.name, step=name, seal_public=ok, why=w)
+                ok, w, k = seal_public_retry(
+                    self.plan.remote, seal[1], seal[0], waits=getattr(self, "seal_waits", SEAL_PUBLIC_WAITS_S),
+                    on_attempt=lambda a, o, y: journal(self.root, instance=inst.dir.name, step=name, seal_public=o,
+                                                       why=y, attempt=a))
                 if not ok:
-                    why = f"seal not public: {w}"
+                    why = f"seal not public: {w} (after {k} attempts)"
             if why:
                 inst.status["steps"][name] = dict(status="refused", why=why, ended=CP.now())
                 inst.save()
@@ -411,9 +430,12 @@ class Runner:
             if res:
                 close(jid, "done", "")
             elif j["kind"] in V.NOISY:
-                st = i.status["steps"].get(j["kind"]) or i.status["steps"].get(f"C{kw['n']}") or {}
-                cause = err or st.get("why") or st.get("status") or "the runner stopped before it"
-                close(jid, "interrupted" if self.stop.is_set() else (st.get("status") or "failed"), cause)
+                # the first of N<n>, C<n> whose entry is not "done", as part_cause takes it for a chain part
+                st, cause = self.part_cause(i, j["kind"], [(f"N{kw['n']}",), (f"C{kw['n']}",)])
+                if self.stop.is_set() and st in ("not_run", "failed"):
+                    st, cause = "interrupted", cause + "; the container changed"
+                cause = err or cause
+                close(jid, st if st in V.FINAL else "failed", cause)
                 with self.lock:
                     self.not_run.append(dict(instance=i.dir.name, round=j["kind"], cause=cause))
             else:

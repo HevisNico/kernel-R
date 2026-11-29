@@ -172,6 +172,57 @@ def test_targeted_reads_stop_unless_one_lesson_word_per_cell():
                              rounds={f"N{n}": dict(finished=False, compared=False) for n in range(4)})])
     assert c["per_seed"]["1"]["N1"]["in_range"] == R.NOT_VERIFIED       # no round finished: never "in range"
 
+def test_noise_counts_groups_without_sealed_ranges_apart():
+    """1 NOT1, 1 ANDOR3, 1 XOR3: the two groups without sealed ranges are "not applicable", never "not verified";
+    the XOR3 round whose arrivals were not observed stays "not verified"; the counts are also given per group."""
+    reps = [rep("NOT1", 1, True, [], rounds_done=(True, True, True)),
+            rep("ANDOR3", 2, True, [], rounds_done=(True, True, True)),
+            rep("XOR3", 3, True, [], rounds_done=(False, True, True))]
+    for r in reps[:2]:
+        for n in (1, 2, 3):
+            r["rounds"][f"N{n}"]["arrivals_in_range"] = None          # no sealed ranges: round_report gives None
+    c = R.noise_counts(reps)
+    n1 = c["N1"]
+    assert (n1["designated"], n1["finished"]) == (3, 2), n1
+    assert (n1["arrivals_in_range"], n1["arrivals_outside"], n1["arrivals_not_verified"], n1["arrivals_not_applicable"]) \
+        == (0, 0, 1, 2), n1
+    assert c["N2"]["arrivals_in_range"] == 1 and c["N2"]["arrivals_not_verified"] == 0, c["N2"]
+    pg = n1["per_group"]
+    assert sorted(pg) == ["ANDOR3", "NOT1", "XOR3"], pg
+    assert pg["NOT1"]["arrivals_not_applicable"] == 1 and pg["NOT1"]["arrivals_not_verified"] == 0, pg["NOT1"]
+    assert pg["XOR3"]["arrivals_not_verified"] == 1 and pg["XOR3"]["arrivals_not_applicable"] == 0, pg["XOR3"]
+    assert c["per_seed"]["1"]["N1"]["in_range"] == R.NOT_APPLICABLE
+    assert c["per_seed"]["2"]["N2"]["in_range"] == R.NOT_APPLICABLE
+    assert c["per_seed"]["3"]["N1"]["in_range"] == R.NOT_VERIFIED and c["per_seed"]["3"]["N2"]["in_range"] is True
+
+
+def test_a_round_that_did_not_finish_verifies_nothing():
+    """instance_report reads a round's record only when the round finished: an N0 whose record exists but whose step
+    failed leaves its issued letters "not verified" in the measures; once N0 is done, they are verified."""
+    import json, tempfile
+    old = R.round_report, R.targeted_reads
+    try:
+        R.round_report = lambda pred, rec: dict(arrivals_in_range=True, symbol_mismatches=[], symbols_compared=1,
+                                                announced=[dict(obs("c1_0", 0, "F"), slot=0)])
+        R.targeted_reads = lambda pred: [tgt("c1_0", 0, "F")]
+        with tempfile.TemporaryDirectory() as d:
+            for n in range(4):
+                (Path(d) / f"N{n}").mkdir()
+                (Path(d) / f"N{n}" / "noisy_record.json").write_text("{}")
+            pred = dict(tag="XOR3", seed=9, v5=dict(eligibility=dict(eligible=True), designated_noisy=True))
+            for st0, verified in (("failed", 0), ("done", 1)):
+                steps = {"N0": dict(status=st0, why="exit 1" if st0 == "failed" else ""), "N1": dict(status="failed")}
+                r = R.instance_report("XOR3_9", pred, d, dict(steps=steps))
+                assert ("announced" in r["rounds"]["N0"]) == (st0 == "done"), r["rounds"]["N0"]
+                assert "arrivals_in_range" not in r["rounds"]["N1"] and r["rounds"]["N1"]["finished"] is False
+                h = R.measures([r])["headline"]
+                assert h["issued_not_verified"] == 1 - verified and h["accuracy"]["den"] == verified, h
+                c = R.noise_counts([r])
+                assert c["N1"]["arrivals_not_verified"] == 1 and c["per_seed"]["9"]["N1"]["in_range"] == R.NOT_VERIFIED
+    finally:
+        R.round_report, R.targeted_reads = old
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

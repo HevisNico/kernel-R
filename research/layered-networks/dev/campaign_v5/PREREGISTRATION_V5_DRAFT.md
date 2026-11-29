@@ -72,7 +72,7 @@ This document stands alone. The previous preregistration, research/layered-netwo
   - (a) V5/ is sealed before its own N0 starts;
   - (b) the seal leaves the machine first, in one append-only commit on the machine's seal-log branch, pushed plainly, subject to the advance approval of §15. Its time is the one GitHub records;
   - (c) the one analysis regenerates every prediction on another machine and checks it byte-identical to its seal.
-  - **New in v5:** before N0, the launcher also checks, by a read-only fetch by name, that the seal commit is public.
+  - **New in v5:** before N0, the launcher also checks, by a read-only fetch by name, that the seal commit is public. It makes at most four attempts, 15, 30 and 60 s apart, each one journaled, whatever the instance; after the fourth failure the N0 is refused, as before.
 - **No prediction, no claim.** A run on an instance that is not eligible is reported as observed. It counts for no claim and no refutation.
 
 ## 3. Sizes and thresholds

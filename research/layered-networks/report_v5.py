@@ -184,7 +184,7 @@ def instance_report(name, pred, folder, status=None):
                    compared=(folder / f"N{n}" / "comparison.json").exists() and cst.get("status", "done") == "done")
         if not row["finished"]:
             row["cause"] = st.get("why") or (st.get("status") and f"status {st['status']}") or "not started"
-        if f.exists():
+        if f.exists() and row["finished"]:               # a round that did not finish verifies nothing
             row.update(round_report(pred, json.loads(f.read_text())))
         out["rounds"][f"N{n}"] = row
     n0 = out["rounds"]["N0"]
@@ -209,25 +209,47 @@ def arrivals_verdict(values):
     return True if v and all(x is True for x in v) else NOT_VERIFIED
 
 
+NO_SEALED_RANGES = ("NOT1", "ANDOR3")       # the groups whose predictions seal no arrival ranges
+NOT_APPLICABLE = "not applicable (no sealed ranges)"
+
+
+def has_ranges(r):
+    return (r.get("tag") or "").split("_")[0] not in NO_SEALED_RANGES
+
+
+def _round_counts(rs, k):
+    ar = [r for r in rs if has_ranges(r)]
+    return dict(designated=len(rs), finished=sum(r["rounds"][k]["finished"] for r in rs),
+                compared=sum(r["rounds"][k]["compared"] for r in rs),
+                arrivals_in_range=sum(r["rounds"][k].get("arrivals_in_range") is True for r in ar),
+                arrivals_outside=sum(r["rounds"][k].get("arrivals_in_range") is False for r in ar),
+                arrivals_not_verified=sum(r["rounds"][k].get("arrivals_in_range") is None for r in ar),
+                arrivals_not_applicable=len(rs) - len(ar),
+                symbols_agree=sum(r["rounds"][k]["finished"] and not r["rounds"][k].get("symbol_mismatches") for r in rs))
+
+
 def noise_counts(reports):
-    """DESIGNATED / FINISHED / COMPARED per noisy round, and per distinct seed."""
+    """DESIGNATED / FINISHED / COMPARED per noisy round, per group and per distinct seed. The arrival dates are judged
+    only where ranges are sealed: a NOT1 or ANDOR3 instance is counted apart, "not applicable (no sealed ranges)",
+    never "not verified" (which is kept for an XOR3 round whose arrivals were not all observed in range)."""
     out = {}
+    rs = [r for r in reports if r["designated_noisy"]]
     for n in ROUNDS[1:]:
-        rs = [r for r in reports if r["designated_noisy"]]
         k = f"N{n}"
-        out[k] = dict(designated=len(rs), finished=sum(r["rounds"][k]["finished"] for r in rs),
-                      compared=sum(r["rounds"][k]["compared"] for r in rs),
-                      arrivals_in_range=sum(r["rounds"][k].get("arrivals_in_range") is True for r in rs),
-                      arrivals_outside=sum(r["rounds"][k].get("arrivals_in_range") is False for r in rs),
-                      arrivals_not_verified=sum(r["rounds"][k].get("arrivals_in_range") is None for r in rs),
-                      symbols_agree=sum(r["rounds"][k]["finished"] and not r["rounds"][k].get("symbol_mismatches")
-                                        for r in rs),
+        out[k] = dict(_round_counts(rs, k),
+                      per_group={g: _round_counts([r for r in rs if (r.get("tag") or "").split("_")[0] == g], k)
+                                 for g in sorted({(r.get("tag") or "").split("_")[0] for r in rs if r.get("tag")})},
                       not_finished=[dict(instance=r["instance"], cause=r["rounds"][k].get("cause")) for r in rs
                                     if not r["rounds"][k]["finished"]])
-    seeds = sorted({r["seed"] for r in reports if r["designated_noisy"]})
+    seeds = sorted({r["seed"] for r in rs})
+
+    def in_range(s, k):
+        of = [r for r in reports if r["seed"] == s]
+        if of and not any(has_ranges(r) for r in of):
+            return NOT_APPLICABLE
+        return arrivals_verdict(r["rounds"][k].get("arrivals_in_range") for r in of if has_ranges(r))
     out["per_seed"] = {str(s): {f"N{n}": dict(finished=any(r["rounds"][f"N{n}"]["finished"] for r in reports if r["seed"] == s),
-                                              in_range=arrivals_verdict(r["rounds"][f"N{n}"].get("arrivals_in_range")
-                                                                        for r in reports if r["seed"] == s))
+                                              in_range=in_range(s, f"N{n}"))
                                 for n in ROUNDS[1:]} for s in seeds}
     out["distinct_seeds"] = len(seeds)
     return out

@@ -323,6 +323,7 @@ def full_pins(d):
     """A FREEZE_PINS.json in D: this tree's pins plus every file of v5_rules.MUST_BE_PINNED_V5 at its sha256."""
     top = HERE.parents[1]
     pins = json.loads(L.CP.PINS.read_text())
+    pins["groups"] = {k: {p: h for p, h in v.items() if p not in L.V.MUST_BE_PINNED_V5} for k, v in pins["groups"].items()}
     pins["groups"]["v5"] = {p: L.CP.sha(top / p) for p in L.V.MUST_BE_PINNED_V5}
     f = Path(d) / "FREEZE_PINS.json"
     f.write_text(json.dumps(pins))
@@ -369,6 +370,84 @@ def test_v5_pins_guard_refuses_a_missing_or_changed_pin():
             assert why and "differ from FREEZE_PINS.json" in why and gone in why, why
         finally:
             L.CP.PINS, L.CP.check = old_pins, old_check
+
+
+class SealedInst(FakeInst):
+    """A FakeInst with a pushed seal-log commit, whose N0 can start."""
+
+    def seal_log(self):
+        return ("c" * 40, "evidence/test-seals")
+
+    def steps_round(self, n, seal):
+        return [(f"N{n}", ["x"], [], "N", HERE, 1, ), (f"C{n}", ["x"], [], "C", HERE, 1)]
+
+
+def test_seal_public_retries_then_runs_or_refuses():
+    """A passing fetch failure then success: the N0 runs. Four failures: the N0 is refused, "seal not public", with
+    four journal entries, one per attempt. The waits are those of SEAL_PUBLIC_WAITS_S (here zero)."""
+    old = L.seal_public
+    try:
+        for answers, runs in (([(False, "fetch of evidence/test-seals failed: timeout"), (True, "public")], True),
+                              ([(False, "fetch of evidence/test-seals failed: timeout")] * 4, False)):
+            with tempfile.TemporaryDirectory() as d:
+                R = runner(plan({}), d)
+                R.seal_waits = (0, 0, 0)
+                i = SealedInst(Path(d) / "XOR3_1")
+                i.dir.mkdir()
+                (i.dir / "seal_push.json").write_text(json.dumps(dict(commit="c" * 40, branch="evidence/test-seals")))
+                seq = list(answers)
+                L.seal_public = lambda remote, branch, commit: seq.pop(0)
+                started = []
+                R.step = lambda inst, name, *a: started.append(name) or False
+                assert R.round(i, 0) is False
+                log = [json.loads(x) for x in (Path(d) / "JOURNAL.jsonl").read_text().splitlines()]
+                att = [x for x in log if x.get("step") == "N0" and "seal_public" in x]
+                assert [x["attempt"] for x in att] == list(range(1, len(answers) + 1)), att
+                if runs:
+                    assert started == ["N0"] and "N0" not in i.status["steps"], (started, i.status)
+                else:
+                    st = i.status["steps"]["N0"]
+                    assert not started and st["status"] == "refused" and "seal not public" in st["why"], st
+                    assert "after 4 attempts" in st["why"] and len(att) == 4, st
+    finally:
+        L.seal_public = old
+
+
+def test_seal_public_retry_waits_grow():
+    """Four attempts at most, with the growing waits between them, and no wait after the last."""
+    slept = []
+    old = L.seal_public
+    try:
+        L.seal_public = lambda remote, branch, commit: (False, "down")
+        ok, why, k = L.seal_public_retry("r", "b", "c", on_attempt=lambda *a: None, sleep=slept.append)
+        assert (ok, k) == (False, 4) and slept == list(L.SEAL_PUBLIC_WAITS_S) == sorted(slept), (ok, k, slept)
+    finally:
+        L.seal_public = old
+
+
+def test_noisy_round_closed_with_its_first_entry_not_done():
+    """A noisy round whose N1 is done and whose C1 failed is closed "failed" with C1's cause, and listed in
+    noisy_not_run with it; never "done"."""
+    with tempfile.TemporaryDirectory() as d:
+        R = runner(plan({}), d)
+        R.run_part = lambda inst, kind, steps: True
+
+        def noisy(inst, n):
+            inst.status["steps"][f"N{n}"] = dict(status="done", why="")
+            if n == 1:
+                inst.status["steps"]["C1"] = dict(status="failed", why="compare_d2 exit 1")
+                return False
+            inst.status["steps"][f"C{n}"] = dict(status="done", why="")
+            return True
+        R.noisy_round = noisy
+        i = FakeInst(d)
+        designate(i)
+        jobs = schedule(R, [i])
+        n1 = jobs[f"{i.dir.name}/N1"]
+        assert n1["status"] == "failed" and n1["cause"] == "C1: compare_d2 exit 1", n1
+        assert [x for x in R.not_run if x["round"] == "N1"] == [dict(instance=i.dir.name, round="N1",
+                                                                    cause="C1: compare_d2 exit 1")], R.not_run
+        assert jobs[f"{i.dir.name}/N2"]["status"] == "done"
 
 
 if __name__ == "__main__":
