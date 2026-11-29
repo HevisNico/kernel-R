@@ -226,4 +226,14 @@ neutral because:
   0.1 µs), is the plan's own test for this."
 (The integrator has not re-checked the H2/H3 chain-check comparison itself; it is the coordinator's statement.)
 
-**Outcome: to be filled.** (H2's confirmation times; the first moved-run start times.)
+**Outcome** (times from the coordinator, 14:20:38Z):
+- H2 placed its markers at 13:18:43Z and confirmed the hand-over in writing at 13:19:07Z.
+- First moved runs: 13:19:46Z on H3 (88401), 13:21:30Z on H4 (97683). Both started after H2's confirmation.
+- Last moved runs ended at 14:11:18Z on H3 and 14:08:13Z on H4.
+- H3's container restarted at 13:19:31Z. Its chain check passed in the new container, from 13:20:14Z to 13:27:30Z.
+- Integrator's check of the pushed replay branches, from file paths only (no replay.json opened):
+  - the branches are H1 2fa13d25, H2 d82ab936, H3 42b344e9, H4 343915c7 and H5 5207ad4e;
+  - they hold 540 step-3 replay.json files, 108 / 54 / 135 / 135 / 108;
+  - the files cover the 20 drawn seeds × 27 cases exactly once, with no duplicate and no gap;
+  - the only seeds outside their drawn helper are 88401 (H3, from_H2_XOR3_88401/) and 97683 (H4,
+    from_H2_XOR3_97683/).
