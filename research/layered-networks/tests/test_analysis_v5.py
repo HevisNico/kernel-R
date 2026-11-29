@@ -528,6 +528,34 @@ def test_v5_campaign_announce_read_at_the_commit():
         assert isinstance(r, str) and "EXCLUDED_SECOND_SCAN.json has sha256" in r, r
         assert V.A.CP.FROZEN_TEMPLATE == real[2] and V.A.ANNOUNCE_PUBLISHED == (V.A.ANNOUNCE_LIST_FILE, V.A.ANNOUNCE_SCAN_FILE)
 
+
+def test_a_seal_log_defect_with_an_identical_regeneration():
+    """I5: a defect of the seal LOG only (the v5 seal regenerated identical). Its v5 fields ARE the regenerated fields,
+    so they classify: an instance they make ineligible is not_eligible_v5 (its differing N0 refutes nothing, as in
+    analysis.py, where an ineligible instance is never counted); an eligible one in range stays refuted, flagged at the
+    top with the exact cause."""
+    with tempfile.TemporaryDirectory() as t:
+        inst(t, "XOR3_6", False)                              # the reproduced seal says ineligible
+        inst(t, "XOR3_7", True)                               # eligible, arrivals in range
+        mk = lambda n: dict(machine="K05", instance=n, group="XOR3", seed=int(n[-1]),
+                            K0=dict(counted=True, refuted=True, seal_defect=True), comparisons=dict(C0=dict(verdict="refuted")),
+                            seal=dict(regenerated_identical=True, regeneration_why=None, log_ok=False,
+                                      log=dict(why="2 lines for this instance in the seal log, not exactly one")))
+        V._REGEN_V5.clear()
+        res = V.layer_v5(dict(instances=[mk("XOR3_6"), mk("XOR3_7")], groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]),
+                         {"K05": dict(R=FakeRoot(t))})
+        a, b = res["instances"]
+        assert a["K0"] == dict(counted=False, not_eligible_v5=True), a["K0"]
+        assert a["v5"]["eligibility_from"].startswith("the seal, regenerated identical")
+        assert b["K0"] == dict(counted=True, refuted=True, seal_defect=True), b["K0"]
+        flags = [m for m in res.get("machines_attention", []) if m.startswith("REFUTED WITH A SEAL DEFECT")]
+        assert flags == ["REFUTED WITH A SEAL DEFECT: XOR3_7 on K05: the v5 seal regenerated identical; the defect is in "
+                         "the seal log (2 lines for this instance in the seal log, not exactly one); the refutation "
+                         "stands, counted"], flags
+        assert not any("could not be regenerated" in m for m in res.get("machines_attention", []))
+        res = V.layer_counts_v5(res, None)
+        assert res["groups"]["XOR3"]["K0"]["refuted_instances"] == ["XOR3_7"]
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

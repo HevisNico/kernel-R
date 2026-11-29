@@ -214,6 +214,11 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - D4 on every 6th instance of each group in draw order, with the regate rule;
   - the zero-noise identity check;
   - the failure rules (not completed, a completed comparison that differs counts refuted, a run stopped by its own check is refuted, a defective seal never removes a refutation).
+- **A defective seal and the v5 fields.** A seal defect never turns a refutation into an exclusion, and the v5 fields of a seal that does not reproduce classify nothing:
+  - the v5 seal regenerates identical, and the defect is in the seal log only: its v5 fields are the regenerated ones, and they classify as usual (an instance they make ineligible is not counted, as in the earlier rule, where an instance ineligible at K0 is never counted);
+  - the regeneration differs from the seal: the REGENERATED v5 fields classify;
+  - the regeneration fails: a counted refutation stays counted and refuted.
+  In each case the defect is published with the seal defects, and a refutation that stays is flagged at the top of the results.
 - **New premise in v5: bound (b)** (§5), checked by the analysis on every counted instance.
 - **The complementary analysis**, kept as PREDICTION.md §2: it can only flag, so it can only lower a count, and every count is given in two versions.
 
