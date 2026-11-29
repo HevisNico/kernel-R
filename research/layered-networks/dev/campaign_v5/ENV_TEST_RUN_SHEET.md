@@ -63,7 +63,7 @@ python3 -B LN/launch_v5.py raw-sha256-without-date W/chain3/replay.raw
 cd LN && for t in test_arrival_bound test_eligibility_v5 test_report_v5 test_launch_v5 test_analysis_v5 test_work_tree test_seal_defect_grid_v5; do python3 -B tests/$t.py | tail -1; done
 ```
 
-- **Expected:** "10 tests passed", "12 tests passed", "10 tests passed", "19 tests passed", "17 tests passed", "5 tests passed", "80 single-instance cases and one group of 7 run; departures from the rule: 0".
+- **Expected:** "10 tests passed", "12 tests passed", "10 tests passed", "21 tests passed", "17 tests passed", "5 tests passed", "80 single-instance cases and one group of 7 run; departures from the rule: 0".
   - test_launch_v5 includes a bounded probe of 1 GB in a temporary folder, deleted afterwards, and four runs of the real scheduling loop (Runner.schedule) with stub jobs.
 
 Then the independent cases, from research/campaign-v5-tests fetched by name into W/cases (read-only):
@@ -116,7 +116,7 @@ Each test uses the Work helpers of tests/test_campaign.py (a tree, a local bare 
 | E8 | the soft margin | one XOR3 instance, a test template whose guard is 1 GB below the free space at the start (NOT1's noisy raw, 0.034 GB, is a narrower window than its own chain's writes) | noisy rounds "deferred for disk … below the soft margin …"; N0 not held |
 | E9 | the floor | free space below the guard from the start (a guard larger than the free space) | every N0 "held_for_disk … below the floor …", every noisy round deferred with its cause, nothing started, nothing deleted |
 | E10 | interruption and resume | SIGTERM to the runner during D, then `resume` | D "interrupted", never rerun; its later parts "not run"; RESULT lost = 1 |
-| E11 | container change, then resume | `launch` with a stub `uptime` on PATH whose output changes after the deck; then `resume` twice | CONTAINER_CHANGED.json, nothing more starts, pending jobs "not run" with that cause; resume with a chaincheck= folder that cannot replay is REFUSED (one more CHECKS.json entry, no step started); resume with chaincheck=E2E_CHAINCHECK_DIR passes the chain check, and that CHECKS.json entry precedes the first resumed step |
+| E11 | container change, then resume | `launch` in test mode with LAUNCH_V5_TEST_BOOT_ID_FILE (a file standing in for the boot_id), changed after the deck, and a stub `uptime` on PATH that alternates at every call; then `resume` twice | CONTAINER_CHANGED.json, nothing more starts, pending jobs "not run" with that cause; resume with a chaincheck= folder that cannot replay is REFUSED (one more CHECKS.json entry, no step started); resume with chaincheck=E2E_CHAINCHECK_DIR passes the chain check, and that CHECKS.json entry precedes the first resumed step |
 | E12 | seal not public | a seal remote that accepts the push and then loses the commit (a stub remote) | N0 "refused: seal not public … (after 4 attempts)"; the instance's noisy rounds are designated and not run, with that cause. Each seal check makes 4 attempts with 105 s of waits, so E12 takes about 7 minutes more |
 | E13 | the probe's refusals | `probe-allowance` without --env-test-session, and while an ngspice process runs | refused, nothing written |
 | E14 | the analysis on a launch_v5 root | XOR3_46230 and XOR3_88529, one noisy round; then forged copies (test_campaign.reseal) | clean: 46230 held, 88529 not_eligible_v5, no seal defect; a byte of V5/prediction.json or a field of the sealed v5 part: a seal defect of 46230; K09, a stop by own check with every arrival in range: refuted_stopped_by_own_check and the group refuted in RESULTS.json; K10, the same with one arrival out of range: premise_violated, flagged in NOTICE, published first; K11, a crash: not_completed |
@@ -130,4 +130,4 @@ Each test uses the Work helpers of tests/test_campaign.py (a tree, a local bare 
 - The suite tails.
 - IDENTITY_DIFF.json.
 - The commit checked out.
-- `uptime -s` at the start and at the end.
+- The container's identity (`cat /proc/sys/kernel/random/boot_id`) at the start and at the end, and `uptime -s` for information.

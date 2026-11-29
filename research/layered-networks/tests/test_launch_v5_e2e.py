@@ -336,7 +336,9 @@ def e10_interrupt_resume(w):
 
 
 def e11_container_change(w):
-    """E11: launched with a stub `uptime` on PATH, whose output changes after the first step. The runner records
+    """E11: launched in test mode with LAUNCH_V5_TEST_BOOT_ID_FILE naming a file that stands in for the kernel's boot_id,
+    and a stub `uptime` on PATH that alternates between two values at every call (as procps can near a second
+    boundary). The alternation alone changes nothing; the boot_id file is changed after the first step. The runner records
     CONTAINER_CHANGED.json and starts nothing more; its pending jobs are not run, with that cause. Then `resume`:
     - with chaincheck= on a folder that cannot replay, the rerun chain check fails and the resume is REFUSED: CHECKS.json
       has one more entry, and no step starts;
@@ -348,17 +350,20 @@ def e11_container_change(w):
     pl = w.plans("e11", tr, tt)
     stub = w.wd / "stub_e11"
     stub.mkdir(exist_ok=True)
-    flag = w.wd / "e11_changed"
-    (stub / "uptime").write_text("#!/bin/sh\nif [ -f %s ]; then echo 2099-01-01 00:00:00; else echo 2000-01-01 00:00:00; fi\n" % flag)
+    tick = w.wd / "e11_tick"
+    (stub / "uptime").write_text("#!/bin/sh\nif [ -f %s ]; then rm -f %s; echo 2026-11-29 18:52:24; "
+                                 "else : > %s; echo 2026-11-29 18:52:25; fi\n" % (tick, tick, tick))
     (stub / "uptime").chmod(0o755)
-    env = dict(os.environ, PATH=f"{stub}:{os.environ['PATH']}")
+    boot = w.wd / "e11_boot_id"
+    boot.write_text("e11-first-container\n")
+    env = dict(os.environ, PATH=f"{stub}:{os.environ['PATH']}", LAUNCH_V5_TEST_BOOT_ID_FILE=str(boot))
     root = w.wd / "root_e11"
     r = launcher(tr, "launch", "test", tt, pl["K02"], root, env=env)
     if r.returncode:
         return False, dict(launch=(r.stdout + r.stderr)[-300:])
     if not wait_for(lambda: status(root, "NOT1_6213").get("deck", {}).get("status") == "done", 1800):
         return False, dict(error="the deck never finished")
-    flag.write_text("x")
+    boot.write_text("e11-second-container\n")
     pid = int((root / "DRIVER_PID").read_text().split()[0])
     wait_for(lambda: not Path(f"/proc/{pid}").exists(), 3600)
     jobs = jread(root / "JOBS.json") or []

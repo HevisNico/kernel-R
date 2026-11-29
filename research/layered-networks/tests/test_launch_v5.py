@@ -1,5 +1,6 @@
 """Tests of launch_v5.py's own logic (no simulation, no campaign run). Run: python3 -B tests/test_launch_v5.py"""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -22,7 +23,7 @@ def runner(p, root):
     m = types.SimpleNamespace(held=[], seal_lock=threading.Lock(), budget=L.PriorityBudget(p.cores))
     R = L.Runner.__new__(L.Runner)
     R.mode, R.plan, R.root, R.m, R.env_add, R.insts, R.allowance = "test", p, Path(root), m, {}, [], None
-    R.stop, R.up0, R.lock = threading.Event(), L.uptime_s(), threading.Lock()
+    R.stop, R.up0, R.cid0, R.lock = threading.Event(), L.uptime_s(), L.container_id("test"), threading.Lock()
     R.not_run, R.lost, R.est, R.allowance_gb = [], [], L.estimate_peak(p), None
     R.free_gb = lambda: 1000.0                       # the host's free disk plays no part in these tests
     R.run_dup = lambda x: dict(instance="dup", ok=True)
@@ -291,10 +292,13 @@ def test_run_gates_in_campaign_mode():
             except SystemExit as e:
                 assert needle in str(e), e
         refused("no CHECKS.json entry")
-        ok = dict(at="t", uptime_s=L.uptime_s(), envcheck=dict(ok=True), chain_check=dict(ok=True))
+        ok = dict(at="t", container_id=L.container_id("campaign"), uptime_s=L.uptime_s(), envcheck=dict(ok=True),
+                  chain_check=dict(ok=True))
         (Path(d) / "CHECKS.json").write_text(json.dumps([dict(ok, chain_check=dict(ok=False))]))
         refused("the last blocking checks failed")
         (Path(d) / "CHECKS.json").write_text(json.dumps([dict(ok, uptime_s="2000-01-01 00:00:00")]))
+        L.run_gates(p, kw, d, True)                                    # uptime -s plays no part
+        (Path(d) / "CHECKS.json").write_text(json.dumps([dict(ok, container_id="boot_id:another")]))
         refused("in another container")
         (Path(d) / "CHECKS.json").write_text(json.dumps([ok]))
         L.run_gates(p, kw, d, True)                                    # passes
@@ -448,6 +452,82 @@ def test_noisy_round_closed_with_its_first_entry_not_done():
         assert [x for x in R.not_run if x["round"] == "N1"] == [dict(instance=i.dir.name, round="N1",
                                                                     cause="C1: compare_d2 exit 1")], R.not_run
         assert jobs[f"{i.dir.name}/N2"]["status"] == "done"
+
+
+def test_container_identity_is_boot_id_not_uptime():
+    """`uptime -s` alternating between two values (as procps gives it near a second boundary) never triggers a
+    container change, in the runner's step, in run_gates or at resume; a changed boot_id triggers all three."""
+    old = L.uptime_s, L.BOOT_ID
+    flip = iter(["2026-11-29 18:52:24", "2026-11-29 18:52:25"] * 1000)
+    try:
+        L.uptime_s = lambda: next(flip)
+        with tempfile.TemporaryDirectory() as d:
+            bid = Path(d) / "boot_id"
+            bid.write_text("11111111-2222-3333-4444-555555555555\n")
+            L.BOOT_ID = bid
+            assert L.container_id("campaign") == "boot_id:11111111-2222-3333-4444-555555555555"
+            assert len({L.uptime_s() for _ in range(10)}) == 2                     # the stub does alternate
+            root = Path(d) / "root"
+            root.mkdir()
+            R = runner(plan({}), root)
+            R.cid0 = L.container_id("test")
+            ran = []
+
+            class I:
+                dir, status = root / "X", dict(steps={})
+
+                def step(self, *a):
+                    ran.append(a[0])
+                    return True
+            for k in range(5):
+                assert R.step(I(), f"s{k}", [], [], "x", HERE) is True
+            assert ran == [f"s{k}" for k in range(5)] and not (root / "CONTAINER_CHANGED.json").exists()
+            ok = dict(at="t", container_id=L.container_id("campaign"), envcheck=dict(ok=True), chain_check=dict(ok=True))
+            (root / "CHECKS.json").write_text(json.dumps([ok]))
+            L.run_gates(plan({}), {}, root, False)
+            old_allow = L.allowance_check
+            L.allowance_check = lambda *a: None
+            try:
+                for _ in range(4):
+                    L.run_gates(plan({}), {}, root, True)                              # never refused by uptime
+                (root / "CONTAINER_START.json").write_text(json.dumps(dict(container_id=L.container_id("test"))))
+                assert L.resume_container_changed(root, "test") is False
+                bid.write_text("99999999-2222-3333-4444-555555555555\n")            # a new container
+                assert L.resume_container_changed(root, "test") is True
+                assert list(root.glob("CONTAINER_CHANGED_resume_*.json"))
+                try:
+                    L.run_gates(plan({}), {}, root, True)
+                    raise AssertionError("run_gates must refuse in another container")
+                except SystemExit as e:
+                    assert "in another container" in str(e), e
+            finally:
+                L.allowance_check = old_allow
+            assert R.step(I(), "s5", [], [], "x", HERE) is False and "s5" not in ran
+            ch = json.loads((root / "CONTAINER_CHANGED.json").read_text())
+            assert ch["old"].endswith("555555555555") and ch["new"].startswith("boot_id:9999"), ch
+    finally:
+        L.uptime_s, L.BOOT_ID = old
+
+
+def test_container_id_falls_back_to_btime_and_ignores_the_test_file_outside_test_mode():
+    old = L.BOOT_ID, L.PROC_STAT
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            L.BOOT_ID = Path(d) / "missing"
+            st = Path(d) / "stat"
+            st.write_text("cpu  1 2 3\nbtime 1795975573\nprocesses 9\n")
+            L.PROC_STAT = st
+            assert L.container_id("campaign") == "btime:1795975573"
+            f = Path(d) / "fake"
+            f.write_text("abc\n")
+            os.environ[L.TEST_BOOT_ID_ENV] = str(f)
+            try:
+                assert L.container_id("test") == "boot_id:abc"
+                assert L.container_id("campaign") == "btime:1795975573"           # never in campaign mode
+            finally:
+                del os.environ[L.TEST_BOOT_ID_ENV]
+    finally:
+        L.BOOT_ID, L.PROC_STAT = old
 
 
 if __name__ == "__main__":

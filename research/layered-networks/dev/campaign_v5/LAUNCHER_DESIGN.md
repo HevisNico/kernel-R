@@ -59,7 +59,7 @@ Each one is either made by the same imported function, or re-made in launch_v5.p
 | OUTROOT exists and is not empty at launch (:1096) | re-made, same message |
 | resume on a root never launched (:1109) | re-made, same message |
 | *(new)* the chain check XOR3_88529 case 3 fails, or envcheck fails, before the first run | launch_v5.py, §4 step 3 |
-| *(new)* uptime -s changed | launch_v5.py, §4 step 7 |
+| *(new)* container changed (boot_id) | launch_v5.py, §4 step 7 |
 | *(new)* a third XOR3 would start | launch_v5.py scheduler, which holds it (no refusal: it waits) |
 | *(new)* a staged path outside the batch at commit time | launch_v5.py, §4 step 9 |
 
@@ -103,7 +103,7 @@ The disk guard during the run (disk_guard_gb; C<n> exempt, GUARD_EXEMPT.json) is
   - Its instance ends there, "not completed".
   - This is the rule `Instance.step` already enforces (campaign.py:605-608).
 - **Skip markers** are only that rule's other half: a "done" step whose outputs still match their recorded sha256 is skipped, and a changed output refuses (:600). This replaces my earlier "redo partial outputs in a fresh folder", which is withdrawn.
-- **Container recreation** (uptime -s changed):
+- **Container recreation** (the container's identity changed). The identity is launch_v5.container_id: the kernel's per-boot UUID, /proc/sys/kernel/random/boot_id, or, if it cannot be read, /proc/stat's btime. `uptime -s` is NOT an identity: procps computes it as now − /proc/uptime truncated to the second, and two calls in one boot can differ by a second (seen in the environment test: 136 × 18:52:24 and 64 × 18:52:25 over 200 calls). It is recorded as information only:
   - the steps that were running become "interrupted" at the next run, by the same rule;
   - the checks of §4 step 3 rerun before anything starts.
 - **No moves.** v5 moves no seed; a lost machine's unstarted seeds are "not executed" and stay in the report with their cause.
@@ -143,7 +143,7 @@ The disk guard during the run (disk_guard_gb; C<n> exempt, GUARD_EXEMPT.json) is
      - compared with CHAIN_CHECK_REFERENCE.json, with no search: replay.json's sha256 468b166c…, and the raw with its single "Date:" line deleted (that line and its newline only), sha256 f308736c… and 16 170 817 bytes;
      - the published full-raw sha256 f7ae92bc… and Date line are kept in the reference as a cross-reference only.
    - The results go to CHECKS.json. A failure means nothing starts.
-   - `run` called directly makes the same gates (run_gates): the allowance check, and in campaign mode it refuses unless the last CHECKS.json entry is ok and carries this container's `uptime -s`. `resume` also makes the allowance check. A batch refused for disk during the run (a smaller proven space at a resume) closes every pending job as "not run" with that cause, and the loop ends.
+   - `run` called directly makes the same gates (run_gates): the allowance check, and in campaign mode it refuses unless the last CHECKS.json entry is ok and carries this container's identity (container_id). `resume` also makes the allowance check. A batch refused for disk during the run (a smaller proven space at a resume) closes every pending job as "not run" with that cause, and the loop ends.
 4. **The machine's plan** (PLAN_K<nn>.json, the campaign's per-machine plan; "run list" was step 3's word). Every date it implies is checked in integer ns before the start (no float; T on the 400 ns grid at offset 100; increasing). Its sha256 goes into the log.
 5. **Detached launch.**
    - `setsid nohup` of its own `run` mode (as campaign.py:1071-1080), with DRIVER_PID and DRIVER_PIDS.log.
@@ -151,14 +151,14 @@ The disk guard during the run (disk_guard_gb; C<n> exempt, GUARD_EXEMPT.json) is
    - A second proof by the runner at about 2 min: `ps -o pid,ppid,sid,pgid,etime,cmd --sid SID`.
 6. **Scheduling** per §1.
 7. **Container watch.** A recreated container kills the runner with it, so the runner cannot be the one to notice.
-   - Detection is at `resume`: it compares `uptime -s` with INVENTORY_START (and with the last ENV_RESUMES.json entry), writes CONTAINER_CHANGED.json (old value, new value, time) and reruns step 3 before anything starts.
-   - As a second safeguard, the runner still reads `uptime -s` before every step, and stops without starting anything if it changed.
+   - Detection is at `resume`: it compares the container's identity with the one the launch recorded in CONTAINER_START.json (a root without it counts as changed), writes CONTAINER_CHANGED_resume_<k>.json (old value, new value, time) and reruns step 3 before anything starts.
+   - As a second safeguard, the runner reads the container's identity before every step, and stops without starting anything if it changed.
 8. **Resume** per §3.4.
 9. **Batch layout and commit.** One layout on every machine:
    - `<batch>/SHA256SUMS`;
    - `RUNS_TABLE.tsv` (instance, step, start and end in UTC, rc, cpu_s, wall_s);
    - `CHECKS.json`;
-   - `OPS_NOTE.txt`, pre-filled: machine, uptime -s, both ps proofs, the checks, and "no symbol or latch was read from any record by the launcher";
+   - `OPS_NOTE.txt`, pre-filled: machine, the container's identity (and uptime -s, for information), both ps proofs, the checks, and "no symbol or latch was read from any record by the launcher";
    - the OUTROOT.
    - One commit. It is refused if any staged path lies outside `<batch>/`.
    - launch_v5.py never pushes the batch. Pushing it is a manual step. The seal pushes of §3.6 are sealpush2's, as today.
@@ -203,7 +203,7 @@ It runs on 7 roots, taken read-only by name from evidence/combined-rehearsal-K<n
   - room_K3 false does not matter;
   - K3_BUDGET not ok does not stop D.
 - **Resume:** an interrupted step is never rerun; a done step with a changed output refuses.
-- **Container watch:** uptime -s changes between two steps, so the runner stops, and resume reruns the checks first.
+- **Container watch:** the container's identity (boot_id) changes between two steps, so the runner stops, and resume reruns the checks first. An alternating `uptime -s` changes nothing.
 - **Commit:** a staged path outside the batch is refused.
 - **Seal gate:** N0 does not start before seal_push.json says pushed, nor before the commit is fetched and found public.
 - **Duplicates:** the duplicate fetches its seal after the home branch advanced (the efa09019 path).

@@ -51,7 +51,7 @@ EXPECTED = [  # (glob on the relative path, reason)
     ("*/N*/trace.digest.json", "the raw's Date line"), ("*/*.log", "times and pids in the step logs"),
     ("*/N*/session.log", "times"), ("*/D/session.log", "times"), ("*/N*/input.spice", "the seal_log comment line"),
     ("RUNS_TABLE.tsv", "launch_v5 only"), ("JOURNAL.jsonl", "launch_v5 only"), ("CHECKS.json", "launch_v5 only"),
-    ("OPS_NOTE.txt", "launch_v5 only"), ("GUARD_EXEMPT.json", "only when a guard event happened"),
+    ("OPS_NOTE.txt", "launch_v5 only"), ("CONTAINER_START.json", "launch_v5 only"), ("GUARD_EXEMPT.json", "only when a guard event happened"),
     ("kernel_build/*", "build products, times"), (".seal_log_work/*", "the other seal remote's working copy"),
     ("U_*/*", "times and the seal commit"),
 ]

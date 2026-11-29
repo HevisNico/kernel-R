@@ -71,7 +71,33 @@ def journal(root, **kw):
 
 
 def uptime_s():
+    """`uptime -s`, informative only: procps computes it as now - /proc/uptime truncated to the second, so two calls
+    in one boot can differ by a second. It never identifies the container (container_id does)."""
     return subprocess.run(["uptime", "-s"], capture_output=True, text=True).stdout.strip()
+
+
+BOOT_ID = Path("/proc/sys/kernel/random/boot_id")
+PROC_STAT = Path("/proc/stat")
+TEST_BOOT_ID_ENV = "LAUNCH_V5_TEST_BOOT_ID_FILE"     # test mode only (the e2e container-change case); ignored otherwise
+
+
+def container_id(mode="campaign"):
+    """The container's identity, stable for a whole boot: "boot_id:<the kernel's per-boot UUID>", or, if that cannot be
+    read, "btime:<the boot time in /proc/stat, an integer>". In test mode only, a file named by
+    LAUNCH_V5_TEST_BOOT_ID_FILE stands in for boot_id (the e2e tests change it to simulate a new container)."""
+    f = os.environ.get(TEST_BOOT_ID_ENV)
+    if mode == "test" and f:
+        return "boot_id:" + Path(f).read_text().strip()
+    try:
+        b = BOOT_ID.read_text().strip()
+        if b:
+            return "boot_id:" + b
+    except OSError:
+        pass
+    for ln in PROC_STAT.read_text().splitlines():
+        if ln.startswith("btime "):
+            return "btime:" + ln.split()[1]
+    raise Refused("refused: the container cannot be identified (no boot_id, no btime in /proc/stat)")
 
 
 def dir_gb(p):
@@ -220,7 +246,8 @@ class Runner:
         self.mode, self.plan, self.root, self.m, self.env_add = mode, plan, root, m, env_add
         self.insts, self.allowance = insts, allowance
         self.stop = threading.Event()
-        self.up0 = uptime_s()
+        self.up0 = uptime_s()                       # informative
+        self.cid0 = container_id(mode)              # the container's identity for the whole run
         self.lock = threading.Lock()
         self.not_run = []                           # noisy rounds not executed, with their cause
         self.lost = []                              # instances lost by interruption
@@ -238,7 +265,7 @@ class Runner:
     def step(self, inst, name, argv, outs, kind, cwd, cores=1):
         if self.stop.is_set():
             return False
-        if uptime_s() != self.up0:
+        if container_id(self.mode) != self.cid0:
             self.container_changed()
             return False
         fb, ob = round(self.free_gb(), 2), round(dir_gb(self.root), 2)
@@ -257,9 +284,11 @@ class Runner:
         with self.lock:
             if not self.stop.is_set():
                 self.stop.set()
-                (self.root / "CONTAINER_CHANGED.json").write_text(CP.dumps(dict(old=self.up0, new=uptime_s(), at=CP.now(),
-                                                                                seen_by="runner, before a step")))
-                journal(self.root, event="container changed", old=self.up0, new=uptime_s())
+                new = container_id(self.mode)
+                (self.root / "CONTAINER_CHANGED.json").write_text(CP.dumps(dict(
+                    old=self.cid0, new=new, at=CP.now(), seen_by="runner, before a step",
+                    uptime_s=dict(old=self.up0, new=uptime_s()))))
+                journal(self.root, event="container changed", old=self.cid0, new=new)
 
     def chain_steps(self, inst):
         out = []
@@ -583,7 +612,7 @@ def blocking_checks(root, kw, mode, campaign_mode):
     The chain check runs dev/rehearsal1/replay/replay.py of this tree on chaincheck=DIR (the published instance
     folder) into OUTROOT/chaincheck/, and compares with CHAIN_CHECK_REFERENCE.json, with no search: replay.json's
     sha256, and the raw's sha256 and size under the reference's rule (its Date line deleted)."""
-    out = dict(at=CP.now(), host=socket.gethostname(), uptime_s=uptime_s())
+    out = dict(at=CP.now(), host=socket.gethostname(), container_id=container_id(mode), uptime_s=uptime_s())
     bad = [k for k, v in CP.E4.checks().items() if not v["ok"]]
     out["envcheck"] = dict(ok=not bad, failing=bad)
     cc = kw.get("chaincheck")
@@ -653,7 +682,8 @@ def allowance_check(plan, kw, campaign_mode):
 def run_gates(plan, kw, root, campaign_mode):
     """The gates of a run, whoever starts it (launch, resume, or `run` called directly): the allowance (§11.4), and in
     campaign mode the blocking checks (§4.3): the last CHECKS.json entry must be ok (envcheck and the chain check) and
-    carry this container's `uptime -s`; otherwise the run refuses and says to start it with launch or resume."""
+    carry this container's identity (container_id); otherwise the run refuses and says to start it with launch or
+    resume."""
     allowance_check(plan, kw, campaign_mode)
     if not campaign_mode:
         return
@@ -663,9 +693,9 @@ def run_gates(plan, kw, root, campaign_mode):
         raise Refused("refused: campaign mode: no CHECKS.json entry; start with `launch` or `resume`, which run the checks")
     if not (last.get("envcheck") or {}).get("ok") or not (last.get("chain_check") or {}).get("ok"):
         raise Refused(f"refused: campaign mode: the last blocking checks failed ({last.get('at')})")
-    if last.get("uptime_s") != uptime_s():
-        raise Refused(f"refused: campaign mode: the last blocking checks ran in another container (uptime -s "
-                      f"{last.get('uptime_s')}, now {uptime_s()}); start with `resume`, which reruns them")
+    if last.get("container_id") != container_id("campaign"):
+        raise Refused(f"refused: campaign mode: the last blocking checks ran in another container ("
+                      f"{last.get('container_id')}, now {container_id('campaign')}); start with `resume`, which reruns them")
 
 
 def cmd_run(mode, template, plan_path, root, *rest):
@@ -705,7 +735,8 @@ def cmd_run(mode, template, plan_path, root, *rest):
     R.lost = lost
     if kw.get("allowance"):
         R.allowance_gb = json.loads(Path(kw["allowance"]).read_text()).get("proven_writable_gb")
-    journal(root, event="run start", host=socket.gethostname(), uptime_s=R.up0, estimate=R.est, pid=os.getpid())
+    journal(root, event="run start", host=socket.gethostname(), container_id=R.cid0, uptime_s=R.up0, estimate=R.est,
+            pid=os.getpid())
     threading.Timer(PS_SECOND_PROOF_S, ps_proof, args=(root, "second, by the runner")).start()
     errors, controls, dup_results = [], dict(U=[], duplicate=[]), []
     with cf.ThreadPoolExecutor(max_workers=64) as ex:
@@ -794,10 +825,12 @@ def cmd_launch(mode, template, plan_path, root, *rest):
     root.mkdir(parents=True, exist_ok=True)
     blocking_checks(root, kw, mode, mode == "campaign")
     (root / "INVENTORY_START").write_text(CP.inventory(json.loads(b)))
+    (root / "CONTAINER_START.json").write_text(CP.dumps(dict(container_id=container_id(mode), uptime_s=uptime_s(),
+                                                             at=CP.now())))
     (root / "DISK_AT_LAUNCH.json").write_text(json.dumps(dict(free_gb=round(have, 2), required_gb=plan.launch_gb,
                                                               v5=disk)) + "\n")
     (root / "OPS_NOTE.txt").write_text(
-        f"OPS_NOTE {root.name}\nmachine: {socket.gethostname()}\nuptime -s at launch: {uptime_s()}\n"
+        f"OPS_NOTE {root.name}\nmachine: {socket.gethostname()}\ncontainer at launch: {container_id(mode)} (uptime -s {uptime_s()})\n"
         f"checks: CHECKS.json\nps proofs: JOURNAL.jsonl (first by the launcher, second by the runner at ~2 min)\n"
         "No symbol or latch was read from any record by the launcher.\n")
     return detach(mode, template, plan_path, root, "driver.log", rest)
@@ -818,17 +851,26 @@ def cmd_resume(mode, template, plan_path, root, *rest):
     left = CP.processes_on(root)
     if left:
         raise Refused(f"refused: processes still run on {root}: {left[:3]}")
-    start = json.loads((root / "INVENTORY_START").read_text()).get("uptime_s")
-    now_up = uptime_s()
-    if start != now_up:                               # §4.7: detected at resume, the checks rerun before anything
-        f = root / "CONTAINER_CHANGED.json"
-        (root / f"CONTAINER_CHANGED_resume_{len(list(root.glob('CONTAINER_CHANGED*'))) + 1}.json").write_text(
-            CP.dumps(dict(old=start, new=now_up, at=CP.now(), seen_by="resume", earlier=f.exists())))
+    if resume_container_changed(root, mode):          # §4.7: detected at resume, the checks rerun before anything
         blocking_checks(root, kw, mode, mode == "campaign")
     k = len(list(root.glob("driver_resume_*.log"))) + 1
     if (root / "DONE").exists():
         os.replace(root / "DONE", root / f"DONE.before_resume_{k}")
     return detach(mode, template, plan_path, root, f"driver_resume_{k}.log", rest)
+
+
+def resume_container_changed(root, mode):
+    """True, with CONTAINER_CHANGED_resume_<k>.json written, when this container is not the one the launch recorded
+    (CONTAINER_START.json; a root without it counts as changed: the checks rerun)."""
+    f0 = root / "CONTAINER_START.json"
+    start = json.loads(f0.read_text()).get("container_id") if f0.exists() else None
+    now_id = container_id(mode)
+    if start == now_id:
+        return False
+    f = root / "CONTAINER_CHANGED.json"
+    (root / f"CONTAINER_CHANGED_resume_{len(list(root.glob('CONTAINER_CHANGED*'))) + 1}.json").write_text(
+        CP.dumps(dict(old=start, new=now_id, at=CP.now(), seen_by="resume", earlier=f.exists(), uptime_s=uptime_s())))
+    return True
 
 
 def cmd_estimate(mode, template, plan_path):
