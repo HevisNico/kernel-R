@@ -14,8 +14,10 @@ the variant's expected margin rounded to 1 ns (+60 ns for a planted s->F, whatev
   P4 missing zone reading:      58325 c1_1, 0.8 us, p1 ahead (left out of its replay)
   P5 error on 43683 c1_1:       2.0 us complement, p1 ahead (called s, observed F)
   P6 missing widened reading:   58325 c1_1, 4.0 us, p1 ahead (called F, left out of its replay)
+  P7 (a rule, not one reading): every zone reading (main 0.8 and 1.6 us, complement 2.0 us) with a variant s call is
+     observed F
 Scenarios: S1_planted = P1-P5; S2_widened_error_only = P2; S3_zone_error_43683_only = P5;
-S4_unverified_outside_zone = P6.
+S4_unverified_outside_zone = P6; S5_missing_zone_reading_only = P4; S6_all_zone_s_observed_F = P7.
 """
 import json
 import sys
@@ -29,12 +31,15 @@ ALL = {"P1": ((88401, "c1_1", "main", 16, "p1 ahead"), "s"),
        "P5": ((43683, "c1_1", "complement", 20, "p1 ahead"), "F"),
        "P6": ((58325, "c1_1", "main", 40, "p1 ahead"), "missing")}
 SCEN = {"S1_planted": ("P1", "P2", "P3", "P4", "P5"), "S2_widened_error_only": ("P2",),
-        "S3_zone_error_43683_only": ("P5",), "S4_unverified_outside_zone": ("P6",)}
+        "S3_zone_error_43683_only": ("P5",), "S4_unverified_outside_zone": ("P6",),
+        "S5_missing_zone_reading_only": ("P4",), "S6_all_zone_s_observed_F": ()}
 
 P = json.load(open(sys.argv[1]))
 out = Path(sys.argv[2])
 scen = sys.argv[3]
 PLANTS = {ALL[i][0]: (i, ALL[i][1]) for i in SCEN[scen]}
+RULE_P7 = scen == "S6_all_zone_s_observed_F"
+n_p7 = 0
 obs, used = {}, set()
 for r in P["control"] + P["readings"] + P["complement"]:
     k = (r["seed"], r["cell"], r["part"], round(10 * r["sep_us"]), r["order"])
@@ -47,6 +52,11 @@ for r in P["control"] + P["readings"] + P["complement"]:
         sym = "F" if call == "abstain" else call
         marg = None if "decision" in r else round(r["variant"]["expected_margin_ns"])
     plant = None
+    zone = (r["part"] == "main" and k[3] in (8, 16)) or r["part"] == "complement"
+    if RULE_P7 and zone and "variant" in r and r["variant"]["call"] == "s":
+        plant, sym = "P7", "F"
+        marg += 60
+        n_p7 += 1
     if k in PLANTS:
         plant, sym = PLANTS[k]
         used.add(k)
@@ -60,6 +70,7 @@ for r in P["control"] + P["readings"] + P["complement"]:
                   dates_p1_p2_us=r["dates_p1_p2_us"], called=None if r["part"] == "control" or "decision" in r else r["variant"]["call"],
                   observed=sym, latch_from_T_ns=latch, plant=plant)
 assert used == set(PLANTS)
+assert n_p7 == (32 if RULE_P7 else 0), n_p7
 
 def runs():
     yield 0.0, 12.0, "ctrl", {"c1_0": "simultaneous", "c1_1": "simultaneous"}

@@ -161,3 +161,25 @@ m_cal has now been computed three times, by three independent paths, with no dif
   comparison left: the replay's times_us were checked against the slot-2 arrivals with round(x, 3). The check is now in
   integer ns, `arrivals − T == round(1000 × times_us)`. The dry run was rerun: S1–S4 still give 0 differences, and every
   output is byte-identical.
+
+## The audit's last items after its favourable pre-push review (coordinator, 09:42:38Z), before any replay
+
+New local commit on top of 082ed40f.
+- **Two more isolated scenarios.** Their EXPECTED files were written by hand from my own derivation, before the run.
+  - S5, a single missing zone reading and no error: no_error null, 1 unverified call, 0 error cells.
+  - S6, every zone s call observed F: no_error false, correct s in the zone false, confirmed silences only above
+    2.0 µs true. Error cells per range: primary 1 / 7 / 8 / 0, K0 0 / 5 / 6 / 0.
+  - Both agree with the audit's values, which were used only for cross-checking afterwards.
+- **Unmatched replay observations.** analyze_step3.py now counts and lists every usable replay observation whose integer
+  key matches no sealed reading (unmatched_replay_observations); such observations are never scored.
+  - Each scenario has an EXPECTED_unmatched.json with count 0; the existing EXPECTED files are unchanged.
+  - Checked once on a scratch copy, not committed: one injected off-grid observation is counted as 1.
+- **Owner's text.** In OWNER_CRITERION_STEP3.md (i), the typographic apostrophe of « d’erreur » (U+2019) is restored.
+  It is the only apostrophe in the owner's French text.
+- **The control-failed variant, stated explicitly** (coordinator 09:27Z, item 6). Only a control result "FAIL" excludes a
+  cell from it. A cell whose control reading is missing stays flagged under PLAN §4 but is not excluded. This is written
+  in the analyze_step3.py docstring and in OWNER_CRITERION_STEP3.md (ii).
+- **Dry run S1–S6** (S1_planted is the coordinator's "scenario 0"): 486, 56, 61, 38, 82 and 103 fields, all with 0
+  differences on the first run.
+  - S1–S4's FABRICATED_OBSERVATIONS.json changed only in their recorded "rule" text, because the generator's docstring
+    grew. Their replays are byte-identical.

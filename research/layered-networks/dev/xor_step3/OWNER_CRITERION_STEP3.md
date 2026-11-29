@@ -4,7 +4,7 @@ The owner's personal decision rule for what comes after step 3. Written on 2026-
 
 ## (i) The owner's text, written 2026-11-29T09:13:28Z (verbatim)
 
-« Je relancerais une campagne en réseau si, sur les cellules neuves, aucune cellule ne présente d'erreur à 0,8 ou 1,6 µs, ni au point réseau de 2,0 µs, et si, parmi ces lectures, la règle prédit correctement un silence sur au moins deux cellules de graines différentes.
+« Je relancerais une campagne en réseau si, sur les cellules neuves, aucune cellule ne présente d’erreur à 0,8 ou 1,6 µs, ni au point réseau de 2,0 µs, et si, parmi ces lectures, la règle prédit correctement un silence sur au moins deux cellules de graines différentes.
 
 Je regarderai, pour chacune de ces plages, combien de cellules ont reçu un appel F, un appel s ou seulement des abstentions, et combien ont eu au moins une erreur. Si les silences confirmés viennent tous des écarts supérieurs à 2,0 µs, je poursuivrai les essais ciblés avant de relancer la campagne, même si les 466 annonces de silence de la plage élargie sont toutes justes. »
 
@@ -19,7 +19,7 @@ The owner's precisions, confirmed 2026-11-29T09:16:18Z:
 - **The reference.** The all-cells tally (`reference_all_cells` in analyze_step3.py) is the REFERENCE. Every "without …" variant (`informative_without_…`) is information only and can neither rescue nor create a failure. There are three informative variants:
   - without 43683 c1_1;
   - without 43683 c1_1 and 86904 c1_1 (the owner's precision c);
-  - without the cells whose zero control failed, computed from the control results.
+  - without the cells whose zero control failed, computed from the control results. Only a control result "FAIL" excludes a cell from this variant. A cell whose control reading is missing stays flagged (PLAN §4) and stays in this variant.
 - **43683 c1_1 stays in.** The tally with it is the reference; the tally without it is information only. The same applies to the K0 secondary.
 - **Zero control as in PLAN §4.** A cell whose control fails stays in the reference tally and its errors count. The tally without it is informative.
 - **Predictor and population.** The predictor is the frozen variant. The reference population is the 34 cells, non-K0 included, with the K0 table (26 cells) beside it.

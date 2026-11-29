@@ -4,7 +4,8 @@
 # analyze_step3.py on the committed ones, then compares with the hand-written EXPECTED files.
 set -e
 TMP=$(mktemp -d)
-for S in S1_planted S2_widened_error_only S3_zone_error_43683_only S4_unverified_outside_zone; do
+for S in S1_planted S2_widened_error_only S3_zone_error_43683_only S4_unverified_outside_zone \
+         S5_missing_zone_reading_only S6_all_zone_s_observed_F; do
   python3 -I make_fabricated.py ../PREDICTION_STEP3.json "$TMP/$S" "$S" > /dev/null
   diff -r "$TMP/$S/FABRICATED_replays" "$S/FABRICATED_replays"
   cmp "$TMP/$S/FABRICATED_OBSERVATIONS.json" "$S/FABRICATED_OBSERVATIONS.json"

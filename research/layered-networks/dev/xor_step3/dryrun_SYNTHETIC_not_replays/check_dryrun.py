@@ -2,7 +2,7 @@
 
   check_dryrun.py ACTUAL_RESULTS_FABRICATED.json EXPECTED.json [EXPECTED_more.json ...]
 
-Exact comparison of every field an EXPECTED file lists: the control tally and flagged cells; per analysis and variant,
+Exact comparison of every field an EXPECTED file lists: unmatched_replay_observations; the control tally and flagged cells; per analysis and variant,
 "cells", "excluded", the range rows (a list = every field in FIELDS order; a dict = only the fields given), the
 criterion inputs (the fields given), and "near_threshold" (compared as sets of rows, predicted margin rounded to 0.01).
 Also checks, for every analysis and variant, that "reading_rule" names the reference. Prints each difference; exit 1
@@ -28,6 +28,8 @@ def cmp(path, e, a):
 cmp("reading_rule names the reference", True, "reference_all_cells\" is the REFERENCE" in A["reading_rule"])
 for ep in sys.argv[2:]:
     E = json.load(open(ep))
+    if "unmatched_replay_observations" in E:
+        cmp(f"{ep}:unmatched_replay_observations", E["unmatched_replay_observations"], A["unmatched_replay_observations"])
     if "control" in E:
         cmp(f"{ep}:control.tally", E["control"]["tally"], A["control"]["tally"])
         cmp(f"{ep}:control.flagged_cells", E["control"]["flagged_cells"], A["control"]["flagged_cells"])

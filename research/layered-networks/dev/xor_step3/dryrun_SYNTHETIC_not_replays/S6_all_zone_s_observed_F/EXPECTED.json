@@ -1,0 +1,46 @@
+{
+ "about": "Written BY HAND before the run, from the plant design and the prediction-side counts (not copied from the audit). S6: rule P7, every zone variant s call (32 readings) observed F. Expected: no_error false, correct s in the zone none (false), confirmed silences only above 2.0 us true. Error cells per range, primary 1 / 7 / 8 / 0, K0 0 / 5 / 6 / 0. The near-threshold s rows of 84620 c1_0 at 1.6 us are observed F with margin round(-236.25) + 60 = -176 ns.",
+ "control": {"tally": {"pass": 34, "no prediction (observed only)": 6}, "flagged_cells": []},
+ "owner_table": {
+  "primary": {
+   "reference_all_cells": {"cells": 34, "excluded": [],
+    "ranges": {
+     "0.8":             [68,  {"F": 60, "s": 2, "abstain": 6},     0, 0, 30, 1, 3, 1, [[86904, "c1_1"]], "0/2", "60/60"],
+     "1.6":             [68,  {"F": 52, "s": 14, "abstain": 2},    0, 0, 26, 7, 1, 7,
+                         [[43683, "c1_0"], [43683, "c1_1"], [66072, "c1_1"], [68616, "c1_1"], [75187, "c1_0"], [84620, "c1_0"], [86904, "c1_1"]], "0/14", "52/52"],
+     "2.0 complement":  [68,  {"F": 52, "s": 16},                  0, 0, 26, 8, 0, 8,
+                         [[43683, "c1_0"], [43683, "c1_1"], [66072, "c1_1"], [68616, "c1_1"], [69315, "c1_0"], [75187, "c1_0"], [84620, "c1_0"], [86904, "c1_1"]], "0/16", "52/52"],
+     "widened 2.4-9.6": [680, {"F": 198, "s": 466, "abstain": 16}, 0, 0, 25, 34, 0, 0, [], "466/466", "198/198"]},
+    "criterion_inputs": {
+     "no_error_at_0_8_1_6_2_0": {"value": false, "issued_not_verified": 0, "complete": true,
+      "error_cells": [[43683, "c1_0"], [43683, "c1_1"], [66072, "c1_1"], [68616, "c1_1"], [69315, "c1_0"], [75187, "c1_0"], [84620, "c1_0"], [86904, "c1_1"]]},
+     "correct_s_on_at_least_2_seeds_in_zone": {"value": false, "correct_s_calls": 0, "distinct_cells": 0, "distinct_seeds": 0, "cells": []},
+     "confirmed_silences_only_above_2_0": {"value": true, "confirmed_s_total": 466, "confirmed_s_above_2_0": 466, "confirmed_s_in_zone": 0, "widened_s_calls_right_over_verified": "466/466"}},
+    "near_threshold": [
+     [43683, "c1_0", "main", 0.8, "p1 ahead", "F", 96.69, "F", 97],
+     [43683, "c1_0", "main", 0.8, "p2 ahead", "F", 96.69, "F", 97],
+     [84620, "c1_0", "main", 1.6, "p1 ahead", "s", -236.25, "F", -176],
+     [84620, "c1_0", "main", 1.6, "p2 ahead", "s", -236.25, "F", -176],
+     [88401, "c1_1", "complement", 2.0, "p1 ahead", "F", 63.55, "F", 64],
+     [88401, "c1_1", "complement", 2.0, "p2 ahead", "F", 63.55, "F", 64]]},
+   "informative_without_43683_c1_1_and_86904_c1_1": {"cells": 32,
+    "ranges": {"0.8": {"cells_with_at_least_one_error": 0, "s_calls_right_over_verified": "0/0"},
+               "1.6": {"cells_with_at_least_one_error": 5, "s_calls_right_over_verified": "0/10"},
+               "2.0 complement": {"cells_with_at_least_one_error": 6, "s_calls_right_over_verified": "0/12"},
+               "widened 2.4-9.6": {"cells_with_at_least_one_error": 0, "s_calls_right_over_verified": "426/426"}},
+    "criterion_inputs": {
+     "no_error_at_0_8_1_6_2_0": {"value": false},
+     "correct_s_on_at_least_2_seeds_in_zone": {"value": false, "correct_s_calls": 0},
+     "confirmed_silences_only_above_2_0": {"value": true, "confirmed_s_total": 426, "confirmed_s_above_2_0": 426}}},
+   "informative_without_control_failed_cells": {"excluded": [], "cells": 34}},
+  "secondary": {
+   "reference_all_cells": {"cells": 26,
+    "ranges": {"0.8": {"cells_with_at_least_one_error": 0, "s_calls_right_over_verified": "0/0", "F_calls_right_over_verified": "46/46"},
+               "1.6": {"cells_with_at_least_one_error": 5, "error_cells": [[43683, "c1_0"], [43683, "c1_1"], [66072, "c1_1"], [68616, "c1_1"], [75187, "c1_0"]], "s_calls_right_over_verified": "0/10"},
+               "2.0 complement": {"cells_with_at_least_one_error": 6, "error_cells": [[43683, "c1_0"], [43683, "c1_1"], [66072, "c1_1"], [68616, "c1_1"], [69315, "c1_0"], [75187, "c1_0"]], "s_calls_right_over_verified": "0/12"},
+               "widened 2.4-9.6": {"cells_with_at_least_one_error": 0, "s_calls_right_over_verified": "372/372"}},
+    "criterion_inputs": {
+     "no_error_at_0_8_1_6_2_0": {"value": false, "error_cells": [[43683, "c1_0"], [43683, "c1_1"], [66072, "c1_1"], [68616, "c1_1"], [69315, "c1_0"], [75187, "c1_0"]]},
+     "correct_s_on_at_least_2_seeds_in_zone": {"value": false, "correct_s_calls": 0, "distinct_seeds": 0},
+     "confirmed_silences_only_above_2_0": {"value": true, "confirmed_s_total": 372, "confirmed_s_above_2_0": 372, "confirmed_s_in_zone": 0}}}}}
+}

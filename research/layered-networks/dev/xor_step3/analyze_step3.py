@@ -33,7 +33,8 @@ Owner decisions of 2026-11-29T09:16:18Z (before any replay):
    least one error (F called and s observed, or s called and F observed; an abstention or no call is not an error; each
    port order counts; latch delay does not enter); then the criterion's inputs evaluated mechanically. The reference is
    all cells; informative variants: without 43683 c1_1, without 43683 c1_1 and 86904 c1_1, without the cells whose
-   zero control FAILED. A call issued but not verified is neither right nor wrong, and the "no error" input is null
+   zero control FAILED (control result "FAIL" only: a cell whose control reading is MISSING stays flagged under §4 but
+   is NOT excluded from this variant). A call issued but not verified is neither right nor wrong, and the "no error" input is null
    while any zone call is unverified (an unverified call outside the zone does not touch it). Description only: the
    script decides nothing.
    READING RULE (the two auditors): "reference_all_cells" is the REFERENCE tally. Every "informative_without_..." variant
@@ -47,6 +48,8 @@ Owner decisions of 2026-11-29T09:16:18Z (before any replay):
    p_ns = round(1000 * date_us), from the sealed reading's "dates_p1_p2_us" and the replay's "times_us" (itself checked
    against the slot-2 arrivals, integer ns); ranges use the sealed "part" and "range" fields and the separation as an
    integer in tenths of a microsecond, round(10 * "sep_us") of the sealed reading.
+   UNMATCHED: every usable replay observation whose integer key matches no sealed reading (control, main or complement)
+   is counted and listed (unmatched_replay_observations); it is never scored.
 """
 import hashlib
 import json
@@ -139,6 +142,8 @@ def main():
 
     rows = [attach(r) for r in P["readings"]]
     comp = [attach(r) for r in P["complement"]]
+    sealed = {key(r["seed"], r["cell"], r["dates_p1_p2_us"]) for r in P["control"] + P["readings"] + P["complement"]}
+    unmatched = [dict(seed=k[0], cell=k[1], p1_ns=k[2], p2_ns=k[3], file=obs[k]["file"]) for k in sorted(obs) if k not in sealed]
 
     def score(rs, analysis, p):
         T = len(rs)
@@ -300,6 +305,7 @@ def main():
                 for x in rows + comp if not x["analyses"]]
 
     out = dict(format="xor-step3-results/1", prediction=dict(file=pred_p.name, sha256=sha(pred_p)),
+               unmatched_replay_observations=dict(count=len(unmatched), list=unmatched),
                marked_cells=[list(c) for c in marked], control=control, main=main_t, complement=comp_t,
                reading_rule=reading_rule, owner_table=owner_t, switch_points=switch,
                late_latches=dict(negative=len(late), of_observed_F=len(allF), list=late,
@@ -326,6 +332,7 @@ def main():
         for x in o["near_threshold"]:
             print(f"  near threshold: {x['seed']} {x['cell']} {x['part']} {x['sep_us']} {x['order']} call {x['call']} "
                   f"predicted {x['predicted_margin_ns']:.2f} observed {x['observed_symbol']} {x['observed_signed_margin_ns']}")
+    print("unmatched replay observations", len(unmatched), [(u["seed"], u["cell"], u["p1_ns"], u["p2_ns"]) for u in unmatched])
     print("marked cells", marked, "| late latches", len(late), "of", len(allF), "| observed-only", out["observed_only"]["tally"],
           "| replays used", len(used), "rejected", len(rejected))
 
