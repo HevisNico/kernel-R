@@ -1,0 +1,34 @@
+DEVIATION from PLAN_STEP3 §7 ("Replays go to the machine that holds the official calibration"): H2's seed 88401 is replayed WHOLE (27 runs) on H3, by the owner's decision at about 13:10Z on 2026-11-29 (relayed by the coordinator at 13:11:51Z, agreed with the audit), because H2 has run about 1.8 times slower since its 10:02Z restart.
+Machine: helper H3, hostname vm, uptime -s 2026-11-29 10:02:04 (same container as H3's own step-3 replays; chain check PASS in this container 12:58:31Z-13:05:12Z, see ../chaincheck/CHAIN_CHECK.txt; envcheck ok).
+Instance: XOR3_88401/D/record.json (9766963f43ce...) and D/input.spice (28b8df4502b9...) from the public commit 86e2fdfa (calib_H2/), checked against calib_H2/SHA256SUMS.txt.
+Driver grid_replay3.py at 08c0258b (45edfa73...), freeze /home/user/dev at 5d02acce (clean apart from the pdk link). Seal 11ef35a9, PREDICTION_STEP3.json a36253b1...
+Dates: the 27 runs cover exactly the 54 sealed entries of 88401 (48 readings, 2 control, 4 complement), integer ns equal, 0 mismatches (checked 2026-11-29T13:13Z, before any launch).
+4 runs at a time is deliberate. PLAN §7's limit of two applies to stage-D calibrations only. The 2b replays ran 4 at a time, and the plan's time estimate assumes it.
+
+launch: setsid nohup ./runner.sh > runner.log 2>&1 < /dev/null & at 2026-11-29T13:19:46Z (after 13:19:07Z, on the coordinator's relay of H2's confirmation at 13:19:30Z)
+CONTAINER RESTART: uptime -s was 2026-11-29 10:02:04 at 13:13Z (preparation) and is 2026-11-29 13:19:31 at launch. I launched without rechecking it first (seen at 13:19:46Z, in the launch command's output). Per the coordinator's rule B (10:05:06Z), the runner is NOT stopped; envcheck and the chain check are run alongside, in the same container. The machine-wide line above (uptime -s 10:02:04, chain check PASS) applies to the previous container, not this one.
+ps proof at 2026-11-29T13:19:53Z, while runs were going (ps -o pid,ppid,sid,pgid,etime,cmd --sid 155):
+  PID  PPID   SID  PGID     ELAPSED CMD
+  155   153   155   155       00:26 /bin/bash ./runner.sh
+  160   155   155   155       00:26 xargs -P4 -L1 /home/user/xor3r_H3/from_H2_XOR3_88401/one.sh
+  161   160   155   155       00:26 /bin/bash /home/user/xor3r_H3/from_H2_XOR3_88401/one.sh 88401 12.0 0.0 p1first p2first
+  162   160   155   155       00:26 /bin/bash /home/user/xor3r_H3/from_H2_XOR3_88401/one.sh 88401 12.0 0.8 p1first p2first
+  163   160   155   155       00:26 /bin/bash /home/user/xor3r_H3/from_H2_XOR3_88401/one.sh 88401 12.0 0.8 p2first p1first
+  164   160   155   155       00:26 /bin/bash /home/user/xor3r_H3/from_H2_XOR3_88401/one.sh 88401 12.0 1.6 p1first p2first
+  175   161   155   155       00:26 /bin/bash /home/user/xor3r_H3/from_H2_XOR3_88401/one.sh 88401 12.0 0.0 p1first p2first
+  176   164   155   155       00:26 /bin/bash /home/user/xor3r_H3/from_H2_XOR3_88401/one.sh 88401 12.0 1.6 p1first p2first
+  178   175   155   155       00:26 /opt/layered-venv/bin/python -B /home/user/xor3r_H3/from_H2_XOR3_88401/grid_replay3.py /home/user/dev /home/user/xor3r_H3/fr
+  179   176   155   155       00:26 /opt/layered-venv/bin/python -B /home/user/xor3r_H3/from_H2_XOR3_88401/grid_replay3.py /home/user/dev /home/user/xor3r_H3/fr
+  181   162   155   155       00:26 /bin/bash /home/user/xor3r_H3/from_H2_XOR3_88401/one.sh 88401 12.0 0.8 p1first p2first
+  182   163   155   155       00:26 /bin/bash /home/user/xor3r_H3/from_H2_XOR3_88401/one.sh 88401 12.0 0.8 p2first p1first
+  183   181   155   155       00:26 /opt/layered-venv/bin/python -B /home/user/xor3r_H3/from_H2_XOR3_88401/grid_replay3.py /home/user/dev /home/user/xor3r_H3/fr
+  184   182   155   155       00:26 /opt/layered-venv/bin/python -B /home/user/xor3r_H3/from_H2_XOR3_88401/grid_replay3.py /home/user/dev /home/user/xor3r_H3/fr
+  192   179   155   155       00:26 /usr/bin/ngspice -p input.spice
+  193   184   155   155       00:26 /usr/bin/ngspice -p input.spice
+  194   178   155   155       00:26 /usr/bin/ngspice -p input.spice
+  195   183   155   155       00:26 /usr/bin/ngspice -p input.spice
+tool shell:   221   221 (pid, sid)
+
+envcheck (13:20:14Z, rc 0, ok) and chain check (13:20:14Z to 13:27:30Z) in the container of uptime -s 2026-11-29 13:19:31: CHAIN CHECK: PASS (chaincheck_1319/CHAIN_CHECK.txt)
+runs launched before the end of the chain check, kept because the check passed in the same container
+runs ended 2026-11-29T14:11:18Z; uptime -s at the end: 2026-11-29 13:19:31 (unchanged since launch); runner pid 155 (sid 155) ran detached to the end; 27/27 END rc=0; no failed run, no rerun, no interruption; replay.json read only for status, deck_identical and the slot-2 arrival dates; nothing scored.
