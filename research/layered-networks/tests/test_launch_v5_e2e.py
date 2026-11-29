@@ -425,10 +425,75 @@ def e13_probe_refusals(w):
     return ok, dict(noflag=(r1.returncode, (r1.stdout + r1.stderr)[-150:]), ngspice=(r2.returncode, (r2.stdout + r2.stderr)[-150:]))
 
 
+def e14_analysis_on_a_launch_v5_root(w):
+    """E14: analysis_v5 (test mode) on a root produced by launch_v5 with XOR3_46230 (eligible under v5 in rehearsal 1)
+    and XOR3_88529 (not eligible), one noisy round. Expected in RESULTS.json: 46230 held at K0, 88529 in
+    not_eligible_v5, no seal defect (the v5 seals regenerate byte for byte). Then two consistent forgeries
+    (test_campaign.reseal rewrites every manifest): one byte of 46230's V5/prediction.json, and one field of its sealed
+    v5 part; each is a seal defect of 46230, which is then not held."""
+    import test_campaign as TC
+    tr = w.tree("main")["tree"]
+    tt = w.template("e14", w.remote("e14"), rounds=1)
+    draw = w.wd / "DRAW_e14.json"
+    draw.write_text(json.dumps({"format": "layered-draw/1", "note": "e2e E14", "groups": {"XOR3": [46230, 88529]}}))
+    out = w.wd / "plans_e14"
+    p = sh(PY, "-B", tr / "research/layered-networks/plan_split3.py", draw, tt, out, "m=8")
+    assert p.returncode == 0, p.stderr
+    base = json.loads(next(f for f in sorted(out.glob("PLAN_K*.json")) if json.loads(f.read_text())["groups"]).read_text())
+    base["groups"] = {"XOR3": dict(base["groups"]["XOR3"], seeds=[46230, 88529], d4_audit=[])}
+    base["U_groups"], base["remote_duplicates"], base["keep_raw"] = [], [], []
+    plan = w.wd / "PLAN_e14.json"
+    plan.write_text(json.dumps(base))
+    root = w.wd / "root_e14"
+    r = launcher(tr, "run", "test", tt, plan, root)
+    an_py = tr / "research/layered-networks/analysis_v5.py"
+
+    def analyse(rt, label):
+        an = w.wd / f"an_e14_{label}"
+        if an.exists():
+            shutil.rmtree(an)
+        a = sh(PY, "-B", an_py, "test", an, rt, "times=bare")
+        res = jread(an / "RESULTS.json") or {}
+        return a, res
+
+    def held(res):
+        return [x for x in ((res.get("counts") or {}).get("XOR3", {}).get("K0", {}).get("held", {}).get("list") or [])]
+
+    def defects(res):
+        return [d_.get("instance") for d_ in (res.get("seal_defects") or [])]
+    a0, res0 = analyse(root, "clean")
+    nel = [x.get("instance") for x in ((res0.get("counts") or {}).get("XOR3", {}).get("K0", {})
+                                       .get("not_eligible_v5", {}).get("list") or [])]
+    clean = r.returncode == 0 and a0.returncode == 0 and "XOR3_46230" in held(res0) and "XOR3_88529" in nel \
+        and not defects(res0)
+    forged = {}
+    for label, change in (("v5file", "V5"), ("seal", "seal")):
+        rt = TC.copy_root(root, w.wd / f"root_e14_{label}")
+        d_ = rt / "XOR3_46230"
+        if change == "V5":
+            f = d_ / "V5" / "prediction.json"
+            b = bytearray(f.read_bytes())
+            b[-2:-1] = b"9" if b[-2:-1] != b"9" else b"8"            # one byte, inside the canonical JSON's last value
+            f.write_bytes(bytes(b))
+        else:
+            f = d_ / "seal" / "XOR3_46230.json"
+            v = json.loads(f.read_text())
+            v["v5"]["designated_noisy"] = not v["v5"]["designated_noisy"]
+            import stage_d
+            f.write_bytes(stage_d.canon(v))
+        TC.reseal(rt)
+        a1, res1 = analyse(rt, label)
+        forged[label] = dict(rc=a1.returncode, defects=defects(res1), held=held(res1),
+                             tail=(a1.stdout + a1.stderr)[-300:])
+    ok = clean and all("XOR3_46230" in f_["defects"] and "XOR3_46230" not in f_["held"] for f_ in forged.values())
+    return ok, dict(run_rc=r.returncode, analysis_rc=a0.returncode, held=held(res0), not_eligible_v5=nel,
+                    defects=defects(res0), forged=forged, analysis_tail=(a0.stdout + a0.stderr)[-300:])
+
+
 CASES = [("E1", e1_refusals), ("E2", e2_disk_start_refusal), ("E3", e3_n0_first), ("E4", e4_failed_n0_keeps_noisy),
          ("E5", e5_xor3_cap), ("E6", e6_duplicate_first_never_blocking), ("E7", e7_u_not_blocking),
          ("E8", e8_soft_margin), ("E9", e9_floor), ("E10", e10_interrupt_resume), ("E11", e11_container_change),
-         ("E12", e12_seal_not_public), ("E13", e13_probe_refusals)]
+         ("E12", e12_seal_not_public), ("E13", e13_probe_refusals), ("E14", e14_analysis_on_a_launch_v5_root)]
 
 
 def main(*argv):

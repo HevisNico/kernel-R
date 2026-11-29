@@ -36,9 +36,17 @@ This is analysis.py's `main`, copied unchanged except for these listed changes:
    place of the second scan). second_scan= is not required; when it is given, it is a cross-check only: its seeds that
    the list lacks are reported, never added and never a refusal. Rehearsal 2's own list (rehearsal_excluded=) is
    checked as analysis.py checks it, the exact union of the register and rehearsal 1.
+7. **The seal check** (regenerate_v5, and layer_seals copied with it). The seal is V5/prediction.json. The analysis
+   regenerates it: stage_d6 predict in a fresh folder (equal to D/prediction.json), then stage_d7 augment on it
+   (equal to the seal, byte for byte), and checks that the seal minus its v5 field and the entries stage_d7 adds to
+   `code` is D/prediction.json, and that V5/prediction.json is the seal.
 """
 import datetime  # noqa: F401  (used by the copied main)
 import json
+import tempfile
+import subprocess
+import shutil
+import os
 from pathlib import Path
 import sys
 
@@ -276,6 +284,199 @@ def layer_counts_v5(res, sizes):
         if v["K0"]["counted"] != res["groups"][g]["K0"]["counted"]:
             refuse(f"the counts of {g} K0 differ from the verdict's: {v['K0']['counted']} vs {res['groups'][g]['K0']['counted']}")
     return rt(res)
+
+
+V5_CODE_ENTRIES = ("stage_d7.py", "arrival_bound.py", "eligibility_v5.py")
+
+
+def regen_d6(args, t, env):
+    """`stage_d6.py predict` into the fresh folder t (args built by regenerate_v5); None, or why it failed."""
+    r = subprocess.run(args, cwd=HERE, capture_output=True, text=True, env=env)
+    if r.returncode or not (t / "prediction.json").exists():
+        return "regeneration failed: " + r.stderr.strip().replace(str(t), "<scratch>")[-300:]
+    return None
+
+
+def regenerate_v5(R, name, plan, status, kernel_build, seal_rel):
+    """Listed change 7: the v5 seal check. The seal is V5/prediction.json (stage_d7 augment of D/prediction.json).
+    1. analysis.py's two checks of the sealed prediction's code and kernel fields;
+    2. the seal without its v5 field and without the entries stage_d7 adds to `code` is D/prediction.json, byte for
+       byte (stage_d.canon);
+    3. `stage_d6.py predict` on the instance's D/record.json, in a fresh folder, gives D/prediction.json byte for byte;
+    4. `stage_d7.py augment` on that regenerated prediction, in a fresh folder, gives the seal byte for byte: the
+       eligibility, the sealed ranges, the announced letters and the designation are recomputed, not read;
+    5. V5/prediction.json is the seal byte for byte.
+    Returns (ok, why)."""
+    import stage_d
+    d = R.path / name
+    sealed = R.bytes(seal_rel)
+    pred = json.loads(sealed)
+    names6, kernel = "stage_d6.py" in pred.get("code", {}), "kernel" in pred
+    if names6 and not kernel:
+        return False, "the sealed prediction names stage_d6.py but has no kernel field"
+    if kernel and not names6:
+        return False, "the sealed prediction has a kernel field but does not name stage_d6.py"
+    if "v5" not in pred:
+        return False, "the sealed prediction has no v5 field (launch_v5 seals V5/prediction.json)"
+    if not R.exists(f"{name}/D/record.json") or not R.exists(f"{name}/D/prediction.json"):
+        return False, "no stage-D record or prediction"
+    dpred = R.bytes(f"{name}/D/prediction.json")
+    base = {k: v for k, v in pred.items() if k != "v5"}
+    base["code"] = {k: v for k, v in pred["code"].items() if k not in V5_CODE_ENTRIES}
+    if stage_d.canon(base) != dpred:
+        return False, "the seal without its v5 fields is not D/prediction.json"
+    spec = HERE / plan["groups"][status["group"]]["spec"]
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        for f in ("record.json", "overlay_d.json"):
+            shutil.copyfile(R.file(f"{name}/D/{f}"), t / f)
+        args = [PY, "-B", str(HERE / "stage_d6.py"), "predict", str(spec), str(t), f"rule={pred.get('testError_rule', 'one-port')}"]
+        inv = None
+        if (d / "inv" / "inverter_gate.json").exists():
+            (t / "inv").mkdir()
+            shutil.copyfile(R.file(f"{name}/inv/inverter_gate.json"), t / "inv" / "inverter_gate.json")
+            inv = t / "inv" / "inverter_gate.json"
+            args.append(f"inverters={inv}")
+        env = {k: os.environ[k] for k in REGEN_ENV if k in os.environ}       # B11: a minimal environment
+        env["LAYERED_KERNEL_BUILD"] = str(kernel_build)
+        if status.get("env_sha256"):
+            env["LAYERED_ENV_SHA256"] = status["env_sha256"]
+        why = regen_d6(args, t, env)
+        if why:
+            return False, why
+        if (t / "prediction.json").read_bytes() != dpred:
+            a, b = json.loads((t / "prediction.json").read_bytes()), json.loads(dpred)
+            return False, f"stage_d6 regeneration differs from D/prediction.json in {sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))}"
+        args = [PY, "-B", str(HERE / "stage_d7.py"), "augment", str(spec), str(t), str(t / "V5")] + \
+            ([f"inverters={inv}"] if inv else [])
+        r = subprocess.run(args, cwd=HERE, capture_output=True, text=True, env=env)
+        if r.returncode or not (t / "V5" / "prediction.json").exists():
+            return False, "v5 regeneration failed: " + (r.stderr + r.stdout).strip().replace(str(t), "<scratch>")[-300:]
+        again = (t / "V5" / "prediction.json").read_bytes()
+    if again != sealed:
+        a = json.loads(again)
+        keys = sorted(k for k in set(a) | set(pred) if a.get(k) != pred.get(k))
+        sub = sorted(k for k in set(a.get("v5", {})) | set(pred.get("v5", {})) if a.get("v5", {}).get(k) != pred.get("v5", {}).get(k))
+        return False, f"regenerated v5 prediction differs from the seal in {keys}" + (f" (v5: {sub})" if sub else "")
+    if R.bytes(f"{name}/V5/prediction.json") != sealed:
+        return False, "V5/prediction.json differs from its seal"
+    return True, None
+
+
+def layer_seals(M, times_src, kernel_build, th, campaign, rule, outdir, logs):
+    """Listed change 7: analysis.py's layer_seals, copied unchanged except that the seal check is regenerate_v5 (which
+    includes the D/prediction.json and V5/prediction.json checks) in place of regenerate and the D/prediction.json
+    comparison."""
+    rows, observed, failed, controls, envs, defects = [], [], [], dict(U=[], duplicate=[], S=[], cross_machine_duplicates=[]), {}, []
+    by_inst = {}
+    for machine, m in M.items():
+        R, plan = m["R"], m["plan"]
+        if R is None:                                    # D8: a machine of the expected plans with no root
+            for name, group, seed in home_instances(plan):
+                rows.append(dict(instance=name, group=group, seed=seed, machine=machine, not_run=True,
+                                 why="no root for this machine", K0=dict(counted=False), K3=dict(counted=False)))
+            continue
+        envs[machine] = env_section(R)
+        res = analyze_root(R, plan, machine, campaign)
+        for r in res["instances"]:
+            r["machine"] = machine
+            if r.get("stage_d") is not None:
+                status = R.json(f"{r['instance']}/status.json")
+                seal_rel, why0 = r["seal_folder"]["file"], r["seal_folder"]["why"]
+                if seal_rel is None:
+                    ok1, why1 = False, why0
+                else:
+                    ok1, why1 = regenerate_v5(R, r["instance"], plan, status, kernel_build, seal_rel)   # change 7
+                    if campaign:                              # B6
+                        p = json.loads(R.bytes(seal_rel))
+                        if "stage_d6.py" not in p.get("code", {}) or p.get("testError_rule") != rule:
+                            refuse(f"{machine} {r['instance']}: the sealed prediction does not name "
+                                   f"stage_d6.py with the template's testError_rule {rule!r}")
+                if seal_rel is None:
+                    ok2, det2 = False, dict(why="no valid seal")
+                else:
+                    ok2, det2 = seal_log(R, r["instance"], plan, status, logs, times_src, campaign, outdir)
+                r["seal"] = dict(regenerated_identical=ok1, regeneration_why=why1, log_ok=ok2, log=det2)
+                if not (ok1 and ok2):
+                    defects.append(dict(machine=machine, instance=r["instance"], regenerated=why1 or "identical",
+                                        log=det2.get("why") or "ok"))
+                    for level in ("K0", "K3"):
+                        seal_defect(r, level)
+            rows.append(r)
+            if not r.get("not_run"):
+                by_inst[r["instance"]] = (machine, r)
+        observed += [dict(o, machine=machine) for o in res["observed_only"]]
+        failed += [dict(f, machine=machine) for f in res["run_failed"]]
+        for c in ("U", "duplicate", "S"):
+            controls[c] += [dict(x, machine=machine) for x in res["controls"][c]]
+    # omission visibility: a planned instance with no result, looked up in its machine's seal log
+    attention = []
+    for machine, m in M.items():
+        sp_ = m["plan"].get("seal_push") or {}
+        if not sp_ or sp_.get("dry"):
+            continue
+        nr = [r for r in rows if r["machine"] == machine and r.get("not_run")]
+        if not nr and m["R"] is not None and m["R"].finished:
+            continue
+        lines, tm, err = log_for(sp_, logs, times_src, campaign, outdir)
+        for r in nr:
+            mine = [x for x in lines if x["instance"] == r["instance"]]
+            r.update(sealed_in_log=bool(mine) if err is None else None, seal_log_lines=len(mine),
+                     pushed_utc=[tm.get(x["commit"]) for x in mine], seal_log_error=err)
+            if mine:
+                r["why"] = "sealed, no result given"
+        if m["R"] is None or not m["R"].finished:
+            attention.append(f"{'no root' if m['R'] is None else 'root not finished'}: {machine} "
+                             f"({len(lines)} seal lines on {sp_['branch']}{'; the log cannot be read: ' + err if err else ''})")
+    for machine, m in M.items():
+        if m["R"] is None:
+            continue
+        for dx in sorted(m["R"].path.glob("DUPX_*")):
+            name = dx.name[len("DUPX_"):]
+            entry = dict(instance=name, duplicate_machine=machine)
+            if name not in by_inst:
+                entry["why"] = "original instance not in the analysed OUTROOTs"
+            elif by_inst[name][1].get("unverified") or f"{dx.name}/N0/noisy_record.json" not in m["R"].verified:
+                entry["why"] = "the original or the duplicate is under no verified manifest"
+            else:
+                om = by_inst[name][0]
+                entry.update(original_machine=om, **{f"{k_}_identical": v for k_, v in
+                                                     same_n0(M[om]["R"], f"{name}/N0", m["R"], f"{dx.name}/N0").items()})
+            controls["cross_machine_duplicates"].append(entry)
+    groups = {}
+    allgroups = sorted({g for m in M.values() for g in m["plan"]["groups"]})
+    for g in allgroups:
+        rs = [r for r in rows if r["group"] == g]
+        out = dict(instances=len(rs), eligible_K0=sum(1 for r in rs if (r.get("stage_d") or {}).get("eligible_K0")),
+                   room_K3=sum(1 for r in rs if (r.get("stage_d") or {}).get("room_K3")))
+        for level in ("K0", "K3"):
+            counted = [r for r in rs if (r.get(level) or {}).get("counted")]
+            ref = sorted(r["instance"] for r in counted if r[level]["refuted"])
+            out[level] = dict(counted=len(counted), refuted_instances=ref, threshold=th[level][g],
+                              verdict=word(len(counted), bool(ref), th[level][g]),
+                              not_sealed=sorted(r["instance"] for r in rs if (r.get(level) or {}).get("not_sealed")))
+        mr = [r for r in rs if r.get("max_rule_comparison")]
+        out["max_rule_comparison_counts_for_nothing"] = dict(
+            eligible_K0=sum(1 for r in mr if r["max_rule_comparison"]["eligible_K0"]),
+            room_K3=sum(1 for r in mr if r["max_rule_comparison"]["room_K3"]),
+            room_only_under_one_port=sorted(r["instance"] for r in mr if r["stage_d"]["room_K3"] and not r["max_rule_comparison"]["room_K3"]))
+        groups[g] = out
+    rows.sort(key=lambda r: (r["group"], r["seed"]))
+    if times_src.startswith("lsremote:"):
+        lp = Path(times_src.split(":", 1)[1])
+        src_desc = dict(source="lsremote (an ls-remote log; first-seen times, upper bounds of the push times)",
+                        log=lp.name, log_sha256=sha(lp) if lp.exists() else None)
+    else:
+        src_desc = dict(source={"github": "GitHub repository activity API (push timestamps; push and branch_creation "
+                                          "items only; every item saved in activity/)",
+                                "bare": "local bare repository post-receive log"}.get(times_src, times_src))
+    stopped = [dict(machine=r["machine"], instance=r["instance"], round=k, status=c.get("why"))
+               for r in rows for k, c in sorted((r.get("comparisons") or {}).items()) if c and c.get("stopped_by_own_check")]
+    return rt(dict(times_source=src_desc, machines=len(M), machines_attention=attention, stopped_by_own_check=stopped,
+                   env={m: (None if e is None else dict(static_sha256=e["static_sha256"], env_json_sha256=e["env_json_sha256"]))
+                        for m, e in envs.items()},
+                   groups=groups, family=family_of(groups), seal_defects=defects, observed_only=observed, run_failed=failed,
+                   controls=controls, instances=rows, thresholds=dict(K0=th["K0"], K3=th["K3"])))
 
 
 def main(mode, outdir, *args):

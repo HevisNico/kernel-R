@@ -185,6 +185,76 @@ def test_campaign_rereads_both_rehearsals_r2_at_6_6_32():
         except SystemExit as e:
             assert f"lacks rehearsal2 seeds [{w12}]" in str(e), e
 
+
+class DirRoot:
+    """A root reduced to what regenerate_v5 reads (the manifests are analysis.py's own business, tested there)."""
+    def __init__(self, path):
+        self.path = Path(path)
+
+    def exists(self, rel):
+        return (self.path / rel).is_file()
+
+    def file(self, rel):
+        return self.path / rel
+
+    def bytes(self, rel):
+        return (self.path / rel).read_bytes() if self.exists(rel) else None
+
+
+def test_regenerate_v5_recomputes_the_v5_seal():
+    """B1: the v5 seal is regenerated (stage_d6 predict, injected here because it needs the Lean kernel, then the real
+    stage_d7 augment) and compared byte for byte; the four ways of differing are each a defect with its reason."""
+    import shutil
+    import tempfile
+    src = V.HERE / "dev" / "dryrun_c" / "XOR3_9806"
+    with tempfile.TemporaryDirectory() as d:
+        inst = Path(d) / "XOR3_9806"
+        for f in ("D/record.json", "D/overlay_d.json", "inv/inverter_gate.json"):
+            (inst / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src / f, inst / f)
+        import stage_d
+        p = json.loads((src / "D" / "prediction.json").read_text())
+        p["code"]["stage_d6.py"], p["kernel"] = "0" * 64, dict(stand_in=True)     # the two analyze10 fields
+        p["code"]["config.json"] = stage_d.sha256_file(V.HERE / "config.json")
+        (inst / "D" / "prediction.json").write_bytes(stage_d.canon(p))
+        import stage_d7
+        stage_d7.augment(V.HERE / "specs" / "xor3.json", inst / "D", inst / "V5",
+                         inverters=inst / "inv" / "inverter_gate.json")
+        (inst / "seal").mkdir()
+        shutil.copyfile(inst / "V5" / "prediction.json", inst / "seal" / "XOR3_9806.json")
+        plan = dict(groups=dict(XOR3=dict(spec="specs/xor3.json")))
+        status = dict(group="XOR3")
+        real = V.regen_d6
+        V.regen_d6 = lambda args, t, env: shutil.copyfile(inst / "D" / "prediction.json", t / "prediction.json") and None
+        try:
+            R = DirRoot(d)
+            run = lambda: V.regenerate_v5(R, "XOR3_9806", plan, status, "unused", "XOR3_9806/seal/XOR3_9806.json")
+            assert run() == (True, None), run()
+            sealed = (inst / "seal" / "XOR3_9806.json").read_bytes()
+            v = json.loads(sealed)
+            # (a) one field of the v5 part changed in the seal: the regeneration differs
+            v2 = json.loads(sealed)
+            v2["v5"]["designated_noisy"] = not v2["v5"]["designated_noisy"]
+            (inst / "seal" / "XOR3_9806.json").write_bytes(stage_d.canon(v2))
+            ok, why = run()
+            assert not ok and "regenerated v5 prediction differs from the seal" in why and "designated_noisy" in why, why
+            # (b) V5/prediction.json not the seal
+            (inst / "seal" / "XOR3_9806.json").write_bytes(sealed)
+            (inst / "V5" / "prediction.json").write_bytes(sealed + b" ")
+            assert run() == (False, "V5/prediction.json differs from its seal")
+            (inst / "V5" / "prediction.json").write_bytes(sealed)
+            # (c) the seal minus v5 is not D/prediction.json
+            (inst / "D" / "prediction.json").write_bytes(stage_d.canon(dict(p, seed=1)))
+            assert run() == (False, "the seal without its v5 fields is not D/prediction.json")
+            (inst / "D" / "prediction.json").write_bytes(stage_d.canon(p))
+            # (d) a seal with no v5 field (a campaign.py seal)
+            (inst / "seal" / "XOR3_9806.json").write_bytes(stage_d.canon(p))
+            ok, why = run()
+            assert not ok and "no v5 field" in why
+            assert v["v5"]["eligibility"] is not None
+        finally:
+            V.regen_d6 = real
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:
