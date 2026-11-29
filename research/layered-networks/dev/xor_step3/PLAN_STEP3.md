@@ -1,14 +1,16 @@
 # XOR step 3: the 2b variant, frozen, on fresh seeds. Plan (DRAFT)
 
-Dated 2026-11-29. DRAFT for the owner's reading. Nothing is drawn, calibrated or sealed before the owner has read and
-approved this plan. It is exploratory development, a prospective descriptive evaluation with no success criterion; it
-changes no verdict.
+Dated 2026-11-29. DRAFT for the owner's reading, revised with the owner's decisions of 2026-11-29. Nothing is drawn,
+calibrated or sealed before the owner has approved this plan and it has been pushed publicly. It is exploratory
+development, a prospective descriptive evaluation with no success criterion; it changes no verdict.
 
 ## 0. The question
 
 Do the sep² coefficient and the thresholds of step 2b hold on cells that were used neither to choose the thresholds
-nor to fit the quadratic term? The answer this batch can give is "about as good on fresh cells" or "clearly worse".
-Step 2b's one wrong cell in 18 is too imprecise to give a rate, and so is this batch.
+nor to fit the quadratic term?
+
+The evaluation is descriptive. It reports the number of errors and their distribution by cell. No threshold is
+announced, so it does not decide between "about as good" and "clearly worse".
 
 ## 1. Seeds and draw
 
@@ -29,17 +31,16 @@ Step 2b's one wrong cell in 18 is too imprecise to give a rate, and so is this b
 
 ## 2. Calibration
 
-- **Stage D at the freeze 5d02acce, solo off by default.**
-- **An optional D4 witness.** On the first drawn seed only, a solo audit may be run as a D4 witness. It is announced as
-  such before its calibration starts.
-- **K0, secondary.** It is computed for ALL seeds with the freeze's constant D4.
-  - If the first seed also has a solo audit, both rankings are published side by side; the constant one is used for
-    the common table.
-  - **This K0 convention differs from step 2**, where the budget used the separation measured by that run's solo scans
-    (D4_source "this run's solo scans").
-- **The target.** The third two-port read (slot 2) of a first-layer cell, when its simultaneous calibration (2.4 / 2.4
-  µs) gives F with a measurable margin. m_cal is defined as in step 2 and 2b: (first arrival + 20 µs) − slot-2 latch, in
-  ns.
+- **Stage D at the freeze 5d02acce, with solo DISABLED on all 20 seeds.** There is no D4 witness.
+- **K0, secondary.** It is computed for all seeds with the freeze's constant D4, so the K0 convention is identical
+  everywhere in this batch. **It differs from step 2**, where the budget used the separation measured by that run's
+  solo scans (D4_source "this run's solo scans").
+- **The target.** The third two-port read (slot 2) of a first-layer cell.
+- **Measurable margin.** For an official calibration finished within the deadline, the cell's slot-2 read must be a
+  two-port read at the planned simultaneous arrivals, with emission F and a recorded, finite latch instant. m_cal is
+  then the end of the first input minus the latch instant. A positive, zero or negative value is admissible.
+  - Why zero and negative are kept: a latch exactly at the end of the input gives zero, and excluding it would leave a
+    hole exactly at the boundary under study.
 - **Deferred: the "first read giving F" cells.** Cells with need = 3 (first F predicted at the fourth read) go to a
   separate batch. It needs a driver extension and a check that the preset and the first three rounds are reproduced.
   76876 c1_1 and 96067 c1_0 will be uncounted trials there.
@@ -52,21 +53,39 @@ Step 2b's one wrong cell in 18 is too imprecise to give a rate, and so is this b
   the literal constant copied from the 2b seal (PREDICTION_STEP2B.json at 29d1ec4b). It is not recomputed by any script.
 - **The thresholds.** A = 150, B = 50 ns: s if the margin is ≤ −150, F if ≥ +50, abstain in between. They are applied
   to unrounded values.
-- **Analyses.** The local analysis (every cell with a defined m_cal) is primary; the K0 subset is secondary.
+- **The mean does not enter the formula**, as in step 2.
+- **Analyses.** The local analysis (every cell with a measurable margin) is primary; the K0 subset is secondary.
 
 ## 4. Grid
 
-- **Mean fixed at 12.0 µs.** Separations 0, 0.8, 1.6, …, 9.6 µs (13 values). Each non-zero separation is run in both
-  orders, net and swap as in 2b: 1 + 12 × 2 = 25 runs per seed, 500 runs in all.
-- **The zero separation is a separate control in the tally.** It must reproduce the calibration's slot-2 symbol and
-  latch.
-- **Two ranges, reported separately:** 0.8–1.6 µs (the network's regime) and 2.4–9.6 µs (the widened range).
+- **The main grid.** Mean fixed at 12.0 µs. Separations 0, 0.8, 1.6, …, 9.6 µs (13 values). Each non-zero separation is
+  run in both orders, net and swap as in 2b: 1 + 12 × 2 = 25 runs per seed, 500 runs in all.
+- **The zero-separation control.** It is a separate control in the tally. The calibration's inputs are at 2.4 / 2.4 µs
+  and the replay's at 12.0 / 12.0 µs, so the comparison uses the latch delay measured from input arrival (equivalently
+  the signed margin), not absolute instants.
+  - Pass: the same symbol and, if F, a delay equal to within 0.1 µs; if s, the symbol alone.
+  - Example: 76876 c1_0 gives F on both sides, 2514 ns in calibration against 2529 ns in the replay.
+  - On failure, the control and the cell stay visible, and the affected scores are flagged.
+  - For context: in RESULTS_STEP2.json the calibration/replay gap at zero separation ranges from −1 to +15 ns over the
+    13 admitted cells.
+- **Two ranges, reported separately:** 0.8–1.6 µs (the main range at mean 12.0 µs) and 2.4–9.6 µs (the widened range).
+  - In rehearsal 1, a 2.0 µs separation was observed on 1 of the 6 seeds. That is recorded as a fact, with no frequency
+    estimate.
 - **No adaptive stop.** Every run is made.
 - **No new replay code.** grid_replay3.py at 08c0258b (sha256 45edfa73…). Only the prediction and analysis scripts are
   adapted.
 - **Budget trade-off, if one is needed:** 20 seeds at 0.8 µs steps rather than 10 seeds at 0.4 µs.
 
 ## 5. Tally, headline first
+
+- **Who is counted.** All 40 targeted cells stay visible in the tally, including a cell with no measurable margin and a
+  seed whose attempts all fail.
+- **Three categories, kept separate:** "no prediction", "abstention", and "call issued but not verified".
+- **The denominators.** Zero separation is a separate control, so the main non-zero tally starts from 960 targeted
+  readings (40 cells × 12 separations × 2 orders). For each rule, coverage is reported over all targeted readings,
+  then over the analysable population.
+- **A machine missing after the seal.** Its calls stay sealed and count as not verified, unless the planned
+  replacement replays the same calibration.
 
 For each predictor, side by side as in 2b, in the primary and the secondary analysis:
 1. s calls right out of s calls issued, the number of distinct cells carrying them, and the abstentions;
@@ -86,23 +105,39 @@ For each predictor, side by side as in 2b, in the primary and the secondary anal
   it would say F where the cell gives s. At step 2 the per-cell coefficient ranged from about 20 to 29 ns/µs², stronger
   for small m_cal.
 
-## 7. The failure rule, written in this plan
+## 7. The failure rule
 
-This batch recalibrates, and calibration is where H1 was lost in step 2. PROPOSED, for the owner to confirm:
-- **An interrupted attempt** (container lost, timeout, any stage-D run that does not finish) is recorded with its times
-  and is never used.
-- **Reassignment.** The seed is reassigned once to the next helper in order H1 → H2 → … → H5 → H1, which recalibrates it
-  from scratch. The reassignment is published before the new attempt starts.
-- **The denominator.** If the second attempt also fails, the seed counts as "not calibrated" in the denominator and is
-  not replaced. The 20 seeds stay the 20 drawn.
+This batch recalibrates, and calibration is where H1 was lost in step 2.
+
+- **Timeout.** If the 7200 s elapsed-time timer of a stage-D attempt expires, the seed is "not calibrated", with NO
+  reassignment. A process killed by the timer counts as a timeout.
+  - Reason: an equal compute budget for all. Simulation determinism does not guarantee the same elapsed time on two
+    machines.
+- **Interruption.** If a documented infrastructure interruption happens before the deadline (machine lost, process
+  killed by something other than the timer), ONE reassignment is allowed, with a fresh timer, to the next helper in
+  order H1 → H2 → … → H5 → H1. That helper recalibrates from scratch.
+- **A second failure** of any kind makes the seed "not calibrated". It is not replaced; the 20 seeds stay the 20 drawn.
+- **An interrupted attempt** is recorded with its times and is never used.
+- **Load.** At most TWO simultaneous stage-D calibrations per machine: four seeds in two waves, in the planned
+  assignment order.
+  - A reassigned seed waits for a free slot.
+  - Its 7200 s start at the actual start of D; the waiting time is recorded separately.
+- **Announcement.** A reassignment is "reported to the coordinator before the relaunch, published with the seal"
+  ("signalée au coordinateur avant la relance, publiée avec le scellé").
+  - Before the second attempt starts, the coordinator receives a timestamped message giving the seed, the source
+    machine, the reason and the destination.
+  - The log is then pushed with the seal.
+  - This authorises the planned reassignment without a new night-time approval.
+- **Replays.** Replays go to the machine that holds the official calibration. An interrupted replay may be relaunched
+  freely, because the prediction is already sealed. A reading still missing at the end stays "issued, not verified".
 
 ## 8. Order
 
-1. This plan, approved by the owner.
+1. This plan, approved by the owner and pushed publicly before the first candidate is computed.
 2. The draw, published.
-3. The calibrations (stage D), and the optional D4 witness, announced before it starts.
+3. The calibrations (stage D, solo disabled).
 4. The seal: the predictions on every reading AND the analysis script, pushed together, before the first replay.
-5. The replays, per §1's assignment.
+5. The replays, per §1's assignment and §7.
 6. The tables, opened only after every helper branch is pushed and verified.
 
 ## 9. Expected orders of magnitude (from step 2's 10 seeds, so fragile)
@@ -110,7 +145,29 @@ This batch recalibrates, and calibration is where H1 was lost in step 2. PROPOSE
 - About 33 candidates read.
 - About 36 cells with a measurable margin, about 26 of them on K0-admitted seeds.
 - 3 to 4 cells with a margin below 1100 ns.
-- About 900 counted readings.
+- **Runs:** 500 main + 40 complement (§10) = 540.
+- **Readings:** 960 non-zero main + 40 zero-separation controls + 80 complement.
 - About 5 h on five machines. Calibration time without solo is still to be measured. 2b ran 44 runs per machine in 70
-  to 85 min, so the 100 replays per machine here take about 2 h 45.
+  to 85 min, so the 108 replays per machine here (4 seeds × 27) take about 3 h to 3 h 30.
 - Losing a machine on the way is plausible (§7).
+
+## 10. Targeted complement at 11.2 / 13.2 µs, reported separately
+
+- **What is added.** The 500 main runs and their tally stay as planned. In addition, the exact schedule 11.2 / 13.2 µs
+  and its reverse 13.2 / 11.2 µs (separation 2.0 µs, mean 12.2 µs): 2 runs per seed, 40 runs, 80 targeted readings.
+- **Reported separately**, with the order observed in the network identified in the table.
+  - In rehearsal 1, c1_0 gets port 1 first and c1_1 port 2 first (NOTE_XOR_K0_2026-11-27.md: 11.2 / 12.8 µs for c1_0,
+    12.8 / 11.2 µs for c1_1, in both instances). So the driver's "net" run puts both cells in network order: 40 of the
+    80 readings. This is verified from the records before the seal.
+- **The rule applies unchanged.** The mean does not enter the formula, as in step 2.
+- **Scope.** Because the mean also changes, this complement answers "does the rule predict the symbol at these exact
+  timings?". It does not let a difference from the 12.0 µs grid be attributed to the separation alone.
+- **The frozen variant's exact thresholds at 2.0 µs.** It subtracts 1000 + 4k ≈ 1089.45 ns from m_cal. With
+  calibration margins recorded in whole nanoseconds:
+  - m_cal ≤ 939 ns → s;
+  - 940 to 1139 ns → abstain;
+  - m_cal ≥ 1140 ns → F.
+- **Expectation, sealed in words:** "Mostly F calls are expected. The estimate of three or four cells below 1140 ns
+  includes abstentions; the number of s calls could be zero."
+- **The tally.** always-F is kept side by side. First come s calls right out of s issued, the cells concerned and the
+  abstentions. The reference's score will be known after the replays.
