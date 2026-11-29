@@ -214,11 +214,12 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - D4 on every 6th instance of each group in draw order, with the regate rule;
   - the zero-noise identity check;
   - the failure rules (not completed, a completed comparison that differs counts refuted, a run stopped by its own check is refuted, a defective seal never removes a refutation).
-- **A defective seal and the v5 fields.** A seal defect never turns a refutation into an exclusion, and the v5 fields of a seal that does not reproduce classify nothing:
-  - the v5 seal regenerates identical, and the defect is in the seal log only: its v5 fields are the regenerated ones, and they classify as usual (an instance they make ineligible is not counted, as in the earlier rule, where an instance ineligible at K0 is never counted);
-  - the regeneration differs from the seal: the REGENERATED v5 fields classify;
-  - the regeneration fails: a counted refutation stays counted and refuted.
-  In each case the defect is published with the seal defects, and a refutation that stays is flagged at the top of the results.
+- **A defective seal and the v5 fields** (decided 2026-11-29). For an instance whose N0 comparison completed and differs, and whose seal has any defect:
+  - the v5 seal regenerates IDENTICAL, byte for byte, v5 fields included, from stage-D records under a verified manifest (the defect is then in the seal log alone): the v5 status is the seal's, which is the frozen code's. Ineligible: not_eligible_v5, not counted. An arrival out of its range: premise violated. Eligible and in range: refuted, flagged seal_defect. The recomputation establishes what the rule would have announced; the log only establishes when the seal was published;
+  - the regeneration fails, or differs from the seal, whatever eligibility is written or regenerated: the refutation stays, counted, flagged at the top. The regenerated fields are published beside it for information, and reclassify nothing. A failed regeneration keeps a refutation already observed; on its own it creates none;
+  - in every case the seal defect is published with the seal defects and flagged at the top of the results;
+  - an agreement under a defective seal counts for nothing (not sealed), as before.
+- **The complementary check of an instance set aside under a defective seal log.** For every instance classed not eligible, or premise violated, with a defective seal log, the complementary analysis replays stage D for that seed on another machine and publishes the comparison of the record and of the v5 fields. This check can only flag: if it differs, the instance is flagged at the top and the report says its status is not established. It never changes the verdict.
 - **New premise in v5: bound (b)** (§5), checked by the analysis on every counted instance.
 - **The complementary analysis**, kept as PREDICTION.md §2: it can only flag, so it can only lower a count, and every count is given in two versions.
 
@@ -235,6 +236,8 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 - **Changed for v5:**
   - sizes NOT1 = 60, ANDOR3 = 32, XOR3 = 53. analysis_v5.py pins them, and the v5 draw check must use them;
   - analysis_v5.py calls analysis.py's check_draw unchanged, with its own size pins: 60/32/53 in campaign mode, and 6/6/32 (NOT1/ANDOR3/XOR3) in rehearsal mode. In rehearsal mode the plans are those of the first 20 XOR3 indices, plus, if the wave runs, those of indices 21–32 alone; every group is checked against its expected size (20 XOR3, or 32 with the wave).
+- **The freeze branch** (decided 2026-11-29): the v5 freeze commit is a fast-forward of research/layered-campaign-freeze from 5d02acce, the earlier freeze, which is an ancestor of the v5 code; pushed history is never rewritten. The analysis's pin (FREEZE_BRANCH) is unchanged.
+- **The seal branches** (decided 2026-11-29): the v5 seals go on evidence/combined-seals-K01..K12, append-only, with rehearsal 1's lines kept. A rehearsal seed is excluded from the draw, so no drawn instance can share a name with a rehearsal-1 seal; a second seal of one instance is refused at its push, and the analysis refuses a drawn instance sealed before the draw (N3). Push approvals stay per branch and per folder.
 - **Fixed at the freeze:**
   - the freeze commit and branch;
   - FREEZE_PINS.json and its sha256 (with launch_v5.py, analysis_v5.py, stage_d7.py, arrival_bound.py, eligibility_v5.py, report_v5.py and v5_rules.py added);
@@ -317,7 +320,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 
 ## 15. Open before the freeze
 
-- **Advance approvals for pushes:** a written approval, in advance, naming branch and folder, for the automatic seal pushes (one per instance).
+- **Advance approvals for pushes:** a written approval, in advance, per branch and per folder, given for the automatic seal pushes (one per instance).
 - **The environment test session:** the byte-identity diff, the end-to-end tests and the bounded probe.
 - **Step-5 measurements:** the noisy-round cost (XOR3 on more than one instance, ANDOR3 at all) and the unpublished disk parts (kernel build, PDK, logs).
 - **The exact times of the decisions** marked "≈".
@@ -327,6 +330,4 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - the rule for the raw, "delete the single line starting with 'Date:', that line and its newline only", and the raw under that rule: sha256 f308736c97528434c58226645117534c3377c4d4e07a7230aadbe3a4c6ad086d, 16 170 817 bytes. The raw itself was never published; that value was computed by the environment test session on its reproduced raws, and it is the same on each;
   - beside them, as a cross-reference, the published full-file sha256 f7ae92bc901204a5f78ca15aaae367c74af2e0b34bcf6b67d869300337c09949 and the published Date line "Date: Fri Nov 27 18:48:45  2026" (two spaces before the year).
   The blocking chain check of launch_v5.py reads that file and compares, deterministically, with no search.
-- **The freeze branch** (to be decided). The analysis pins FREEZE_BRANCH = research/layered-campaign-freeze and reads there the push time of the frozen tree's commit (N1: the announce must come after it). The branch is at 5d02acce, which is an ancestor of the v5 code, so the v5 freeze commit can be pushed there as a fast-forward. Otherwise the pin must change, as a listed change of analysis_v5.
-- **The seal branches** (to be decided). campaign.py's plan check accepts only evidence/combined-seals-K<nn> in campaign mode, and those branches already carry rehearsal 1's seal lines (append-only). Reusing them needs no change; the analysis's N3 (no drawn instance sealed before the draw's round) is unaffected, because rehearsal seeds are excluded from the draw. New branches would need a listed change of the plan check. Either way, the advance push approval of this section names them.
 - **The environment setup script.** A copy of its approved final text goes into the freeze, with its sha256. Before the rehearsal, the stored text is read back from the environment and its sha256 compared.
