@@ -9,4 +9,14 @@ tool shell:
   PID   SID
   302   302
 PROOF_DONE created 2026-11-29T10:03:15Z; runs released
-runs ended 2026-11-29T12:56:42Z; uptime -s at end 2026-11-29 10:02:04 (unchanged); runner pid 309 ran detached (sid 309) to the end; no failed run, no rerun, no interruption; nothing scored.
+
+--- added 2026-11-29T13:06Z, after the batch ended. The coordinator's supplement of 10:03:15Z and the messages of 10:03:45Z, 10:05:06Z, 10:37:03Z and 12:38:47Z reached this session only at 12:58:20Z.
+4 runs at a time is deliberate. PLAN §7's limit of two applies to stage-D calibrations only. The 2b replays ran 4 at a time, and the plan's time estimate assumes it.
+hostname: vm. uptime -s at the batch start (10:03:02Z, runner.log) and at the batch end (12:56:42Z): 2026-11-29 10:02:04, unchanged.
+The first run started at 2026-11-29T10:03:16Z, after the seal push (09:57:34Z). Per-run start and end in UTC are in runner.log (END lines) and in runs/*/RUN.json.
+ps proof: the only proof was taken at 10:03:04Z, before any run started (runner pid 309, sid 309; tool shell sid 302). The second proof, with grid_replay3.py processes in sid 309, could not be taken: the supplement arrived after the runner had exited. Indirect evidence: all 108 runs are children of the runner's xargs, each wrote its RUN.json and END line, and the runner reached "ALL DONE".
+envcheck_layered4.py check: rc 0, ok, at 2026-11-29T12:58:31Z (and before the launch, ok).
+chain check (XOR3_88529 case 3), same container: start 2026-11-29T12:58:31Z, end 2026-11-29T13:05:12Z, PASS (chaincheck/CHAIN_CHECK.txt).
+runs launched before the end of the chain check, kept because the check passed in the same container
+replay.json was read only for status, deck_identical and the slot-2 arrival dates (the date check). No symbol or latch of a step-3 run was read.
+No failed run, no rerun, no interruption.
