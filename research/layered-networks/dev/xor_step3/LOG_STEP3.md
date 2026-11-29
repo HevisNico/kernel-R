@@ -62,3 +62,24 @@ Each branch fetched by name; H1 452b6d79, H2 86e2fdfa, H3 1e7804f8, H4 343f4f9d,
 - CHAIN_CHECK.txt on every machine (and after any container loss).
 - D_TIMING: every attempt, its start, end and cause; the 7200 s timer; the two-at-a-time load.
 - The H1 aborted launch and the H5 OPS_NOTE as described above.
+
+## Owner decisions, 2026-11-29T09:16:18Z (coordinator's session), before any replay
+
+Taken after the calibrations and the seal (f446b5ee), with the per-range prediction totals known, and before any replay.
+Applied locally in new commits on top of f446b5ee; no amend.
+1. **43683 c1_1 is kept in both analyses and labelled.** Its need is {"0": 1}, so its third read (the slot-2 read that gives
+   m_cal = 396 ns) is its second F read, not its first. flag_step3.py adds "flag": "need1_third_read_is_second_F" and a
+   "flag_note" to its 28 entries in PREDICTION_STEP3.json (calibration 1, control 1, readings 24, complement 2); nothing
+   else in the file changes (sealed 69090fe8…, labelled a36253b1…). PLAN_STEP3.md §2 is not changed.
+   analyze_step3.py gives every tally with all 34 cells and without the marked cell.
+2. **The zero-separation control stays exactly as PLAN §4 says.** Pass = F (the calibration's symbol) with the latch delay
+   within 0.1 µs; otherwise a flagged failure, and the cell stays visible. No special case for 86904 c1_1 (m_cal 14).
+3. **OWNER_CRITERION_STEP3.md.** The owner's personal decision rule for what follows step 3, verbatim, with precisions
+   (a)–(c). It is not part of the plan, which stays descriptive.
+4. **The owner's table in analyze_step3.py.** Per range, on the primary 34 cells with the frozen variant: the cells with an
+   F call, with an s call, with abstentions only, and with at least one error; then the criterion's inputs, evaluated
+   mechanically. Given with all cells and without 43683 c1_1 and 86904 c1_1. It describes and decides nothing.
+5. **Tests on synthetic replays only**, built from the m_cal values of PREDICTION_STEP3.json:
+   - a control failure on 86904 c1_1 plus an F call observed s at 1.6 µs (88401 c1_1);
+   - every zone reading F, so the confirmed silences are all above 2.0 µs;
+   - one missing replay at 1.6 µs, which leaves the "no error" input null.
