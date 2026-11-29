@@ -13,15 +13,8 @@ The noise report: per designated instance, rounds N1-N3, each "finished" (record
 (comparison present) or not, with its cause; per round and per distinct seed: arrivals in range and symbol agreement,
 with N0 alongside at the same cell and slot. Counts DESIGNATED / FINISHED / COMPARED.
 
-The three measures (on N0, XOR3, the first-layer both cells' lesson reads, the sealed word positions):
-- coverage = reads with a prediction (F or s announced, not an abstention) / targeted two-port reads;
-- accuracy = correct predictions / predictions issued;
-- per-network agreement = networks in which every announced symbol was checked and is correct / networks with at
-  least one prediction; plus the number of networks entirely in abstention.
-Test-slot reads enter the timing column only, never the measures (decision of 2026-11-29).
-The denominators (which instances' reads are "targeted") are the plan's to fix before the draw; `measures` takes the
-instance list and reports both choices: the eligible instances only, and every XOR3 instance (an ineligible one
-announces nothing, so all its targeted reads are abstentions).
+The three measures: see `measures` (the decisions of 2026-11-29: all sealed letters count, s included;
+coverage over every drawn XOR3 instance; accuracy over issued and verified predictions; lessons AND tests).
 """
 import json
 from pathlib import Path
@@ -40,9 +33,13 @@ def ranges_of(pred):
 
 
 def announced_rows(pred, rec):
-    """Per lesson read of a first-layer both cell: the announced letter ('F', 's' or '?') and the observed one."""
+    """Per two-port read of a first-layer both cell, lessons AND tests (decision of 15:51Z): the announced letter ('F',
+    's', '?' for an abstention or no announcement, 'extra' past the end of the sealed word), the observed one, the
+    sealed one, and the arrivals after T."""
+    import spec as specmod
     ann = (pred.get("v5") or {}).get("announced") or {}
     words = (pred.get("prediction") or {}).get("words") or {}
+    cells = (pred.get("prediction") or {}).get("cells") or {}
     rows = []
     for x in rec["lessons"]:
         if x["layer"] != 1:
@@ -52,13 +49,36 @@ def announced_rows(pred, rec):
         sl = rec["slots"][x["slot"]]
         r = next(r for r in sl["reads"] if r["layer"] == 1 and r["index"] == x["cell"])
         if None in r["arrivals"]:
-            continue                                     # not a two-port read
+            continue
         a = (ann.get(cell) or {}).get(key)
         letter = a[x["round"]] if a is not None and x["round"] < len(a) else ("?" if a is None else "extra")
-        obs = "F" if r["emission"] is not None else "s"
-        rows.append(dict(cell=cell, group=x["group"], round=x["round"], slot=x["slot"], announced=letter,
-                         observed=obs, sealed=(words.get(key) or "")[x["round"]:x["round"] + 1] or None))
+        rows.append(dict(kind="lesson", cell=cell, group=x["group"], round=x["round"], slot=x["slot"], announced=letter,
+                         observed="F" if r["emission"] is not None else "s",
+                         sealed=(words.get(key) or "")[x["round"]:x["round"] + 1] or None,
+                         arrivals_rel_ns=[v - sl["T"] for v in r["arrivals"]]))
+    for k, sl in enumerate(rec["slots"]):
+        if sl["kind"] != "test":
+            continue
+        code = str(specmod.code(tuple(bool(b) for b in sl["info"]["pattern"])))
+        for r in sl["reads"]:
+            if r["layer"] != 1 or None in r["arrivals"]:
+                continue
+            cell = f"c1_{r['index']}"
+            a = ((ann.get("tests") or {}).get(code) or {}).get(cell)
+            bit = (cells.get(code) or {}).get(cell)
+            rows.append(dict(kind="test", cell=cell, pattern=code, slot=k, announced=a or "?",
+                             observed="F" if r["emission"] is not None else "s",
+                             sealed=None if bit is None else ("F" if bit else "s"),
+                             arrivals_rel_ns=[v - sl["T"] for v in r["arrivals"]]))
     return rows
+
+
+def sealed_letters(pred):
+    """The announced letters of the seal, for an instance whose N0 gave no record (issued, not verified)."""
+    ann = (pred.get("v5") or {}).get("announced") or {}
+    n = [ch for c, d in ann.items() if c != "tests" for k, w in d.items() if k != "F_reads_call" for ch in w]
+    n += [l for d in (ann.get("tests") or {}).values() for l in d.values()]
+    return [l for l in n if l in ("F", "s")]
 
 
 def round_report(pred, rec):
@@ -80,7 +100,7 @@ def instance_report(name, pred, folder, status=None):
     steps = (status or {}).get("steps", {})
     v5 = pred.get("v5") or {}
     out = dict(instance=name, tag=pred["tag"], seed=pred["seed"], eligible=(v5.get("eligibility") or {}).get("eligible"),
-               designated_noisy=v5.get("designated_noisy"), rounds={})
+               designated_noisy=v5.get("designated_noisy"), sealed_letters=sealed_letters(pred), rounds={})
     for n in ROUNDS:
         f = folder / f"N{n}" / "noisy_record.json"
         st = steps.get(f"N{n}") or {}
@@ -125,28 +145,44 @@ def noise_counts(reports):
     return out
 
 
-def measures(reports, only_eligible):
-    """The three measures for all announced letters together, and separately for the F letters (the variant's calls)
-    and the s letters (copied from the sealed word), until the plan fixes which count (decision of 2026-11-29)."""
-    out = _measures(reports, only_eligible, ("F", "s"))
-    out["F_letters_only"] = _measures(reports, only_eligible, ("F",))
-    out["s_letters_only"] = _measures(reports, only_eligible, ("s",))
+def measures(reports):
+    """The three measures of PREDICTION_NOTE_2.md, with the decided denominators (2026-11-29, 15:51Z), on N0, over the
+    two-port reads of the layer-1 both cells, lessons and tests:
+    - coverage = reads that received a prediction (F or s announced) / targeted two-port reads of ALL drawn XOR3
+      instances, eligible or not (an ineligible instance announces nothing: all its reads are abstentions);
+    - accuracy = correct / predictions issued AND verified (the read observed in N0); issued but unverified (N0 gave no
+      record) are reported apart;
+    - per-network agreement = networks in which every announced and verified letter is correct / networks with at
+      least one prediction; plus the networks entirely in abstention.
+    The headline is over ALL sealed letters (s letters count as predictions issued); F only and s only beside it, and
+    the eligible-only denominator as an extra, labelled line. A premise-violated instance is IN the measures, with its
+    observed times and symbols; it is not in the verdict (analysis_v5)."""
+    out = dict(headline=_measures(reports, False, ("F", "s")), F_letters_only=_measures(reports, False, ("F",)),
+               s_letters_only=_measures(reports, False, ("s",)),
+               extra_eligible_only_denominator=_measures(reports, True, ("F", "s")))
     return out
 
 
 def _measures(reports, only_eligible, letters):
     rs = [r for r in reports if r["tag"] == "XOR3" and (r["eligible"] or not only_eligible)]
-    targeted = issued = correct = 0
-    nets_with_pred = nets_all_right = nets_all_abstain = 0
+    targeted = issued = correct = verified = 0
+    unverified, nets_with_pred, nets_all_right, nets_all_abstain, no_record = 0, 0, 0, 0, []
     for r in rs:
-        rows = r["rounds"]["N0"].get("announced") or []
+        n0 = r["rounds"]["N0"]
+        if "announced" not in n0:                         # N0 gave no record: nothing targeted is known, nothing verified
+            if r["eligible"]:
+                unverified += sum(1 for l in r.get("sealed_letters") or [] if l in letters)
+            no_record.append(r["instance"])
+            continue
+        rows = n0["announced"]
         if not r["eligible"]:
             rows = [dict(x, announced="?") for x in rows]
-        if letters != ("F", "s"):                       # a letter class: its targeted reads are the sealed positions of it
+        if letters != ("F", "s"):
             rows = [x for x in rows if x["sealed"] in letters]
         pred_rows = [x for x in rows if x["announced"] in letters]
         targeted += len(rows)
         issued += len(pred_rows)
+        verified += len(pred_rows)
         correct += sum(x["announced"] == x["observed"] for x in pred_rows)
         if pred_rows:
             nets_with_pred += 1
@@ -154,5 +190,6 @@ def _measures(reports, only_eligible, letters):
         elif rows:
             nets_all_abstain += 1
     frac = lambda a, b: dict(num=a, den=b, value=None if b == 0 else a / b)
-    return dict(instances=len(rs), coverage=frac(issued, targeted), accuracy=frac(correct, issued),
+    return dict(instances=len(rs), coverage=frac(issued, targeted), accuracy=frac(correct, verified),
+                issued_not_verified=unverified, instances_without_N0_record=no_record,
                 per_network_agreement=frac(nets_all_right, nets_with_pred), networks_entirely_in_abstention=nets_all_abstain)

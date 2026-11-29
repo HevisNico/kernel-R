@@ -6,6 +6,11 @@ Development draft, 2026-11-29. Not frozen, not pushed. Each decision of the plan
 
 - For each group (NOT1, ANDOR3, XOR3), the official verdict is at K0, from the N0 run of each counted instance. One differing letter refutes.
 - "The official verdict remains K0." (decided)
+- **A counted instance** is one that is eligible before N under the frozen eligibility (§4, §5), whose N0 finished, and whose N0 arrivals all lie in their sealed ranges (bound (b), §5). Only counted instances enter the verdict (decision of 2026-11-29).
+- **Outcomes per group:**
+  - "established": the threshold of held instances is reached (§2) and no counted instance is refuted;
+  - "refuted": at least one counted instance has a letter that differs from its sealed word;
+  - otherwise "held on n instances, not established".
 - The noisy rounds N1–N3 are reported separately and are exploratory.
 
 ## 2. Sizes and thresholds
@@ -71,25 +76,40 @@ Implemented in eligibility_v5.py.
 - Every noisy round not executed stays visible in the report with its cause.
 - Disk (a requirement of the plan):
   - the free disk margin is logged before and after every step;
-  - the session allowance is measured, not read from df;
-  - a batch whose estimated peak exceeds allowance − guard refuses to start;
+  - the writable space is proven by a BOUNDED probe (45 GB), run only on the environment test session and never on a machine carrying a batch; it states "at least X GB writable, proven at <time>", and is not read from df;
+  - a batch whose estimated peak + guard exceeds X refuses to start;
   - under the guard, noisy rounds are deferred first;
   - nothing is deleted beyond the frozen chain's own deletions (LAUNCHER_DESIGN.md §11).
 
-## 8. Measures (PREDICTION_NOTE_2.md, "Next question — XOR")
+## 8. Measures (PREDICTION_NOTE_2.md, "Next question — XOR"): the decisions, 2026-11-29
 
-- Coverage, accuracy, per-network agreement, and the number of networks entirely in abstention, on N0.
-- "The abstention rule, the success thresholds and the denominators will be fixed before the new seeds are drawn." (PREDICTION_NOTE_2.md)
-- **OPEN for the plan:**
-  - which denominator (eligible instances only, or every XOR3 instance);
-  - whether the s letters copied from the sealed word count as predictions issued;
-  - whether test-slot reads enter the measures.
-  - Until he decides, both denominators are reported, the s and F letters are counted separately and together, and the test reads are in the timing column only.
+- **What the measures describe, and what the verdict counts.** The measures describe the rule. The verdict is counted separately, on counted instances only (§1). A "premise violated" instance appears in the measures, with its observed times and symbols, but not in the verdict.
+- **The reads measured.** On N0: the two-port reads of the layer-1 both cells, in lessons AND tests.
+- **The announced letter of a test-slot read**, sealed before N0 (stage_d7.py, `announced.tests`). It uses the same sealed ranges and the same frozen variant as the lessons.
+  - For each test pattern x at which a both cell receives both its inputs, the cell's expected letter is the sealed prediction's cell bit at that pattern. That bit is stage D's composed table at the simultaneous mask (1, 2).
+  - A bit F gets the cell's variant call at the sealed schedules. A bit s stays s.
+  - A missing bit stops the seal loudly; no letter is invented.
+- **The letters.** The sealed s letters COUNT as predictions issued. The headline measure is over ALL sealed letters. The F-only and s-only measures are given alongside.
+- **The measures and their denominators**, as in PREDICTION_NOTE_2.md:
+  - **Coverage** = reads that received a prediction / targeted two-port reads of ALL drawn XOR3 instances, eligible or not. An ineligible instance announces nothing, so all its reads are abstentions.
+  - **Accuracy** = correct / predictions issued AND verified. Issued-but-unverified predictions are reported separately (an instance whose N0 gave no record).
+  - **Per-network agreement** = networks in which every announced and verified letter is correct / networks that received at least one prediction. The number of networks entirely in abstention is given too.
+  - The eligible-only denominator is kept as an extra, labelled line, not as a headline.
+- **Rehearsal 1, for information** (dev/campaign_v5/regress_report_v5.py on the 6 XOR3 instances): coverage 21/65, accuracy 21/21, per-network agreement 2/2, 4 networks entirely in abstention. Every test-slot letter of the two eligible instances was announced F and observed F.
 
 ## 9. Open before the freeze
 
 - **Advance approvals for pushes.** The plan's written approval, in advance, naming branch and folder, for the automatic seal pushes (one per instance) and for any seed-move record (LAUNCHER_DESIGN.md §9.1).
-- **Seed moves.** move_plan is not written. If it is not written, frozen and shown to pass `check` before the freeze: no moves, and a lost machine's seed is "not executed".
-- **Tests on the step-3 test session.** The byte-identity diff and the end-to-end tests (LAUNCHER_DESIGN.md §3.3 and §8), and the session allowance probe (§11.4).
+- **Seed moves.** The rule must be written, and the plan derived for a moved seed shown to pass `check` unchanged, before the freeze. If not: no moves, and a lost machine's seed is "not executed" (decision of 2026-11-29).
+- **Tests on the step-3 test session.** The byte-identity diff and the end-to-end tests (LAUNCHER_DESIGN.md §3.3 and §8), and the bounded writable-space probe (§11.4).
+- **The 11 review points of 2026-11-29**, still to be made:
+  - a standalone document, or a table of what is kept from PREDICTION.md;
+  - the draw rule, the exclusion register, the freeze, the hashes, the machines, the D4 solo-scan checks, U and the duplicates, and the publication order;
+  - bound (b)'s scope written out;
+  - the known limits;
+  - NOT1 and ANDOR3;
+  - a rehearsal-2 section;
+  - the losses at size 53;
+  - the French originals with their times.
 - **Draw sizes.** analysis.py's check_draw still pins DRAW_SIZES = 60/32/37. The v5 draw check must use 60/32/53.
 - **Step-5 measurements.** The noisy-round cost and the unpublished disk parts: kernel build, PDK, logs.

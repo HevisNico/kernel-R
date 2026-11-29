@@ -15,8 +15,9 @@ This is analysis.py's `main`, copied unchanged except for these listed changes:
      counted" (row "premise_violated"), published with its observed and announced words;
    - otherwise analysis.py's K0 (held or refuted from the comparison) stands.
    - K3 is not counted in v5: the K3 counting under room_K3 is retired. The noise report (report_v5.noise_counts) and the
-     three measures of PREDICTION_NOTE_2.md (both denominators, F and s letters separately and together) are
-     published beside the verdict; they are exploratory. The official verdict is K0.
+     three measures of PREDICTION_NOTE_2.md (the decided denominators; all sealed letters, F only and s only; lessons
+     and tests) are published beside the verdict. The measures describe the rule; the verdict is counted on counted
+     instances only (eligible before N, N0 finished, arrivals in the sealed ranges). The official verdict is K0.
 3. **The thresholds** (decision of 2026-11-29): "established" at K0 needs at least 30 held instances and no
    refutation for NOT1, and at least 20 held instances and no refutation for ANDOR3 and for XOR3. They replace
    thresholds.json's K0 values, which are still read and checked as analysis.py does.
@@ -86,7 +87,7 @@ def layer_v5(res, M):
             r["K0"] = dict(counted=False, premise_violated=True)
             r["v5"]["published"] = dict(observed=n0.get("announced"), outside=n0.get("outside"))
     res["noise_v5"] = report_v5.noise_counts(reports)
-    res["measures_v5"] = dict(eligible_only=report_v5.measures(reports, True), all_xor3=report_v5.measures(reports, False))
+    res["measures_v5"] = report_v5.measures(reports)
     regroup(res, lambda g, level: THRESHOLDS_V5[tag_v5(g)] if level == "K0" else 10 ** 9)
     for g, v in res["groups"].items():
         v["K3"]["verdict"] = "not counted in v5 (the noise report is exploratory; the official verdict is K0)"

@@ -28,13 +28,18 @@ def test_measures_denominators():
             rep("XOR3", 2, True, [row("F", "s"), row("?", "F")]),
             rep("XOR3", 3, False, [row("F", "F")]),
             rep("NOT1", 4, True, [row("F", "F")])]
-    m = R.measures(reps, True)
-    assert (m["coverage"]["num"], m["coverage"]["den"]) == (3, 4)
-    assert (m["accuracy"]["num"], m["accuracy"]["den"]) == (2, 3)
-    assert (m["per_network_agreement"]["num"], m["per_network_agreement"]["den"]) == (1, 2)
+    nr = rep("XOR3", 5, True, [])
+    del nr["rounds"]["N0"]["announced"]                       # N0 gave no record
+    nr["sealed_letters"] = ["s", "F", "F"]
+    m = R.measures(reps + [nr])
+    h = m["headline"]
+    assert (h["coverage"]["num"], h["coverage"]["den"]) == (3, 5)        # every drawn XOR3 with a record
+    assert (h["accuracy"]["num"], h["accuracy"]["den"]) == (2, 3)
+    assert h["issued_not_verified"] == 3 and h["instances_without_N0_record"] == ["XOR3_5"]
+    assert (h["per_network_agreement"]["num"], h["per_network_agreement"]["den"]) == (1, 2)
+    assert h["networks_entirely_in_abstention"] == 1
     assert m["s_letters_only"]["coverage"]["num"] == 1 and m["F_letters_only"]["accuracy"]["den"] == 2
-    m = R.measures(reps, False)
-    assert m["coverage"]["den"] == 5 and m["networks_entirely_in_abstention"] == 1
+    assert m["extra_eligible_only_denominator"]["coverage"]["den"] == 4
 
 
 def test_noise_counts_failed_round_kept_with_cause():

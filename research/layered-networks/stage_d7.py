@@ -21,6 +21,10 @@ prediction["v5"]:
   An eligible instance whose F positions do not all get F stops loudly (v5 never announces a silence; at 2.0 us the
   variant subtracts 1 089.45 ns, and the clause keeps at least 1 580 ns, so the margin is there). For an ineligible
   instance `announced` is absent: nothing is asserted.
+  `announced.tests` (decision of 2026-11-29): for each test pattern x at which a both cell receives both its
+  inputs (spec.rails), the cell's expected letter is the sealed prediction's cell bit at that pattern
+  (prediction.cells[code(x)][cell], stage D's composed table at mask (1, 2)). A bit F gets the cell's variant call at
+  the sealed schedules, as for the lesson F reads; a bit s stays s. A missing bit stops loudly: no letter is invented.
 - `designated_noisy`: true exactly when the frozen eligibility holds (the rule: every K0-eligible instance
   gets N1-N3, whatever N0 gives).
 `eligible_K0` keeps the kernel's value, unchanged.
@@ -77,7 +81,18 @@ def fields(s, rec, pred, gate):
             ann[c]["F_reads_call"] = call
             if call != "F":                    # v5 never announces a silence: eligible implies F at every schedule
                 raise SystemExit(f"STOP: {c} is eligible but the variant gives {call!r} at a sealed schedule")
-        out["announced"] = ann
+        tests = {}
+        for x in specmod.patterns(s["m"]):     # the test slots' two-port reads of the both cells (decision of 15:51Z)
+            rails, key = specmod.rails(s, x), str(specmod.code(x))
+            for i, c in enumerate(("c1_0", "c1_1")):
+                n = s["layers"][0][i]
+                if not all(rails[n["source"][a]] for a in range(2)):
+                    continue                   # not a two-port read at this pattern
+                bit = pred["prediction"]["cells"][key][c]
+                if bit is None:
+                    raise SystemExit(f"STOP: {c} at test pattern {key}: no sealed bit, the letter cannot be derived")
+                tests.setdefault(key, {})[c] = ann[c]["F_reads_call"] if bit else "s"
+        out["announced"] = dict(ann, tests=tests)
     return out
 
 

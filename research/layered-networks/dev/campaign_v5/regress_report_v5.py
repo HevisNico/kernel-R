@@ -27,8 +27,7 @@ def main(extract, out):
         pred["v5"] = stage_d7.js(stage_d7.fields(s, json.loads((d / "D" / "record.json").read_text()), pred,
                                                  json.loads((d / "inv" / "inverter_gate.json").read_text())))
         reps.append(R.instance_report(d.name, pred, d))
-    res = dict(noise=R.noise_counts(reps), measures_eligible_only=R.measures(reps, True),
-               measures_all_xor3=R.measures(reps, False), instances=reps)
+    res = dict(noise=R.noise_counts(reps), measures=R.measures(reps), instances=reps)
     Path(out).write_text(json.dumps(res, indent=1) + "\n")
     print(json.dumps({k: v for k, v in res.items() if k != "instances"}, indent=1))
 
