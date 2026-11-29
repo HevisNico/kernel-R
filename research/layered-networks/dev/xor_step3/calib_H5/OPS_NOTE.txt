@@ -1,0 +1,34 @@
+OPS_NOTE H5 step 3. Step 0, before any kill, 2026-11-29T06:50:18Z, uptime_s 2026-11-29 06:33:40
+  PID  PPID  PGID   SID TT       ELAPSED CMD
+  656   104   656   656 ?            297 /bin/bash -c source /root/.claude/shell-snapshots/snapshot-bash-1795934037358-zipaw1.sh 2>/dev/null || true && \builtin export BUN_OPTIONS="--smol${BUN_OPTIONS:+ $BUN_OPTIONS}" && \builtin 
+  657   656   657   656 ?            297 /bin/bash /tmp/claude-0/-home-user-kernel-R/0f03f751-a370-5164-bc07-0401725b602c/scratchpad/s3/sched.sh
+  660   657   657   656 ?            297 /bin/bash /tmp/claude-0/-home-user-kernel-R/0f03f751-a370-5164-bc07-0401725b602c/scratchpad/s3/sched.sh
+  661   657   657   656 ?            297 /bin/bash /tmp/claude-0/-home-user-kernel-R/0f03f751-a370-5164-bc07-0401725b602c/scratchpad/s3/sched.sh
+  664   661   657   656 ?            297 /bin/bash /tmp/claude-0/-home-user-kernel-R/0f03f751-a370-5164-bc07-0401725b602c/scratchpad/s3/chain.sh 52554
+  665   660   657   656 ?            297 /bin/bash /tmp/claude-0/-home-user-kernel-R/0f03f751-a370-5164-bc07-0401725b602c/scratchpad/s3/chain.sh 96594
+  698   664   657   656 ?            297 /opt/layered-venv/bin/python -B /home/user/freeze/research/layered-networks/indeck_noise4.py /home/user/kit/research/circuit/inverter/instances /home/user/noise/research/layered-networks/no
+  704   665   657   656 ?            297 /opt/layered-venv/bin/python -B /home/user/freeze/research/layered-networks/indeck_noise4.py /home/user/kit/research/circuit/inverter/instances /home/user/noise/research/layered-networks/no
+  705   698   657   656 ?            296 /opt/layered-venv/bin/python -m invinst.indeck /home/user/h5_step3/calib_H5/XOR3_52554/inv --deck /home/user/h5_step3/calib_H5/XOR3_52554/deck.spice --seed 52554
+  706   704   657   656 ?            296 /opt/layered-venv/bin/python -m invinst.indeck /home/user/h5_step3/calib_H5/XOR3_96594/inv --deck /home/user/h5_step3/calib_H5/XOR3_96594/deck.spice --seed 96594
+  924   706   657   656 ?            267 /opt/layered-venv/bin/python -m invinst.indeck /home/user/h5_step3/calib_H5/XOR3_96594/inv --deck /home/user/h5_step3/calib_H5/XOR3_96594/deck.spice --seed 96594 --job n0
+  926   706   657   656 ?            267 /opt/layered-venv/bin/python -m invinst.indeck /home/user/h5_step3/calib_H5/XOR3_96594/inv --deck /home/user/h5_step3/calib_H5/XOR3_96594/deck.spice --seed 96594 --job n1
+  956   705   657   656 ?            267 /opt/layered-venv/bin/python -m invinst.indeck /home/user/h5_step3/calib_H5/XOR3_52554/inv --deck /home/user/h5_step3/calib_H5/XOR3_52554/deck.spice --seed 52554 --job n0
+  958   705   657   656 ?            267 /opt/layered-venv/bin/python -m invinst.indeck /home/user/h5_step3/calib_H5/XOR3_52554/inv --deck /home/user/h5_step3/calib_H5/XOR3_52554/deck.spice --seed 52554 --job n1
+ 1032   924   657   656 ?             23 ngspice -b input.spice
+ 1036   926   657   656 ?             19 ngspice -b input.spice
+ 1037   956   657   656 ?             18 ngspice -b input.spice
+ 1038   958   657   656 ?             12 ngspice -b input.spice
+
+Step 0 result (06:50Z): NOT SAFE, nothing killed. Every s1/s2 process (chain.sh 664/665, indeck_noise4 698/704, invinst 705/706/924/926/956/958, ngspice) is in the scheduler's process group 657 and in session 656, whose leader 656 is the harness's own bash for the background task. A plain SIGTERM to 657/660/661 would not signal the group directly. But it would end task 656, and the harness may clean up that task's group/session on exit, which would hit s1/s2. Per the coordinator's rule: not killed; reported.
+s1/s2 run inside that same harness background task (started 06:45:20Z; harness limit 2 h, so about 08:45:20Z).
+
+Swap of chain.sh, 2026-11-29T07:02:55Z (coordinator OK of 06:50:51Z). Atomic mv onto the same path; the running s1/s2 bash keep the old inode.
+old chain.sh sha256 01f9b7b02a602849630f539fe1e20da0dcede19deaa1c97202bf6c7f8d958843
+new chain.sh sha256 94b7ac6bc67075a7eadbb14db4ce3a92907f1d3baf94e95c53a52696a91fdb2c
+diff (old → new), the guard only:
+3a4
+> case "$1" in 84377|75187) [ "${H5_DETACHED:-}" = 1 ] || { echo "deferred: $1 is launched detached (setsid nohup, H5_DETACHED=1)"; exit 0; };; esac
+s1/s2 pid etimes before:  664 1054; 665 1054;
+s1/s2 pid etimes after:   664 1054; 665 1054;
+
+Launch method for s3/s4, 2026-11-29T07:03:15Z: launch_detached.sh, started with setsid nohup (own session, outside the harness task). It waits until fewer than 2 chain.sh of real chains run, then starts chain.sh <seed> with setsid nohup and H5_DETACHED=1. Launch times go to SCHEDULE_DETACHED.log. The old scheduler (pid 657) will call chain.sh 84377/75187 when s1/s2 end; the guard makes those calls exit at once ('deferred').

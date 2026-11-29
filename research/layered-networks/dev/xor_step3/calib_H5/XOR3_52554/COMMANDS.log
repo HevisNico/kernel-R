@@ -1,0 +1,17 @@
+LAYERED_ENV_SHA256=6f435cda932db8cff4012fb2c44606532a788beb7e6a1a2ee5f97cd2dd0e2b61
+static_sha256=eaa2aba92cceebf34b38a50c8e3f3ffc9079cbf201c606eaedc2faddaeb14021
+LAYERED_KERNEL_BUILD=/home/user/h5_step3/local/kernel_build
+cwd=/home/user/freeze/research/layered-networks
+uptime_s at chain start=2026-11-29 06:33:40
+chain start 2026-11-29T06:45:20Z
+## deck
+/opt/layered-venv/bin/python -B /home/user/freeze/research/layered-networks/stage_d6.py deck /home/user/freeze/research/layered-networks/specs/xor3.json /home/user/h5_step3/calib_H5/XOR3_52554/deck.spice overlay=config_inverter_c5.json 
+END deck rc=0 wall_s=1
+## inverters
+/opt/layered-venv/bin/python -B /home/user/freeze/research/layered-networks/indeck_noise4.py /home/user/kit/research/circuit/inverter/instances /home/user/noise/research/layered-networks/noise4_budget.json /home/user/h5_step3/calib_H5/XOR3_52554/inv --deck /home/user/h5_step3/calib_H5/XOR3_52554/deck.spice --seed 52554 
+END inverters rc=0 wall_s=375
+## D
+timeout -k 10 7200 /opt/layered-venv/bin/python -B /home/user/freeze/research/layered-networks/stage_d6.py run /home/user/freeze/research/layered-networks/specs/xor3.json /home/user/h5_step3/calib_H5/XOR3_52554/D 52554 overlay=config_inverter_c5.json rule=one-port inverters=/home/user/h5_step3/calib_H5/XOR3_52554/inv/inverter_gate.json 
+D start 2026-11-29T06:51:36Z
+END D rc=0 wall_s=3253
+chain end 2026-11-29T07:45:49Z
