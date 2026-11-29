@@ -4,8 +4,9 @@ Each function is one statement of a rule of the plan, read by the independent ca
 tests/v5_cases_adapter.py. Which code the campaign itself runs:
 - EXECUTED by the running code:
   - `start_decision` and `disk_decision`: launch_v5.Runner.schedule (through launch_v5.decide / disk_gate);
-  - `verdict_table`: analysis_v5.layer_v5 (verdict_v5), on every sealed instance; the analysis refuses if it
-    disagrees with the counting of analysis.py's rows.
+  - `verdict_table` (K0) and `verdict_table_k3` (K3, R1): analysis_v5.layer_v5 (verdict_v5), on every sealed instance;
+    the analysis refuses if either disagrees with the counting of the rows;
+  - `rehearsal2_k3` (R2): analysis_v5 in rehearsal mode, on the sealed XOR3 of rehearsal 2.
 - A SPECIFICATION of a rule the running code implements elsewhere, checked equal to it on every case input by the
   adapter (a disagreement fails the case):
   - `compare_round` and `first_violation` (bound (b), then the words): the analysis runs arrival_bound.check_record
@@ -167,7 +168,8 @@ def compare_round(sealed_words, sealed_ranges, observed):
 
 
 def noise_table(instances, rounds):
-    """Section E: the seal designates every frozen-eligible instance for N1-N3, whatever N0 gives."""
+    """Section E: the seal designates every frozen-eligible instance for N1-N3, whatever N0 gives. official_verdict is
+    the K0 verdict of each instance (its N0); the K3 level is verdict_table_k3."""
     elig = lambda i: bool(i.get("eligible") if i["tag"] == "XOR3" else i.get("eligible_K0"))
     designated = [i["id"] for i in instances if elig(i)]
     out = dict(designated={r: list(designated) for r in NOISY}, comparisons={}, official_verdict={}, report={},
@@ -230,3 +232,83 @@ def verdict_table(instances):
     for tag, t in per.items():
         t["verdict"] = ("refuted" if t["refuted"] else "held" if t["counted"] >= THRESHOLDS[tag] else "below_threshold")
     return dict(per_tag=per, excluded=excluded, published=top + rest)
+
+# ================================================================================================ the K3 level (R1, R2)
+
+THRESHOLDS_K3 = dict(NOT1=5, ANDOR3=5, XOR3=5)       # thresholds.json's K3 values, read and checked by the analysis
+REHEARSAL2_K3_MIN = 3                                  # R2: the K3 floor of rehearsal 2 for XOR3
+REHEARSAL2_MAIN_XOR3 = 20
+
+
+def k3_round(r):
+    """R1.1, one noisy round on its own. R = dict(status, out_of_range, comparison): status "finished" (compared),
+    "stopped_by_check" (stopped by its own check, a completed comparison) or anything else (not completed);
+    out_of_range True when a recorded arrival of that round left its SEALED range (the same ranges as N0, the 50 ns
+    guard as is); comparison "held" or "refuted" (the letters, cell bits and outputs). The dates are judged first: a
+    round out of range has its letters NOT judged. Returns "out_of_range", "refuted", "held" or "not_completed"."""
+    if r is None:
+        return "not_completed"
+    if r.get("out_of_range"):
+        return "out_of_range"
+    if r.get("status") == "stopped_by_check":
+        return "refuted"
+    if r.get("status") == "finished" and r.get("comparison") in ("held", "refuted"):
+        return r["comparison"]
+    return "not_completed"
+
+
+def k3_instance(rounds):
+    """R1.2-4 on the three rounds {N1, N2, N3: round}: refuted as soon as one round is refuted (a round with its dates
+    in range and a differing letter, or stopped by its own check with no arrival out of range), even when another round
+    is out of range: a premise violation in one round never erases a refutation observed in another; otherwise
+    "premise_violated" (not counted, published first) when at least one round is out of range; otherwise "held" when
+    the three rounds are complete and conforming; otherwise "not_completed" (a missing round)."""
+    v = {k: k3_round(rounds.get(k)) for k in NOISY}
+    if "refuted" in v.values():
+        return "refuted", v
+    if "out_of_range" in v.values():
+        return "premise_violated", v
+    return ("held" if all(x == "held" for x in v.values()) else "not_completed"), v
+
+
+def verdict_table_k3(instances):
+    """The K3 level, an official level counted apart from K0. An instance is a K3 candidate when its seal certifies the
+    margin (room_K3, fixed by stage D before any network run) and, for XOR3, it has the frozen v5 eligibility
+    (eligible_before_N); an instance without room is published as observed, with no claim ("no_room"). A candidate is
+    then judged by k3_instance on its rounds: counted when held or refuted; "premise_violated" and "not_completed" are
+    not counted. Per tag: refuted if any counted instance is refuted; otherwise held when the held count reaches
+    THRESHOLDS_K3 (5), else below_threshold. `published`: the premise-violated instances first, then the others in input
+    order."""
+    per, excluded, top, rest, rows = {}, [], [], [], {}
+    for i in instances:
+        t = per.setdefault(i["tag"], dict(counted=0, held=0, refuted=0))
+        if not (i.get("room_K3") and i.get("eligible_before_N")):
+            excluded.append(dict(id=i["id"], cause="no_room" if not i.get("room_K3") else "not_eligible"))
+            rest.append(i["id"])
+            continue
+        word, per_round = k3_instance(i.get("rounds") or {})
+        rows[i["id"]] = dict(word=word, rounds=per_round)
+        (top if word == "premise_violated" else rest).append(i["id"])
+        if word in ("held", "refuted"):
+            t["counted"] += 1
+            t[word] += 1
+        else:
+            excluded.append(dict(id=i["id"], cause=word,
+                                 detail=sorted(k for k, x in per_round.items() if x in ("out_of_range", "not_completed"))))
+    for tag, t in per.items():
+        t["verdict"] = ("refuted" if t["refuted"] else "held" if t["held"] >= THRESHOLDS_K3[tag] else "below_threshold")
+    return dict(per_tag=per, excluded=excluded, published=top + rest, instances=rows)
+
+
+def rehearsal2_k3(xor3_seals, wave_ran):
+    """R2, read from the SEALS before any network run, without any letter. XOR3_SEALS: one dict per sealed XOR3 of
+    rehearsal 2, {index (1..32), eligible (the frozen v5 eligibility), room_K3}. The complementary wave of 12 (indices
+    21-32) runs when fewer than 3 of the first 20 are K3 candidates (eligible AND room_K3); this rule is added to the
+    K0 rule of the wave, which it never removes. With the wave run (WAVE_RAN), the count is over all 32; if it stays
+    under 3, the result is "not conclusive for XOR3 under noise"."""
+    cand = lambda xs: sum(1 for x in xs if x.get("eligible") and x.get("room_K3"))
+    first = cand([x for x in xor3_seals if x["index"] <= REHEARSAL2_MAIN_XOR3])
+    total = cand(xor3_seals if wave_ran else [x for x in xor3_seals if x["index"] <= REHEARSAL2_MAIN_XOR3])
+    return dict(first_20=first, wave_required_by_K3=first < REHEARSAL2_K3_MIN, total=total,
+                conclusive_K3=total >= REHEARSAL2_K3_MIN,
+                verdict=None if total >= REHEARSAL2_K3_MIN else "not conclusive for XOR3 under noise")

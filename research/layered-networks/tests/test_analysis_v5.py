@@ -22,6 +22,8 @@ class FakeRoot:
     def file(self, rel):
         return self.path / rel
 
+TH = dict(K0=dict(NOT1=30, ANDOR3=20, XOR3=20), K3=dict(NOT1=5, ANDOR3=5, XOR3=5))   # thresholds.json
+
 
 def inst(root, name, eligible, outside=False):
     d = Path(root) / name
@@ -47,16 +49,17 @@ def test_layer_v5_and_counts():
         for n, e, o in (("XOR3_1", True, False), ("XOR3_2", True, True), ("XOR3_3", False, False)):
             inst(t, n, e, o)
         rows = [dict(machine="K01", instance=n, group="XOR3", seed=int(n[-1]), K0=dict(counted=True, refuted=False),
-                     K3=dict(counted=True, refuted=False), comparisons=dict(C0=dict(verdict="agrees")))
+                     K3=dict(counted=False), stage_d=dict(room_K3=False), comparisons=dict(C0=dict(verdict="agrees")))
                 for n in ("XOR3_1", "XOR3_2", "XOR3_3")]
-        res = dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[])
+        res = dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[], thresholds=TH)
         res = V.layer_v5(res, {"K01": dict(R=FakeRoot(t))})
         res = V.layer_counts_v5(res, None)
         c = res["counts"]["XOR3"]["K0"]
         assert c["held"]["list"] == ["XOR3_1"]
         assert c["premise_violated"]["list"][0]["instance"] == "XOR3_2"
         assert c["not_eligible_v5"]["list"][0]["instance"] == "XOR3_3"
-        assert res["counts"]["XOR3"]["K3"]["counted"] == 0 and "not counted in v5" in res["groups"]["XOR3"]["K3"]["verdict"]
+        assert res["counts"]["XOR3"]["K3"]["counted"] == 0 and res["groups"]["XOR3"]["K3"]["verdict"] == "not established"
+        assert res["counts"]["XOR3"]["K3"]["not_eligible_v5"]["list"][0]["instance"] == "XOR3_3"     # no room: observed
         assert res["groups"]["XOR3"]["K0"]["verdict"] == "held on one instance"
         assert res["noise_v5"]["N1"]["designated"] == 2
         assert not res.get("machines_attention")          # XOR3_2's word agrees: no top-level flag
@@ -70,7 +73,7 @@ def test_premise_violated_with_a_differing_word_is_flagged_at_the_top():
         (Path(t) / "XOR3_7" / "N0" / "noisy_record.json").write_text(json.dumps(rec))
         rows = [dict(machine="K02", instance="XOR3_7", group="XOR3", seed=7, K0=dict(counted=True, refuted=True),
                      comparisons=dict(C0=dict(verdict="refuted")))]
-        res = V.layer_v5(dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]),
+        res = V.layer_v5(dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[], thresholds=TH),
                          {"K02": dict(R=FakeRoot(t))})
         assert res["instances"][0]["K0"] == dict(counted=False, premise_violated=True)
         assert any(m.startswith("PREMISE VIOLATED WITH A DIFFERING WORD: XOR3_7") for m in res["machines_attention"])
@@ -561,7 +564,7 @@ def seal_row(n, machine, identical, refuted=True, why_log="2 lines for this inst
 
 
 def run_v5(t, rows, machine):
-    res = V.layer_v5(dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]), {machine: dict(R=FakeRoot(t))})
+    res = V.layer_v5(dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[], thresholds=TH), {machine: dict(R=FakeRoot(t))})
     return V.layer_counts_v5(res, None)
 
 
@@ -697,7 +700,7 @@ def test_seal_defect_matrix():
                                 V._REGEN_V5[(str(Path(t)), "XOR3_1")] = g
                         row = dict(machine="K01", instance="XOR3_1", group="XOR3", seed=1, K0=k0, K3=dict(counted=False),
                                    comparisons=dict(C0=c0), seal=seal)
-                        res = V.layer_v5(dict(instances=[row], groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]),
+                        res = V.layer_v5(dict(instances=[row], groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[], thresholds=TH),
                                          {"K01": dict(R=FakeRoot(t))})
                         att = list(res.get("machines_attention") or [])
                         res = V.layer_counts_v5(res, None)       # the invariants run inside; a breach refuses
@@ -794,7 +797,7 @@ def test_n0_stopped_by_its_own_check_in_its_real_form():
         rows = [dict(machine="K03", instance=n, group="XOR3", seed=int(n[-1]),
                      K0=dict(counted=True, refuted=True, stopped_by_own_check=True), comparisons=dict(C0=dict(stop)))
                 for n in ("XOR3_8", "XOR3_9")]
-        res = V.layer_v5(dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]),
+        res = V.layer_v5(dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[], thresholds=TH),
                          {"K03": dict(R=FakeRoot(t))})
         vt = res["verdict_v5"]
         assert vt["per_tag"]["XOR3"] == dict(counted=1, held=0, refuted=1, verdict="refuted"), vt

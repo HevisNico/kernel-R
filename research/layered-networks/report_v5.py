@@ -7,7 +7,9 @@ N<n>/noisy_record.json that exist, and the instance's status.json steps (for the
 Order, per round: (1) bound (b), arrival dates only (arrival_bound.check_record against the ranges sealed before N0,
 GUARD_NS = 50 computed on N0 and applied as is to N1-N3); (2) only then the symbols (arrival_bound.symbols) against the
 sealed word, and the announced letters. An arrival out of range stays visible with its observed time and symbol, even
-when the symbol is right. K0 (N0) is the only verdict; the noise report is exploratory.
+when the symbol is right. The verdict has two official levels, counted apart by analysis_v5: K0 on N0, and K3 on
+N1-N3 for the instances with room_K3 (v5_rules.verdict_table_k3, from these rounds' dates and the comparisons). The
+noise report below is the per-round account of every designated instance, room or not.
 
 The noise report: per designated instance, rounds N1-N3, each "finished" (record present, status done), "compared"
 (comparison present) or not, with its cause; per round and per distinct seed: arrivals in range and symbol agreement,
@@ -264,7 +266,7 @@ def _round_counts(rs, k):
                 compared=sum(r["rounds"][k]["compared"] for r in rs),
                 arrivals_in_range=sum(r["rounds"][k].get("arrivals_in_range") is True for r in ar),
                 arrivals_outside=sum(r["rounds"][k].get("arrivals_in_range") is False for r in ar),
-                arrivals_not_verified=sum(r["rounds"][k].get("arrivals_in_range") is None for r in ar),
+                arrivals_not_verified=sum(r["rounds"][k].get("arrivals_in_range") not in (True, False) for r in ar),
                 arrivals_not_applicable=len(rs) - len(ar),
                 symbols_agree=sum(r["rounds"][k]["finished"] and not r["rounds"][k].get("symbol_mismatches") for r in rs))
 
@@ -272,7 +274,9 @@ def _round_counts(rs, k):
 def noise_counts(reports):
     """DESIGNATED / FINISHED / COMPARED per noisy round, per group and per distinct seed. The arrival dates are judged
     only where ranges are sealed: a NOT1 or ANDOR3 instance is counted apart, "not applicable (no sealed ranges)",
-    never "not verified" (which is kept for an XOR3 round whose arrivals were not all observed in range)."""
+    never "not verified" (which is kept for an XOR3 round whose arrivals were not all observed in range: every value
+    that is neither True nor False, a round with no record and a partial record with every recorded arrival in range
+    alike, so that the three arrival counters always sum to the XOR3 rounds designated)."""
     out = {}
     rs = [r for r in reports if r["designated_noisy"]]
     for n in ROUNDS[1:]:

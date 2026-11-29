@@ -24,6 +24,8 @@ Three rules hold throughout:
 
 The noise rule therefore lives in exactly two places: the sealed `designated_noisy` field (written by the stage-D wrapper, §6) and launch_v5.py's scheduler, which reads only that field. analysis.py's noise report (DESIGNATED / FINISHED / COMPARED) reads the same field.
 
+**K3 as an official level (decision of 2026-11-29T21:13:07Z, confirmed 21:16:05Z): no launcher change.** A K3 candidate has room_K3 and the frozen v5 eligibility. In stage D, room_K3 implies K0 eligibility (stage_d.py:338, `room = elig and …`), so every K3 candidate is designated, and launch_v5.py already runs N1–N3 on it, whatever N0 gives. The designated set is a superset of the K3 candidates; the K3 counting is the analysis's (analysis_v5.layer_k3_v5, R1). room_K3 is read by the analysis from the seal, where stage D's own gates set it; launch_v5.py still never reads it, and K3_BUDGET.json is still recorded and never stops a step.
+
 ## 2. What launch_v5.py imports from campaign.py, unchanged
 
 - `check(mode, template, plan)`: the template, plan, pins and tree refusals (it calls load_template, check_plan, resolve_trees and pins_check).

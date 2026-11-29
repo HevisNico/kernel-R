@@ -14,10 +14,18 @@ This is analysis.py's `main`, copied unchanged except for these listed changes:
    - eligible, and an N0 arrival outside its sealed range (bound (b), report_v5, dates only): "premise violated, not
      counted" (row "premise_violated"), published with its observed and announced words;
    - otherwise analysis.py's K0 (held or refuted from the comparison) stands.
-   - K3 is not counted in v5: the K3 counting under room_K3 is retired. The noise report (report_v5.noise_counts) and the
-     three measures of PREDICTION_NOTE_2.md (the decided denominators; all sealed letters, F only and s only; lessons
-     and tests) are published beside the verdict. The measures describe the rule; the verdict is counted on counted
-     instances only (eligible before N, N0 finished, arrivals in the sealed ranges). The official verdict is K0.
+   - K3, an official level counted apart from K0 (decision of 2026-11-29, layer_k3_v5): analysis.py's K3 counting
+     under room_K3, read from the seal, with the v5 layer and R1 applied per noisy round (each of N1-N3 judged on its
+     own, dates first, against the same sealed ranges as N0: a round out of range has its letters not judged; refuted
+     as soon as a round in range refutes, even when another is out of range; otherwise premise violated, not counted,
+     flagged at the top, when a round is out of range; otherwise held when the three rounds are complete and agree,
+     not completed when one is missing). A K3 candidate needs room_K3 and the frozen v5 eligibility; an instance
+     without room is observed, with no claim. The threshold is thresholds.json's K3 (5), checked equal to
+     v5_rules.THRESHOLDS_K3. v5_rules.verdict_table_k3 must agree with the K3 rows, or the analysis refuses.
+   - The noise report (report_v5.noise_counts) and the three measures of PREDICTION_NOTE_2.md (the decided
+     denominators; all sealed letters, F only and s only; lessons and tests) are published beside the verdict. The
+     measures describe the rule; the verdict is counted on counted instances only.
+   - In rehearsal mode, R2 (v5_rules.rehearsal2_k3) is read from the seals of the XOR3 instances and published.
 3. **The thresholds** (decision of 2026-11-29): "established" at K0 needs at least 30 held instances and no
    refutation for NOT1, and at least 20 held instances and no refutation for ANDOR3 and for XOR3. They replace
    thresholds.json's K0 values, which are still read and checked as analysis.py does.
@@ -283,7 +291,6 @@ def layer_v5(res, M):
     """The v5 counting (item 2 of the docstring). Reads, through each Root, only verified files."""
     reports = []
     for r in res["instances"]:
-        r["K3"] = dict(counted=False, retired_v5=True)
         tag = r["instance"].split("_")[0]
         if r.get("not_run") or r.get("unverified"):          # its planned reads stay in the coverage denominator
             reports.append(report_v5.failed_instance_report(r["instance"], tag, r["seed"]))
@@ -292,6 +299,7 @@ def layer_v5(res, M):
         rel = f"{name}/seal/{name}.json"
         if not R.exists(rel):
             r["K0"] = dict(counted=False, not_sealed=True)
+            r["K3"] = dict(counted=False, not_sealed=True)
             reports.append(report_v5.failed_instance_report(name, tag, r["seed"]))
             continue
         pred = R.json(rel)
@@ -364,6 +372,7 @@ def layer_v5(res, M):
             r["v5"]["N0_partial"] = dict(reads_line=n0.get("reads_line"), reads_judged=n0.get("reads_judged"),
                                          reads_planned=n0.get("reads_planned"), arrivals_observed=n0.get("arrivals_observed"),
                                          reads_without_arrivals=n0.get("reads_without_arrivals"), N0_step=n0.get("cause"))
+        layer_k3_v5(res, r, rep, v5status, v5)
         if v5status == "ineligible":
             r["K0"] = dict(counted=False, not_eligible_v5=True)
         elif v5status == "premise_violated":
@@ -395,17 +404,78 @@ def layer_v5(res, M):
             r["v5"]["N0_stopped_by_own_check"] = bool(((r.get("comparisons") or {}).get("C0") or {}).get(
                 "stopped_by_own_check"))
             r["v5"]["enters_refutation_count"] = bool(k0.get("counted") and k0.get("refuted"))
+            k3 = r.get("K3") or {}
+            r["v5"]["enters_refutation_count_K3"] = bool(k3.get("counted") and k3.get("refuted"))
     v5_invariant_reports(res, reports)
     res["verdict_v5"] = verdict_v5(res)
+    res["verdict_v5_K3"] = verdict_v5_k3(res)
     res["noise_v5"] = report_v5.noise_counts(reports)
     res["measures_v5"] = report_v5.measures(reports)
-    regroup(res, lambda g, level: THRESHOLDS_V5[tag_v5(g)] if level == "K0" else 10 ** 9)
+    th3 = (res.get("thresholds") or {}).get("K3") or {}
+    for g in res["groups"]:
+        if th3.get(tag_v5(g)) != V5R.THRESHOLDS_K3[tag_v5(g)]:
+            refuse(f"thresholds.json K3 {tag_v5(g)} is {th3.get(tag_v5(g))}, not the v5 K3 threshold "
+                   f"{V5R.THRESHOLDS_K3[tag_v5(g)]}")
+    regroup(res, lambda g, level: THRESHOLDS_V5[tag_v5(g)] if level == "K0" else V5R.THRESHOLDS_K3[tag_v5(g)])
     for g, v in res["groups"].items():
-        v["K3"]["verdict"] = "not counted in v5 (the noise report is exploratory; the official verdict is K0)"
+        v["K0"]["threshold"], v["K3"]["threshold"] = THRESHOLDS_V5[tag_v5(g)], V5R.THRESHOLDS_K3[tag_v5(g)]
     res["family"] = family_of(res["groups"])
-    res["family"]["K3"] = "not counted in v5"
-    res["thresholds_v5"] = THRESHOLDS_V5
+    res["thresholds_v5"] = dict(K0=THRESHOLDS_V5, K3=V5R.THRESHOLDS_K3)
     return rt(res)
+
+
+def layer_k3_v5(res, r, rep, v5status, v5_sealed=None):
+    """The K3 level (decision of 2026-11-29): an official level, counted apart from K0. A K3 candidate has room_K3 in
+    its SEALED prediction (stage D, before any network run) and the frozen v5 eligibility (for NOT1 and ANDOR3 the v5
+    eligibility is the kernel's K0 eligibility). analysis.py's K3 row is the starting point; R1 is then applied, per
+    noisy round, on report_v5's dates (the same sealed ranges as N0, the 50 ns guard as is):
+    - a round with a recorded arrival out of its sealed range has its letters NOT judged;
+    - refuted as soon as a round in range refutes (a differing letter, or stopped by its own check with no arrival out
+      of range), even when another round is out of range;
+    - otherwise premise violated, not counted, published at the top, when at least one round is out of range;
+    - otherwise analysis.py's row stands: held when the three rounds completed and agree, not completed when a round is
+      missing, an agreement under a seal defect counting for nothing.
+    v5_rules.verdict_table_k3 decides the same from the same inputs (verdict_v5), or the analysis refuses."""
+    name, k3 = r["instance"], dict(r.get("K3") or {})
+    room = bool((r.get("stage_d") or {}).get("room_K3"))
+    rounds = {}
+    for n in (1, 2, 3):
+        rr, c = rep["rounds"].get(f"N{n}") or {}, (r.get("comparisons") or {}).get(f"C{n}") or {}
+        rounds[f"N{n}"] = dict(arrivals_in_range=rr.get("arrivals_in_range"), out_of_range=rr.get("arrivals_in_range") is False,
+                               outside=rr.get("outside"), dates=rr.get("arrivals"), verdict=c.get("verdict"),
+                               stopped_by_own_check=bool(c.get("stopped_by_own_check")))
+    refuting = [k for k, x in rounds.items() if not x["out_of_range"] and (x["stopped_by_own_check"] or x["verdict"] == "refuted")]
+    out = [k for k, x in rounds.items() if x["out_of_range"]]
+    cells = ((v5_sealed or {}).get("eligibility") or {}).get("cells") or {}
+    mins = [x.get("min_ns") for x in cells.values() if isinstance(x, dict) and x.get("min_ns") is not None]
+    r["v5"]["K3"] = dict(room_K3=room, candidate=room and v5status != "ineligible", rounds=rounds,
+                         refuting_rounds=refuting, rounds_out_of_range=out,
+                         min_F_margin_ns=min(mins) if mins else None)
+    if v5status == "ineligible":
+        r["K3"] = dict(counted=False, not_eligible_v5=True)
+        return
+    if not room:
+        return                                            # observed only, no claim: analysis.py's row (not counted)
+    if refuting:
+        k3.update(counted=True, refuted=True)
+        k3.pop("stopped_by_own_check", None)
+        if not any(rounds[k]["verdict"] == "refuted" for k in refuting):
+            k3["stopped_by_own_check"] = True
+        if out:
+            k3["rounds_out_of_range"] = out
+            res.setdefault("machines_attention", []).append(
+                f"REFUTED AT K3 WITH A ROUND OUT OF RANGE: {name} on {r['machine']}: refuted by {', '.join(refuting)}; "
+                f"{', '.join(out)} out of its sealed range (its letters not judged). A premise violation in one round "
+                f"never erases a refutation observed in another")
+        r["K3"] = k3
+    elif out:
+        r["K3"] = dict(counted=False, premise_violated=True, rounds_out_of_range=out,
+                       **({"seal_defect": True} if k3.get("seal_defect") or k3.get("not_sealed") else {}))
+        res.setdefault("machines_attention", []).append(
+            f"PREMISE VIOLATED AT K3: {name} on {r['machine']}: noisy round(s) {', '.join(out)} with an arrival outside "
+            f"the sealed range ({sum(len(rounds[k]['outside'] or []) for k in out)} out of range), letters not judged. "
+            f"Dates first: premise violated at K3, so it does NOT enter the group's K3 refutation count; not counted; "
+            f"published first, in full under counts K3 premise_violated")
 
 
 def v5_invariant_reports(res, reports):
@@ -442,18 +512,18 @@ def v5_invariant_reports(res, reports):
 
 
 def v5_invariant_counts(res):
-    """The analysis's own check (it refuses on any breach): every instance's K0 and v5 status, against the counts row it
-    is filed in and the group lists."""
+    """The analysis's own check (it refuses on any breach), at K0 and at K3: every instance's level row and v5 status,
+    against the counts row it is filed in and the group lists."""
     bad = []
-    for g, levels in res["counts"].items():
-        c = levels["K0"]
+    for (g, levels), lv in ((x, lv) for x in res["counts"].items() for lv in ("K0", "K3")):
+        c = levels[lv]
         filed = {}
         for row in ROWS_V5:
             for x in c[row]["list"]:
                 filed.setdefault(x if isinstance(x, str) else x["instance"], []).append(row)
-        grp = res["groups"][g]["K0"]
+        grp = res["groups"][g][lv]
         for r in (r for r in res["instances"] if r["group"] == g):
-            n, k0, st = r["instance"], r.get("K0") or {}, (r.get("v5") or {}).get("status")
+            n, k0, st = r["instance"], r.get(lv) or {}, (r.get("v5") or {}).get("status")
             rows = filed.get(n, [])
             if len(rows) != 1:
                 bad.append(f"{n}: filed in {rows}")
@@ -461,13 +531,21 @@ def v5_invariant_counts(res):
             want = ("not_eligible_v5" if k0.get("not_eligible_v5") else "premise_violated" if k0.get("premise_violated")
                     else "not_sealed" if k0.get("not_sealed") else None)
             if want and rows[0] != want:
-                bad.append(f"{n}: K0 {k0} filed under {rows[0]}")
-            if st == "ineligible" and rows[0] != "not_eligible_v5" or st == "premise_violated" and rows[0] != "premise_violated":
-                bad.append(f"{n}: v5 {st} filed under {rows[0]}")
-            if (k0.get("counted") and k0.get("refuted")) != (n in grp["refuted_instances"]):
-                bad.append(f"{n}: K0 {k0} against the group's refuted list")
+                bad.append(f"{n}: {lv} {k0} filed under {rows[0]}")
+            if st == "ineligible" and rows[0] != "not_eligible_v5" or (
+                    lv == "K0" and st == "premise_violated" and rows[0] != "premise_violated"):
+                bad.append(f"{n}: v5 {st} filed under {lv} {rows[0]}")
+            k3v = (r.get("v5") or {}).get("K3") or {}
+            if lv == "K3" and k3v.get("candidate") and not (r.get("K3") or {}).get("not_sealed"):
+                pv = bool(k3v.get("rounds_out_of_range")) and not k3v.get("refuting_rounds")
+                if pv != (rows[0] == "premise_violated") or bool(k3v.get("refuting_rounds")) != (
+                        rows[0] in ("refuted", "refuted_stopped_by_own_check")):
+                    bad.append(f"{n}: K3 rounds {k3v.get('refuting_rounds')} refuting, {k3v.get('rounds_out_of_range')} "
+                               f"out of range, filed under {rows[0]}")
+            if bool(k0.get("counted") and k0.get("refuted")) != (n in grp["refuted_instances"]):
+                bad.append(f"{n}: {lv} {k0} against the group's refuted list")
             if bool(k0.get("not_sealed")) != (n in grp["not_sealed"]):
-                bad.append(f"{n}: K0 {k0} against the group's not_sealed list")
+                bad.append(f"{n}: {lv} {k0} against the group's not_sealed list")
     if bad:
         refuse("the v5 rows and the tables disagree: " + "; ".join(bad[:10]))
 
@@ -507,6 +585,57 @@ def verdict_v5(res):
     return vt
 
 
+def verdict_input_k3(r):
+    """One instance as v5_rules.verdict_table_k3 reads it, from analysis.py's comparisons and the v5 K3 rounds."""
+    v5 = r.get("v5") or {}
+    comps = r.get("comparisons") or {}
+    k3v = v5.get("K3") or {}
+    est = v5.get("status") != "not established"
+    rounds = {}
+    for n in (1, 2, 3):
+        c = comps.get(f"C{n}") or {}
+        rounds[f"N{n}"] = dict(
+            status="stopped_by_check" if c.get("stopped_by_own_check") else
+            "finished" if c.get("verdict") in ("agrees", "refuted") else "not_completed",
+            out_of_range=bool(est and ((k3v.get("rounds") or {}).get(f"N{n}") or {}).get("out_of_range")),
+            comparison={"agrees": "held", "refuted": "refuted"}.get(c.get("verdict")))
+    return dict(id=r["instance"], tag=tag_v5(r["group"]), room_K3=bool((r.get("stage_d") or {}).get("room_K3")),
+                eligible_before_N=(v5.get("status") != "ineligible"), rounds=rounds)
+
+
+def verdict_v5_k3(res):
+    """The K3 verdict as v5_rules.verdict_table_k3 decides it (R1), on every sealed instance whose K3 is not an
+    agreement under a seal defect; it must agree with the K3 rows, counted, refuted and premise violated, or the analysis
+    refuses."""
+    rows = [r for r in res["instances"] if r.get("v5") is not None and not (r.get("K3") or {}).get("not_sealed")]
+    vt = V5R.verdict_table_k3([verdict_input_k3(r) for r in rows])
+    for r in rows:
+        k3, w = r.get("K3") or {}, (vt["instances"].get(r["instance"]) or {}).get("word")
+        row_word = ("refuted" if k3.get("counted") and k3.get("refuted") else "held" if k3.get("counted") else
+                    "premise_violated" if k3.get("premise_violated") else None)
+        if row_word in ("held", "refuted", "premise_violated") or w in ("held", "refuted", "premise_violated"):
+            if row_word != w:
+                refuse(f"{r['instance']}: K3 {row_word} in the row but {w} by v5_rules.verdict_table_k3")
+    return vt
+
+
+def rehearsal2_k3_of(res, draw, wave_ran):
+    """R2's input, from the seals only (no letter, no network run): per XOR3 instance of the rehearsal draw, its index
+    in the draw (1..32), its frozen v5 eligibility and its room_K3, both from its sealed prediction."""
+    idx = {s: k for k, s in enumerate(draw["groups"].get("XOR3") or [], start=1)}
+    seals = [dict(index=idx[r["seed"]], instance=r["instance"], eligible=(r.get("v5") or {}).get("eligible") is True,
+                  room_K3=bool((r.get("stage_d") or {}).get("room_K3")))
+             for r in res["instances"] if tag_v5(r["group"]) == "XOR3" and r.get("seed") in idx]
+    out = V5R.rehearsal2_k3(seals, wave_ran)
+    out.update(wave_ran=wave_ran, candidates=sorted(x["instance"] for x in seals if x["eligible"] and x["room_K3"]))
+    out["counted_at_K3"] = [dict(instance=r["instance"], K3=r["K3"],
+                                 min_F_margin_ns=((r.get("v5") or {}).get("K3") or {}).get("min_F_margin_ns"),
+                                 dates_per_round={k: x.get("dates") for k, x in
+                                                  (((r.get("v5") or {}).get("K3") or {}).get("rounds") or {}).items()})
+                            for r in res["instances"] if tag_v5(r["group"]) == "XOR3" and (r.get("K3") or {}).get("counted")]
+    return out
+
+
 def tag_v5(g):
     return g if g in THRESHOLDS_V5 else g.split("_")[0]
 
@@ -535,6 +664,12 @@ def layer_counts_v5(res, sizes):
                     row["refuted"].append(name)
                 elif x.get("counted"):
                     row["held"].append(name)
+                elif x.get("premise_violated") and lv == "K3":
+                    k3v = (r.get("v5") or {}).get("K3") or {}
+                    row["premise_violated"].append(dict(instance=name, rounds_out_of_range=x.get("rounds_out_of_range"),
+                                                        outside={k: (k3v.get("rounds") or {}).get(k, {}).get("outside")
+                                                                 for k in x.get("rounds_out_of_range") or []},
+                                                        enters_refutation_count=False))
                 elif x.get("premise_violated"):
                     row["premise_violated"].append(dict(instance=name, outside=(r.get("v5") or {}).get("N0_outside"),
                                                         stopped_by_own_check=bool(x.get("stopped_by_own_check")),
@@ -560,8 +695,10 @@ def layer_counts_v5(res, sizes):
     res["counts"] = out
     v5_invariant_counts(res)
     for g, v in res["counts"].items():
-        if v["K0"]["counted"] != res["groups"][g]["K0"]["counted"]:
-            refuse(f"the counts of {g} K0 differ from the verdict's: {v['K0']['counted']} vs {res['groups'][g]['K0']['counted']}")
+        for lv in ("K0", "K3"):
+            if v[lv]["counted"] != res["groups"][g][lv]["counted"]:
+                refuse(f"the counts of {g} {lv} differ from the verdict's: {v[lv]['counted']} vs "
+                       f"{res['groups'][g][lv]['counted']}")
     return rt(res)
 
 
@@ -913,6 +1050,17 @@ def main(mode, outdir, *args):
     res = layer_d4(res, M)
     res = layer_v5(res, M)
     res = layer_counts_v5(res, sizes)
+    if mode == "rehearsal" and "draw" in kw:              # R2, from the seals
+        wave_ran = any(k in wave for k in by)
+        res["rehearsal2_K3"] = rehearsal2_k3_of(res, draw, wave_ran)
+        r2 = res["rehearsal2_K3"]
+        if r2["wave_required_by_K3"] and not wave_ran:
+            notice.append(f"R2: {r2['first_20']} K3 candidate(s) among the first 20 XOR3 (fewer than "
+                          f"{V5R.REHEARSAL2_K3_MIN}): the complementary wave is required by the K3 rule, and no wave root "
+                          f"is present")
+        if r2["verdict"]:
+            notice.append(f"REHEARSAL 2: {r2['verdict']} (R2: {r2['total']} K3 candidate(s), fewer than "
+                          f"{V5R.REHEARSAL2_K3_MIN})")
     after = sums_of(roots)
     if after != before:
         refuse(f"a root's SHA256SUMS changed during the analysis: {before} -> {after}")

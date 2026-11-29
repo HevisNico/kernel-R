@@ -72,7 +72,8 @@ def run(cases):
         V._REGEN_V5.clear()
         rows = [make_row(t, c) for c in cases]
         failed = [dict(machine='K01', instance=c['name'], level='K0', first_failing=dict(step='N0', status='failed')) for c in cases if c['c0'] == 'failed']
-        res = dict(instances=rows, groups={'XOR3': {'K0': {}, 'K3': {}}}, run_failed=failed)
+        res = dict(instances=rows, groups={'XOR3': {'K0': {}, 'K3': {}}}, run_failed=failed,
+                   thresholds=dict(K3=dict(NOT1=5, ANDOR3=5, XOR3=5)))
         buf = io.StringIO()
         try:
             with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(buf):
