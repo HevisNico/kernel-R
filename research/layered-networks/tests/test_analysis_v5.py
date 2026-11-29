@@ -336,8 +336,105 @@ def test_v5_campaign_announce():
                                 b"\nsizes NOT1=60 ANDOR3=32 XOR3=53\nsecond_scan_sha256 " + b"0" * 64 + b"\n")
             raise AssertionError("/2 must be refused on the v5 path")
         except SystemExit as e:
-            assert "the v5 path reads" in str(e)
+            assert "campaign mode reads layered-draw-announce/3 only" in str(e)
+        try:                                                     # /1 in campaign mode: a plain refusal, no recursion
+            V.parse_announce_v5(b"format layered-draw-announce/1\nmode campaign\nexcluded_sha256 " + b"0" * 64 +
+                                b"\nsizes NOT1=60 ANDOR3=32 XOR3=53\n")
+            raise AssertionError("/1 must be refused in campaign mode")
+        except SystemExit as e:
+            assert "campaign mode reads layered-draw-announce/3 only" in str(e)
         assert V.A.parse_announce is not V.parse_announce_v5, "analysis.py's own parser is untouched"
+
+
+def test_v5_campaign_announce_online_path():
+    """B2: analysis.py's check_draw, CAMPAIGN mode, NOT offline, through the v5 wrapper; only the GitHub reads are
+    stubbed (announce_on_github: the commit's files, as GitHub would give them; freeze_time), the beacon round is the
+    published quicknet round 20000000 and its signature is verified. /3 without a scan: accepted; with a cited scan:
+    accepted; without the register file at the commit: refused. analysis.py's pins are restored after each call."""
+    import datetime
+    import hashlib
+    import tempfile
+    import beacon_chain
+    import beacon_verify
+    import draw_seeds as D
+    with tempfile.TemporaryDirectory() as d:
+        kw2, info, d2 = two_rehearsal_fixture(d)
+        r1b = Path(kw2["rehearsal1_draw"]).read_bytes()
+        lst = V.A.campaign_list(json.loads((V.HERE / "EXCLUDED.json").read_bytes()), d2,
+                                Path(kw2["rehearsal_draw"]).read_bytes(), json.loads(r1b), r1b)
+        reg = (V.HERE / "EXCLUDED.json").read_bytes()
+        lf = Path(d) / "LIST.json"
+        lf.write_bytes(lst)
+        br = dict(round=20000000, randomness="f39c98df5525968e6622e0c63edb3d1f9c5607cf780db78abdded36e4b3dba95",
+                  signature="96892582a33552a7b67ba44ef09c3ccd535bbebe760c93ecf45be8958d0c0f06390c6d19d7bf492eb806af7eef6b125c")
+        t0 = beacon_verify.round_time(beacon_chain.QUICKNET, br["round"]) - beacon_verify.DELAY_S
+        push = datetime.datetime.fromtimestamp(t0, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        an = dict(branch=V.A.ANNOUNCE_BRANCH["campaign"], commit="a" * 40, push_utc=push)
+        dr = D.draw(br["randomness"], br["round"], json.loads(lst), dict(V.DRAW_SIZES_V5))
+        df = Path(d) / "DRAW.json"
+        df.write_bytes(D.canon(dict(dr, beacon_round=br, announce=an)))
+        h = lambda b: hashlib.sha256(b).hexdigest()
+        scan = b'{"seeds": [1]}\n'
+        real = V.A.announce_on_github, V.A.freeze_time
+
+        def run(with_register=True, scan_cited=False):
+            text = (f"format layered-draw-announce/3\nmode campaign\nexcluded_sha256 {h(lst)}\nregister_sha256 {h(reg)}\n"
+                    "sizes NOT1=60 ANDOR3=32 XOR3=53\n" + (f"second_scan_sha256 {h(scan)}\n" if scan_cited else "")).encode()
+
+            def github(branch, outdir, files=None):
+                assert V.ANNOUNCE_REGISTER_FILE in files, f"the register is not among the files read: {files}"
+                at = {V.A.ANNOUNCE_LIST_FILE: lst, V.ANNOUNCE_REGISTER_FILE: reg if with_register else None,
+                      V.A.ANNOUNCE_SCAN_FILE: scan if scan_cited else None}
+                return an["commit"], text, push, {f: at.get(f) for f in files}
+            V.A.announce_on_github = github
+            V.A.freeze_time = lambda commit, outdir: "2000-01-01T00:00:00Z"
+            try:
+                return V.check_draw(dict(draw=str(df), excluded=str(lf)), "campaign", Path(d), "f" * 40)
+            except SystemExit as e:
+                return str(e)
+            finally:
+                V.A.announce_on_github, V.A.freeze_time = real
+        r = run()
+        assert isinstance(r, tuple) and r[1]["recomputed"] and r[1]["signature_verified"], r
+        assert r[1]["sizes"] == V.DRAW_SIZES_V5
+        r = run(scan_cited=True)
+        assert isinstance(r, tuple), r
+        r = run(with_register=False)
+        assert isinstance(r, str) and "has no EXCLUDED_REGISTER.json" in r, r
+        assert V.A.ANNOUNCE_PUBLISHED == (V.A.ANNOUNCE_LIST_FILE, V.A.ANNOUNCE_SCAN_FILE)
+        assert V.A.parse_announce is not V.parse_announce_v5 and V.A.DRAW_SIZES["XOR3"] == 37
+
+
+def test_a_defective_seal_never_removes_a_refutation():
+    """I4: a refuted row under a defective v5 seal. Without regenerated v5 fields, the sealed v5 part (ineligible, or
+    an arrival out of its sealed range) does not requalify it: it stays counted and refuted, flagged at the top. With
+    regenerated fields that give "not eligible", it is requalified from THEM."""
+    with tempfile.TemporaryDirectory() as t:
+        inst(t, "XOR3_4", False)                              # the SEAL says ineligible
+        inst(t, "XOR3_5", True, outside=True)                 # the SEAL's ranges put an arrival outside
+        mk = lambda n: dict(machine="K04", instance=n, group="XOR3", seed=int(n[-1]),
+                            K0=dict(counted=True, refuted=True, seal_defect=True), comparisons=dict(C0=dict(verdict="refuted")),
+                            seal=dict(regenerated_identical=False, regeneration_why="regeneration failed: test"))
+        rows = [mk("XOR3_4"), mk("XOR3_5")]
+        V._REGEN_V5.clear()
+        res = V.layer_v5(dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]),
+                         {"K04": dict(R=FakeRoot(t))})
+        for r in res["instances"]:
+            assert r["K0"] == dict(counted=True, refuted=True, seal_defect=True), r["K0"]
+        assert sum(m.startswith("REFUTED WITH A SEAL DEFECT") for m in res["machines_attention"]) == 2
+        res = V.layer_counts_v5(res, None)
+        assert "refuted" in res["groups"]["XOR3"]["K0"]["verdict"]
+        # the other way: regenerated fields that say "not eligible" requalify it
+        import copy
+        regen = json.loads((Path(t) / "XOR3_5" / "seal" / "XOR3_5.json").read_text())
+        regen["v5"]["eligibility"] = dict(eligible=False, why=["regenerated: not eligible"])
+        V._REGEN_V5[(str(Path(t)), "XOR3_5")] = regen
+        rows = [copy.deepcopy(mk("XOR3_5"))]
+        res = V.layer_v5(dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]),
+                         {"K04": dict(R=FakeRoot(t))})
+        assert res["instances"][0]["K0"] == dict(counted=False, not_eligible_v5=True)
+        assert res["instances"][0]["v5"]["eligibility_from"].startswith("the regenerated")
+        V._REGEN_V5.clear()
 
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]

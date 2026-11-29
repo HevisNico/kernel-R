@@ -77,15 +77,18 @@ ROWS_V5 = A.ROWS + ("premise_violated", "not_eligible_v5")
 
 def check_draw(kw, mode, outdir, tree_commit=None, **k):
     """Listed change 4: analysis.py's check_draw, unchanged, with the v5 size pins in place of its own for this call."""
-    saved = A.DRAW_SIZES, A.DRAW_SIZES_REHEARSAL, A.parse_announce, A.check_announce_files, A.check_scan_verify
+    saved = (A.DRAW_SIZES, A.DRAW_SIZES_REHEARSAL, A.parse_announce, A.check_announce_files, A.check_scan_verify,
+             A.ANNOUNCE_PUBLISHED)
     A.DRAW_SIZES, A.DRAW_SIZES_REHEARSAL = dict(DRAW_SIZES_V5), dict(DRAW_SIZES_REHEARSAL_V5)
     if mode == "campaign":                                # listed change 8: the /3 announce, on this path only
         A.parse_announce, A.check_announce_files = parse_announce_v5, check_announce_files_v5
         A.check_scan_verify = lambda *a_, **k_: None      # the scan-verify record of the withdrawn procedure is not read
+        A.ANNOUNCE_PUBLISHED = (A.ANNOUNCE_LIST_FILE, A.ANNOUNCE_SCAN_FILE, ANNOUNCE_REGISTER_FILE)   # read at the commit
     try:
         return A.check_draw(kw, mode, outdir, tree_commit, **k)
     finally:
-        A.DRAW_SIZES, A.DRAW_SIZES_REHEARSAL, A.parse_announce, A.check_announce_files, A.check_scan_verify = saved
+        (A.DRAW_SIZES, A.DRAW_SIZES_REHEARSAL, A.parse_announce, A.check_announce_files, A.check_scan_verify,
+         A.ANNOUNCE_PUBLISHED) = saved
 
 
 def expected_plans_v5(draw, mode):
@@ -115,7 +118,8 @@ _ANNOUNCE_V5 = {}                                        # the v5 campaign annou
 
 
 def parse_announce_v5(b):
-    """Listed change 8: the v5 campaign announce (/3); /1 (rehearsals) as analysis.py parses it; /2 refused here."""
+    """Listed change 8: the v5 campaign announce (/3). It serves campaign mode only (the rehearsals keep analysis.py's
+    parser); any other format, /1 and /2 included, is refused."""
     try:
         lines = b.decode().split("\n")
     except UnicodeDecodeError:
@@ -124,11 +128,8 @@ def parse_announce_v5(b):
         lines = lines[:-1]
     kv = dict((ln.split(" ", 1) + [""])[:2] for ln in lines)
     fmt = kv.get("format")
-    if fmt == A.ANNOUNCE_FORMAT:
-        return A.parse_announce(b)
-    if fmt != ANNOUNCE_FORMAT_V5:
-        refuse(f"DRAW_ANNOUNCE.txt: format {fmt!r}: the v5 path reads {ANNOUNCE_FORMAT_V5} (campaign) and "
-               f"{A.ANNOUNCE_FORMAT} (rehearsals) only")
+    if fmt != ANNOUNCE_FORMAT_V5:                         # this parser serves the campaign only
+        refuse(f"DRAW_ANNOUNCE.txt: format {fmt!r}: campaign mode reads {ANNOUNCE_FORMAT_V5} only on the v5 path")
     extra = set(kv) - set(ANNOUNCE_V5_KEYS)
     if len(kv) != len(lines) or not set(ANNOUNCE_V5_KEYS) <= set(kv) or extra - {A.ANNOUNCE_SCAN_KEY}:
         refuse(f"DRAW_ANNOUNCE.txt in {ANNOUNCE_FORMAT_V5} is not exactly the lines {ANNOUNCE_V5_KEYS}, plus optionally "
@@ -145,8 +146,7 @@ def parse_announce_v5(b):
         refuse(f"DRAW_ANNOUNCE.txt: sizes {kv['sizes']!r}")
     out = dict(format=fmt, mode="campaign", excluded_sha256=kv["excluded_sha256"],
                register_sha256=kv[ANNOUNCE_REGISTER_KEY], sizes=sizes)
-    if A.ANNOUNCE_SCAN_KEY in kv:
-        out[A.ANNOUNCE_SCAN_KEY] = kv[A.ANNOUNCE_SCAN_KEY]
+    out[A.ANNOUNCE_SCAN_KEY] = kv.get(A.ANNOUNCE_SCAN_KEY)   # None when not cited (analysis.py indexes the key)
     return out
 
 
@@ -157,7 +157,7 @@ def check_announce_files_v5(at, An, kw, mode):
     if An.get("format") != ANNOUNCE_FORMAT_V5:
         return A.check_announce_files(at, An, kw, mode)
     pairs = [(A.ANNOUNCE_LIST_FILE, "excluded_sha256", "excluded"), (ANNOUNCE_REGISTER_FILE, ANNOUNCE_REGISTER_KEY, None)]
-    if A.ANNOUNCE_SCAN_KEY in An:
+    if An.get(A.ANNOUNCE_SCAN_KEY) is not None:
         pairs.append((A.ANNOUNCE_SCAN_FILE, A.ANNOUNCE_SCAN_KEY, "second_scan"))
     for name, key, arg in pairs:
         b = at.get(name)
@@ -302,14 +302,31 @@ def layer_v5(res, M):
                 R.file(f"{name}/N{n}/noisy_record.json")          # under a verified manifest, or refused
         rep = report_v5.instance_report(name, pred, R.path / name, status)
         reports.append(rep)
+        # a defective seal never removes a refutation: the v5 status is then taken from the REGENERATED v5 fields,
+        # and without them (the regeneration failed) a refutation stays counted and refuted, flagged at the top
+        defect = not ((r.get("seal") or {}).get("regenerated_identical", True)) or bool((r.get("K0") or {}).get("seal_defect"))
+        regen = _REGEN_V5.get((str(R.path), name)) if defect else None
+        if defect and regen is not None:
+            rep = report_v5.instance_report(name, regen, R.path / name, status)
+        if defect and regen is None and (r.get("K0") or {}).get("counted") and r["K0"].get("refuted"):
+            res.setdefault("machines_attention", []).append(
+                f"REFUTED WITH A SEAL DEFECT: {name} on {r['machine']}: the v5 seal could not be regenerated "
+                f"({(r.get('seal') or {}).get('regeneration_why')}); the refutation stands, counted")
+            r["v5"] = dict(eligible=True, eligibility_from="none: the seal is defective and was not regenerated; "
+                                                         "the refutation stands", designated_noisy=rep["designated_noisy"],
+                           N0_arrivals_in_range=None, N0_outside=None, rounds={})
+            continue
         n0 = rep["rounds"]["N0"]
         r["v5"] = dict(eligible=rep["eligible"], designated_noisy=rep["designated_noisy"],
+                       eligibility_from="the regenerated v5 fields (the seal is defective)" if regen is not None else "the seal",
                        why=(v5.get("eligibility") or {}).get("why"), N0_arrivals_in_range=n0.get("arrivals_in_range"),
                        N0_outside=n0.get("outside"), rounds={k: {x: v.get(x) for x in ("designated", "finished",
                                                                                       "compared", "cause",
                                                                                       "arrivals_in_range")}
                                                              for k, v in rep["rounds"].items()})
-        if not rep["eligible"]:
+        if (r.get("K0") or {}).get("not_sealed"):         # an agreement under a defective seal counts for nothing
+            pass
+        elif not rep["eligible"]:
             r["K0"] = dict(counted=False, not_eligible_v5=True)
         elif n0.get("arrivals_in_range") is False:
             r["K0"] = dict(counted=False, premise_violated=True)
@@ -421,6 +438,7 @@ def layer_counts_v5(res, sizes):
     return rt(res)
 
 
+_REGEN_V5 = {}                                           # (root, instance) -> the regenerated prediction, when it differs
 V5_CODE_ENTRIES = ("stage_d7.py", "arrival_bound.py", "eligibility_v5.py")
 
 
@@ -490,6 +508,7 @@ def regenerate_v5(R, name, plan, status, kernel_build, seal_rel):
         again = (t / "V5" / "prediction.json").read_bytes()
     if again != sealed:
         a = json.loads(again)
+        _REGEN_V5[(str(R.path), name)] = a                 # the regenerated v5 prediction, for layer_v5 (I4)
         keys = sorted(k for k in set(a) | set(pred) if a.get(k) != pred.get(k))
         sub = sorted(k for k in set(a.get("v5", {})) | set(pred.get("v5", {})) if a.get("v5", {}).get(k) != pred.get("v5", {}).get(k))
         return False, f"regenerated v5 prediction differs from the seal in {keys}" + (f" (v5: {sub})" if sub else "")
