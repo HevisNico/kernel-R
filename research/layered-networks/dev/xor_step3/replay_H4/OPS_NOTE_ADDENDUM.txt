@@ -1,0 +1,8 @@
+ADDENDUM to OPS_NOTE.txt, written 2026-11-29T13:31:11Z, after the batch had ended (all 108 END lines, 13:18:48Z).
+The coordinator's supplement messages (queued 10:03Z to 13:19Z) reached this session only at 13:20Z, after the batch ended.
+- 4 runs at a time is deliberate: PLAN §7's limit of two applies to stage-D calibrations only; the 2b replays ran 4 at a time, and the plan's time estimate assumes it.
+- PS proof: only the proof taken before the first run exists (runner pid 411 = sid 411, tool shell sid 406; OPS_NOTE.txt). The requested second proof showing grid_replay3.py processes under sid 411 could not be taken: no process remained when the request arrived.
+- runner.log (runner_stdout) is empty; the batch log is runs.log. It records at the start: UTC 10:09:54Z, the runner pid/sid and uptime -s 2026-11-29 10:02:04, and START/END UTC for every run, and "all done" at 13:18:48Z. It does NOT record hostname. hostname of this machine, read at 13:20Z in the same container (uptime -s still 2026-11-29 10:02:04): vm.
+- First run START 10:09:54Z, after the seal push (09:57:34Z). Last END 13:18:48Z. uptime -s unchanged throughout. Mean wall_s 417 (365 to 463), nproc 4.
+- Container restart before the batch: uptime -s 10:02:04 (06:33:40 during the calibration). envcheck rc=0 and the chain check (10:02:43 -> 10:09:34Z, PASS) were done before the launch, in this container.
+- No symbol or latch was read from replay.json: only status, deck_identical, times_us (date check) and rc.

@@ -1,0 +1,31 @@
+DEVIATION FROM PLAN_STEP3 §7 (replays go to the machine holding the official calibration): seed 97683, calibrated by H2, is replayed WHOLE (27 runs) by H4, by the owner's decision of about 13:10Z on 2026-11-29 (relayed by the coordinator, agreed with the audit), because H2 has been about 1.8 times slower since 10:02Z. H2 confirmed the hand-over at 13:19Z: "seed 97683: 27 markers placed at 13:18:43Z, no START" (0 argv files, 0 run directories, 0 START lines).
+4 runs at a time is deliberate: PLAN §7's limit of two applies to stage-D calibrations only; the 2b replays ran 4 at a time, and the plan's time estimate assumes it.
+uptime -s at preparation: 2026-11-29 10:02:04; hostname vm. Unchanged since before H4's own batch (whose chain check passed in this same container at 10:02:43 -> 10:09:34Z, XOR3_88529 case 3, PASS), so no new chain check was required.
+envcheck_layered4.py check: rc=0 at 10:02Z in this container (ENVCHECK.json of replay_H4/).
+freeze /home/user/freeze/kr 5d02acce299de86f885a5b3d22ee86d08bcfafad, status: ?? research/circuit/pdk 
+driver grid_replay3.py (08c0258b) sha256 45edfa730d66dfaa500967a97b7dbd8d538c1d0dbe8a63d77d6ddb6fb45e55ee; seal PREDICTION_STEP3.json a36253b1... (11ef35a9)
+INSTANCE_DIR: XOR3_97683/D/record.json (f83b216f3a6771b6a6fea11ab973dbc0bc078236d9805b354c7a35c674fdac88) and D/input.spice (28b8df45...301c9e) by git show from the public commit 86e2fdfa (research/xor-step3-helper-H2, calib_H2/), equal to calib_H2/SHA256SUMS.txt
+dates: the 27 runs cover exactly the 54 sealed entries of 97683 (readings, control, complement), integer ns, 0 mismatch
+--- ps proof, taken 2026-11-29T13:21:45Z, while runs are going
+$ ps -o pid,ppid,sid,pgid,etime,cmd --sid 6415
+  PID  PPID   SID  PGID     ELAPSED CMD
+ 6415  6411  6415  6415       00:15 /bin/bash /home/user/xor3_H4/replay_H4/from_H2_XOR3_97683/run_replays_97683.sh
+ 6428  6415  6415  6415       00:15 /bin/bash /home/user/xor3_H4/replay_H4/from_H2_XOR3_97683/run_replays_97683.sh
+ 6434  6415  6415  6415       00:15 /bin/bash /home/user/xor3_H4/replay_H4/from_H2_XOR3_97683/run_replays_97683.sh
+ 6439  6428  6415  6415       00:15 /bin/bash /home/user/xor3_H4/replay_H4/from_H2_XOR3_97683/run_replays_97683.sh
+ 6441  6439  6415  6415       00:15 /opt/layered-venv/bin/python -B /home/user/xor3_H4/rp_src/grid_replay3.py /home/user/freeze/kr /home/user/xor3_H4/rp_inst_97683/XOR3_97683 12.0 0.0 p1first p2first 
+ 6442  6415  6415  6415       00:15 /bin/bash /home/user/xor3_H4/replay_H4/from_H2_XOR3_97683/run_replays_97683.sh
+ 6445  6434  6415  6415       00:15 /bin/bash /home/user/xor3_H4/replay_H4/from_H2_XOR3_97683/run_replays_97683.sh
+ 6448  6445  6415  6415       00:15 /opt/layered-venv/bin/python -B /home/user/xor3_H4/rp_src/grid_replay3.py /home/user/freeze/kr /home/user/xor3_H4/rp_inst_97683/XOR3_97683 12.0 0.8 p1first p2first 
+ 6450  6415  6415  6415       00:15 /bin/bash /home/user/xor3_H4/replay_H4/from_H2_XOR3_97683/run_replays_97683.sh
+ 6455  6442  6415  6415       00:15 /bin/bash /home/user/xor3_H4/replay_H4/from_H2_XOR3_97683/run_replays_97683.sh
+ 6457  6455  6415  6415       00:15 /opt/layered-venv/bin/python -B /home/user/xor3_H4/rp_src/grid_replay3.py /home/user/freeze/kr /home/user/xor3_H4/rp_inst_97683/XOR3_97683 12.0 0.8 p2first p1first 
+ 6458  6450  6415  6415       00:15 /bin/bash /home/user/xor3_H4/replay_H4/from_H2_XOR3_97683/run_replays_97683.sh
+ 6459  6458  6415  6415       00:15 /opt/layered-venv/bin/python -B /home/user/xor3_H4/rp_src/grid_replay3.py /home/user/freeze/kr /home/user/xor3_H4/rp_inst_97683/XOR3_97683 12.0 1.6 p1first p2first 
+ 6461  6441  6415  6415       00:14 /usr/bin/ngspice -p input.spice
+ 6463  6448  6415  6415       00:14 /usr/bin/ngspice -p input.spice
+ 6465  6459  6415  6415       00:14 /usr/bin/ngspice -p input.spice
+ 6467  6457  6415  6415       00:14 /usr/bin/ngspice -p input.spice
+$ ps -o pid,sid -p $$   (tool shell)
+  PID   SID
+ 6380  6380
