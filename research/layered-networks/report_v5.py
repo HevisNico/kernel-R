@@ -168,6 +168,40 @@ def round_report(pred, rec):
                 announced=announced_rows(pred, rec))
 
 
+def partial_dates(pred, rec):
+    """The dates of a round that did not finish (an N0 stopped by its own check leaves a partial record): bound (b) on
+    every arrival the record holds. One recorded arrival out of its sealed range establishes the violation
+    (arrivals_in_range False); otherwise the dates are "not verified", with the arrivals observed (each in range) and
+    the targeted two-port reads with no recorded arrival listed apart. No letter is read: the letters of a round that
+    did not finish are never verified (the measures count them issued, not verified)."""
+    rg = ranges_of(pred)
+    if rg is None:
+        return dict(partial=True)
+    b = A.check_record(rec, rg)
+    seen = {(x["slot"], x["cell"]) for x in b["rows"]}
+    both = {k for k in seen if sum(1 for x in b["rows"] if (x["slot"], x["cell"]) == k) == 2}
+    slot_of = {}
+    for x in rec.get("lessons") or []:
+        if x.get("layer") == 1:
+            slot_of[("lesson", f"c1_{x['cell']}", x["group"], x["round"])] = x["slot"]
+    missing = []
+    for t in (targeted_reads(pred) if pred.get("tag") == "XOR3" else []):
+        if t["kind"] != "lesson":
+            if not any(x["kind"] == "test" and x["cell"] == t["cell"] for x in b["rows"]):
+                missing.append(dict(kind="test", cell=t["cell"], pattern=t.get("pattern")))
+            continue
+        s = slot_of.get(("lesson", t["cell"], t["group"], t["round"]))
+        if s is None or (s, t["cell"]) not in both:
+            missing.append(dict(kind="lesson", cell=t["cell"], group=t["group"], round=t["round"], slot=s))
+    return dict(partial=True, arrivals_in_range=False if b["premise_violated"] else NOT_VERIFIED,
+                arrivals=b["arrivals"],
+                outside=[dict(slot=o["slot"], cell=o["cell"], port=o["port"], observed_rel_ns=o["observed_rel_ns"],
+                              sealed_ns=o["sealed_ns"]) for o in b["outside"]],
+                arrivals_observed=[dict(slot=x["slot"], cell=x["cell"], port=x["port"], observed_rel_ns=x["observed_rel_ns"],
+                                        in_range=x["in_range"]) for x in b["rows"]],
+                reads_without_arrivals=missing)
+
+
 def instance_report(name, pred, folder, status=None):
     folder = Path(folder)
     steps = (status or {}).get("steps", {})
@@ -184,8 +218,10 @@ def instance_report(name, pred, folder, status=None):
                    compared=(folder / f"N{n}" / "comparison.json").exists() and cst.get("status", "done") == "done")
         if not row["finished"]:
             row["cause"] = st.get("why") or (st.get("status") and f"status {st['status']}") or "not started"
-        if f.exists() and row["finished"]:               # a round that did not finish verifies nothing
+        if f.exists() and row["finished"]:               # dates, then letters
             row.update(round_report(pred, json.loads(f.read_text())))
+        elif f.exists():                                 # a partial record: its dates are judged, no letter is read
+            row.update(partial_dates(pred, json.loads(f.read_text())))
         out["rounds"][f"N{n}"] = row
     n0 = out["rounds"]["N0"]
     for n in ROUNDS[1:]:                                   # N0 alongside, at the same cell and slot

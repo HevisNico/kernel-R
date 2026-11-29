@@ -175,6 +175,23 @@ def two_rehearsal_fixture(d):
     return kw, dict(announce=dict(push_utc=later)), d2
 
 
+def scan_stand_in(d, register):
+    """A stand-in for the old procedure's second scan, in draw_seeds.scan's exact shape (its format, rule, refs with
+    HEAD and main at one tip, seeds, count, seeds_sha256, canonical bytes), holding the register's seeds. The register
+    itself is not a scan: its refs are tip shas only."""
+    import draw_seeds
+    import hashlib
+    r = json.loads(Path(register).read_text())
+    tip = "0" * 40
+    s = dict(format=r["format"], rule=r["rule"], refs={"HEAD": dict(tip=tip, numbers=0),
+                                                      "refs/remotes/origin/main": dict(tip=tip, same_tree_as_scanned=True)},
+             seeds=r["seeds"], count=len(r["seeds"]),
+             seeds_sha256=hashlib.sha256(draw_seeds.canon(r["seeds"])).hexdigest())
+    f = Path(d) / "SCAN_STAND_IN.json"
+    f.write_bytes(draw_seeds.canon(s))
+    return f
+
+
 def test_campaign_rereads_both_rehearsals_r2_at_6_6_32():
     """The campaign path re-reads rehearsal 1 at its historical 6/6/6 and rehearsal 2 at 6/6/32, with the exclusion by
     the register and no second scan; analysis.py's own verifier refuses that rehearsal 2."""
@@ -182,9 +199,10 @@ def test_campaign_rereads_both_rehearsals_r2_at_6_6_32():
     with tempfile.TemporaryDirectory() as d:
         kw, info, d2 = two_rehearsal_fixture(d)
         assert {g: len(v) for g, v in d2["groups"].items()} == dict(NOT1=6, ANDOR3=6, XOR3=32)
+        stand_in = scan_stand_in(Path(d), V.HERE / "EXCLUDED.json")
         try:
-            V.A.check_rehearsal_seeds(dict(kw, second_scan=str(V.HERE / "EXCLUDED.json")),
-                                      dict(announce=dict(info["announce"], second_scan_sha256=V.sha(V.HERE / "EXCLUDED.json"))),
+            V.A.check_rehearsal_seeds(dict(kw, second_scan=str(stand_in)),
+                                      dict(announce=dict(info["announce"], second_scan_sha256=V.sha(stand_in))),
                                       Path(d), None, False, "campaign")
             raise AssertionError("analysis.py's verifier was expected to refuse a 6/6/32 rehearsal 2")
         except SystemExit as e:
@@ -708,6 +726,60 @@ def test_v5_pins_guard_in_the_analysis():
                     assert word in str(e) and gone in str(e), (change, str(e)[:300])
         finally:
             V.CP.PINS, V.CP.pins_check = old_pins, old_check
+
+
+def stopped_inst(root, name, out_of_range):
+    """An N0 stopped by its own check, in the form the real chain leaves it: step N0 "failed" (exit 1), no C0, and a
+    PARTIAL noisy_record.json (the run ended inside its second slot: that slot's c1_0 read has one arrival recorded,
+    the other None; the later slots are absent). OUT_OF_RANGE puts the one recorded arrival of slot 0's second port
+    outside its sealed range."""
+    inst(root, name, True)
+    d = Path(root) / name
+    T = 100
+    rec = dict(status="failed: stopped: a cell fired twice",
+               lessons=[dict(layer=1, cell=0, group=0, round=0, slot=0), dict(layer=1, cell=0, group=0, round=1, slot=1)],
+               slots=[dict(kind="lesson", T=T, reads=[dict(layer=1, index=0, emission=None,
+                                                           arrivals=[T + 11200, T + (13200 if out_of_range else 12800)])]),
+                      dict(kind="lesson", T=T + 50000, reads=[dict(layer=1, index=0, emission=None,
+                                                                    arrivals=[T + 50000 + 11200, None])])])
+    (d / "N0" / "noisy_record.json").write_text(json.dumps(rec))
+    (d / "status.json").write_text(json.dumps(dict(steps={"N0": dict(status="failed", why="exit 1")})))
+
+
+def test_n0_stopped_by_its_own_check_in_its_real_form():
+    """The real form of a stop by own check (N0 failed, no C0, a partial record): its dates are judged on what the
+    record holds. One recorded arrival out of range: premise violated, not counted, flagged at the top and published
+    first. Only in-range arrivals before the stop: counted refuted, the dates "not verified", with the arrivals
+    observed and the targeted reads without arrivals listed. In both, no letter is verified in the measures."""
+    import report_v5 as RV
+    with tempfile.TemporaryDirectory() as t:
+        stopped_inst(t, "XOR3_8", out_of_range=False)
+        stopped_inst(t, "XOR3_9", out_of_range=True)
+        stop = dict(run_kind="noiseless", verdict=None, stopped_by_own_check=True, why="stopped: a cell fired twice")
+        rows = [dict(machine="K03", instance=n, group="XOR3", seed=int(n[-1]),
+                     K0=dict(counted=True, refuted=True, stopped_by_own_check=True), comparisons=dict(C0=dict(stop)))
+                for n in ("XOR3_8", "XOR3_9")]
+        res = V.layer_v5(dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]),
+                         {"K03": dict(R=FakeRoot(t))})
+        vt = res["verdict_v5"]
+        assert vt["per_tag"]["XOR3"] == dict(counted=1, held=0, refuted=1, verdict="refuted"), vt
+        assert vt["excluded"] == [dict(id="XOR3_9", cause="premise_violated", detail="stopped: a cell fired twice")], vt
+        assert vt["published"] == ["XOR3_9", "XOR3_8"]
+        assert res["instances"][1]["K0"] == dict(counted=False, premise_violated=True), res["instances"][1]["K0"]
+        assert any(m.startswith("PREMISE VIOLATED WITH A STOP BY ITS OWN CHECK: XOR3_9") for m in res["machines_attention"])
+        pred = json.loads((Path(t) / "XOR3_8" / "seal" / "XOR3_8.json").read_text())
+        st = json.loads((Path(t) / "XOR3_8" / "status.json").read_text())
+        n0 = RV.instance_report("XOR3_8", pred, Path(t) / "XOR3_8", st)["rounds"]["N0"]
+        assert n0["finished"] is False and n0["partial"] is True and n0["arrivals_in_range"] == RV.NOT_VERIFIED, n0
+        assert n0["arrivals"] == 3 and not n0["outside"] and all(x["in_range"] for x in n0["arrivals_observed"]), n0
+        assert [(x["slot"], x["port"]) for x in n0["arrivals_observed"]] == [(0, 1), (0, 2), (1, 1)]
+        assert any(m["kind"] == "lesson" and m["round"] == 1 and m["slot"] == 1 for m in n0["reads_without_arrivals"]), n0
+        assert "announced" not in n0 and "symbol_mismatches" not in n0                 # no letter read
+        n9 = RV.instance_report("XOR3_9", json.loads((Path(t) / "XOR3_9" / "seal" / "XOR3_9.json").read_text()),
+                                Path(t) / "XOR3_9", st)["rounds"]["N0"]
+        assert n9["arrivals_in_range"] is False and n9["outside"][0]["observed_rel_ns"] == 13200, n9
+        m = res["measures_v5"]["headline"]
+        assert m["accuracy"]["den"] == 0 and m["issued_not_verified"] >= 1, m          # issued, never verified
 
 
 if __name__ == "__main__":

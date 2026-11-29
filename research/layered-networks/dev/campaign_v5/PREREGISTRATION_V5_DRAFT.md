@@ -140,6 +140,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - An arrival outside its sealed range makes the instance "premise violated, not counted".
   - Such an instance is still published, with its observed times, observed word and announced word.
   - A premise-violated instance whose observed word differs from its sealed word, or whose N0 was stopped by its own check, is flagged at the TOP of the results as such, and published first. It is not a refutation, but it must not be lost in a table.
+  - **An N0 stopped by its own check leaves a partial record.** Its dates are judged on the arrivals that record holds: one recorded arrival outside its sealed range is enough to make the instance premise violated. If every recorded arrival is in range, its dates are "not verified", and the report lists the arrivals observed and the targeted reads with no recorded arrival. Reading a time verifies no letter: the letters of a round that did not finish enter the measures as issued, not verified.
 - **The two columns, for N0 and for every noisy round** (the commitment of PREDICTION_NOTE_2.md): for each targeted read and each network, "arrivals within the sealed ranges?" (with the observed time) and "symbol as announced?" are reported SEPARATELY. An arrival outside its range stays visible even when the symbol is right.
 
 ## 6. Noise (exploratory)
