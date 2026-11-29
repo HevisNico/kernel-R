@@ -1,5 +1,5 @@
 """Plan v5, LAUNCHER_DESIGN.md §3.3: campaign.py run vs launch_v5.py run on the same test template, and the diff.
-Development only. Needs ngspice, Lean 4.35.0, the PDK and the pinned environment (the step-3 test session).
+Development only. Needs ngspice, Lean 4.35.0, the PDK and the pinned environment (the environment test session).
 
   identity_diff.py WORKDIR [PLAN_KEY=K02]
 

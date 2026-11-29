@@ -1,4 +1,4 @@
-# Plan v5: run sheet for the step-3 test session (development only)
+# Plan v5: run sheet for the environment test session (development only)
 
 For the fresh test session on the "kernel-R campaign" environment, with nothing else running on it. Each step gives the exact command, its inputs and the expected output. Run the steps in order. Stop at the first step whose output differs from what is expected, and report it as it is. Do not work around it.
 
@@ -17,7 +17,7 @@ All paths are relative to the repository root. `LN` = research/layered-networks,
 ## 1. The writable space, a bounded proof: after the install, BEFORE envcheck (§11.4)
 
 ```
-python3 -B LN/launch_v5.py probe-allowance W/probe 45 --step3-test-session
+python3 -B LN/launch_v5.py probe-allowance W/probe 45 --env-test-session
 ```
 
 - **Expected:**

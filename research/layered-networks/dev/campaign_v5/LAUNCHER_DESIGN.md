@@ -300,7 +300,7 @@ Example, a machine with one XOR3 keep_raw original and one XOR3 duplicate:
 
 ### 11.4 The session allowance: a bounded proof
 
-A cloud session's writable disk is a fixed allowance per session, and `df` can mislead: a low Used with Avail at 0 means the allowance is spent. The full allowance is NOT measured, because the test session's permission layer refused a fill-until-full probe as destructive. Instead a BOUNDED proof is made once, on the step-3 test session, after the install and before its envcheck and chain check:
+A cloud session's writable disk is a fixed allowance per session, and `df` can mislead: a low Used with Avail at 0 means the allowance is spent. The full allowance is NOT measured, because the test session's permission layer refused a fill-until-full probe as destructive. Instead a BOUNDED proof is made once, on the environment test session, after the install and before its envcheck and chain check:
 - `probe-allowance DIR CAP_GB` writes CAP_GB in 1 GB files (1 GB = 10^9 bytes), fsyncing each, then deletes them;
 - CAP_GB = the plan's estimated peak + guard + a margin (45 GB on the test session);
 - it records start, end, bytes written, df before and df after the deletion;
@@ -346,7 +346,7 @@ The batch's launch reads X from that pinned file, never from df.
   - the start refusal on the disk estimate;
   - the commit refusal (a path outside the batch).
 - **stage_d7 writes V5/, never D/.** It writes V5/prediction.json and leaves D/prediction.json alone. Augmenting D/ in place would trip the frozen "output changed after it was recorded" refusal (campaign.py:600) on any resume. The seal step's argv therefore names V5 in place of D. That is one more listed difference of §3.3.
-- **The allowance probe** (`probe-allowance DIR CAP_GB --step3-test-session`) is BOUNDED (§11.4). It runs ONLY on the step-3 test session, after the install and BEFORE its envcheck and chain check. It refuses while ngspice runs. It writes its start and end times, the bytes it wrote, df before, df after deleting its files, and the lower-bound statement.
+- **The allowance probe** (`probe-allowance DIR CAP_GB --env-test-session`) is BOUNDED (§11.4). It runs ONLY on the environment test session, after the install and BEFORE its envcheck and chain check. It refuses while ngspice runs. It writes its start and end times, the bytes it wrote, df before, df after deleting its files, and the lower-bound statement.
 - **Not yet done:**
   - the §3.3 byte-identity diff. It needs a full test-template run with ngspice, the Lean kernel build and the PDK. This session has ngspice but neither Lean nor the PDK, so the diff runs on the prepared test session;
   - the tests of §8 that need a real run: refusals end to end, resume, the container change, duplicates;

@@ -4,7 +4,7 @@
   launch_v5.py run     MODE TEMPLATE PLAN OUTROOT [chaincheck=DIR] [allowance=FILE]   the run, in the foreground
   launch_v5.py resume  MODE TEMPLATE PLAN OUTROOT [chaincheck=DIR] [allowance=FILE]   `run` detached, after a stop
   launch_v5.py estimate MODE TEMPLATE PLAN                                            the disk peak estimate (§11.3)
-  launch_v5.py probe-allowance DIR CAP_GB --step3-test-session                        proven writable space (§11.4)
+  launch_v5.py probe-allowance DIR CAP_GB --env-test-session                        proven writable space (§11.4)
   launch_v5.py commit BATCH_DIR MESSAGE                                               one commit of BATCH_DIR (§4.9)
 
 What it takes from campaign.py, unchanged (§2): check (template, plan, pins and tree refusals), set_env,
@@ -135,7 +135,7 @@ def probe_core(cap_gb, test_session_flag, write_1gb):
 def probe_allowance(d, cap_gb, test_session_flag=True):
     """§11.4, BOUNDED (a fill-until-full probe was refused as destructive): write CAP_GB in 1 GB files (10^9 bytes),
     fsync each, record, delete them. The result is a lower bound: "at least X GB writable, proven at <time>". CAP_GB is
-    chosen as the plan's estimated peak + guard + a margin. Only on the step-3 test session, after the install and
+    chosen as the plan's estimated peak + guard + a margin. Only on the environment test session, after the install and
     before its envcheck and chain check."""
     d = Path(d)
     if CP.ngspice_running():
@@ -765,7 +765,7 @@ if __name__ == "__main__":
         sys.exit(0 if fn(*a) else 1)
     elif c == "estimate" and len(a) == 3:
         sys.exit(0 if cmd_estimate(*a) else 1)
-    elif c == "probe-allowance" and len(a) == 3 and a[2] == "--step3-test-session":
+    elif c == "probe-allowance" and len(a) == 3 and a[2] == "--env-test-session":
         sys.exit(0 if probe_allowance(a[0], float(a[1])) else 1)
     elif c == "commit" and len(a) == 2:
         sys.exit(0 if cmd_commit(*a) else 1)

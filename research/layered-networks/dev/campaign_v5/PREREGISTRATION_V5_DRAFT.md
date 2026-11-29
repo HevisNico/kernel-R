@@ -1,6 +1,11 @@
 # Campaign v5: inverter cells and layered networks, preregistration (DRAFT 2)
 
-**Status.** Development draft, 2026-11-29, for review. It is not frozen and not pushed. It becomes the preregistration once it is frozen, pushed alone after the v5 freeze commit, and before the v5 seed draw.
+**Status.** Development draft, 2026-11-29, for review. It is not frozen and not pushed. It is written and reviewed before the freeze. It becomes the preregistration when it is pushed alone, after the v5 freeze commit and after rehearsal 2, and before the v5 seed draw. If rehearsal 2 fails on a group, there is a new freeze, and this file is not pushed for that group (§14).
+
+**How a file completed after the rehearsal stays honest.**
+- The sha256 of this text as it stands before rehearsal 2 is recorded in FREEZE.txt at the freeze.
+- The pushed file may differ from that text only in three places: §14 (the rehearsal's result), the values marked "fixed at the freeze", and the exact times of the decisions marked "≈".
+- That diff is published with the file.
 
 **Notation.**
 - The decisions of the plan are quoted, marked "(decided …)", with their date and time in UTC.
@@ -64,7 +69,7 @@ This document stands alone. The previous preregistration, research/layered-netwo
   It never writes D/.
 - **Sealing**, as in PREDICTION.md §2 (a)–(c), unchanged:
   - (a) V5/ is sealed before its own N0 starts;
-  - (b) the seal leaves the machine first, in one append-only commit on the machine's seal-log branch, pushed plainly. Its time is the one GitHub records;
+  - (b) the seal leaves the machine first, in one append-only commit on the machine's seal-log branch, pushed plainly, subject to the advance approval of §15. Its time is the one GitHub records;
   - (c) the one analysis regenerates every prediction on another machine and checks it byte-identical to its seal.
   - **New in v5:** before N0, the launcher also checks, by a read-only fetch by name, that the seal commit is public.
 - **No prediction, no claim.** A run on an instance that is not eligible is reported as observed. It counts for no claim and no refutation.
@@ -111,7 +116,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - The amendment to the minimum over F reads, and its extension to test reads, were decided before the freeze. No status changed among the 44 known.
 - **Checked on the 44 known statuses** [K]:
   - yield lot 13/24, step-3 calibrations 10/20;
-  - in rehearsal 1, 27735 and 88529 are ineligible, 46230 and 75255 eligible;
+  - in rehearsal 1, 27735 and 88529 are ineligible, 46230 and 75255 eligible. The other two, 29179 and 70285, pass the margin clause on both cells and bound (a), and fail only the kernel's K0 eligibility;
   - 0 off-schedule reads, 0 anomalies.
 - **Under the full rule** (every possible schedule and the frozen variant), the 13 retained yield-lot seeds all stay eligible. The smallest rule margin is 758.55 ns (6181 c1_0, at 2.0 µs).
 - **NOT1 and ANDOR3:** their eligibility is the kernel's K0 alone. What is asserted for them is their sealed words, outputs and cell bits, as in PREDICTION.md. In rehearsal 1:
@@ -185,6 +190,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - INCOMPLETELY VERIFIED: every verified letter correct, but at least one issued letter unverified.
   - The number of networks entirely in abstention is also given.
 - **Extra line:** the eligible-only denominator, labelled, never as a headline.
+- **The two uses of an instance, stated once.** An instance found "premise violated" by bound (b) stays in the measures: its issued predictions count, with its timing column at "no". It is out of the verdict count (§1, §5).
 - **Rehearsal 1, for information** [K] (dev/campaign_v5/regress_report_v5.py on its 6 XOR3 instances):
   - coverage 21/63, with 42 abstentions by the rule and 0 failures;
   - accuracy 21/21;
@@ -224,12 +230,11 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - the Lean kernel sources' sha256;
   - each machine's ENV.json static_sha256;
   - the announcement and result branches.
-- **Exclusion register, fixed at the freeze:**
-  - the scan of every branch;
-  - plus rehearsal 1's 18 seeds and 72 noise seeds;
-  - plus every seed of the XOR3 steps 1 to 3 (development seeds, among them the 30 step-3 calibration and helper seeds);
-  - plus rehearsal 2's seeds, and those of its complementary wave, with their noise seeds;
-  - each with its sha256, and the announcement carries it.
+- **Exclusion register, fixed at the freeze.** The register is the reference: one versioned file, whose sha256 the announcement carries. It lists:
+  - rehearsal 1's 18 seeds and 72 noise seeds;
+  - every seed of the XOR study, steps 1 to 3, with their noise seeds (development seeds, among them the 30 step-3 calibration and helper seeds);
+  - rehearsal 2's seeds, including its complementary wave, with their noise seeds.
+- **The scan is a cross-check only.** The scan of every branch runs once at the freeze. It reports file and line for every difference from the register, and never adds a seed automatically. A seed it finds that the register lacks is reviewed and added by hand before the freeze.
 - **Machines:** 12, with plans by the pinned splitter from the draw in the fixed group order.
 
 ## 11. Budget
@@ -244,7 +249,8 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 ## 12. Known limits
 
 - **The fitted law.** The clause and the announced letters rest on a fitted law: the frozen variant, k = 22.362415809996453 ns/µs², thresholds −150 / +50 ns.
-  - It was validated on isolated cells up to 2.4 µs: in step 3, 0 F→s errors on 362 calls; worst residual −82 ns at 2.4 µs.
+  - It was validated on isolated cells in step 3 (primary analysis, 34 cells). Over the whole grid, 0.8 to 9.6 µs, plus the 2.0 µs complement, its 362 F calls (310 + 52) were all observed F. The worst residual at 2.4 µs is −82 ns.
+  - At the separations that matter for the campaign, 0.8, 1.6 and 2.0 µs, its 164 F calls and 32 s calls were all observed as called.
   - Beyond about 4 µs, late latches remain unexplained.
 - **The evidence for the transfer to the network is retrospective.** It comes from six XOR3 networks of rehearsal 1:
   - twelve cells;
@@ -259,13 +265,13 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 ## 13. Order of steps
 
 1. The v5 code on research/campaign-v5-dev, with its tests.
-2. The step-3 test session:
+2. The environment test session:
    - the bounded writable-space probe;
    - envcheck and the chain check;
    - the byte-identity diff and the end-to-end tests.
-3. The freeze commit.
-4. This file, pushed alone.
-5. Rehearsal 2.
+3. The freeze commit, with the sha256 of this text as it stands.
+4. Rehearsal 2, its plan published before its own draw.
+5. This file, pushed alone, with §14 filled. If rehearsal 2 fails on a group: a new freeze, and no preregistration for that group.
 6. The draw announcement, pushed alone.
 7. The seed draw.
 8. The campaign, blinded, each seal pushed before its N0.
@@ -274,10 +280,16 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 
 ## 14. Rehearsal 2 (its section, filled after it runs, before the campaign's announcement)
 
-- **Criterion:**
-  - zero differing letter on the counted instances;
-  - at least 8 eligible XOR3 instances that are counted (eligible, N0 finished, arrivals in their sealed ranges) with no divergent word;
-  - the rate of instances lost by interruption, per machine.
+- **Composition** (decided; wording to check): XOR3 20, ANDOR3 6, NOT1 6, in the campaign's configuration, N1–N3 included.
+- **Criterion, per group:**
+  - NOT1 and ANDOR3: zero differing letter, cell bit or output on the counted instances. One differing letter stops the preregistration for that group;
+  - XOR3: zero differing letter on the counted instances, and at least 8 counted eligible XOR3 instances (eligible, N0 finished, arrivals in their sealed ranges) with no divergent word;
+  - for every group: the rate of instances lost by interruption, per machine.
+- **The complementary wave, fixed in advance** (decided; wording to check):
+  - if fewer than 8 eligible XOR3 instances are counted, one further wave of 12 XOR3 seeds runs, the next indices of the same draw;
+  - the wave is decided on the NUMBER of counted eligible instances, from the arrival dates, before any letter is compared, and never on letters;
+  - if the total is still under 8, rehearsal 2 is "not conclusive for XOR3", and there is no XOR3 preregistration.
+- **What the minimum of 8 is.** It is a floor of readability, so that the rehearsal says something about XOR3 in a fresh network. It is not statistical power.
 - **The result**, and whether the sizes or the duration were revised because of it, with the reason.
 
 ## 15. Open before the freeze
@@ -285,7 +297,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 - **Advance approvals for pushes:** a written approval, in advance, naming branch and folder, for the automatic seal pushes (one per instance) and for any seed-move record.
 - **Seed moves:** the rule must be written, and the plan derived for a moved seed shown to pass `check` unchanged, before the freeze. Otherwise there are no moves, and a lost machine's seed is "not executed" (decided).
 - **The draw check:** analysis.check_draw's DRAW_SIZES 60/32/37 → 60/32/53.
-- **The step-3 test session:** the byte-identity diff, the end-to-end tests and the bounded probe.
+- **The environment test session:** the byte-identity diff, the end-to-end tests and the bounded probe.
 - **Step-5 measurements:** the noisy-round cost (XOR3 on more than one instance, ANDOR3 at all) and the unpublished disk parts (kernel build, PDK, logs).
 - **The exact times of the decisions** marked "≈".
 - **The values "fixed at the freeze"** of §10.
