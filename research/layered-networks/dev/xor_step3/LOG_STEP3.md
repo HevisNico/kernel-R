@@ -83,3 +83,26 @@ Applied locally in new commits on top of f446b5ee; no amend.
    - a control failure on 86904 c1_1 plus an F call observed s at 1.6 µs (88401 c1_1);
    - every zone reading F, so the confirmed silences are all above 2.0 µs;
    - one missing replay at 1.6 µs, which leaves the "no error" input null.
+
+## Additions agreed with the two auditors (coordinator, 2026-11-29T09:22Z), before any replay
+
+These stay within the owner's decisions of 09:16:18Z; the owner sees them before approving the seal push. They are new
+local commits on top of 415c3561.
+- **A. OWNER_CRITERION_STEP3.md** is now in three parts under the same header:
+  - (i) the owner's text, written 09:13:28Z, with precisions (a)–(c) of 09:16:18Z;
+  - (ii) the reading adopted by the two auditors: the reference tally includes 43683 c1_1 and any control-failed cell,
+    the tallies without them are information only; the error definition; unverified readings;
+  - (iii) what was known then: the calibrations and the per-range prediction totals, no replay.
+- **B. The owner table in analyze_step3.py:**
+  - the K0 secondary (26 cells) beside the primary (34);
+  - informative variants without 43683 c1_1, without 43683 c1_1 and 86904 c1_1, and without the cells whose zero
+    control FAILED (taken from the control results);
+  - the all-cells tally labelled as the reference everywhere (keys reference_all_cells / informative_*).
+- **C. Dry run on FABRICATED observations** (dryrun_step3/, every input named FABRICATED):
+  - observed = the variant's call everywhere, abstentions observed F, plus five plants: F→s at 1.6 µs, s→F in the
+    widened range, a failed control on 86904 c1_1, one missing zone reading, and an error on 43683 c1_1;
+  - EXPECTED.json was written by hand before the run (sha256 f8b286f0…);
+  - check_dryrun.py compared 482 fields with 0 differences on the first run, and no fix to analyze_step3.py was needed.
+- **D. Replay gate.**
+  - Replays start only after the seal is pushed and verified by the audit.
+  - Each machine must give the ps-line proof of a detached launch before its replay starts.
