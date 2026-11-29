@@ -298,6 +298,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 - **The complementary wave, fixed in advance** (decided):
   - rehearsal 2 has ONE draw and ONE announce, of 6/6/32 (NOT1/ANDOR3/XOR3). Its plans use the first 20 XOR3 indices;
   - if fewer than 8 eligible XOR3 instances are counted, one further wave of 12 XOR3 seeds runs: indices 21–32 of that same draw;
+  - the wave is a self-contained split: the frozen splitter, unchanged, applied to those 12 seeds alone, with its own cross-machine duplicate and its own D4 solo scans (decided);
   - the wave is decided on the NUMBER of counted eligible instances, from the arrival dates, before any letter is compared, and never on letters;
   - if the total is still under 8, rehearsal 2 is "not conclusive for XOR3": nothing is refuted, and what follows is decided then (see Status).
 - **What the minimum of 8 is.** It is a floor of readability, so that the rehearsal says something about XOR3 in a fresh network. It is not statistical power.
