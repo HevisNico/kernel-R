@@ -1,0 +1,72 @@
+{
+ "id": "H03_progress_trigger",
+ "suite": "seed_move",
+ "spec": [
+  "H"
+ ],
+ "description": "t = 90, K02 progress 4; other machines 10, 10, 12 -> median 10, half 5; 4 < 5 triggers. Seed 84 moves to K04 (finished).",
+ "interpretation": null,
+ "input": {
+  "now_min": 90,
+  "check_interval_min": 30,
+  "machine_order": [
+   "K01",
+   "K02",
+   "K03",
+   "K04"
+  ],
+  "machines": {
+   "K01": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   },
+   "K02": {
+    "session_lost": false,
+    "progress": 4,
+    "batch_finished": false,
+    "finished_at_min": null
+   },
+   "K03": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   },
+   "K04": {
+    "session_lost": false,
+    "progress": 12,
+    "batch_finished": true,
+    "finished_at_min": 80
+   }
+  },
+  "seeds": [
+   {
+    "seed": 84,
+    "machine": "K02",
+    "chain_started": {
+     "deck": false,
+     "inverters": false,
+     "D": false,
+     "N": false
+    },
+    "status_entries": [],
+    "moved_before": false
+   }
+  ]
+ },
+ "expected": {
+  "is_check_time": true,
+  "triggered": [
+   "K02"
+  ],
+  "moves": [
+   {
+    "seed": 84,
+    "from": "K02",
+    "to": "K04"
+   }
+  ]
+ }
+}

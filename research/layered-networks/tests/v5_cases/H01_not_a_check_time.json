@@ -1,0 +1,63 @@
+{
+ "id": "H01_not_a_check_time",
+ "suite": "seed_move",
+ "spec": [
+  "H"
+ ],
+ "description": "t = 45 min is not a check time (every 30 min): no move although K02's session is lost.",
+ "interpretation": null,
+ "input": {
+  "now_min": 45,
+  "check_interval_min": 30,
+  "machine_order": [
+   "K01",
+   "K02",
+   "K03",
+   "K04"
+  ],
+  "machines": {
+   "K01": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": true,
+    "finished_at_min": 40
+   },
+   "K02": {
+    "session_lost": true,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   },
+   "K03": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   },
+   "K04": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   }
+  },
+  "seeds": [
+   {
+    "seed": 81,
+    "machine": "K02",
+    "chain_started": {
+     "deck": false,
+     "inverters": false,
+     "D": false,
+     "N": false
+    },
+    "status_entries": [],
+    "moved_before": false
+   }
+  ]
+ },
+ "expected": {
+  "is_check_time": false,
+  "moves": []
+ }
+}

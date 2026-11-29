@@ -1,0 +1,63 @@
+{
+ "id": "H06_no_finished_machine",
+ "suite": "seed_move",
+ "spec": [
+  "H"
+ ],
+ "description": "K02 session lost, seed 86 untouched, but no machine has finished its batch: no move.",
+ "interpretation": null,
+ "input": {
+  "now_min": 60,
+  "check_interval_min": 30,
+  "machine_order": [
+   "K01",
+   "K02",
+   "K03",
+   "K04"
+  ],
+  "machines": {
+   "K01": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   },
+   "K02": {
+    "session_lost": true,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   },
+   "K03": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   },
+   "K04": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   }
+  },
+  "seeds": [
+   {
+    "seed": 86,
+    "machine": "K02",
+    "chain_started": {
+     "deck": false,
+     "inverters": false,
+     "D": false,
+     "N": false
+    },
+    "status_entries": [],
+    "moved_before": false
+   }
+  ]
+ },
+ "expected": {
+  "is_check_time": true,
+  "moves": []
+ }
+}

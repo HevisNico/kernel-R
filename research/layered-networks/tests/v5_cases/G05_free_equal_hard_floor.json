@@ -1,0 +1,45 @@
+{
+ "id": "G05_free_equal_hard_floor",
+ "suite": "disk",
+ "spec": [
+  "G"
+ ],
+ "description": "Free 20 is not below 20: still the soft zone, noisy deferred, N0 and duplicate start.",
+ "interpretation": "'Below' is strict.",
+ "input": {
+  "allowance_gb": 100,
+  "estimated_peak_gb": 50,
+  "free_gb": 20,
+  "largest_noisy_raw_gb": 25,
+  "candidates": [
+   {
+    "id": "NOT1_2/N0",
+    "kind": "N0"
+   },
+   {
+    "id": "DUP_XOR3_8/N0",
+    "kind": "dup"
+   },
+   {
+    "id": "XOR3_1/N1",
+    "kind": "N1"
+   },
+   {
+    "id": "NOT1_3/N2",
+    "kind": "N2"
+   }
+  ]
+ },
+ "expected": {
+  "batch_refused": false,
+  "start": [
+   "NOT1_2/N0",
+   "DUP_XOR3_8/N0"
+  ],
+  "deferred": [
+   "XOR3_1/N1",
+   "NOT1_3/N2"
+  ],
+  "deleted": []
+ }
+}

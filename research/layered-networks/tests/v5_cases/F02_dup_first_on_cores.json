@@ -1,0 +1,111 @@
+{
+ "id": "F02_dup_first_on_cores",
+ "suite": "launch",
+ "spec": [
+  "F"
+ ],
+ "description": "K01's own D/N0 are final (one failed with documented cause). A pending duplicate from K02 does not block the noisy rounds but takes the cores first: 2 free cores -> the duplicate and one noisy round.",
+ "interpretation": null,
+ "input": {
+  "machine": "K01",
+  "free_cores": 2,
+  "jobs": [
+   {
+    "id": "XOR3_1/D",
+    "kind": "D",
+    "tag": "XOR3",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "done",
+    "cause": null
+   },
+   {
+    "id": "XOR3_1/N0",
+    "kind": "N0",
+    "tag": "XOR3",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "done",
+    "cause": null
+   },
+   {
+    "id": "NOT1_2/D",
+    "kind": "D",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "done",
+    "cause": null
+   },
+   {
+    "id": "NOT1_2/N0",
+    "kind": "N0",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "failed",
+    "cause": "timeout 7200 s"
+   },
+   {
+    "id": "DUP_ANDOR3_9/N0",
+    "kind": "dup",
+    "tag": "ANDOR3",
+    "origin": "K02",
+    "runs_on": "K01",
+    "status": "pending",
+    "cause": null
+   },
+   {
+    "id": "XOR3_1/N1",
+    "kind": "N1",
+    "tag": "XOR3",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "pending",
+    "cause": null
+   },
+   {
+    "id": "XOR3_1/N2",
+    "kind": "N2",
+    "tag": "XOR3",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "pending",
+    "cause": null
+   },
+   {
+    "id": "NOT1_2/N1",
+    "kind": "N1",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "pending",
+    "cause": null
+   }
+  ]
+ },
+ "expected": {
+  "must_start": [
+   "DUP_ANDOR3_9/N0"
+  ],
+  "start_count": 2,
+  "before": [
+   [
+    "DUP_ANDOR3_9/N0",
+    "XOR3_1/N1"
+   ],
+   [
+    "DUP_ANDOR3_9/N0",
+    "XOR3_1/N2"
+   ],
+   [
+    "DUP_ANDOR3_9/N0",
+    "NOT1_2/N1"
+   ]
+  ],
+  "start_count_kind": {
+   "dup": 1,
+   "noisy": 1
+  }
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "id": "I01_dup_after_branch_advanced",
+ "suite": "duplicate",
+ "spec": [
+  "I"
+ ],
+ "description": "Seal introduced at C1; the branch advanced to C3 before the duplicate fetched it. Content equal and the introducing commit (C1, not the tip C3) equal the original log: equal.",
+ "interpretation": null,
+ "input": {
+  "seal_path": "seals/XOR3_50001/XOR3_50001.json",
+  "origin_log": {
+   "seal_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "commit": "1111111111111111111111111111111111111111"
+  },
+  "history": [
+   {
+    "commit": "1111111111111111111111111111111111111111",
+    "parent": null,
+    "changes": {
+     "seals/XOR3_50001/XOR3_50001.json": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   {
+    "commit": "2222222222222222222222222222222222222222",
+    "parent": "1111111111111111111111111111111111111111",
+    "changes": {
+     "seals/NOT1_50002/NOT1_50002.json": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+   },
+   {
+    "commit": "3333333333333333333333333333333333333333",
+    "parent": "2222222222222222222222222222222222222222",
+    "changes": {
+     "seals/ANDOR3_50003/ANDOR3_50003.json": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+   }
+  ],
+  "fetch_tip": "3333333333333333333333333333333333333333",
+  "fetched_seal_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+ },
+ "expected": {
+  "equal": true,
+  "introduced_commit": "1111111111111111111111111111111111111111",
+  "mismatch": []
+ }
+}

@@ -1,0 +1,105 @@
+{
+ "id": "H02_session_lost_move",
+ "suite": "seed_move",
+ "spec": [
+  "H"
+ ],
+ "description": "t = 60, K02 session lost. Seed 81 untouched -> moves to K01 (the only finished machine). Seed 82 has its deck started, seed 83 a status entry: neither moves. Move published before its first run.",
+ "interpretation": null,
+ "input": {
+  "now_min": 60,
+  "check_interval_min": 30,
+  "machine_order": [
+   "K01",
+   "K02",
+   "K03",
+   "K04"
+  ],
+  "machines": {
+   "K01": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": true,
+    "finished_at_min": 50
+   },
+   "K02": {
+    "session_lost": true,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   },
+   "K03": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   },
+   "K04": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   }
+  },
+  "seeds": [
+   {
+    "seed": 81,
+    "machine": "K02",
+    "chain_started": {
+     "deck": false,
+     "inverters": false,
+     "D": false,
+     "N": false
+    },
+    "status_entries": [],
+    "moved_before": false
+   },
+   {
+    "seed": 82,
+    "machine": "K02",
+    "chain_started": {
+     "deck": true,
+     "inverters": false,
+     "D": false,
+     "N": false
+    },
+    "status_entries": [],
+    "moved_before": false
+   },
+   {
+    "seed": 83,
+    "machine": "K02",
+    "chain_started": {
+     "deck": false,
+     "inverters": false,
+     "D": false,
+     "N": false
+    },
+    "status_entries": [
+     {
+      "step": "deck",
+      "status": "held_for_disk",
+      "cause": "free 19 GB"
+     }
+    ],
+    "moved_before": false
+   }
+  ]
+ },
+ "expected": {
+  "is_check_time": true,
+  "triggered": [
+   "K02"
+  ],
+  "moves": [
+   {
+    "seed": 81,
+    "from": "K02",
+    "to": "K01"
+   }
+  ],
+  "publish_before_first_run": [
+   81
+  ]
+ }
+}

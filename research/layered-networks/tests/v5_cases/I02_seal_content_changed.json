@@ -1,0 +1,54 @@
+{
+ "id": "I02_seal_content_changed",
+ "suite": "duplicate",
+ "spec": [
+  "I"
+ ],
+ "description": "A later commit rewrote the seal file (sha b...): the duplicate fetches b... at the tip: not equal (seal content).",
+ "interpretation": null,
+ "input": {
+  "seal_path": "seals/XOR3_50001/XOR3_50001.json",
+  "origin_log": {
+   "seal_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "commit": "1111111111111111111111111111111111111111"
+  },
+  "history": [
+   {
+    "commit": "1111111111111111111111111111111111111111",
+    "parent": null,
+    "changes": {
+     "seals/XOR3_50001/XOR3_50001.json": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   {
+    "commit": "2222222222222222222222222222222222222222",
+    "parent": "1111111111111111111111111111111111111111",
+    "changes": {
+     "seals/NOT1_50002/NOT1_50002.json": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+   },
+   {
+    "commit": "3333333333333333333333333333333333333333",
+    "parent": "2222222222222222222222222222222222222222",
+    "changes": {
+     "seals/ANDOR3_50003/ANDOR3_50003.json": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+   },
+   {
+    "commit": "4444444444444444444444444444444444444444",
+    "parent": "3333333333333333333333333333333333333333",
+    "changes": {
+     "seals/XOR3_50001/XOR3_50001.json": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   }
+  ],
+  "fetch_tip": "4444444444444444444444444444444444444444",
+  "fetched_seal_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+ },
+ "expected": {
+  "equal": false,
+  "mismatch_include": [
+   "seal_sha256"
+  ]
+ }
+}

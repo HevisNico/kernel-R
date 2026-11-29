@@ -1,0 +1,48 @@
+{
+ "id": "I03_commit_field_still_compared",
+ "suite": "duplicate",
+ "spec": [
+  "I"
+ ],
+ "description": "The original log records commit C2 although the seal was introduced at C1: the commit field is compared, not equal.",
+ "interpretation": null,
+ "input": {
+  "seal_path": "seals/XOR3_50001/XOR3_50001.json",
+  "origin_log": {
+   "seal_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "commit": "2222222222222222222222222222222222222222"
+  },
+  "history": [
+   {
+    "commit": "1111111111111111111111111111111111111111",
+    "parent": null,
+    "changes": {
+     "seals/XOR3_50001/XOR3_50001.json": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   {
+    "commit": "2222222222222222222222222222222222222222",
+    "parent": "1111111111111111111111111111111111111111",
+    "changes": {
+     "seals/NOT1_50002/NOT1_50002.json": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+   },
+   {
+    "commit": "3333333333333333333333333333333333333333",
+    "parent": "2222222222222222222222222222222222222222",
+    "changes": {
+     "seals/ANDOR3_50003/ANDOR3_50003.json": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+   }
+  ],
+  "fetch_tip": "3333333333333333333333333333333333333333",
+  "fetched_seal_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+ },
+ "expected": {
+  "equal": false,
+  "introduced_commit": "1111111111111111111111111111111111111111",
+  "mismatch_include": [
+   "commit"
+  ]
+ }
+}

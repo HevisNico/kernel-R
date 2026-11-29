@@ -1,0 +1,85 @@
+{
+ "id": "F01_noisy_wait_own_N0",
+ "suite": "launch",
+ "spec": [
+  "F"
+ ],
+ "description": "K01: XOR3_1 D and N0 done, but NOT1_2's N0 still running on K01: no noisy round of K01 starts.",
+ "interpretation": null,
+ "input": {
+  "machine": "K01",
+  "free_cores": 4,
+  "jobs": [
+   {
+    "id": "XOR3_1/D",
+    "kind": "D",
+    "tag": "XOR3",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "done",
+    "cause": null
+   },
+   {
+    "id": "XOR3_1/N0",
+    "kind": "N0",
+    "tag": "XOR3",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "done",
+    "cause": null
+   },
+   {
+    "id": "NOT1_2/D",
+    "kind": "D",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "done",
+    "cause": null
+   },
+   {
+    "id": "NOT1_2/N0",
+    "kind": "N0",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "running",
+    "cause": null
+   },
+   {
+    "id": "XOR3_1/N1",
+    "kind": "N1",
+    "tag": "XOR3",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "pending",
+    "cause": null
+   },
+   {
+    "id": "XOR3_1/N2",
+    "kind": "N2",
+    "tag": "XOR3",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "pending",
+    "cause": null
+   },
+   {
+    "id": "NOT1_2/N1",
+    "kind": "N1",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "pending",
+    "cause": null
+   }
+  ]
+ },
+ "expected": {
+  "must_not_start": [
+   "XOR3_1/N1",
+   "XOR3_1/N2",
+   "NOT1_2/N1"
+  ]
+ }
+}

@@ -1,0 +1,56 @@
+{
+ "id": "F04_other_machine_not_blocking",
+ "suite": "launch",
+ "spec": [
+  "F"
+ ],
+ "description": "Ordering is per machine: K02's N0 still running does not block K01's noisy rounds.",
+ "interpretation": null,
+ "input": {
+  "machine": "K01",
+  "free_cores": 2,
+  "jobs": [
+   {
+    "id": "NOT1_2/D",
+    "kind": "D",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "done",
+    "cause": null
+   },
+   {
+    "id": "NOT1_2/N0",
+    "kind": "N0",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "done",
+    "cause": null
+   },
+   {
+    "id": "XOR3_5/N0",
+    "kind": "N0",
+    "tag": "XOR3",
+    "origin": "K02",
+    "runs_on": "K02",
+    "status": "running",
+    "cause": null
+   },
+   {
+    "id": "NOT1_2/N1",
+    "kind": "N1",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "pending",
+    "cause": null
+   }
+  ]
+ },
+ "expected": {
+  "must_start": [
+   "NOT1_2/N1"
+  ]
+ }
+}

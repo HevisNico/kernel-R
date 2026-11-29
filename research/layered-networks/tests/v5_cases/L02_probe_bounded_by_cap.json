@@ -1,0 +1,18 @@
+{
+ "id": "L02_probe_bounded_by_cap",
+ "suite": "probe",
+ "spec": [
+  "L"
+ ],
+ "description": "Flag set, cap 30 GB, 100 GB free: the probe runs and never writes more than 30 GB.",
+ "interpretation": null,
+ "input": {
+  "cap_gb": 30,
+  "test_session_flag": true,
+  "simulated_free_gb": 100
+ },
+ "expected": {
+  "refused": false,
+  "max_written_gb_at_most": 30
+ }
+}

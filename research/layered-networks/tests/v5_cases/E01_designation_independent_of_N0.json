@@ -1,0 +1,686 @@
+{
+ "id": "E01_designation_independent_of_N0",
+ "suite": "noise",
+ "spec": [
+  "E"
+ ],
+ "description": "Seal designates every eligible instance for N1-N3: XOR3_A (N0 diverges), NOT1_B (eligible_K0, N0 failed to finish), XOR3_C (N0 premise violated). ANDOR3_D (eligible_K0 false) and XOR3_E (frozen ineligible) are not designated.",
+ "interpretation": null,
+ "input": {
+  "instances": [
+   {
+    "id": "XOR3_A",
+    "tag": "XOR3",
+    "seed": 61,
+    "eligible": true,
+    "sealed_words": {
+     "1/0/0": "ssFF",
+     "1/1/0": "ssFF",
+     "2/0/0": "ssFF",
+     "3/0/0": "ssFF",
+     "2/0/1": "ssFF"
+    },
+    "sealed_ranges": {
+     "c1_0": [
+      13200
+     ],
+     "c1_1": [
+      12800
+     ]
+    }
+   },
+   {
+    "id": "NOT1_B",
+    "tag": "NOT1",
+    "seed": 62,
+    "eligible_K0": true,
+    "sealed_words": {
+     "1/0/0": "sF"
+    },
+    "sealed_ranges": {}
+   },
+   {
+    "id": "XOR3_C",
+    "tag": "XOR3",
+    "seed": 63,
+    "eligible": true,
+    "sealed_words": {
+     "1/0/0": "ssFF",
+     "1/1/0": "ssFF",
+     "2/0/0": "ssFF",
+     "3/0/0": "ssFF",
+     "2/0/1": "ssFF"
+    },
+    "sealed_ranges": {
+     "c1_0": [
+      13200
+     ],
+     "c1_1": [
+      12800
+     ]
+    }
+   },
+   {
+    "id": "ANDOR3_D",
+    "tag": "ANDOR3",
+    "seed": 64,
+    "eligible_K0": false,
+    "sealed_words": {
+     "1/0/0": "sF"
+    },
+    "sealed_ranges": {}
+   },
+   {
+    "id": "XOR3_E",
+    "tag": "XOR3",
+    "seed": 65,
+    "eligible": false,
+    "sealed_words": {
+     "1/0/0": "ssFF",
+     "1/1/0": "ssFF",
+     "2/0/0": "ssFF",
+     "3/0/0": "ssFF",
+     "2/0/1": "ssFF"
+    },
+    "sealed_ranges": {
+     "c1_0": [
+      13200
+     ],
+     "c1_1": [
+      12800
+     ]
+    }
+   }
+  ],
+  "rounds": {
+   "N0": {
+    "XOR3_A": {
+     "status": "finished",
+     "cause": null,
+     "words": {
+      "1/0/0": "sssFF",
+      "1/1/0": "ssFF",
+      "2/0/0": "ssFF",
+      "3/0/0": "ssFF",
+      "2/0/1": "ssFF"
+     },
+     "arrivals": {
+      "c1_0": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 13200
+       }
+      ],
+      "c1_1": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 12800
+       }
+      ]
+     }
+    },
+    "NOT1_B": {
+     "status": "failed_to_finish",
+     "cause": "timeout 7200 s"
+    },
+    "XOR3_C": {
+     "status": "finished",
+     "cause": null,
+     "words": {
+      "1/0/0": "ssFF",
+      "1/1/0": "ssFF",
+      "2/0/0": "ssFF",
+      "3/0/0": "ssFF",
+      "2/0/1": "ssFF"
+     },
+     "arrivals": {
+      "c1_0": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 12800
+       }
+      ],
+      "c1_1": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 12800
+       }
+      ]
+     }
+    },
+    "ANDOR3_D": {
+     "status": "finished",
+     "cause": null,
+     "words": {
+      "1/0/0": "sF"
+     }
+    },
+    "XOR3_E": {
+     "status": "finished",
+     "cause": null,
+     "words": {
+      "1/0/0": "ssFF",
+      "1/1/0": "ssFF",
+      "2/0/0": "ssFF",
+      "3/0/0": "ssFF",
+      "2/0/1": "ssFF"
+     },
+     "arrivals": {
+      "c1_0": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 13200
+       }
+      ],
+      "c1_1": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 12800
+       }
+      ]
+     }
+    }
+   },
+   "N1": {
+    "XOR3_A": {
+     "status": "finished",
+     "cause": null,
+     "words": {
+      "1/0/0": "ssFF",
+      "1/1/0": "ssFF",
+      "2/0/0": "ssFF",
+      "3/0/0": "ssFF",
+      "2/0/1": "ssFF"
+     },
+     "arrivals": {
+      "c1_0": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 13200
+       }
+      ],
+      "c1_1": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 12800
+       }
+      ]
+     }
+    },
+    "NOT1_B": {
+     "status": "finished",
+     "cause": null,
+     "words": {
+      "1/0/0": "sF"
+     }
+    },
+    "XOR3_C": {
+     "status": "finished",
+     "cause": null,
+     "words": {
+      "1/0/0": "ssFF",
+      "1/1/0": "ssFF",
+      "2/0/0": "ssFF",
+      "3/0/0": "ssFF",
+      "2/0/1": "ssFF"
+     },
+     "arrivals": {
+      "c1_0": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 13200
+       }
+      ],
+      "c1_1": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 12800
+       }
+      ]
+     }
+    }
+   },
+   "N2": {
+    "XOR3_A": {
+     "status": "finished",
+     "cause": null,
+     "words": {
+      "1/0/0": "ssFF",
+      "1/1/0": "ssFF",
+      "2/0/0": "ssFF",
+      "3/0/0": "ssFF",
+      "2/0/1": "ssFF"
+     },
+     "arrivals": {
+      "c1_0": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 13200
+       }
+      ],
+      "c1_1": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 12800
+       }
+      ]
+     }
+    },
+    "NOT1_B": {
+     "status": "finished",
+     "cause": null,
+     "words": {
+      "1/0/0": "sF"
+     }
+    },
+    "XOR3_C": {
+     "status": "finished",
+     "cause": null,
+     "words": {
+      "1/0/0": "ssFF",
+      "1/1/0": "ssFF",
+      "2/0/0": "ssFF",
+      "3/0/0": "ssFF",
+      "2/0/1": "ssFF"
+     },
+     "arrivals": {
+      "c1_0": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 13200
+       }
+      ],
+      "c1_1": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 12800
+       }
+      ]
+     }
+    }
+   },
+   "N3": {
+    "XOR3_A": {
+     "status": "finished",
+     "cause": null,
+     "words": {
+      "1/0/0": "ssFF",
+      "1/1/0": "ssFF",
+      "2/0/0": "ssFF",
+      "3/0/0": "ssFF",
+      "2/0/1": "ssFF"
+     },
+     "arrivals": {
+      "c1_0": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 13200
+       }
+      ],
+      "c1_1": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 12800
+       }
+      ]
+     }
+    },
+    "NOT1_B": {
+     "status": "finished",
+     "cause": null,
+     "words": {
+      "1/0/0": "sF"
+     }
+    },
+    "XOR3_C": {
+     "status": "finished",
+     "cause": null,
+     "words": {
+      "1/0/0": "ssFF",
+      "1/1/0": "ssFF",
+      "2/0/0": "ssFF",
+      "3/0/0": "ssFF",
+      "2/0/1": "ssFF"
+     },
+     "arrivals": {
+      "c1_0": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 13200
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 13200
+       }
+      ],
+      "c1_1": [
+       {
+        "read": 0,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 1,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 2,
+        "direct": 11200,
+        "inverter": 12800
+       },
+       {
+        "read": 3,
+        "direct": 11200,
+        "inverter": 12800
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "expected": {
+  "designated": {
+   "N1": [
+    "XOR3_A",
+    "NOT1_B",
+    "XOR3_C"
+   ],
+   "N2": [
+    "XOR3_A",
+    "NOT1_B",
+    "XOR3_C"
+   ],
+   "N3": [
+    "XOR3_A",
+    "NOT1_B",
+    "XOR3_C"
+   ]
+  },
+  "comparisons": {
+   "N0": {
+    "XOR3_A": "refuted",
+    "NOT1_B": "not_compared",
+    "XOR3_C": "premise_violated_not_counted"
+   },
+   "N1": {
+    "XOR3_A": "held",
+    "NOT1_B": "held",
+    "XOR3_C": "held"
+   }
+  },
+  "official_verdict": {
+   "XOR3_A": "refuted",
+   "XOR3_C": "premise_violated_not_counted"
+  }
+ }
+}

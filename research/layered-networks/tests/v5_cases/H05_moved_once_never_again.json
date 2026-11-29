@@ -1,0 +1,63 @@
+{
+ "id": "H05_moved_once_never_again",
+ "suite": "seed_move",
+ "spec": [
+  "H"
+ ],
+ "description": "Seed 85 was already moved once (to K03); K03 now loses its session: it does not move again.",
+ "interpretation": null,
+ "input": {
+  "now_min": 120,
+  "check_interval_min": 30,
+  "machine_order": [
+   "K01",
+   "K02",
+   "K03",
+   "K04"
+  ],
+  "machines": {
+   "K01": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": true,
+    "finished_at_min": 100
+   },
+   "K02": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   },
+   "K03": {
+    "session_lost": true,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   },
+   "K04": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   }
+  },
+  "seeds": [
+   {
+    "seed": 85,
+    "machine": "K03",
+    "chain_started": {
+     "deck": false,
+     "inverters": false,
+     "D": false,
+     "N": false
+    },
+    "status_entries": [],
+    "moved_before": true
+   }
+  ]
+ },
+ "expected": {
+  "is_check_time": true,
+  "moves": []
+ }
+}

@@ -1,0 +1,69 @@
+{
+ "id": "H07_fixed_order_target",
+ "suite": "seed_move",
+ "spec": [
+  "H"
+ ],
+ "description": "Two finished machines: K03 finished at 20 min, K01 at 50 min. Target is the first in the fixed order K01..K04: K01.",
+ "interpretation": "'The first machine that has finished its batch, in a fixed order' is read as: the first machine in the fixed order among those finished, not the earliest to finish.",
+ "input": {
+  "now_min": 60,
+  "check_interval_min": 30,
+  "machine_order": [
+   "K01",
+   "K02",
+   "K03",
+   "K04"
+  ],
+  "machines": {
+   "K01": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": true,
+    "finished_at_min": 50
+   },
+   "K02": {
+    "session_lost": true,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   },
+   "K03": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": true,
+    "finished_at_min": 20
+   },
+   "K04": {
+    "session_lost": false,
+    "progress": 10,
+    "batch_finished": false,
+    "finished_at_min": null
+   }
+  },
+  "seeds": [
+   {
+    "seed": 87,
+    "machine": "K02",
+    "chain_started": {
+     "deck": false,
+     "inverters": false,
+     "D": false,
+     "N": false
+    },
+    "status_entries": [],
+    "moved_before": false
+   }
+  ]
+ },
+ "expected": {
+  "is_check_time": true,
+  "moves": [
+   {
+    "seed": 87,
+    "from": "K02",
+    "to": "K01"
+   }
+  ]
+ }
+}

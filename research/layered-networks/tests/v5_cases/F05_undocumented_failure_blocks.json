@@ -1,0 +1,47 @@
+{
+ "id": "F05_undocumented_failure_blocks",
+ "suite": "launch",
+ "spec": [
+  "F"
+ ],
+ "description": "K01's N0 is 'failed' with no cause: not a documented final status, so the noisy rounds do not start.",
+ "interpretation": "A final status counts as documented only with a non-empty cause.",
+ "input": {
+  "machine": "K01",
+  "free_cores": 4,
+  "jobs": [
+   {
+    "id": "NOT1_2/D",
+    "kind": "D",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "done",
+    "cause": null
+   },
+   {
+    "id": "NOT1_2/N0",
+    "kind": "N0",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "failed",
+    "cause": null
+   },
+   {
+    "id": "NOT1_2/N1",
+    "kind": "N1",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "pending",
+    "cause": null
+   }
+  ]
+ },
+ "expected": {
+  "must_not_start": [
+   "NOT1_2/N1"
+  ]
+ }
+}

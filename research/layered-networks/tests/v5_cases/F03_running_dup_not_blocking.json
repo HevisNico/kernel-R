@@ -1,0 +1,76 @@
+{
+ "id": "F03_running_dup_not_blocking",
+ "suite": "launch",
+ "spec": [
+  "F"
+ ],
+ "description": "K01's own steps all done; a duplicate from K03 is still RUNNING on K01: the noisy rounds start anyway.",
+ "interpretation": null,
+ "input": {
+  "machine": "K01",
+  "free_cores": 3,
+  "jobs": [
+   {
+    "id": "NOT1_2/D",
+    "kind": "D",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "done",
+    "cause": null
+   },
+   {
+    "id": "NOT1_2/N0",
+    "kind": "N0",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "done",
+    "cause": null
+   },
+   {
+    "id": "DUP_XOR3_8/N0",
+    "kind": "dup",
+    "tag": "XOR3",
+    "origin": "K03",
+    "runs_on": "K01",
+    "status": "running",
+    "cause": null
+   },
+   {
+    "id": "NOT1_2/N1",
+    "kind": "N1",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "pending",
+    "cause": null
+   },
+   {
+    "id": "NOT1_2/N2",
+    "kind": "N2",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "pending",
+    "cause": null
+   },
+   {
+    "id": "NOT1_2/N3",
+    "kind": "N3",
+    "tag": "NOT1",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "pending",
+    "cause": null
+   }
+  ]
+ },
+ "expected": {
+  "must_start": [
+   "NOT1_2/N1",
+   "NOT1_2/N2",
+   "NOT1_2/N3"
+  ]
+ }
+}

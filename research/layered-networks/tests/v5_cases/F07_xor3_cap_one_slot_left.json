@@ -1,0 +1,47 @@
+{
+ "id": "F07_xor3_cap_one_slot_left",
+ "suite": "launch",
+ "spec": [
+  "F"
+ ],
+ "description": "One XOR3 in flight, two XOR3 D pending, 4 free cores: exactly one more XOR3 starts.",
+ "interpretation": null,
+ "input": {
+  "machine": "K01",
+  "free_cores": 4,
+  "jobs": [
+   {
+    "id": "XOR3_1/D",
+    "kind": "D",
+    "tag": "XOR3",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "running",
+    "cause": null
+   },
+   {
+    "id": "XOR3_2/D",
+    "kind": "D",
+    "tag": "XOR3",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "pending",
+    "cause": null
+   },
+   {
+    "id": "XOR3_3/D",
+    "kind": "D",
+    "tag": "XOR3",
+    "origin": "K01",
+    "runs_on": "K01",
+    "status": "pending",
+    "cause": null
+   }
+  ]
+ },
+ "expected": {
+  "start_count_tag": {
+   "XOR3": 1
+  }
+ }
+}
