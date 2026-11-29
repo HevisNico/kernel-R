@@ -23,23 +23,53 @@ def row(a, o, sealed=None):
                 sealed=sealed or (a if a in ("F", "s") else "F"))
 
 
-def test_measures_denominators():
-    reps = [rep("XOR3", 1, True, [row("s", "s"), row("F", "F")]),
-            rep("XOR3", 2, True, [row("F", "s"), row("?", "F")]),
-            rep("XOR3", 3, False, [row("F", "F")]),
-            rep("NOT1", 4, True, [row("F", "F")])]
-    nr = rep("XOR3", 5, True, [])
-    del nr["rounds"]["N0"]["announced"]                       # N0 gave no record
-    nr["sealed_letters"] = ["s", "F", "F"]
-    m = R.measures(reps + [nr])
+def tgt(cell, rnd, ann, sealed=None, cause=None, kind="lesson"):
+    d = dict(kind=kind, cell=cell, sealed=sealed or ann or "F", announced=ann, cause=cause)
+    d.update(group=0, round=rnd) if kind == "lesson" else d.update(pattern=str(rnd))
+    return d
+
+
+def obs(cell, rnd, o, kind="lesson"):
+    d = dict(kind=kind, cell=cell, observed=o, announced="x")
+    d.update(group=0, round=rnd) if kind == "lesson" else d.update(pattern=str(rnd))
+    return d
+
+
+def net(seed, eligible, targeted, observed, n0=True):
+    r = rep("XOR3", seed, eligible, observed)
+    r["targeted"] = targeted
+    if not n0:
+        del r["rounds"]["N0"]["announced"]
+    return r
+
+
+def test_measures_decisions():
+    A = net(1, True, [tgt("c1_0", 0, "s"), tgt("c1_0", 1, "F"), tgt("c1_0", 1, "F", kind="test")],
+            [obs("c1_0", 0, "s"), obs("c1_0", 1, "F"), obs("c1_0", 1, "F", kind="test")])             # agreeing
+    D = net(2, True, [tgt("c1_0", 0, "s"), tgt("c1_0", 1, "F")], [obs("c1_0", 0, "F"), obs("c1_0", 1, "F")])  # one wrong
+    I = net(3, True, [tgt("c1_0", 0, "s"), tgt("c1_0", 1, "F")], [obs("c1_0", 0, "s")])                   # one unverified
+    X = net(4, False, [tgt("c1_0", 0, None, "s", R.ABSTAIN), tgt("c1_0", 1, None, "F", R.ABSTAIN)],
+            [obs("c1_0", 0, "s"), obs("c1_0", 1, "F")])                                                    # abstains
+    L = R.failed_instance_report("XOR3_5", "XOR3", 5)                                                     # machine down
+    m = R.measures([A, D, I, X, L])
     h = m["headline"]
-    assert (h["coverage"]["num"], h["coverage"]["den"]) == (3, 5)        # every drawn XOR3 with a record
-    assert (h["accuracy"]["num"], h["accuracy"]["den"]) == (2, 3)
-    assert h["issued_not_verified"] == 3 and h["instances_without_N0_record"] == ["XOR3_5"]
-    assert (h["per_network_agreement"]["num"], h["per_network_agreement"]["den"]) == (1, 2)
-    assert h["networks_entirely_in_abstention"] == 1
-    assert m["s_letters_only"]["coverage"]["num"] == 1 and m["F_letters_only"]["accuracy"]["den"] == 2
-    assert m["extra_eligible_only_denominator"]["coverage"]["den"] == 4
+    n_lost = len(L["targeted"])
+    assert n_lost == 6 and all(t["cause"] == R.FAILURE for t in L["targeted"])          # 2 x hold + 2 test reads
+    assert (h["coverage"]["num"], h["coverage"]["den"]) == (7, 7 + 2 + n_lost)
+    assert h["coverage_detail"] == dict(abstention_by_the_rule=2, no_prediction_produced_because_of_a_failure=n_lost)
+    assert (h["accuracy"]["num"], h["accuracy"]["den"]) == (5, 6) and h["issued_not_verified"] == 1
+    pn = h["per_network"]
+    assert pn["denominator_networks_with_a_prediction"] == 3
+    assert pn["lists"]["agreeing"] == ["XOR3_1"] and pn["lists"]["disagreeing"] == ["XOR3_2"]
+    assert pn["lists"]["incompletely_verified"] == ["XOR3_3"]
+    assert h["networks_entirely_in_abstention"] == 2                                      # X and the lost machine
+    assert m["F_letters_only"]["coverage"]["den"] == 2 + 1 + 1 + 1 and m["s_letters_only"]["accuracy"]["num"] == 2
+
+
+def test_targeted_reads_from_the_protocol():
+    t = R.targeted_reads(None)
+    assert [(x["kind"], x["cell"]) for x in t].count(("test", "c1_0")) == 1
+    assert {x.get("pattern") for x in t if x["kind"] == "test"} == {"1", "2"}       # c1_0 at x = 10, c1_1 at x = 01
 
 
 def test_noise_counts_failed_round_kept_with_cause():

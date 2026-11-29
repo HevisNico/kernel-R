@@ -73,6 +73,69 @@ def announced_rows(pred, rec):
     return rows
 
 
+FAILURE = "no prediction produced because of a failure"
+ABSTAIN = "abstention by the rule"
+
+
+def targeted_reads(pred, spec_path=None):
+    """The TARGETED two-port reads of an XOR3 instance, fixed from the protocol (the plan, the seal and the design),
+    independently of any trace received (decision of 2026-11-29). Per both cell c1_0, c1_1:
+    - its lesson reads: one per position of its sealed word (prediction.words), or, without a sealed word, of stage D's
+      observed word (stage_d_observed_not_a_prediction.words);
+    - its test read: the test pattern at which it receives both inputs (spec.rails).
+    Each carries the announced letter (F, s) or None with its cause: "abstention by the rule" (an ineligible instance,
+    or a variant abstention) or "no prediction produced because of a failure" (no stage D record or no v5 seal).
+    Without any stage-D word (stage D failed or never ran), the lesson reads are counted at the design minimum, `hold`
+    positions per cell (config.json calendar.hold), flagged by_design_minimum."""
+    import spec as specmod
+    hold = json.loads((HERE / "config.json").read_text())["calendar"]["hold"]
+    s = specmod.load(spec_path or HERE / "specs" / "xor3.json")
+    tests = {}
+    for x in specmod.patterns(s["m"]):
+        rails = specmod.rails(s, x)
+        for i, n in enumerate(s["layers"][0]):
+            if all(rails[n["source"][a]] for a in range(2)):
+                tests[f"c1_{i}"] = str(specmod.code(x))
+    v5 = (pred or {}).get("v5") or {}
+    ann = v5.get("announced") or {}
+    eligible = (v5.get("eligibility") or {}).get("eligible")
+    words = ((pred or {}).get("prediction") or {}).get("words") or \
+        ((pred or {}).get("stage_d_observed_not_a_prediction") or {}).get("words") or {}
+    cells = ((pred or {}).get("prediction") or {}).get("cells") or {}
+    out = []
+
+    def letter(a):
+        if pred is None or not v5:
+            return None, FAILURE
+        if not eligible:
+            return None, ABSTAIN
+        if a in ("F", "s"):
+            return a, None
+        return None, ABSTAIN if a == "?" else FAILURE
+    for i, c in enumerate(("c1_0", "c1_1")):
+        key = f"1/{i}/0"
+        w = words.get(key)
+        if w is None:
+            for k in range(hold):
+                out.append(dict(kind="lesson", cell=c, group=0, round=k, sealed=None, announced=None, cause=FAILURE,
+                                by_design_minimum=True))
+        else:
+            a = (ann.get(c) or {}).get(key)
+            for k, ch in enumerate(w):
+                l, cause = letter(a[k] if a is not None and k < len(a) else None)
+                out.append(dict(kind="lesson", cell=c, group=0, round=k, sealed=ch, announced=l, cause=cause))
+        pt = tests[c]
+        bit = (cells.get(pt) or {}).get(c)
+        l, cause = letter(((ann.get("tests") or {}).get(pt) or {}).get(c))
+        out.append(dict(kind="test", cell=c, pattern=pt, sealed=None if bit is None else ("F" if bit else "s"),
+                        announced=l, cause=cause))
+    return out
+
+
+def read_key(x):
+    return (x["kind"], x["cell"], x.get("group"), x.get("round")) if x["kind"] == "lesson" else (x["kind"], x["cell"], x["pattern"])
+
+
 def sealed_letters(pred):
     """The announced letters of the seal, for an instance whose N0 gave no record (issued, not verified)."""
     ann = (pred.get("v5") or {}).get("announced") or {}
@@ -100,7 +163,8 @@ def instance_report(name, pred, folder, status=None):
     steps = (status or {}).get("steps", {})
     v5 = pred.get("v5") or {}
     out = dict(instance=name, tag=pred["tag"], seed=pred["seed"], eligible=(v5.get("eligibility") or {}).get("eligible"),
-               designated_noisy=v5.get("designated_noisy"), sealed_letters=sealed_letters(pred), rounds={})
+               designated_noisy=v5.get("designated_noisy"), sealed_letters=sealed_letters(pred),
+               targeted=targeted_reads(pred) if pred["tag"] == "XOR3" else [], rounds={})
     for n in ROUNDS:
         f = folder / f"N{n}" / "noisy_record.json"
         st = steps.get(f"N{n}") or {}
@@ -146,50 +210,74 @@ def noise_counts(reports):
 
 
 def measures(reports):
-    """The three measures of PREDICTION_NOTE_2.md, with the decided denominators (2026-11-29, 15:51Z), on N0, over the
-    two-port reads of the layer-1 both cells, lessons and tests:
-    - coverage = reads that received a prediction (F or s announced) / targeted two-port reads of ALL drawn XOR3
-      instances, eligible or not (an ineligible instance announces nothing: all its reads are abstentions);
-    - accuracy = correct / predictions issued AND verified (the read observed in N0); issued but unverified (N0 gave no
-      record) are reported apart;
-    - per-network agreement = networks in which every announced and verified letter is correct / networks with at
-      least one prediction; plus the networks entirely in abstention.
+    """The three measures of PREDICTION_NOTE_2.md, with the decisions of 2026-11-29 (15:51Z and 15:52Z), on N0,
+    over the TARGETED two-port reads of the layer-1 both cells, lessons and tests (`targeted_reads`, fixed from the
+    protocol: a machine that goes down keeps its planned reads in the denominator):
+    - coverage = targeted reads that received a prediction (F or s announced) / targeted reads of ALL drawn XOR3
+      instances; the detail keeps "abstention by the rule" and "no prediction produced because of a failure" apart;
+    - accuracy = correct / predictions issued AND verified (the read observed in N0); issued but not verified apart;
+    - per-network agreement, over ONE denominator, the networks that received at least one prediction:
+      AGREEING (every issued letter verified and correct), DISAGREEING (at least one verified letter wrong),
+      INCOMPLETELY VERIFIED (every verified letter correct, at least one issued letter unverified); plus the networks
+      entirely in abstention.
     The headline is over ALL sealed letters (s letters count as predictions issued); F only and s only beside it, and
     the eligible-only denominator as an extra, labelled line. A premise-violated instance is IN the measures, with its
-    observed times and symbols; it is not in the verdict (analysis_v5)."""
-    out = dict(headline=_measures(reports, False, ("F", "s")), F_letters_only=_measures(reports, False, ("F",)),
-               s_letters_only=_measures(reports, False, ("s",)),
-               extra_eligible_only_denominator=_measures(reports, True, ("F", "s")))
-    return out
+    observed times and symbols; it is not in the verdict (analysis_v5). Reads observed past the end of a sealed word are
+    not targeted: they are listed apart (extra_reads)."""
+    return dict(headline=_measures(reports, False, ("F", "s")), F_letters_only=_measures(reports, False, ("F",)),
+                s_letters_only=_measures(reports, False, ("s",)),
+                extra_eligible_only_denominator=_measures(reports, True, ("F", "s")))
 
 
 def _measures(reports, only_eligible, letters):
     rs = [r for r in reports if r["tag"] == "XOR3" and (r["eligible"] or not only_eligible)]
-    targeted = issued = correct = verified = 0
-    unverified, nets_with_pred, nets_all_right, nets_all_abstain, no_record = 0, 0, 0, 0, []
+    tot = dict(targeted=0, issued=0, verified=0, correct=0, issued_not_verified=0, abstention_by_the_rule=0,
+               no_prediction_failure=0)
+    nets = dict(agreeing=[], disagreeing=[], incompletely_verified=[], entirely_in_abstention=[])
+    extra = []
     for r in rs:
-        n0 = r["rounds"]["N0"]
-        if "announced" not in n0:                         # N0 gave no record: nothing targeted is known, nothing verified
-            if r["eligible"]:
-                unverified += sum(1 for l in r.get("sealed_letters") or [] if l in letters)
-            no_record.append(r["instance"])
-            continue
-        rows = n0["announced"]
-        if not r["eligible"]:
-            rows = [dict(x, announced="?") for x in rows]
+        tg = r.get("targeted") or []
         if letters != ("F", "s"):
-            rows = [x for x in rows if x["sealed"] in letters]
-        pred_rows = [x for x in rows if x["announced"] in letters]
-        targeted += len(rows)
-        issued += len(pred_rows)
-        verified += len(pred_rows)
-        correct += sum(x["announced"] == x["observed"] for x in pred_rows)
-        if pred_rows:
-            nets_with_pred += 1
-            nets_all_right += all(x["announced"] == x["observed"] for x in pred_rows)
-        elif rows:
-            nets_all_abstain += 1
+            tg = [t for t in tg if t["sealed"] in letters]
+        obs = {read_key(x): x for x in (r["rounds"]["N0"].get("announced") or [])}
+        extra += [dict(instance=r["instance"], read=x) for x in (r["rounds"]["N0"].get("announced") or [])
+                  if x["kind"] == "lesson" and x["announced"] == "extra"]
+        iss = [t for t in tg if t["announced"] in letters]
+        ver = [(t, obs[read_key(t)]) for t in iss if read_key(t) in obs]
+        tot["targeted"] += len(tg)
+        tot["issued"] += len(iss)
+        tot["verified"] += len(ver)
+        tot["correct"] += sum(t["announced"] == o["observed"] for t, o in ver)
+        tot["issued_not_verified"] += len(iss) - len(ver)
+        tot["abstention_by_the_rule"] += sum(t["announced"] is None and t["cause"] == ABSTAIN for t in tg)
+        tot["no_prediction_failure"] += sum(t["announced"] is None and t["cause"] == FAILURE for t in tg)
+        if not iss:
+            if tg:
+                nets["entirely_in_abstention"].append(r["instance"])
+        elif any(t["announced"] != o["observed"] for t, o in ver):
+            nets["disagreeing"].append(r["instance"])
+        elif len(ver) < len(iss):
+            nets["incompletely_verified"].append(r["instance"])
+        else:
+            nets["agreeing"].append(r["instance"])
     frac = lambda a, b: dict(num=a, den=b, value=None if b == 0 else a / b)
-    return dict(instances=len(rs), coverage=frac(issued, targeted), accuracy=frac(correct, verified),
-                issued_not_verified=unverified, instances_without_N0_record=no_record,
-                per_network_agreement=frac(nets_all_right, nets_with_pred), networks_entirely_in_abstention=nets_all_abstain)
+    with_pred = len(nets["agreeing"]) + len(nets["disagreeing"]) + len(nets["incompletely_verified"])
+    return dict(instances=len(rs), coverage=frac(tot["issued"], tot["targeted"]),
+                coverage_detail=dict(abstention_by_the_rule=tot["abstention_by_the_rule"],
+                                     no_prediction_produced_because_of_a_failure=tot["no_prediction_failure"]),
+                accuracy=frac(tot["correct"], tot["verified"]), issued_not_verified=tot["issued_not_verified"],
+                per_network=dict(denominator_networks_with_a_prediction=with_pred,
+                                 agreeing=frac(len(nets["agreeing"]), with_pred),
+                                 disagreeing=frac(len(nets["disagreeing"]), with_pred),
+                                 incompletely_verified=frac(len(nets["incompletely_verified"]), with_pred),
+                                 lists=nets),
+                networks_entirely_in_abstention=len(nets["entirely_in_abstention"]), extra_reads=extra)
+
+
+def failed_instance_report(name, tag, seed):
+    """An instance with no sealed prediction (stage D failed or never ran, the machine went down): its targeted reads
+    stay in the coverage denominator, at the design minimum, with the cause "no prediction produced because of a
+    failure"."""
+    return dict(instance=name, tag=tag, seed=seed, eligible=None, designated_noisy=None, sealed_letters=[],
+                targeted=targeted_reads(None) if tag == "XOR3" else [],
+                rounds={f"N{n}": dict(designated=n == 0, finished=False, compared=False, cause=FAILURE) for n in ROUNDS})

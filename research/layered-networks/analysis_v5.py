@@ -57,12 +57,15 @@ def layer_v5(res, M):
     reports = []
     for r in res["instances"]:
         r["K3"] = dict(counted=False, retired_v5=True)
-        if r.get("not_run") or r.get("unverified"):
+        tag = r["instance"].split("_")[0]
+        if r.get("not_run") or r.get("unverified"):          # its planned reads stay in the coverage denominator
+            reports.append(report_v5.failed_instance_report(r["instance"], tag, r["seed"]))
             continue
         R, name = M[r["machine"]]["R"], r["instance"]
         rel = f"{name}/seal/{name}.json"
         if not R.exists(rel):
             r["K0"] = dict(counted=False, not_sealed=True)
+            reports.append(report_v5.failed_instance_report(name, tag, r["seed"]))
             continue
         pred = R.json(rel)
         v5 = pred.get("v5")
