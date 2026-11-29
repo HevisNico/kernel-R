@@ -18,8 +18,9 @@ def rep(tag, seed, eligible, n0_rows, rounds_done=(True, True, True), designated
                 designated_noisy=eligible if designated is None else designated, rounds=rr)
 
 
-def row(a, o):
-    return dict(cell="c1_0", group=0, round=0, slot=0, announced=a, observed=o)
+def row(a, o, sealed=None):
+    return dict(cell="c1_0", group=0, round=0, slot=0, announced=a, observed=o,
+                sealed=sealed or (a if a in ("F", "s") else "F"))
 
 
 def test_measures_denominators():
@@ -31,6 +32,7 @@ def test_measures_denominators():
     assert (m["coverage"]["num"], m["coverage"]["den"]) == (3, 4)
     assert (m["accuracy"]["num"], m["accuracy"]["den"]) == (2, 3)
     assert (m["per_network_agreement"]["num"], m["per_network_agreement"]["den"]) == (1, 2)
+    assert m["s_letters_only"]["coverage"]["num"] == 1 and m["F_letters_only"]["accuracy"]["den"] == 2
     m = R.measures(reps, False)
     assert m["coverage"]["den"] == 5 and m["networks_entirely_in_abstention"] == 1
 

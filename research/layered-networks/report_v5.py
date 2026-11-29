@@ -18,6 +18,7 @@ The three measures (on N0, XOR3, the first-layer both cells' lesson reads, the s
 - accuracy = correct predictions / predictions issued;
 - per-network agreement = networks in which every announced symbol was checked and is correct / networks with at
   least one prediction; plus the number of networks entirely in abstention.
+Test-slot reads enter the timing column only, never the measures (decision of 2026-11-29).
 The denominators (which instances' reads are "targeted") are the plan's to fix before the draw; `measures` takes the
 instance list and reports both choices: the eligible instances only, and every XOR3 instance (an ineligible one
 announces nothing, so all its targeted reads are abstentions).
@@ -125,6 +126,15 @@ def noise_counts(reports):
 
 
 def measures(reports, only_eligible):
+    """The three measures for all announced letters together, and separately for the F letters (the variant's calls)
+    and the s letters (copied from the sealed word), until the plan fixes which count (decision of 2026-11-29)."""
+    out = _measures(reports, only_eligible, ("F", "s"))
+    out["F_letters_only"] = _measures(reports, only_eligible, ("F",))
+    out["s_letters_only"] = _measures(reports, only_eligible, ("s",))
+    return out
+
+
+def _measures(reports, only_eligible, letters):
     rs = [r for r in reports if r["tag"] == "XOR3" and (r["eligible"] or not only_eligible)]
     targeted = issued = correct = 0
     nets_with_pred = nets_all_right = nets_all_abstain = 0
@@ -132,7 +142,9 @@ def measures(reports, only_eligible):
         rows = r["rounds"]["N0"].get("announced") or []
         if not r["eligible"]:
             rows = [dict(x, announced="?") for x in rows]
-        pred_rows = [x for x in rows if x["announced"] in ("F", "s")]
+        if letters != ("F", "s"):                       # a letter class: its targeted reads are the sealed positions of it
+            rows = [x for x in rows if x["sealed"] in letters]
+        pred_rows = [x for x in rows if x["announced"] in letters]
         targeted += len(rows)
         issued += len(pred_rows)
         correct += sum(x["announced"] == x["observed"] for x in pred_rows)
