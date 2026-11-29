@@ -21,7 +21,9 @@ THE CRITERION, closed and written before any rerun:
   fixed point, never assumed.
 - Text: logs whose only allowed difference is ngspice's progress ("Reference value" lines are removed, nothing else);
   the other step logs are compared after replacing times, pids and the root paths only.
-- One-side-only files, closed lists: only in B, B_ONLY; only in A, nothing.
+- One-side-only files, closed lists: only in B, B_ONLY; only in A, A_ONLY, which names one entry,
+  .seal_log_work/.git/objects/*: the git objects of each driver's own seal remote (each driver commits its own seals to
+  its own remote, so each working copy holds commit objects the other does not).
 - The positive equalities P1-P10 (POSITIVE) are checked whatever the rules say; the tool fails if one does not hold.
 - The run or the compare fails (exit 1) unless UNEXPECTED is 0, SEMANTIC is 0 and P1-P10 are all ok.
 """
