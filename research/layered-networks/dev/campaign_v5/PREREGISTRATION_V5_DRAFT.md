@@ -1,6 +1,8 @@
 # Campaign v5: inverter cells and layered networks, preregistration (DRAFT 2)
 
-**Status.** Development draft, 2026-11-29, for review. It is not frozen and not pushed. It is written and reviewed before the freeze. It becomes the preregistration when it is pushed alone, after the v5 freeze commit and after rehearsal 2, and before the v5 seed draw. If rehearsal 2 fails on a group, there is a new freeze, and this file is not pushed for that group (§14).
+**Status.** Development draft, 2026-11-29, for review. It is not frozen and not pushed. It is written and reviewed before the freeze. It becomes the preregistration when it is pushed alone, after the v5 freeze commit and after rehearsal 2, and before the v5 seed draw. Rehearsal 2 can fail in two different ways (§14):
+- **A differing letter, cell bit or output on a counted instance, in any group.** The chain is wrong somewhere. There is a new freeze and a new rehearsal, and nothing is pushed: not this file, and not this file minus one group.
+- **"Not conclusive for XOR3"** (fewer than 8 counted eligible XOR3 instances after the complementary wave). Nothing is refuted. Whether to run another rehearsal, or a campaign on NOT1 and ANDOR3 alone, is decided then and recorded with its date. This file does not decide it in advance. A campaign whose verdict "all three groups together" is defined in §1 never silently becomes a two-group campaign: a two-group campaign needs its own text, frozen and pushed.
 
 **How a file completed after the rehearsal stays honest.**
 - The sha256 of this text as it stands before rehearsal 2 is recorded in FREEZE.txt at the freeze.
@@ -261,6 +263,10 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 - **ANDOR3's either cell** has one two-port test read with a real separation in the network of 0.8 or 2.4 µs. Five rehearsal-1 networks gave 2.4, 2.4, 0.8, 0.8 and 2.4 µs, all F. It is calibrated at zero separation, a limit already declared. ANDOR3's both cell and all of NOT1 see no arrival gap.
 - **The limits of PREDICTION.md §8 are carried.**
 - **Simulation only:** one simulator, one corner, injected noise, no parasitics, no silicon.
+- **Declared facts about the environment.** None of them is changed:
+  - the 12 Python wheels are pinned by trust on first use: their hashes were taken from PyPI on 2026-11-29;
+  - the transitive package versions of rehearsal 1 are not known;
+  - the ngspice binary is pinned, but its apt dependencies are not pinned one by one.
 
 ## 13. Order of steps
 
@@ -271,7 +277,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
    - the byte-identity diff and the end-to-end tests.
 3. The freeze commit, with the sha256 of this text as it stands.
 4. Rehearsal 2, its plan published before its own draw.
-5. This file, pushed alone, with §14 filled. If rehearsal 2 fails on a group: a new freeze, and no preregistration for that group.
+5. This file, pushed alone, with §14 filled, only if rehearsal 2 holds. After a differing letter on a counted instance: a new freeze and a new rehearsal, and nothing is pushed. After "not conclusive for XOR3": a decision taken then and recorded with its date (see Status).
 6. The draw announcement, pushed alone.
 7. The seed draw.
 8. The campaign, blinded, each seal pushed before its N0.
@@ -280,15 +286,15 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 
 ## 14. Rehearsal 2 (its section, filled after it runs, before the campaign's announcement)
 
-- **Composition** (decided; wording to check): XOR3 20, ANDOR3 6, NOT1 6, in the campaign's configuration, N1–N3 included.
+- **Composition** (decided): XOR3 20, ANDOR3 6, NOT1 6, in the campaign's configuration, N1–N3 included.
 - **Criterion, per group:**
-  - NOT1 and ANDOR3: zero differing letter, cell bit or output on the counted instances. One differing letter stops the preregistration for that group;
+  - NOT1 and ANDOR3: zero differing letter, cell bit or output on the counted instances. One differing letter, in any group, means a new freeze, and nothing is pushed (see Status);
   - XOR3: zero differing letter on the counted instances, and at least 8 counted eligible XOR3 instances (eligible, N0 finished, arrivals in their sealed ranges) with no divergent word;
   - for every group: the rate of instances lost by interruption, per machine.
-- **The complementary wave, fixed in advance** (decided; wording to check):
+- **The complementary wave, fixed in advance** (decided):
   - if fewer than 8 eligible XOR3 instances are counted, one further wave of 12 XOR3 seeds runs, the next indices of the same draw;
   - the wave is decided on the NUMBER of counted eligible instances, from the arrival dates, before any letter is compared, and never on letters;
-  - if the total is still under 8, rehearsal 2 is "not conclusive for XOR3", and there is no XOR3 preregistration.
+  - if the total is still under 8, rehearsal 2 is "not conclusive for XOR3": nothing is refuted, and what follows is decided then (see Status).
 - **What the minimum of 8 is.** It is a floor of readability, so that the rehearsal says something about XOR3 in a fresh network. It is not statistical power.
 - **The result**, and whether the sizes or the duration were revised because of it, with the reason.
 
@@ -301,3 +307,8 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 - **Step-5 measurements:** the noisy-round cost (XOR3 on more than one instance, ANDOR3 at all) and the unpublished disk parts (kernel build, PDK, logs).
 - **The exact times of the decisions** marked "≈".
 - **The values "fixed at the freeze"** of §10.
+- **The chain check's frozen reference.** A file in the freeze gives replay.json's sha256, 468b166c4309fb25c2785daa1cff16178869227d0e34365491e9e37055aeead2. For the raw, one of two forms is still to be chosen:
+  - the published Date line, "Date: Fri Nov 27 18:48:45  2026" (two spaces before the year), stored with the raw's sha256 f7ae92bc901204a5f78ca15aaae367c74af2e0b34bcf6b67d869300337c09949;
+  - or a hash of the raw without its Date line, computed once on the published raw.
+  The blocking chain check of launch_v5.py reads that file and compares, deterministically, with no search.
+- **The environment setup script.** A copy of its approved final text goes into the freeze, with its sha256. Before the rehearsal, the stored text is read back from the environment and its sha256 compared.

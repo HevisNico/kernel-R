@@ -351,3 +351,4 @@ The batch's launch reads X from that pinned file, never from df.
   - the §3.3 byte-identity diff. It needs a full test-template run with ngspice, the Lean kernel build and the PDK. This session has ngspice but neither Lean nor the PDK, so the diff runs on the prepared test session;
   - the tests of §8 that need a real run: refusals end to end, resume, the container change, duplicates;
   - move_plan: there are no moves until it is written, frozen, and the derived plan is shown to pass `check` unchanged (§9.2).
+  - the chain check's frozen reference file (replay.json sha256, and the raw's Date line with its sha256, or a hash of the raw without its Date line), read by blocking_checks with no search. Today the sha256 of replay.json is a constant in the code.
