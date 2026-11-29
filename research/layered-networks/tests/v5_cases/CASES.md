@@ -1,6 +1,6 @@
 # v5 cases
 
-96 black-box cases for the campaign v5 rules (sections A to N of the specification), one JSON file each.
+99 black-box cases for the campaign v5 rules (sections A to N of the specification), one JSON file each.
 They are synthetic: real records were read only for their format. Every expected value was written by hand; the
 arithmetic is below and in each line. ADAPTER.md gives the input and output fields.
 
@@ -55,6 +55,7 @@ arithmetic is below and in each line. ADAPTER.md gives the input and output fiel
 - **J02_premise_violated_in_measures**: The observed letters of a premise-violated instance count as verified in the measures.
 - **L03_probe_refuses_without_cap**: 'Bounded (cap given)' is read as: a probe without a cap refuses.
 - **N01_failed_machine_keeps_denominator**: A network with issued letters and none verified is 'incompletely verified' (every verified letter, vacuously, is correct). Networks without a prediction are split by cause like the reads.
+- **K10_stopped_by_own_check_out_of_range**: 'Listed at the top of the published results' is read as: the premise-violated instances come first in the returned `published` list.
 
 ## The cases
 
@@ -194,7 +195,7 @@ arithmetic is below and in each line. ADAPTER.md gives the input and output fiel
 | M01_three_agreement_categories | J,M | XOR3_A all verified correct -> AGREEING. XOR3_B c1_0/L2 (F) observed s and c1_1/T6 unverified -> DISAGREEING (one verified wrong wins). XOR3_C c1_1/T6 unverified, rest correct -> INCOMPLETELY VERIFIED. XOR3_D ineligible. Issued 30 = F 18 + s 12; coverage 30/40. Verified 10 + 9 + 9 = 28, correct 10 + 8 + 9 = 27. F verified 6 + 5 + 5 = 16, correct 6 + 4 + 5 = 15. s 12/12. Unverified 2 (both F). |
 | N01_failed_machine_keeps_denominator | N,J,M | Machine K02 failed. XOR3_F (K02) failed before its seal: no prediction, cause failure, its 10 planned reads stay in the denominator. XOR3_G (K02) was sealed (10 issued) but N0 never produced a trace: all 10 unverified. XOR3_A (K01) all correct; XOR3_D ineligible. Coverage (10 + 10)/40. Causes: abstention by the rule 10 (D), failure 10 (F). Accuracy 10/10. Unverified 10 = F 6 + s 4. G has no verified letter and 10 unverified -> incompletely verified. *(interpretation)* |
 
-### verdict (K): 8 cases
+### verdict (K): 11 cases
 
 | Case | Spec | What it checks, with the arithmetic |
 |---|---|---|
@@ -206,6 +207,9 @@ arithmetic is below and in each line. ADAPTER.md gives the input and output fiel
 | K06_thresholds_per_tag | K | NOT1 30 held -> held (>= 30); ANDOR3 19 held -> below threshold (< 20). Separately counted per tag. |
 | K07_thresholds_edges | K | NOT1 29 held -> below threshold; ANDOR3 20 held -> held. |
 | K08_N0_failed_not_counted | K | XOR3: 19 counted held and 1 eligible instance whose N0 failed to start: counted 19, below threshold; the failed one is excluded. |
+| K09_stopped_by_own_check_refutes | K | XOR3: 20 counted held, plus XOR3_s00, K0-eligible, every recorded arrival inside its sealed range, whose N0 was stopped by its own check because of what the circuit did. A stopped run is a completed comparison: XOR3_s00 is counted and refuted, so the group is refuted. Counted 21 = 20 held + 1 refuted. |
+| K10_stopped_by_own_check_out_of_range | K | Same as K09, but one of XOR3_s00's recorded arrivals is outside its sealed range: premise violated, not counted, listed first in the published results. The group stays held: counted 20 >= 20, no refutation. *(interpretation)* |
+| K11_crash_or_timeout_not_completed | K | Contrast to K09: XOR3_c00's N0 was interrupted by a simulator crash and XOR3_t00's by a timeout. Neither is a completed comparison: not counted, excluded as N0_not_finished with its cause. 20 counted held: held. |
 
 ### probe (L): 3 cases
 

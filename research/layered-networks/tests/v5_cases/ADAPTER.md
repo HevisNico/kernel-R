@@ -167,15 +167,22 @@ eligible (bool, null if never sealed), protocol_reads, sealed_letters, observed_
 
 ### Suite `verdict` (K)
 
-**Input**: `instances`: `{id, tag, eligible_before_N, N0 (finished, failed_to_start, failed_to_finish),
-premise_violated, comparison (held, refuted, or null)}`.
+**Input**: `instances`: `{id, tag, eligible_before_N, N0 (finished, stopped_by_check, failed_to_start,
+failed_to_finish), N0_cause (text or null), premise_violated, comparison (held, refuted, or null)}`.
+- `stopped_by_check`: the instance's own check stopped the run because of what the circuit did. This is a completed
+  comparison, and the instance is refuted (its `comparison` is null in the input).
+- `failed_to_start` and `failed_to_finish` (a simulator crash, a timeout) are not completed comparisons.
 
 **Output**:
 - `per_tag.<tag>`: `{counted, held, refuted, verdict}`.
-  - An instance is counted only if it was eligible before N, its N0 finished, and it was not premise-violated.
+  - An instance is counted only if it was eligible before N, its N0 completed (finished or stopped_by_check),
+    and it was not premise-violated.
   - `verdict` is `refuted` if any counted instance is refuted. Otherwise it is `held` if counted ≥ the threshold
     (NOT1 30, ANDOR3 20, XOR3 20), and `below_threshold` if not.
-- `excluded`: `{id, cause}` with cause `not_eligible`, `N0_not_finished` or `premise_violated`.
+- `excluded`: `{id, cause, detail}` with cause `not_eligible`, `N0_not_finished` or `premise_violated`; `detail`
+  is the run's `N0_cause` for `N0_not_finished`.
+- `published`: the ids of all instances in publication order, premise-violated instances first. The key
+  `published_first: [...]` asserts that `published` starts with exactly these ids.
 
 ### Suite `probe` (L)
 
