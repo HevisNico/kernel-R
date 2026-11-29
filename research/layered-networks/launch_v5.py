@@ -209,6 +209,7 @@ class Runner:
         self.lost = []                              # instances lost by interruption
         self.est = estimate_peak(plan)
         self.allowance_gb = None
+        self.free_gb = lambda: CP.free_gb(self.root)       # the free space of OUTROOT's disk (injected by the tests)
         self.run_dup = lambda x: CP.remote_duplicate(self.m, x)
         self.run_u = lambda e: CP.untrained(self.m, e)
         self.table = root / "RUNS_TABLE.tsv"
@@ -223,10 +224,10 @@ class Runner:
         if uptime_s() != self.up0:
             self.container_changed()
             return False
-        fb, ob = round(CP.free_gb(self.root), 2), round(dir_gb(self.root), 2)
+        fb, ob = round(self.free_gb(), 2), round(dir_gb(self.root), 2)
         ok = inst.step(name, argv, outs, kind, cwd, cores)
         st = inst.status["steps"].get(name) or {}
-        fa, oa = round(CP.free_gb(self.root), 2), round(dir_gb(self.root), 2)
+        fa, oa = round(self.free_gb(), 2), round(dir_gb(self.root), 2)
         with self.lock, self.table.open("a") as fh:
             fh.write("\t".join(str(x) for x in (inst.dir.name, name, st.get("started", ""), st.get("ended", ""),
                                                  st.get("status", "held"), st.get("cpu_s", ""), st.get("wall_s", ""),
@@ -335,7 +336,7 @@ class Runner:
 
     def disk_now(self, cands):
         al = self.allowance_gb if self.allowance_gb is not None else float("inf")
-        return disk_gate(al, self.est["peak_gb"], round(CP.free_gb(self.root), 2), self.est["largest_noisy_raw_gb"],
+        return disk_gate(al, self.est["peak_gb"], round(self.free_gb(), 2), self.est["largest_noisy_raw_gb"],
                          cands, self.plan.guard_gb)
 
     def schedule(self, ex, insts, controls, errors, dup_results, tick_s=30.0):

@@ -24,6 +24,7 @@ def runner(p, root):
     R.mode, R.plan, R.root, R.m, R.env_add, R.insts, R.allowance = "test", p, Path(root), m, {}, [], None
     R.stop, R.up0, R.lock = threading.Event(), L.uptime_s(), threading.Lock()
     R.not_run, R.lost, R.est, R.allowance_gb = [], [], L.estimate_peak(p), None
+    R.free_gb = lambda: 1000.0                       # the host's free disk plays no part in these tests
     R.run_dup = lambda x: dict(instance="dup", ok=True)
     R.run_u = lambda e: dict(instance=e.dir.name, ok=True)
     R.table = Path(root) / "RUNS_TABLE.tsv"
@@ -180,8 +181,9 @@ def test_dup_first_and_noisy_after_every_own_N0():
 
 def test_noisy_deferred_below_soft_margin_then_final():
     with tempfile.TemporaryDirectory() as d:
-        R = runner(plan({}, guard=0.0), d)
-        R.est = dict(R.est, largest_noisy_raw_gb=1e9)       # soft margin far above any free space
+        R = runner(plan({}, guard=20.0), d)
+        R.free_gb = lambda: 21.0                            # above the floor 20, below the soft margin 20 + 2.18
+        R.est = dict(R.est, largest_noisy_raw_gb=2.18)
         R.run_part = lambda inst, kind, steps: True
         R.noisy_round = lambda inst, n: (_ for _ in ()).throw(AssertionError("a deferred round must not start"))
         i = FakeInst(d)
@@ -195,7 +197,8 @@ def test_noisy_deferred_below_soft_margin_then_final():
 
 def test_floor_holds_N0_with_its_cause():
     with tempfile.TemporaryDirectory() as d:
-        R = runner(plan({}, guard=1e9), d)
+        R = runner(plan({}, guard=20.0), d)
+        R.free_gb = lambda: 19.5                            # below the floor
         R.run_part = lambda inst, kind, steps: (_ for _ in ()).throw(AssertionError("nothing starts below the floor"))
         i = FakeInst(d, tag="NOT1", front=False)
         jobs = schedule(R, [i])
@@ -259,6 +262,18 @@ def test_raw_rule_no_final_newline_and_reference():
     assert ref["replay_json_sha256"].startswith("468b166c") and ref["raw_without_date_sha256"].startswith("f308736c")
     assert ref["raw_without_date_bytes"] == 16170849 - 32
     assert ref["cross_reference"]["published_raw_sha256"].startswith("f7ae92bc")
+
+
+def test_no_test_reads_the_host_disk():
+    """Every scheduling test injects free_gb: with the host's disk made to look nearly full, they still pass."""
+    real = L.CP.free_gb
+    L.CP.free_gb = lambda *a, **k: 0.5
+    try:
+        for t in (test_at_most_two_xor3_in_flight, test_dup_first_and_noisy_after_every_own_N0,
+                  test_noisy_deferred_below_soft_margin_then_final, test_floor_holds_N0_with_its_cause):
+            t()
+    finally:
+        L.CP.free_gb = real
 
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
