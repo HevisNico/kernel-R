@@ -1,0 +1,13 @@
+XOR step 3, helper H2: how the calibrations were launched.
+- The scheduler (scripts/scheduler.sh) was launched fully detached from the Claude session, in its own session:
+  cd /home/user/xor_step3_H2 && nohup setsid scripts/scheduler.sh > calib_H2/scheduler.nohup 2>&1 < /dev/null &
+  It is not a harness background task.
+- The scheduler starts each chain (scripts/chain.sh SEED QUEUED_EPOCH) with setsid, as its own session, at most two at a time.
+  s1 79439 and s2 66072 start together. s3 97683 takes the first free slot, s4 88401 the next.
+  After an "interruption" outcome it launches nothing else.
+- Each step runs through the wrapper step() in chain.sh. It writes "END <step> rc=<rc> wall_s=<s>" to COMMANDS.log, and
+  writes the D start time (date -u) just before D. D runs under timeout -k 10 7200.
+- The Claude session waits in the foreground with blocking waits of 10 minutes or less, and stops or relaunches nothing.
+- Container: uptime -s 2026-11-29 06:33:39 (a restart before any step-3 calibration; chain check passed after it, CHAIN_CHECK.txt).
+- LAYERED_ENV_SHA256 = sha256 of this batch's ENV.json (cf00f8d486448a786cc0f08a8639e47da231c8d6f3db28a5f7d3ecf4dd3951b4),
+  static_sha256 eaa2aba92cceebf34b38a50c8e3f3ffc9079cbf201c606eaedc2faddaeb14021 (coordinator's correction, 06:37Z).

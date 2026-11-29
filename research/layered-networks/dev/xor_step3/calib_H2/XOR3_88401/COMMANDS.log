@@ -1,0 +1,18 @@
+# XOR step 3, helper H2, seed 88401 (chain started 2026-11-29T07:46:36Z, waited 3439 s in the queue)
+# LAYERED_ENV_SHA256=cf00f8d486448a786cc0f08a8639e47da231c8d6f3db28a5f7d3ecf4dd3951b4 (sha256 of /home/user/xor_step3_H2/calib_H2/ENV.json, as campaign.py does)
+# static_sha256=eaa2aba92cceebf34b38a50c8e3f3ffc9079cbf201c606eaedc2faddaeb14021
+# LAYERED_KERNEL_BUILD=/home/user/xor_step3_H2/work/kernel_build
+# uptime -s: 2026-11-29 06:33:39
+# cwd: /home/user/dev/research/layered-networks
+# solo: not given (non-audited instance, PLAN_STEP3 section 2)
+# START deck 2026-11-29T07:46:36Z
+/opt/layered-venv/bin/python -B /home/user/dev/research/layered-networks/stage_d6.py deck /home/user/dev/research/layered-networks/specs/xor3.json /home/user/xor_step3_H2/calib_H2/XOR3_88401/deck.spice overlay=config_inverter_c5.json 
+END deck rc=0 wall_s=0
+# START inverters 2026-11-29T07:46:36Z
+/opt/layered-venv/bin/python -B /home/user/dev/research/layered-networks/indeck_noise4.py /home/user/kit/research/circuit/inverter/instances /home/user/noise/research/layered-networks/noise4_budget.json /home/user/xor_step3_H2/calib_H2/XOR3_88401/inv --deck /home/user/xor_step3_H2/calib_H2/XOR3_88401/deck.spice --seed 88401 
+END inverters rc=0 wall_s=338
+# D start (date -u): 2026-11-29T07:52:14Z
+# START D 2026-11-29T07:52:14Z
+timeout -k 10 7200 /opt/layered-venv/bin/python -B /home/user/dev/research/layered-networks/stage_d6.py run /home/user/dev/research/layered-networks/specs/xor3.json /home/user/xor_step3_H2/calib_H2/XOR3_88401/D 88401 overlay=config_inverter_c5.json rule=one-port inverters=/home/user/xor_step3_H2/calib_H2/XOR3_88401/inv/inverter_gate.json 
+END D rc=0 wall_s=3054
+# OUTCOME done (rc 0, D/record.json present, status done)
