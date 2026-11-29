@@ -7,6 +7,24 @@ Dated 2026-11-29. This is exploratory development: a prospective descriptive eva
 inputs by 1.6 µs at most).** The variant's k was fitted on separations up to 1.6 µs; here it is an extrapolation up to
 6 times that range.
 
+## The reading
+
+**The variant gets 352 of its 354 decided calls right on the 18 cells, with 6 abstentions. On the K0 subset (13 cells)
+it gets 254 of 254.**
+
+- **Both rules predict s.** The original rule's 142 s calls are all right (142/142). Its fault is that it keeps calling
+  F on 49 readings that are already silent: 145 of its 194 F calls are right.
+- **What the sep² term adds is a better placement of the switch to silence:**
+  - 140 of 140 F calls right;
+  - 212 of 214 s calls confirmed, on the grid up to 9.6 µs;
+  - abstentions down from 24 to 6.
+- **The variant's two errors are the two orders of a single cell**, 95656 c1_0, at the same separation, 7.2 µs. It
+  called s and the cell fired.
+- **What gives this weight.** k ≈ 22.36 ns/µs² was fitted on 104 readings that were all F, at separations up to
+  1.6 µs. It then correctly called 212 silences out to 9.6 µs.
+- **Scope.** These are new timings on cells that were already calibrated, at separations beyond those seen inside the
+  network. They are not fresh cells.
+
 ## The control first
 
 The 40 control readings at 1.6 µs (20 runs, all 10 seeds) reproduce step 2 exactly: 40/40, the same symbol and the same
