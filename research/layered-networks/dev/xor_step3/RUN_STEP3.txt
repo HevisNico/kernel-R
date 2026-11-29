@@ -1,0 +1,31 @@
+XOR step 3: how RESULTS_STEP3.json and ANALYZE_STEP3_STDOUT.txt were produced (2026-11-29, after the audit accepted all
+five replay branches; the coordinator's GO at 14:21:46Z).
+
+Sources (fetched by name):
+  research/xor-step3-replay-H1  2fa13d25
+  research/xor-step3-replay-H2  d82ab936
+  research/xor-step3-replay-H3  42b344e9
+  research/xor-step3-replay-H4  343915c7
+  research/xor-step3-replay-H5  5207ad4e
+Sealed inputs (public at b44637c4):
+  analyze_step3.py       sha256 ab62437aedf6f84b4b113347642ae148883548c63cd9e0c0e1ca2614f605ff7b (unmodified)
+  PREDICTION_STEP3.json  sha256 a36253b199a1046828f7b4d199a161f4175cac60bbe71998a87cb6758beb7fac
+
+Reproduce, from research/layered-networks/dev/xor_step3/ (or any empty folder holding copies of the two sealed files):
+  for h in H1 H2 H3 H4 H5; do
+    git archive <branch tip of Hn> research/layered-networks/dev/xor_step3/replay_$h | tar -x --strip-components=4
+  done
+  find replay_H* -name replay.json | LC_ALL=C sort > REPLAY_LIST_STEP3.txt    # 540 lines
+  python3 -I analyze_step3.py PREDICTION_STEP3.json RESULTS_STEP3.json $(cat REPLAY_LIST_STEP3.txt) > ANALYZE_STEP3_STDOUT.txt
+
+Inputs: the 540 replay.json under replay_H1..H5/ only. Per branch: H1 108, H2 54, H3 135 (108 + from_H2_XOR3_88401/ 27),
+H4 135 (108 + from_H2_XOR3_97683/ 27), H5 108. No chain-check files (they are .txt/.log) and no rehearsal1/ files. The
+replay_Hn/ folders are not committed here; they live on their branches. The integrator ran it in a scratch folder laid out
+as above, calling the sealed files by absolute path; the outputs record only the prediction file name and the relative
+replay paths.
+
+Result: rc 0; replays used 540, rejected 0; unmatched_replay_observations 0.
+  REPLAY_LIST_STEP3.txt      sha256 9ac81022abfa8cb7e542824992bb74cb4b62e8bd3c9ae381d21857654e93b4f7
+  ANALYZE_STEP3_STDOUT.txt   sha256 0b12de3ccadffb954500cffaff9c37bcd044f3708bc2e8fe7734a533b5f37014
+  RESULTS_STEP3.json         sha256 03d04c7f56c6717232b914f73a9fd67ad36c9cbcd6ec6b9e3b522edc37029be2
+The stdout is byte-identical to the coordinator's and the audit's independent runs (0b12de3c...).
