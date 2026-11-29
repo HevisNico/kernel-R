@@ -37,19 +37,28 @@ def test_estimate_and_start_refusal():
     assert abs(e["certain_gb"] - (3 * (0.014 + 0.32) + (0.008 + 0.02) + 1.85 + 3 * 2.18 + 1.85)) < 0.02
     with tempfile.TemporaryDirectory() as d:
         a = Path(d) / "A.json"
-        a.write_text(json.dumps(dict(allowance_gb=e["peak_gb"] + 20.5)))
-        assert L.allowance_check(p, dict(allowance=str(a)), True)["allowance_gb"]
-        a.write_text(json.dumps(dict(allowance_gb=e["peak_gb"] + 19.5)))
+        a.write_text(json.dumps(dict(proven_writable_gb=e["peak_gb"] + 20.5)))
+        assert L.allowance_check(p, dict(allowance=str(a)), True)["proven_writable_gb"]
+        a.write_text(json.dumps(dict(proven_writable_gb=e["peak_gb"] + 19.5)))
         try:
             L.allowance_check(p, dict(allowance=str(a)), True)
             raise AssertionError("must refuse")
         except SystemExit as x:
-            assert "exceeds the allowance" in str(x)
+            assert "exceeds the proven writable" in str(x)
         try:
             L.allowance_check(p, {}, True)
             raise AssertionError("campaign mode needs an allowance")
         except SystemExit as x:
             assert "allowance=FILE" in str(x)
+
+
+def test_bounded_probe_writes_the_cap_and_deletes():
+    with tempfile.TemporaryDirectory() as d:
+        assert L.probe_allowance(Path(d) / "p", 1)
+        a = json.loads((Path(d) / "p" / "ALLOWANCE.json").read_text())
+        assert a["bytes_written"] == 10 ** 9 and a["proven_writable_gb"] == 1.0 and a["stopped_by"] == "cap reached"
+        assert a["statement"].startswith("at least 1.000 GB writable, proven at ")
+        assert not (Path(d) / "p" / "allowance_probe").exists()
 
 
 def test_priority_budget_serves_noisy_last():

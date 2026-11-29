@@ -4,7 +4,7 @@
   launch_v5.py run     MODE TEMPLATE PLAN OUTROOT [chaincheck=DIR] [allowance=FILE]   the run, in the foreground
   launch_v5.py resume  MODE TEMPLATE PLAN OUTROOT [chaincheck=DIR] [allowance=FILE]   `run` detached, after a stop
   launch_v5.py estimate MODE TEMPLATE PLAN                                            the disk peak estimate (§11.3)
-  launch_v5.py probe-allowance DIR CAP_GB --step3-test-session                        the session allowance (§11.4)
+  launch_v5.py probe-allowance DIR CAP_GB --step3-test-session                        proven writable space (§11.4)
   launch_v5.py commit BATCH_DIR MESSAGE                                               one commit of BATCH_DIR (§4.9)
 
 What it takes from campaign.py, unchanged (§2): check (template, plan, pins and tree refusals), set_env,
@@ -109,8 +109,10 @@ def estimate_peak(plan, fixed_gb=0.0):
 
 
 def probe_allowance(d, cap_gb):
-    """§11.4: write 1 GB files until a write fails or CAP_GB is reached, delete them, report. Only on the step-3
-    test session, before its envcheck and chain check (decision of 2026-11-29)."""
+    """§11.4, BOUNDED (the test session's permission layer refused a fill-until-full probe): write CAP_GB in 1 GB files,
+    fsync each, record, delete them. The result is a lower bound: "at least X GB writable, proven at <time>", X = the
+    bytes actually written. CAP_GB is chosen as the plan's estimated peak + guard + a margin. Only on the step-3 test
+    session, after the install and before its envcheck and chain check."""
     d = Path(d)
     if CP.ngspice_running():
         raise Refused("refused: ngspice is running: the probe runs only on a session with nothing else running")
@@ -122,20 +124,22 @@ def probe_allowance(d, cap_gb):
     try:
         for k in range(int(cap_gb)):
             with (pr / f"probe_{k:04d}").open("wb") as fh:
-                for _ in range(1024):
-                    fh.write(block)
-                    written += len(block)
+                for _ in range(1000):                      # 1 GB = 1e9 bytes, the unit of every GB figure here
+                    fh.write(block[:1000000])
+                    written += 1000000
                 fh.flush()
                 os.fsync(fh.fileno())
     except OSError as e:
         err = repr(e)
     finally:
         shutil.rmtree(pr, ignore_errors=True)
+    proven = written / 1e9
     out.update(end=CP.now(), bytes_written=written, stopped_by=err or "cap reached",
-               df_after_delete=shutil.disk_usage(d)._asdict(), allowance_gb=None if err is None else written / 1e9)
+               df_after_delete=shutil.disk_usage(d)._asdict(), proven_writable_gb=round(proven, 3),
+               statement=f"at least {proven:.3f} GB writable, proven at {CP.now()}" + (f" (stopped early: {err})" if err else ""))
     (d / "ALLOWANCE.json").write_text(CP.dumps(out))
     print(json.dumps(out, indent=1))
-    return True
+    return err is None
 
 
 # ================================================================================================ the seal gate (§3.6)
@@ -380,15 +384,15 @@ def allowance_check(plan, kw, campaign_mode):
     a = kw.get("allowance")
     if a is None:
         if campaign_mode:
-            raise Refused("refused: campaign mode needs allowance=FILE (the measured session allowance, §11.4)")
-        return dict(estimate=est, allowance_gb=None)
-    al = json.loads(Path(a).read_text()).get("allowance_gb")
+            raise Refused("refused: campaign mode needs allowance=FILE (the proven writable space, §11.4)")
+        return dict(estimate=est, proven_writable_gb=None)
+    al = json.loads(Path(a).read_text()).get("proven_writable_gb")
     if al is None:
-        raise Refused(f"refused: {a} has no measured allowance_gb")
-    if est["peak_gb"] > al - plan.guard_gb:
-        raise Refused(f"refused: estimated peak {est['peak_gb']} GB exceeds the allowance {al} GB minus the guard "
-                      f"{plan.guard_gb} GB (worst case {est['worst_case_gb']} GB)")
-    return dict(estimate=est, allowance_gb=al)
+        raise Refused(f"refused: {a} has no proven_writable_gb (the bounded probe's lower bound)")
+    if est["peak_gb"] + plan.guard_gb > al:
+        raise Refused(f"refused: estimated peak {est['peak_gb']} GB + guard {plan.guard_gb} GB exceeds the proven "
+                      f"writable {al} GB (worst case {est['worst_case_gb']} GB)")
+    return dict(estimate=est, proven_writable_gb=al)
 
 
 def cmd_run(mode, template, plan_path, root, *rest):

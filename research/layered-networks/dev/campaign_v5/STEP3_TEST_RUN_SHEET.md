@@ -14,18 +14,19 @@ All paths are relative to the repository root. `LN` = research/layered-networks,
   - the kit and noise worktrees at campaign_template.json's kit_commit and noise_commit;
   - Python 3.13 with numpy 2.3.5.
 
-## 1. The session allowance, FIRST, before anything else is run (§11.4)
+## 1. The writable space, a bounded proof: after the install, BEFORE envcheck (§11.4)
 
 ```
-python3 -B LN/launch_v5.py probe-allowance W/probe 400 --step3-test-session
+python3 -B LN/launch_v5.py probe-allowance W/probe 45 --step3-test-session
 ```
 
 - **Expected:**
-  - W/probe/ALLOWANCE.json, with start, end, bytes_written, df_before and df_after_delete;
-  - `stopped_by` an ENOSPC error, with allowance_gb its value; if it says "cap reached", rerun with a larger cap;
+  - exit 0;
+  - W/probe/ALLOWANCE.json, with start, end, bytes_written = 45 000 000 000, `stopped_by` "cap reached", proven_writable_gb 45.0, df_before, df_after_delete, and the statement "at least 45.000 GB writable, proven at <time>";
   - W/probe/allowance_probe/ is gone afterwards.
 - Then record `df -h W` after the deletion.
-- Report ALLOWANCE.json in full. Its allowance_gb is the value that goes into the freeze.
+- An exit 1 (stopped early by ENOSPC) is reported as it is: the space is then smaller than 45 GB.
+- Report ALLOWANCE.json in full. Its proven_writable_gb is the value that goes into the freeze.
 
 ## 2. Envcheck
 
@@ -54,7 +55,8 @@ sha256sum W/chain3/replay.json
 cd LN && for t in test_arrival_bound test_eligibility_v5 test_report_v5 test_launch_v5 test_analysis_v5; do python3 -B tests/$t.py | tail -1; done
 ```
 
-- **Expected:** "10 tests passed", "12 tests passed", "4 tests passed", "8 tests passed", "2 tests passed".
+- **Expected:** "10 tests passed", "12 tests passed", "4 tests passed", "9 tests passed", "2 tests passed".
+  - test_launch_v5 includes a bounded probe of 1 GB in a temporary folder, deleted afterwards.
 
 ## 5. The byte-identity diff (§3.3)
 

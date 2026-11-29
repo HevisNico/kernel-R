@@ -293,14 +293,15 @@ Example, a machine with one XOR3 keep_raw original and one XOR3 duplicate:
 - every further refuted XOR3 instance adds up to 8.4 GB;
 - rehearsal 1's DISK_AT_LAUNCH.json showed 51.3–58.4 GB free on the machines (K01, K06, K08, K12), against disk_launch_gb = 40 and the guard at 20 GB.
 
-### 11.4 The session allowance
+### 11.4 The session allowance: a bounded proof
 
-A cloud session's writable disk is a fixed allowance per session. `df` can mislead: a low Used with Avail at 0 means the allowance is spent. The allowance is therefore MEASURED once, on the step-3 test session:
-- write 1 GB files into the batch folder until a write fails (ENOSPC) or a stated cap is reached;
-- record the bytes written, then delete the probe files;
-- record the measure in CHECKS.json, with df's view beside it.
+A cloud session's writable disk is a fixed allowance per session, and `df` can mislead: a low Used with Avail at 0 means the allowance is spent. The full allowance is NOT measured, because the test session's permission layer refused a fill-until-full probe as destructive. Instead a BOUNDED proof is made once, on the step-3 test session, after the install and before its envcheck and chain check:
+- `probe-allowance DIR CAP_GB` writes CAP_GB in 1 GB files (1 GB = 10^9 bytes), fsyncing each, then deletes them;
+- CAP_GB = the plan's estimated peak + guard + a margin (45 GB on the test session);
+- it records start, end, bytes written, df before and df after the deletion;
+- the file says "at least X GB writable, proven at <time>", with X = the bytes actually written. It is a lower bound, not the allowance.
 
-It is not assumed from df. The batch's launch reads the measured value from the freeze (a pinned file), not from df.
+The batch's launch reads X from that pinned file, never from df.
 
 ### 11.5 Logging
 
@@ -309,7 +310,7 @@ It is not assumed from df. The batch's launch reads the measured value from the 
 
 ### 11.6 Guard behaviour
 
-- **At start:** launch_v5.py refuses to START a batch if `estimate_peak(plan)` (the certain part, plus transient, plus fixed) exceeds the measured allowance minus the guard (disk_guard_gb = 20). The refusal names both numbers. The worst case of §11.3 is reported beside it, and does not refuse.
+- **At start:** launch_v5.py refuses to START a batch if `estimate_peak(plan)` (the certain part, plus transient, plus fixed) + the guard (disk_guard_gb = 20) exceeds X, the proven writable space of §11.4. The refusal names the numbers. The worst case of §11.3 is reported beside it, and does not refuse.
 - **During the run:** the frozen guard (`Machine.guard`: no new step below disk_guard_gb; C<n> exempt; nothing deleted) is kept. launch_v5.py adds a soft margin above it, at guard + the largest noisy raw of the plan (20 + 2.18 GB for a plan with XOR3):
   - below the soft margin, noisy rounds are DEFERRED first: they wait, and do not start. N0 steps and duplicates still start, so no N0 is sacrificed to a noisy round;
   - below the guard itself, nothing new starts, N0 included. That N0 is "held for disk", with its cause written, and it starts on a later run if space returns. Under "nothing is rerun" a held step has no status entry yet, so it is not lost: it was never started.
@@ -320,7 +321,8 @@ It is not assumed from df. The batch's launch reads the measured value from the 
 
 - The guard is reached during the noisy phase: the noisy rounds are deferred, a waiting duplicate still starts, and the cause is written.
 - The guard is reached before an N0: the N0 does not start, its cause is written, and it starts on a later run once space returns.
-- The estimated peak is over the allowance minus the guard: launch refuses at start, naming both numbers.
+- The estimated peak + guard is over the proven writable space: launch refuses at start, naming the numbers.
+- The bounded probe writes exactly the cap, records "at least X GB writable, proven at <time>", and deletes its files.
 - The soft margin: between guard and guard + noisy raw, an N0 starts and a noisy round does not.
 - Nothing is deleted by launch_v5.py: the OUTROOT file list before and after a guard event differs only by files the chain wrote.
 
@@ -336,7 +338,7 @@ It is not assumed from df. The batch's launch reads the measured value from the 
   - the start refusal on the disk estimate;
   - the commit refusal (a path outside the batch).
 - **stage_d7 writes V5/, never D/.** It writes V5/prediction.json and leaves D/prediction.json alone. Augmenting D/ in place would trip the frozen "output changed after it was recorded" refusal (campaign.py:600) on any resume. The seal step's argv therefore names V5 in place of D. That is one more listed difference of §3.3.
-- **The allowance probe** (`probe-allowance DIR CAP_GB --step3-test-session`) runs ONLY on the step-3 test session, BEFORE its envcheck and chain check. It refuses while ngspice runs. It writes its start and end times, the bytes it wrote, df before, and df after deleting its files.
+- **The allowance probe** (`probe-allowance DIR CAP_GB --step3-test-session`) is BOUNDED (§11.4). It runs ONLY on the step-3 test session, after the install and BEFORE its envcheck and chain check. It refuses while ngspice runs. It writes its start and end times, the bytes it wrote, df before, df after deleting its files, and the lower-bound statement.
 - **Not yet done:**
   - the §3.3 byte-identity diff. It needs a full test-template run with ngspice, the Lean kernel build and the PDK. This session has ngspice but neither Lean nor the PDK, so the diff runs on the prepared test session;
   - the tests of §8 that need a real run: refusals end to end, resume, the container change, duplicates;
