@@ -1,0 +1,16 @@
+H1 step-3 replays, OPS_NOTE (all times UTC)
+uptime -s: 2026-11-29 10:02:04
+checks at 2026-11-29T10:03:21Z: envcheck_layered4 ok; freeze 5d02acce, status: ?? research/circuit/pdk ; grid_replay3 45edfa73…; PREDICTION_STEP3 a36253b1…; PLAN_STEP3 49a9656f…; analyze_step3 ab62437a… (not run); instances from 452b6d79 verified against calib_H1/SHA256SUMS.txt; dates 216/216 entries, 0 mismatches
+
+Detached launch proof, taken BEFORE GO (no run had started):
+$ ps -o pid,ppid,sid,pgid,etime,cmd -p 283
+  PID  PPID   SID  PGID     ELAPSED CMD
+  283   281   283   283       00:03 /bin/bash /home/user/h1_s3r/tools/runner.sh
+$ ps -o pid,sid -p $$   (tool shell)
+  PID   SID
+  272   272
+runner.log at that moment:
+runner pid 283 started 2026-11-29T10:03:18.379Z uptime -s 2026-11-29 10:02:04; waiting for /home/user/h1_s3r/GO
+proof taken 2026-11-29T10:03:21.437Z
+GO created 2026-11-29T10:03:44Z
+runs ended runner end 2026-11-29T13:16:11.020Z xargs rc=0; uptime -s at end: 2026-11-29 10:02:04 (unchanged); 108/108 END lines, all rc 0; no run failed or was rerun
