@@ -41,20 +41,41 @@ def test_from_an_unrelated_folder():
         clone_from(d)
 
 
+STUB = """
+import sys, subprocess, tempfile, pathlib
+sys.path.insert(0, 'research/layered-networks/tests')
+import test_campaign as TC
+real = TC.sh
+def sh(*a, **k):                    # the kit and noise worktrees are stubbed: this test is about the tree's own clone
+    a = [str(x) for x in a]
+    if 'worktree' in a and 'add' in a:
+        (pathlib.Path(a[a.index('--detach') + 1]) / 'research' / 'circuit').mkdir(parents=True, exist_ok=True)
+        return subprocess.CompletedProcess(a, 0, '', '')
+    if 'fetch' in a and 'origin' in a and a[-1] != 'origin' and len(a[-1]) == 40 and a[-1] in KIT_NOISE:
+        return subprocess.CompletedProcess(a, 0, '', '')
+    return real(*a, **k)
+import json
+t_ = json.loads(open('research/layered-networks/campaign_template.json').read())
+KIT_NOISE = (t_['kit_commit'], t_['noise_commit'])
+TC.sh = sh
+d = tempfile.mkdtemp()
+t = TC.Work(pathlib.Path(d) / 'w').tree('x')['tree']
+print(subprocess.run(['git', '-C', str(t), 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip())
+"""
+
+
 def test_detached_head():
-    """A detached clone of this tree (as a test session checks a commit out by sha) gives a test tree at that sha."""
+    """A detached checkout of this tree (as a test session checks a commit out by sha): the test tree is cloned by sha,
+    at that sha."""
     with tempfile.TemporaryDirectory() as d:
         sha = subprocess.run(["git", "-C", str(HERE), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         c = Path(d) / "clone"
-        assert subprocess.run(["git", "clone", "-q", "--no-checkout", f"file://{TOP}", str(c)]).returncode == 0
+        assert subprocess.run(["git", "clone", "-q", "--shared", "--no-checkout", str(TOP), str(c)]).returncode == 0
         assert subprocess.run(["git", "-C", str(c), "checkout", "-q", "--detach", sha]).returncode == 0
-        r = subprocess.run([sys.executable, "-B", "-c", (
-            "import sys; sys.path.insert(0, 'research/layered-networks/tests'); import test_campaign as TC, tempfile, "
-            "subprocess, pathlib; d = tempfile.mkdtemp(); t = TC.Work(pathlib.Path(d) / 'w').tree('x')['tree']; "
-            "print(subprocess.run(['git', '-C', str(t), 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip())")],
-            cwd=c, capture_output=True, text=True)
+        assert subprocess.run(["git", "-C", str(c), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True,
+                              text=True).stdout.strip() == "HEAD"
+        r = subprocess.run([sys.executable, "-B", "-c", STUB], cwd=c, capture_output=True, text=True)
         assert r.returncode == 0 and r.stdout.strip() == sha, (r.returncode, r.stdout[-300:], r.stderr[-600:])
-
 
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]

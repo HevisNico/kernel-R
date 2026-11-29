@@ -130,7 +130,8 @@ class Work:
         tmpl = json.loads((HERE / "campaign_template.json").read_text())
         for c in (tmpl["kit_commit"], tmpl["noise_commit"]):
             sh("git", "-C", t, "fetch", "-q", "--depth", "1", "origin", c)
-            sh("git", "-C", t, "worktree", "add", "-q", "--detach", f"{t}.wt-{c[:8]}", c)
+            wt = sh("git", "-C", t, "worktree", "add", "-q", "--detach", f"{t}.wt-{c[:8]}", c)
+            assert wt.returncode == 0, f"the worktree at {c} (kit or noise commit) cannot be created: {wt.stderr.strip()}"
         for x in (t, Path(f"{t}.wt-{tmpl['kit_commit'][:8]}"), Path(f"{t}.wt-{tmpl['noise_commit'][:8]}")):
             pdk = x / "research" / "circuit" / "pdk"
             if not pdk.exists():
