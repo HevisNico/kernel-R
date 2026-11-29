@@ -28,7 +28,8 @@ A time here is a pointer with a segment in TIME_NAMES, followed by at most one n
 
 NON-BLOCKING: the tool LISTS every other difference, with no rule and no verdict: every file on one side only; every
 JSON file that is not byte-identical, pointer by pointer (RFC 6901), with both values; every other file that is not
-byte-identical, as a line diff (the logs without their "Reference value" lines; a binary file as "binary, differs").
+byte-identical, as a line diff (the logs without their "Reference value" lines; a binary file as "binary, differs",
+a raw trace also compared without its single Date line).
 This includes N*/extract/*, kernel_build/KERNEL_BUILD.json, the whole status.json, the logs, and A's /controls/U,
 printed in full. The list is read once and signed; it does not change the exit code.
 """
@@ -180,13 +181,24 @@ class Compare:
             try:
                 ta, tb = a.decode().splitlines(), b.decode().splitlines()
             except UnicodeDecodeError:
-                L[rel] = [dict(what="binary, differs")]
+                L[rel] = [dict(what="binary, differs", **self.no_date(rel, a, b))]
                 continue
             if rel.endswith(".log"):
                 ta, tb = [x for x in ta if not REF_VALUE.match(x)], [x for x in tb if not REF_VALUE.match(x)]
             d = list(difflib.unified_diff(ta, tb, "A", "B", lineterm="", n=0))
             L[rel] = [dict(diff=d[:400], lines=len(d))] if d else [dict(what="differs only in its Reference value lines")]
         return L
+
+    @staticmethod
+    def no_date(rel, a, b):
+        """A raw trace (N*/extract/trace.raw) is also compared without its single Date line, for the list."""
+        if not rel.endswith("trace.raw"):
+            return {}
+        import launch_v5
+        try:
+            return dict(equal_without_its_Date_line=launch_v5.raw_without_date(a) == launch_v5.raw_without_date(b))
+        except (SystemExit, Exception) as e:            # launch_v5.Refused: not exactly one Date line
+            return dict(equal_without_its_Date_line=None, why=str(e))
 
     def run(self):
         S, L = self.blocking(), self.listed()

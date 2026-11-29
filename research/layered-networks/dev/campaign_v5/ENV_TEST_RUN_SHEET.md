@@ -6,8 +6,8 @@ All paths are relative to the repository root. `LN` = research/layered-networks,
 
 ## 0. The code
 
-- **What is checked out.** The branch dev/campaign-v5 at the commit named when the sheet is handed over, fetched by name, in a clean clone.
-  - **Prerequisite, not met yet:** that branch is local to the development session. It must first be published, which needs a push approval of the exact sha, or handed over as a git bundle.
+- **What is checked out.** The branch research/campaign-v5-dev at the commit named when the sheet is handed over, fetched by name, in a clean clone.
+  - **Prerequisite:** the named commit must be on that remote branch. It is pushed only after an approval of its exact sha, as a fast-forward; otherwise it is handed over as a git bundle.
 - **Check:** `git rev-parse HEAD` must equal the named commit, and `git status --porcelain` must be empty.
 - **The pinned environment:**
   - ngspice, the PDK at research/circuit/pdk, Lean 4.35.0;

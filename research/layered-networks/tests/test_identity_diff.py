@@ -66,6 +66,9 @@ def build(root, label, t, b_side):
                                         prediction_sha256=sha(r / f"{N}/seal/{N}.json"),
                                         inverter_gate=dict(sha256=sha(r / f"{N}/inv/inverter_gate.json"))))
     w(r, f"{N}/N0/extract/extract.json", dict(seal_log=dict(commit=commit), date_line=f"Date: {t}"))
+    raw = b"Title: x\nDate: " + str(t).encode() + b"\nPlotname: y\n\xff\x00binary"
+    (r / f"{N}/N0/extract").mkdir(parents=True, exist_ok=True)
+    (r / f"{N}/N0/extract/trace.raw").write_bytes(raw)
     w(r, f"{N}/N0.log", f'{{\n "wall_s": {t},\n "status": "done"\n}}\n')
     steps = {"deck": dict(status="done", started=f"2026-11-29T1{t}:00:00Z", argv=[f"{root}/x"]),
              "D": dict(status="done", wall_s=t), "N0": dict(status="done", argv=[f"seal_log={commit}"]),
@@ -107,6 +110,7 @@ def test_a_clean_pair_passes_and_lists_every_other_difference():
         assert any(x.get("pointer") == "/controls/U" for x in L["RESULT.json"])
         assert res["controls_U_of_A"][0]["ok"] is None
         assert f"{N}/deck.spice" not in L
+        assert L[f"{N}/N0/extract/trace.raw"] == [dict(what="binary, differs", equal_without_its_Date_line=True)]
 
 
 def mutate(fn, check):
