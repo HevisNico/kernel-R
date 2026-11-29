@@ -55,6 +55,10 @@ def js(x):
 
 
 def fields(s, rec, pred, gate):
+    words = (pred.get("prediction") or {}).get("words") or {}
+    bad = sorted(k for k, w in words.items() if not isinstance(w, str) or set(w) - {"s", "F"})
+    if bad:                                    # a word is a string over {s, F}; anything else stops the seal loudly
+        raise SystemExit(f"STOP: sealed words with a character other than s or F: {bad}")
     if s["tag"] != "XOR3":
         el = bool(pred["eligible_K0"])
         return dict(format=FORMAT, eligibility=dict(eligible=el, rule="eligible_K0 (kernel)"), designated_noisy=el)
@@ -107,6 +111,9 @@ def augment(spec_path, d_dir, out_dir, inverters=None):
         raise SystemExit("refused: D/prediction.json is not canonical")
     if "v5" in pred:
         raise SystemExit("refused: D/prediction.json already has v5 fields")
+    cfg = stage_d.sha256_file(HERE / "config.json")      # arrival_bound reads tu, the grid, delta, the direct port there
+    if (pred.get("code") or {}).get("config.json") != cfg:
+        raise SystemExit(f"refused: the sealed prediction's code.config.json is not the config.json read here ({cfg[:12]})")
     rec = json.loads((d / "record.json").read_text())
     gate = json.loads(Path(inverters).read_text()) if inverters else None
     if s["tag"] == "XOR3" and gate is None:

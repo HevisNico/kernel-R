@@ -95,7 +95,9 @@ def test_augment_strip_is_byte_identical():
     with tempfile.TemporaryDirectory() as d:
         D = Path(d) / "D"
         D.mkdir()
-        pred = dict(tag="NOT1", seed=1, eligible_K0=True, room_K3=False, prediction=None, code={"stage_d6.py": "x"})
+        cfg = stage_d.sha256_file(HERE / "config.json")
+        pred = dict(tag="NOT1", seed=1, eligible_K0=True, room_K3=False, prediction=None,
+                    code={"stage_d6.py": "x", "config.json": cfg})
         before = stage_d.canon(pred)
         (D / "prediction.json").write_bytes(before)
         (D / "record.json").write_text("{}")
@@ -114,7 +116,30 @@ def test_augment_strip_is_byte_identical():
             raise AssertionError("a second augment must refuse")
         except SystemExit as e:
             assert "written once" in str(e)
+        D2 = Path(d) / "D2"                                            # a prediction sealed with another config.json
+        D2.mkdir()
+        (D2 / "prediction.json").write_bytes(stage_d.canon(dict(pred, code={"stage_d6.py": "x", "config.json": "0" * 64})))
+        (D2 / "record.json").write_text("{}")
+        try:
+            stage_d7.augment(HERE / "specs" / "not1.json", D2, Path(d) / "V5b")
+            raise AssertionError("must refuse another config.json")
+        except SystemExit as e:
+            assert "code.config.json" in str(e), e
 
+
+
+def test_fields_stop_on_a_word_character_other_than_s_or_F():
+    s = specmod.load(HERE / "specs" / "not1.json")
+    for w in ("sFx", "sF ", "", None):
+        if w == "":
+            stage_d7.fields(s, {}, dict(eligible_K0=True, room_K3=False, prediction=dict(words={"1/0/0": w})), None)
+            continue
+        try:
+            stage_d7.fields(s, {}, dict(eligible_K0=True, room_K3=False, prediction=dict(words={"1/0/0": w})), None)
+            raise AssertionError(f"must stop on {w!r}")
+        except SystemExit as e:
+            assert "other than s or F" in str(e), e
+    stage_d7.fields(s, {}, dict(eligible_K0=True, room_K3=False, prediction=dict(words={"1/0/0": "ssFF"})), None)
 
 
 def test_missing_noisy_time_is_not_verified_never_in_range():
