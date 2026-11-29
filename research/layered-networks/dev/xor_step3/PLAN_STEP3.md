@@ -43,7 +43,9 @@ announced, so it does not decide between "about as good" and "clearly worse".
     hole exactly at the boundary under study.
 - **Deferred: the "first read giving F" cells.** Cells with need = 3 (first F predicted at the fourth read) go to a
   separate batch. It needs a driver extension and a check that the preset and the first three rounds are reproduced.
-  76876 c1_1 and 96067 c1_0 will be uncounted trials there.
+  76876 c1_1 and 96067 c1_0 will be uncounted trials there. In this batch, cells whose third read is not F in
+  calibration (need = 3) count as "no prediction" among the 40 targeted cells; their symbols observed in the replays
+  are reported separately and never scored, as in 2b (§5).
 
 ## 3. The predictors, frozen
 
@@ -69,8 +71,9 @@ announced, so it does not decide between "about as good" and "clearly worse".
   - For context: in RESULTS_STEP2.json the calibration/replay gap at zero separation ranges from −1 to +15 ns over the
     13 admitted cells.
 - **Two ranges, reported separately:** 0.8–1.6 µs (the main range at mean 12.0 µs) and 2.4–9.6 µs (the widened range).
-  - In rehearsal 1, a 2.0 µs separation was observed on 1 of the 6 seeds. That is recorded as a fact, with no frequency
-    estimate.
+  - In rehearsal 1, the exact 13.2 / 11.2 µs schedule (separation 2.0 µs) was observed only on c1_1: on 29179 without
+    noise (all 10 of its two-port reads there), and once in a noisy round of another seed (75255 N2). c1_0 is at
+    11.2 / 12.8 µs on all six seeds. Six seeds: a fact, not a frequency (§10).
 - **No adaptive stop.** Every run is made.
 - **No new replay code.** grid_replay3.py at 08c0258b (sha256 45edfa73…). Only the prediction and analysis scripts are
   adapted.
@@ -80,7 +83,8 @@ announced, so it does not decide between "about as good" and "clearly worse".
 
 - **Who is counted.** All 40 targeted cells stay visible in the tally, including a cell with no measurable margin and a
   seed whose attempts all fail.
-- **Three categories, kept separate:** "no prediction", "abstention", and "call issued but not verified".
+- **Three categories, kept separate:** "no prediction", "abstention", and "call issued but not verified". A need = 3
+  cell (third read not F in calibration) is "no prediction"; its observed symbols are reported separately, never scored.
 - **The denominators.** Zero separation is a separate control, so the main non-zero tally starts from 960 targeted
   readings (40 cells × 12 separations × 2 orders). For each rule, coverage is reported over all targeted readings,
   then over the analysable population.
@@ -128,6 +132,20 @@ This batch recalibrates, and calibration is where H1 was lost in step 2.
     machine, the reason and the destination.
   - The log is then pushed with the seal.
   - This authorises the planned reassignment without a new night-time approval.
+- **Not-yet-started seeds of a lost machine** (for example its second wave). They have had no attempt. They move to the
+  next helper in order H1 → … → H5 → H1, and this move does NOT consume the single reassignment. They queue under the
+  two-at-a-time load rule, and their 7200 s start at the actual start of D.
+- **What documents an interruption.** It is recorded at the time, from objective evidence: a change of `uptime -s`
+  (container replaced), the process absent without the timer having fired, and the last line of the run's log with its
+  timestamp. An interruption cannot be declared after the fact on a seed that was merely running slowly; without such
+  evidence, the timer rule applies.
+- **Per-machine chain check**, as in PLAN_STEP2 §8.
+  - Before its first calibration, each machine must pass `envcheck_layered4.py check` and reproduce the published
+    XOR3_88529 case 3 with replay.py of 9618a665: the same symbols, latches within 0.1 µs, and the raw data
+    byte-identical.
+  - The same check runs again after any container loss.
+  - A machine that fails computes nothing, and its seeds follow the not-yet-started rule above.
+  - The ENVCHECK.json is published with that machine's records.
 - **Replays.** Replays go to the machine that holds the official calibration. An interrupted replay may be relaunched
   freely, because the prediction is already sealed. A reading still missing at the end stays "issued, not verified".
 
@@ -136,7 +154,8 @@ This batch recalibrates, and calibration is where H1 was lost in step 2.
 1. This plan, approved by the owner and pushed publicly before the first candidate is computed.
 2. The draw, published.
 3. The calibrations (stage D, solo disabled).
-4. The seal: the predictions on every reading AND the analysis script, pushed together, before the first replay.
+4. The seal: the predictions on every reading AND the analysis script, pushed together, before the first replay. The
+   seal also contains the 80 complement readings (§10), with all three predictors.
 5. The replays, per §1's assignment and §7.
 6. The tables, opened only after every helper branch is pushed and verified.
 
@@ -156,9 +175,17 @@ This batch recalibrates, and calibration is where H1 was lost in step 2.
 - **What is added.** The 500 main runs and their tally stay as planned. In addition, the exact schedule 11.2 / 13.2 µs
   and its reverse 13.2 / 11.2 µs (separation 2.0 µs, mean 12.2 µs): 2 runs per seed, 40 runs, 80 targeted readings.
 - **Reported separately**, with the order observed in the network identified in the table.
-  - In rehearsal 1, c1_0 gets port 1 first and c1_1 port 2 first (NOTE_XOR_K0_2026-11-27.md: 11.2 / 12.8 µs for c1_0,
-    12.8 / 11.2 µs for c1_1, in both instances). So the driver's "net" run puts both cells in network order: 40 of the
-    80 readings. This is verified from the records before the seal.
+  - **What was observed.** In rehearsal 1, the exact 13.2 / 11.2 µs schedule was observed only on c1_1: on 29179
+    without noise (all 10 of its two-port reads there), and once in a noisy round of another seed (75255 N2). c1_0 is
+    at 11.2 / 12.8 µs on all six seeds.
+  - **The mechanism.** The separation is set by the inverter that feeds the cell: inverter 0 feeds c1_1 and inverter 1
+    feeds c1_0. Each inverter's latch is stable to 1–7 ns over a run without noise, and to 10–18 ns with noise. On
+    29179, inverter 0 latches at 10.449–10.450 µs and inverter 1 at 10.359–10.363 µs.
+  - **Both cells are kept.** Nothing in the mechanism distinguishes the two cells. Besides 29179's inverter 0, four
+    inverters are within 40 ns of the 10.4 µs step: three on the c1_0 side and one on the c1_1 side.
+  - **Network order.** The driver's "net" run puts both cells in network order (40 of the 80 readings). Only c1_1 net
+    (20 of the 80) matches a schedule actually observed in the network.
+  - Six seeds: a fact, not a frequency.
 - **The rule applies unchanged.** The mean does not enter the formula, as in step 2.
 - **Scope.** Because the mean also changes, this complement answers "does the rule predict the symbol at these exact
   timings?". It does not let a difference from the 12.0 µs grid be attributed to the separation alone.
