@@ -1,0 +1,41 @@
+OPS_NOTE H5 step-3 replays
+uptime -s at start: 2026-11-29 10:02:04 (container restarted at 10:02:04, before this batch; the chain check was rerun after it: envcheck ok, 88529 case 3 replay.json identical, raw identical apart from the Date line, f7ae92bc…)
+Detached-launch proof, 2026-11-29T10:11:26Z, before any run (the runner waits for the GO file):
+$ ps -o pid,ppid,sid,pgid,etime,cmd -p 438
+  PID  PPID   SID  PGID     ELAPSED CMD
+  438   436   438   438       00:02 /bin/bash /home/user/h5_step3r/replay_H5/runner.sh
+$ ps -o pid,sid -p $$   (tool shell)
+  PID   SID
+  429   429
+runs folders before GO: 0
+GO released 2026-11-29T10:11:39Z
+
+Second proof (coordinator supplement), 2026-11-29T10:21:46Z:
+$ ps -o pid,ppid,sid,pgid,etime,cmd --sid 438
+  PID  PPID   SID  PGID     ELAPSED CMD
+  438   436   438   438       10:22 /bin/bash /home/user/h5_step3r/replay_H5/runner.sh
+  481   438   438   438       10:06 xargs -P 4 -L 1 /home/user/h5_step3r/replay_H5/run_one.sh
+  784   481   438   438       02:31 /bin/bash /home/user/h5_step3r/replay_H5/run_one.sh 96594 12.0 1.6 p2first p1first
+  788   784   438   438       02:31 /opt/layered-venv/bin/python -B /tmp/claude-0/-home-user-kernel-R/0f03f751-a370-5164-bc07-0401725b602c/scratchpad/s3r/pub/grid_replay3.py /home/user/freeze /tmp/cla
+  790   788   438   438       02:31 /usr/bin/ngspice -p input.spice
+  795   481   438   438       02:17 /bin/bash /home/user/h5_step3r/replay_H5/run_one.sh 96594 12.0 2.4 p1first p2first
+  799   795   438   438       02:17 /opt/layered-venv/bin/python -B /tmp/claude-0/-home-user-kernel-R/0f03f751-a370-5164-bc07-0401725b602c/scratchpad/s3r/pub/grid_replay3.py /home/user/freeze /tmp/cla
+  801   799   438   438       02:17 /usr/bin/ngspice -p input.spice
+  813   481   438   438       02:13 /bin/bash /home/user/h5_step3r/replay_H5/run_one.sh 96594 12.0 2.4 p2first p1first
+  817   813   438   438       02:13 /opt/layered-venv/bin/python -B /tmp/claude-0/-home-user-kernel-R/0f03f751-a370-5164-bc07-0401725b602c/scratchpad/s3r/pub/grid_replay3.py /home/user/freeze /tmp/cla
+  819   817   438   438       02:13 /usr/bin/ngspice -p input.spice
+  827   481   438   438       02:05 /bin/bash /home/user/h5_step3r/replay_H5/run_one.sh 96594 12.0 3.2 p1first p2first
+  831   827   438   438       02:05 /opt/layered-venv/bin/python -B /tmp/claude-0/-home-user-kernel-R/0f03f751-a370-5164-bc07-0401725b602c/scratchpad/s3r/pub/grid_replay3.py /home/user/freeze /tmp/cla
+  833   831   438   438       02:05 /usr/bin/ngspice -p input.spice
+$ ps -o pid,sid -p $$   (tool shell)
+  PID   SID
+  908   908
+
+hostname: vm; uptime -s: 2026-11-29 10:02:04 (batch start; the runner's own first line in runner.log gives its start time and uptime_s; hostname added here because runner.sh did not print it)
+
+Chain check after the 10:02:04 restart, done BEFORE the runner was launched (times from file mtimes):
+  envcheck_layered4.py check: ended 2026-11-29T10:02:35Z, ok=true
+  XOR3_88529 case 3 (replay.py of 9618a665): replay.json written 2026-11-29T10:10:45Z, run.log 2026-11-29T10:10:45Z; replay.json byte-identical to the published one (468b166c…); raw with the published Date line = f7ae92bc… (published); local Date line: Date: Sun Nov 29 10:02:49  2026
+  runner launched 2026-11-29T10:11:24Z; GO released 10:11:40Z; first runs started 10:11:40Z, after the seal push (09:57:34Z).
+
+4 runs at a time is deliberate. PLAN §7's limit of two applies to stage-D calibrations only. The 2b replays ran 4 at a time, and the plan's time estimate assumes it.
