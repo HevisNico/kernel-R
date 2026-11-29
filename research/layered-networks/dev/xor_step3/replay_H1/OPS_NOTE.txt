@@ -14,3 +14,30 @@ runner pid 283 started 2026-11-29T10:03:18.379Z uptime -s 2026-11-29 10:02:04; w
 proof taken 2026-11-29T10:03:21.437Z
 GO created 2026-11-29T10:03:44Z
 runs ended runner end 2026-11-29T13:16:11.020Z xargs rc=0; uptime -s at end: 2026-11-29 10:02:04 (unchanged); 108/108 END lines, all rc 0; no run failed or was rerun
+
+--- added 2026-11-29T13:26Z, after the runs, in the same container (uptime -s 2026-11-29 10:02:04, unchanged) ---
+The coordinator's supplements, queued 10:03:15Z to 13:07:25Z, reached H1 only at 13:17Z. That was after all 108 runs had
+ended (13:16:11Z) and after the first local commit (639d4c35).
+- 4 runs at a time is deliberate. PLAN §7's limit of two applies to stage-D calibrations only. The 2b replays ran 4 at
+  a time, and the plan's time estimate assumes it.
+- uptime -s: 2026-11-29 10:02:04. The container was new since the calibration batch. The runs started at
+  2026-11-29T10:03:40.401Z (GO) and ended at 13:16:11.020Z. The first run started after the seal push (09:57:34Z).
+- envcheck_layered4.py check: run at 10:03Z, before GO (ok), and again at 13:18:05Z (rc 0, ok).
+- Chain check (XOR3_88529 case 3, replay.py of 9618a665): start 2026-11-29T13:18:13.592Z, end 2026-11-29T13:25:24Z.
+  - Result: PASS.
+  - replay.json is identical to the published one.
+  - c1_1 s, c1_0 F at T+28.051 µs.
+  - replay.raw is identical to the published raw except the Date line (sha256 with the Date line swapped =
+    f7ae92bc…c949).
+  - Its record is in CHAIN_CHECK_13h18.txt.
+- runs launched before the end of the chain check, kept because the check passed in the same container
+- second ps proof not taken.
+  - Reason: the request (to show the grid_replay3.py processes in sid 283) reached H1 only at 13:17Z, after the batch
+    had ended.
+  - The batch ran continuously from 10:03:40Z to 13:16:11Z (3 h 12 min 31 s), in one runner (pid 283, sid 283), with
+    no restart and no relaunch.
+  - The first proof, of the runner only, is above.
+- runner.log has the start and end of every run in UTC, and the runner's start with uptime -s. It does not record
+  hostname at the start and end, since that supplement arrived after the batch. hostname at 13:26Z: vm
+- replay.json was read only for status and deck_identical (with rc), never for symbols or latches.
+- No run failed, and none was retried.
