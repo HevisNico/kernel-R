@@ -705,7 +705,8 @@ def test_seal_defect_matrix():
                         label = (el, out, shape, state)
                         if state in (None, "identical"):
                             want = (dict(counted=False, not_eligible_v5=True) if not el else
-                                    dict(counted=False, premise_violated=True) if out else k0)
+                                    dict(counted=False, premise_violated=True,
+                                         **({"stopped_by_own_check": True} if shape == "stopped" else {})) if out else k0)
                             assert r["K0"] == want, (label, r["K0"])
                             assert r["v5"]["status"] == ("ineligible" if not el else "premise_violated" if out else "eligible")
                         else:
@@ -799,7 +800,16 @@ def test_n0_stopped_by_its_own_check_in_its_real_form():
         assert vt["per_tag"]["XOR3"] == dict(counted=1, held=0, refuted=1, verdict="refuted"), vt
         assert vt["excluded"] == [dict(id="XOR3_9", cause="premise_violated", detail="stopped: a cell fired twice")], vt
         assert vt["published"] == ["XOR3_9", "XOR3_8"]
-        assert res["instances"][1]["K0"] == dict(counted=False, premise_violated=True), res["instances"][1]["K0"]
+        # XOR3_9, stopped by its own check WITH a recorded arrival out of range: both facts, and "not counted", everywhere
+        r9 = res["instances"][1]
+        assert r9["K0"] == dict(counted=False, premise_violated=True, stopped_by_own_check=True), r9["K0"]
+        assert r9["v5"]["status"] == "premise_violated" and r9["v5"]["N0_stopped_by_own_check"] is True
+        assert r9["v5"]["enters_refutation_count"] is False and r9["v5"]["N0_outside"], r9["v5"]
+        assert r9["v5"]["published"]["stopped_by_own_check"] is True and r9["v5"]["published"]["outside"], r9["v5"]
+        top9 = [m for m in res["machines_attention"] if "XOR3_9" in m]
+        assert len(top9) == 1 and "STOP BY ITS OWN CHECK" in top9[0] and "1 out of range" in top9[0] and \
+            "does NOT enter the group's refutation count" in top9[0], top9
+        assert res["instances"][0]["v5"]["enters_refutation_count"] is True
         assert any(m.startswith("PREMISE VIOLATED WITH A STOP BY ITS OWN CHECK: XOR3_9") for m in res["machines_attention"])
         assert not any("XOR3_8" in m for m in res["machines_attention"]), res["machines_attention"]   # flag: out of range only
         r8 = res["instances"][0]
@@ -812,8 +822,17 @@ def test_n0_stopped_by_its_own_check_in_its_real_form():
         res2 = V.layer_counts_v5(res, None)                   # the counts and the group verdict RESULTS.json carries
         c = res2["counts"]["XOR3"]["K0"]
         assert [x["instance"] for x in c["refuted_stopped_by_own_check"]["list"]] == ["XOR3_8"], c
-        assert [x["instance"] for x in c["premise_violated"]["list"]] == ["XOR3_9"]
-        assert res2["groups"]["XOR3"]["K0"]["refuted_instances"] == ["XOR3_8"]
+        pv = c["premise_violated"]["list"]
+        assert [x["instance"] for x in pv] == ["XOR3_9"] and pv[0]["stopped_by_own_check"] is True and \
+            pv[0]["enters_refutation_count"] is False and pv[0]["outside"], pv
+        assert c["counted"] == 1
+        g = res2["groups"]["XOR3"]["K0"]
+        assert g["refuted_instances"] == ["XOR3_8"] and g["counted"] == 1 and "refuted" in g["verdict"], g
+        # RESULTS.json is canon(res): the same objects, so every place above is what it publishes
+        pub = json.loads(V.canon(res2))
+        assert pub["verdict_v5"]["excluded"][0]["id"] == "XOR3_9" and pub["verdict_v5"]["published"][0] == "XOR3_9"
+        assert [x["instance"] for x in pub["counts"]["XOR3"]["K0"]["premise_violated"]["list"]] == ["XOR3_9"]
+        assert next(r for r in pub["instances"] if r["instance"] == "XOR3_9")["v5"]["enters_refutation_count"] is False
         pred = json.loads((Path(t) / "XOR3_8" / "seal" / "XOR3_8.json").read_text())
         st = json.loads((Path(t) / "XOR3_8" / "status.json").read_text())
         n0 = RV.instance_report("XOR3_8", pred, Path(t) / "XOR3_8", st)["rounds"]["N0"]

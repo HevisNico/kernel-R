@@ -367,16 +367,18 @@ def layer_v5(res, M):
         if v5status == "ineligible":
             r["K0"] = dict(counted=False, not_eligible_v5=True)
         elif v5status == "premise_violated":
-            r["K0"] = dict(counted=False, premise_violated=True)
-            r["v5"]["published"] = dict(observed=n0.get("announced"), outside=n0.get("outside"))
             stopped0 = bool(((r.get("comparisons") or {}).get("C0") or {}).get("stopped_by_own_check"))
+            r["K0"] = dict(counted=False, premise_violated=True, **({"stopped_by_own_check": True} if stopped0 else {}))
+            r["v5"]["published"] = dict(observed=n0.get("announced"), outside=n0.get("outside"),
+                                        stopped_by_own_check=stopped0)
             if n0.get("symbol_mismatches") or stopped0:     # flagged at the TOP of the results (preregistration §5)
                 what = (f"{len(n0['symbol_mismatches'])} letter(s) differing from the seal" if n0.get("symbol_mismatches")
                         else "its N0 stopped by its own check")
                 res.setdefault("machines_attention", []).append(
                     f"PREMISE VIOLATED WITH {'A DIFFERING WORD' if n0.get('symbol_mismatches') else 'A STOP BY ITS OWN CHECK'}: "
-                    f"{name} on {r['machine']}: an N0 arrival outside its sealed range and {what}. Not a refutation, "
-                    f"not counted; published in full under counts.premise_violated")
+                    f"{name} on {r['machine']}: an N0 arrival outside its sealed range ({len(n0.get('outside') or [])} "
+                    f"out of range) and {what}. Dates first: premise violated, so it does NOT enter the group's "
+                    f"refutation count; not counted; published first, in full under counts.premise_violated")
         if state == "identical":                          # the seal-log defect, at the top, whatever the outcome
             k0 = r.get("K0") or {}
             outcome = ("the refutation stands, counted" if k0.get("counted") and k0.get("refuted") else
@@ -387,6 +389,12 @@ def layer_v5(res, M):
             res.setdefault("machines_attention", []).append(
                 f"SEAL-LOG DEFECT: {name} on {r['machine']}: the v5 seal regenerated identical; the defect is in the "
                 f"seal log ({(seal.get('log') or {}).get('why') or 'see seal_defects'}); {outcome}")
+    for r in res["instances"]:
+        if r.get("v5") is not None:
+            k0 = r.get("K0") or {}
+            r["v5"]["N0_stopped_by_own_check"] = bool(((r.get("comparisons") or {}).get("C0") or {}).get(
+                "stopped_by_own_check"))
+            r["v5"]["enters_refutation_count"] = bool(k0.get("counted") and k0.get("refuted"))
     v5_invariant_reports(res, reports)
     res["verdict_v5"] = verdict_v5(res)
     res["noise_v5"] = report_v5.noise_counts(reports)
@@ -528,7 +536,9 @@ def layer_counts_v5(res, sizes):
                 elif x.get("counted"):
                     row["held"].append(name)
                 elif x.get("premise_violated"):
-                    row["premise_violated"].append(dict(instance=name, outside=(r.get("v5") or {}).get("N0_outside")))
+                    row["premise_violated"].append(dict(instance=name, outside=(r.get("v5") or {}).get("N0_outside"),
+                                                        stopped_by_own_check=bool(x.get("stopped_by_own_check")),
+                                                        enters_refutation_count=False))
                 elif x.get("not_eligible_v5"):
                     row["not_eligible_v5"].append(dict(instance=name, why=(r.get("v5") or {}).get("why")))
                 elif x.get("premise_flagged_D4"):
