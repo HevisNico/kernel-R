@@ -11,7 +11,6 @@
 
 **Notation.**
 - The decisions of the plan are quoted, marked "(decided …)", with their date and time in UTC.
-  - A quote marked "wording to check" is a rendering whose exact wording is checked against the record before the freeze.
   - A time marked "≈" is the decision log, to about 5 minutes. A time without "≈" is exact, from the session events. The exact times of the "≈" items will be set from the event log before the freeze.
 - Numbers are marked [K] measured, [I] inferred or [G] estimated.
 - "Fixed at the freeze" marks a value that only the freeze commit can give. It is written into FREEZE.txt and copied here before this file is pushed.
@@ -85,7 +84,7 @@ This document stands alone. The previous preregistration, research/layered-netwo
     - XOR3: 13/24 under the v5 eligibility, L0 0.3788, N = 53;
     - NOT1: 8/8, L0 0.7473; ⌈20/L0⌉ would be 27, and it is fixed at 60.
   - Source: dev/campaign_v5/yield_sizes_v5.py.
-- "Confirmed: the XOR3 size is 53 for the campaign." (decided ≈ 15:42Z; wording to check)
+- "Confirmed: XOR3 size = 53 for the campaign." (decided ≈ 15:42Z)
 - (decided ≈ 16:00Z, wording as given) "The sizing rule fixes the NOT1 sample at 60 instances (YIELD_LOT_RULE_2.md, §4). Under PREDICTION.md §4, the K0 verdict is “established” for NOT1 if at least 30 instances hold and none is refuted. For ANDOR3 and XOR3, the corresponding threshold is 20 held instances per group, with no refutation in that group. All eight NOT1 instances in the yield lot were eligible at K0."
 - "Going below 53 XOR3 would reduce the probability of obtaining 20 held instances; it would remain possible." (decided ≈ 16:05Z)
 - **What the margin at 53 means.** At the lower Wilson bound the expected number of eligible XOR3 is 53 × 0.3788 = 20.08, for a threshold of 20. In that unfavourable case, any eligible instance lost to an interruption, or found "premise violated", leaves the group "held, not established". The same effect applies at 53 as below 53, as soon as one eligible instance is lost.
@@ -102,7 +101,8 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 ## 4. XOR3 eligibility: a declared empirical premise, outside the Lean kernel (eligibility_v5.py)
 
 - "This clause bears on the F reads; the s letters of the word remain to be tested in the network." (decided 2026-11-29T15:15:16Z)
-- (decided 2026-11-29T15:15:16Z; wording to check) The minimum of the margins over the F reads is kept. A cell whose first F passes the 1 580 ns threshold but whose second falls below it is set aside.
+- "The minimum of the margins over the F reads of the lesson is kept. Since the whole word is committed, a cell whose first F passes the 1 580 ns threshold but whose second falls below it must be set aside." (decided 2026-11-29T15:15:16Z)
+- The review later extended the minimum to the test-slot F reads. That is stricter, and it changes none of the 44 known statuses.
 - **Per both cell c1_0 and c1_1, from stage D's record:**
   1. The kept reads are the two-port reads, in lesson and test slots, with arrivals at T + 2 400 / T + 2 400 ns. Any two-port read off that schedule makes the cell not measurable.
   2. A read is F when it has both an emission and a latch. One without the other makes the cell not measurable.
@@ -130,7 +130,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 - **Bound (a), ex ante.** The inverter stage's measured latch is inverter_gate.json `measures.K0.emit` × 20 µs, unrounded. The instance is ineligible if latch + 50 ns > 10 800 ns, that is latch > 10 750 ns.
   - The field is the same quantity as MEASURE.json's emit_absent_tu, to 0.01 ns on the 12 rehearsal-1 inverters (cross-checked against the step-0 data).
 - **Sealed ranges.** Per port, the grid instants of (latch − 50) and (latch + 50), by the network's own rule: the arrival after T is 400 · ⌈(x + 2 400) / 400⌉ ns, an inclusive integer ceiling (run.py:70-72, :182). The direct port is at T + 11 200 ns.
-  - (decided 2026-11-29T15:15:16Z; wording to check) "If the uncertainty on the latch allows two arrival schedules, the seal must cover both. If the rule gives F at both schedules, F may be announced. If it gives different answers, or does not cover one of the schedules, the read abstains."
+  - (decided 2026-11-29T15:15:16Z) "If the uncertainty on the latch allows two arrival schedules, the seal must cover both. If the rule gives F at both schedules, F may be announced. If it gives different answers, or does not cover one of the schedules, the read abstains."
 - **The guard.** "The 50 ns guard is computed on N0 and applied as is to N1–N3." (decided ≈ 15:30Z) Justification: dev/campaign_v5/GUARD_NOTE.md.
   - The largest N0 gap is 5.94 ns, so guard = max(50, 29.7) = 50 ns.
   - Guard set without noise; 13.96 ns gap observed under noise on one instance (75255 N1), for information.
@@ -158,8 +158,8 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 - "No N0 will be sacrificed to run a noisy round. A failure can still prevent an N0 from finishing." (decided ≈ 16:05Z)
 - **No moves.** v5 moves no seed; a lost machine's unstarted seeds are "not executed" and stay in the report with their cause.
 - The instances designated for N1–N3 stay designated from the seal on.
-- (decided ≈ 16:05Z; wording to check) "The noisy rounds start when every instance planned for D and N0 has either finished or received a documented final status."
-  - **Per machine:** each launcher knows only its own plan. This precision was adopted after review; it may still be revised before the freeze.
+- (decided ≈ 16:05Z) "The noisy rounds start when every instance planned for D and N0 has either finished or received a documented final status."
+- **Per machine**, a precision adopted after review: each launcher knows only its own plan, so "every instance planned" means every instance of that machine's own plan.
 - Cross-machine duplicates do not block the noisy rounds. They run as soon as their seal is available, with priority over noisy rounds for cores.
 - At most 2 XOR3 instances are in flight at once on a machine.
 - **Before the first run, and again after any container recreation**, both are blocking:
@@ -242,7 +242,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 
 ## 11. Budget
 
-- (decided ≈ 16:05Z; wording to check) "Budget, N0 first. The 145 planned instances are kept; the indicative budget of 280 core-hours replaces, for this campaign, the ceiling and its cut rule. The expected cost is about 300 core-hours, including controls."
+- "Budget, N0 first. The 145 planned instances are kept: 60 NOT1, 32 ANDOR3 and 53 XOR3. The indicative budget of 280 core-hours replaces the ceiling and its cut rule for this campaign. The expected cost is about 300 core-hours, controls included." (decided ≈ 16:05Z)
 - **The duration** on 12 machines is about 9–10 h, an estimate to be revised after rehearsal 2. No size cut is ever applied.
 - **Estimates** (dev/campaign_v5/cost_v5.py):
   - 304.0 core-h with the yield rule's per-step constants;
@@ -307,8 +307,9 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 - **Step-5 measurements:** the noisy-round cost (XOR3 on more than one instance, ANDOR3 at all) and the unpublished disk parts (kernel build, PDK, logs).
 - **The exact times of the decisions** marked "≈".
 - **The values "fixed at the freeze"** of §10.
-- **The chain check's frozen reference.** A file in the freeze gives replay.json's sha256, 468b166c4309fb25c2785daa1cff16178869227d0e34365491e9e37055aeead2. For the raw, one of two forms is still to be chosen:
-  - the published Date line, "Date: Fri Nov 27 18:48:45  2026" (two spaces before the year), stored with the raw's sha256 f7ae92bc901204a5f78ca15aaae367c74af2e0b34bcf6b67d869300337c09949;
-  - or a hash of the raw without its Date line, computed once on the published raw.
+- **The chain check's frozen reference** (decided). A file in the freeze gives:
+  - replay.json's sha256, 468b166c4309fb25c2785daa1cff16178869227d0e34365491e9e37055aeead2;
+  - the rule for the raw, "drop the single line starting with 'Date:'", and the sha256 of the raw under that rule. The raw itself was never published, so that value is computed once by the environment test session on its reproduced raw;
+  - beside them, as a cross-reference, the published full-file sha256 f7ae92bc901204a5f78ca15aaae367c74af2e0b34bcf6b67d869300337c09949 and the published Date line "Date: Fri Nov 27 18:48:45  2026" (two spaces before the year).
   The blocking chain check of launch_v5.py reads that file and compares, deterministically, with no search.
 - **The environment setup script.** A copy of its approved final text goes into the freeze, with its sha256. Before the rehearsal, the stored text is read back from the environment and its sha256 compared.

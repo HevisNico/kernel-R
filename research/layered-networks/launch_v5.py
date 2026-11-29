@@ -5,6 +5,7 @@
   launch_v5.py resume  MODE TEMPLATE PLAN OUTROOT [chaincheck=DIR] [allowance=FILE]   `run` detached, after a stop
   launch_v5.py estimate MODE TEMPLATE PLAN                                            the disk peak estimate (§11.3)
   launch_v5.py probe-allowance DIR CAP_GB --env-test-session                        proven writable space (§11.4)
+  launch_v5.py raw-sha256-without-date RAW                                           the chain check's raw rule
   launch_v5.py commit BATCH_DIR MESSAGE                                               one commit of BATCH_DIR (§4.9)
 
 What it takes from campaign.py, unchanged (§2): check (template, plan, pins and tree refusals), set_env,
@@ -31,6 +32,7 @@ The driver recorded in ENV.json is this file (§3.2): campaign.driver_sha256 = s
 steps_provider_sha256 = sha(campaign.py), driver = "launch_v5".
 """
 import concurrent.futures as cf
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -520,6 +522,17 @@ def opts(rest):
     return dict(a.split("=", 1) for a in rest if "=" in a)
 
 
+def raw_sha256_without_date(path):
+    """The chain check's raw reference rule: the sha256 of the raw with its single line starting with "Date:" dropped
+    (that line and its newline). Refused unless there is exactly one such line."""
+    lines = Path(path).read_bytes().split(b"\n")
+    k = [i for i, x in enumerate(lines) if x.startswith(b"Date:")]
+    if len(k) != 1:
+        raise Refused(f"refused: {path} has {len(k)} lines starting with 'Date:', not one")
+    del lines[k[0]]
+    return hashlib.sha256(b"\n".join(lines)).hexdigest()
+
+
 def blocking_checks(root, kw, mode, campaign_mode):
     """§4.3: envcheck_layered4 and the chain check XOR3_88529 case 3, before the first run and after a container change.
     The chain check runs dev/rehearsal1/replay/replay.py of this tree on chaincheck=DIR (the published instance
@@ -767,6 +780,8 @@ if __name__ == "__main__":
         sys.exit(0 if cmd_estimate(*a) else 1)
     elif c == "probe-allowance" and len(a) == 3 and a[2] == "--env-test-session":
         sys.exit(0 if probe_allowance(a[0], float(a[1])) else 1)
+    elif c == "raw-sha256-without-date" and len(a) == 1:
+        print(raw_sha256_without_date(a[0]))
     elif c == "commit" and len(a) == 2:
         sys.exit(0 if cmd_commit(*a) else 1)
     else:

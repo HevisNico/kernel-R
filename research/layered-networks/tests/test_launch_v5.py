@@ -237,6 +237,20 @@ def test_commit_refuses_outside():
             assert "outside" in str(x), x
 
 
+
+def test_raw_sha256_without_date():
+    import hashlib
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "r.raw"
+        f.write_bytes(b"Title: x\nDate: Fri Nov 27 18:48:45  2026\nPlotname: y\n\x00\x01")
+        assert L.raw_sha256_without_date(f) == hashlib.sha256(b"Title: x\nPlotname: y\n\x00\x01").hexdigest()
+        f.write_bytes(b"Title: x\nPlotname: y\n")
+        try:
+            L.raw_sha256_without_date(f)
+            raise AssertionError("must refuse")
+        except SystemExit as x:
+            assert "not one" in str(x)
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:
