@@ -236,3 +236,19 @@ It runs on 7 roots, taken read-only by name from evidence/combined-rehearsal-K<n
 7. **What "nothing is rerun" costs.** A container recreated when an idle session wakes loses every instance in flight on that machine: they stay "not completed" and are never resumed. The rule is unbiased and is kept. RESULT publishes, per machine, the number of instances lost by interruption. Rehearsal 2 measures that rate. In rehearsal 1, one instance was lost this way: ANDOR3_66680 on K12 (D interrupted).
 8. **K3_BUDGET no longer stops the K0 chain.** On the archived yield lot this changes no rate: the yield lot ran campaign_run3.py up to D, without any K3_BUDGET step (no inv/K3_BUDGET.json on any of evidence/yield-lot-K01..K12), and all 56 instances reached D with status "done". So 0 instances were stopped before D for that reason, and the sizes 53 / 60 / 32 rest on rates the change does not touch.
 9. **How stage_d7 runs.** `campaign.py steps` prints stage_d6's argv for D. launch_v5.py does not change that argv: it runs `stage_d7.py augment SPEC D_DIR inverters=…` as ONE EXTRA STEP, named "v5", between D and seal. status.json therefore has one more step entry than campaign.py's. That is a listed difference of the §3.3 diff.
+
+## 10. The launch rule: N0 first (decision of 2026-11-29, with two precisions adopted after review)
+
+- Sizes: 145 instances, NOT1 60 / ANDOR3 32 / XOR3 53. The indicative budget of 280 core-h replaces, for this campaign, the ceiling and its cut rule (YIELD_LOT_RULE_2.md §4). The expected cost is about 300 core-h including controls, an estimate. No size cut is ever applied, so launch_v5.py has no cut logic.
+- "Going below 53 XOR3 would reduce the probability of obtaining 20 held instances; it would remain possible."
+- "No N0 will be sacrificed to run a noisy round. A failure can still prevent an N0 from finishing."
+- The instances designated for N1–N3 stay designated from the seal on.
+- **Per machine.** Each launcher knows only its own plan. The noisy rounds on a machine start only once EVERY one of that machine's own D and N0 steps has finished or has a documented final status (done, failed, timeout, interrupted, refused, or held for disk with its cause). So a lost machine never blocks another machine's noisy phase, and a step that cannot finish does not block its own machine's noisy phase forever.
+- **Duplicates.** The cross-machine duplicates wait up to 6 h for the home seal, and they do NOT block the noisy rounds. Each one runs as soon as its seal is available, and it has priority over noisy rounds for cores, so that no N0, own or duplicate, is sacrificed.
+- Every noisy round not executed stays visible in the report with its cause, for example "machine's D/N0 phase never closed" or "seal not public".
+- **Tests** (added to §8):
+  - no N1 starts on a machine while one of its own D or N0 steps is running or not yet started;
+  - a failed D, or an interrupted N0, counts as a final status and lets the noisy phase start;
+  - a duplicate still waiting for its seal does not delay the noisy phase;
+  - a duplicate whose seal arrives during the noisy phase takes the next free core before any queued noisy round;
+  - a designated instance whose N0 failed still gets N1–N3.
