@@ -7,7 +7,8 @@ ADAPTER.md §2 and §11. It never changes a case. Each suite calls the implement
 - instance: eligibility_v5.xor3_eligibility, arrival_bound (latches, ranges), stage_d.observed_table / compose and
   stage_d7.fields (the announced words), v5_rules.compare_round (bound (b), then the words);
 - grid: arrival_bound.arrival_rel; letter: eligibility_v5.letters_over_seps;
-- noise: v5_rules.noise_table; launch: v5_rules.start_decision; disk: v5_rules.disk_decision;
+- noise: v5_rules.noise_table; launch: launch_v5.decide (v5_rules.start_decision, as the running loop calls it);
+  disk: launch_v5.disk_gate (v5_rules.disk_decision, as the running loop calls it);
 - seed_move: v5_rules.move_plan; duplicate: v5_rules.duplicate_check;
 - measures: report_v5.measures; verdict: v5_rules.verdict_table; probe: launch_v5.probe_core.
 Prints one line per case (PASS / FAIL with the first differences) and a summary; exit 1 if any case fails.
@@ -158,7 +159,7 @@ def suite_noise(i):
 
 
 def suite_launch(i):
-    start = V.start_decision(i["machine"], i["free_cores"], i["jobs"])
+    start = launch_v5.decide(i["machine"], i["free_cores"], i["jobs"])
     kind = {j["id"]: j["kind"] for j in i["jobs"]}
     tag = {j["id"]: j["tag"] for j in i["jobs"]}
     ck, ct = {}, {}
@@ -181,7 +182,8 @@ def launch_assertions(exp, got):
     if "start_count" in exp and exp["start_count"] != got["start_count"]:
         d.append(f"start_count: expected {exp['start_count']}, got {got['start_count']} ({st})")
     for a, b in exp.get("before", []):
-        if a not in st or b not in st or st.index(a) > st.index(b):
+        # before(a, b): if b starts in this decision, a starts too, no later than b (core priority)
+        if b in st and (a not in st or st.index(a) > st.index(b)):
             d.append(f"before: {a} before {b}, got {st}")
     for key in ("start_count_kind", "start_count_tag"):
         for k, n in (exp.get(key) or {}).items():
@@ -191,8 +193,8 @@ def launch_assertions(exp, got):
 
 
 def suite_disk(i):
-    return V.disk_decision(i["allowance_gb"], i["estimated_peak_gb"], i["free_gb"], i["largest_noisy_raw_gb"],
-                           i["candidates"])
+    return launch_v5.disk_gate(i["allowance_gb"], i["estimated_peak_gb"], i["free_gb"], i["largest_noisy_raw_gb"],
+                               i["candidates"], 20.0)
 
 
 def suite_seed_move(i):

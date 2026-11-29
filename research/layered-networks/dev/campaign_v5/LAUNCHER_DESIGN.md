@@ -246,6 +246,11 @@ It runs on 7 roots, taken read-only by name from evidence/combined-rehearsal-K<n
 - **Per machine.** Each launcher knows only its own plan. The noisy rounds on a machine start only once EVERY one of that machine's own D and N0 steps has finished or has a documented final status (done, failed, timeout, interrupted, refused, or held for disk with its cause). So a lost machine never blocks another machine's noisy phase, and a step that cannot finish does not block its own machine's noisy phase forever.
 - **Duplicates.** The cross-machine duplicates wait up to 6 h for the home seal, and they do NOT block the noisy rounds. Each one runs as soon as its seal is available, and it has priority over noisy rounds for cores, so that no N0, own or duplicate, is sacrificed.
 - Every noisy round not executed stays visible in the report with its cause, for example "machine's D/N0 phase never closed" or "seal not public".
+- **How the running loop applies it.** Runner.schedule is the one scheduling loop. At every completion, and every 30 s, the pending jobs go through `v5_rules.start_decision`, then `v5_rules.disk_decision`. The independent cases call the same two entry points (`launch_v5.decide`, `launch_v5.disk_gate`).
+  - The jobs are: per instance, the chain parts deck, inv (front only), D (D, v5, seal, sealpush) and N0 (N0 and C0), each pending only once the previous part is done; one job per duplicate; U, once its group's chains are final; and N1–N3 of every designated instance, once its chain is final.
+  - A chain part that does not finish closes the later parts as "not run", with the cause. A designated instance whose N0 failed keeps N1–N3.
+  - An XOR3 instance is in flight while one of its chain parts or noisy rounds runs, and also between two chain parts, so that a started chain keeps its place. A duplicate waiting for its home seal holds no core.
+  - JOBS.json records every job's final status and cause.
 - **Tests** (added to §8):
   - no N1 starts on a machine while one of its own D or N0 steps is running or not yet started;
   - a failed D, or an interrupted N0, counts as a final status and lets the noisy phase start;
@@ -313,7 +318,8 @@ The batch's launch reads X from that pinned file, never from df.
 - **At start:** launch_v5.py refuses to START a batch if `estimate_peak(plan)` (the certain part, plus transient, plus fixed) + the guard (disk_guard_gb = 20) exceeds X, the proven writable space of §11.4. The refusal names the numbers. The worst case of §11.3 is reported beside it, and does not refuse.
 - **During the run:** the frozen guard (`Machine.guard`: no new step below disk_guard_gb; C<n> exempt; nothing deleted) is kept. launch_v5.py adds a soft margin above it, at guard + the largest noisy raw of the plan (20 + 2.18 GB for a plan with XOR3):
   - below the soft margin, noisy rounds are DEFERRED first: they wait, and do not start. N0 steps and duplicates still start, so no N0 is sacrificed to a noisy round;
-  - below the guard itself, nothing new starts, N0 included. That N0 is "held for disk", with its cause written, and it starts on a later run if space returns. Under "nothing is rerun" a held step has no status entry yet, so it is not lost: it was never started.
+  - below the guard itself (the floor), nothing new starts. Every N0 candidate, own or duplicate, is "held_for_disk" with its cause; every noisy round is "deferred_for_disk" with its cause. A held N0 starts on a later run if space returns. Under "nothing is rerun" a held step has no status entry yet, so it is not lost: it was never started.
+  - a job held or deferred stays pending while another job runs (a comparison may free its raw). When nothing runs and nothing can start, it is closed with its cause.
 - Every deferral and every stop is written with its cause (free GB, the threshold, the step) in RESULT.json stopped_for_disk and in the journal.
 - Nothing is ever deleted automatically except what the frozen chain already deletes after the digest (§11.2).
 
@@ -328,11 +334,13 @@ The batch's launch reads X from that pinned file, never from df.
 
 ## 12. State of the code (launch_v5.py, first version)
 
-- **Written:** launch_v5.py (launch, run, resume, estimate, probe-allowance, commit) and tests/test_launch_v5.py (8 tests, no simulation):
-  - the XOR3 limit;
+- **Written:** launch_v5.py (launch, run, resume, estimate, probe-allowance, commit) and tests/test_launch_v5.py (11 tests, no simulation):
+  - the XOR3 limit, on the running loop;
+  - duplicates first, and no noisy round before every own N0 is final, on the running loop;
+  - the floor holding N0 with its cause;
   - noisy rounds served last for cores;
   - the extra v5 step, with the seal sealing V5/;
-  - noisy rounds deferred below the soft margin;
+  - noisy rounds deferred below the soft margin, then closed with the cause;
   - the seal gate refusing without a pushed seal;
   - the designation read only from the sealed V5 field;
   - the start refusal on the disk estimate;

@@ -16,7 +16,10 @@ steps_round, which `campaign.py steps` prints), with two listed changes (§9.9):
 (stage_d7.py augment D -> V5) between D and seal, and the seal step sealing V5 instead of D.
 
 What it replaces (§1, §10):
-- scheduling: at most 2 XOR3 instances in flight; the cores budget for the rest; duplicates before noisy rounds;
+- scheduling: one loop (Runner.schedule); every start is decided by v5_rules.start_decision (duplicates first, then
+  the chain parts deck/inv/D/N0, then U, then the noisy rounds; at most 2 XOR3 instances in flight) and then by
+  v5_rules.disk_decision (the floor holds N0 and duplicates, the soft margin defers noisy rounds); the cores budget
+  serves noisy-round steps last;
 - the noise rule: N1-N3 for every instance the SEAL designates (V5/prediction.json v5.designated_noisy), whatever N0
   gives; room_K3 is never read; K3_BUDGET.json never stops a step (it is recorded);
 - N0 first, per machine: the noisy rounds start once every own D and N0 step has finished or has a final status;
@@ -42,10 +45,13 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import campaign as CP  # noqa: E402
+import v5_rules as V  # noqa: E402
 
 PY = sys.executable
 Refused = CP.Refused
-XOR3_IN_FLIGHT = 2
+XOR3_IN_FLIGHT = V.XOR3_IN_FLIGHT
+MACHINE = "this machine"
+CHAIN_KIND = dict(deck="deck", inverters="inv", D="D", v5="D", seal="D", sealpush="D")
 PS_SECOND_PROOF_S = 120
 # §11.1, measured on rehearsal 1 (trace.digest.json sizes; GB); ANDOR3 noisy estimated
 RAW_GB = dict(XOR3=dict(N0=1.85, noisy=2.18, extract=0.08, inv=0.014),
@@ -180,17 +186,29 @@ def seal_public(remote, branch, commit):
 
 # ================================================================================================ the run
 
+def decide(machine, free_cores, jobs):
+    """The launcher's start decision: v5_rules.start_decision, as Runner.schedule calls it (the cases call this)."""
+    return V.start_decision(machine, free_cores, jobs)
+
+
+def disk_gate(allowance_gb, peak_gb, free_gb, largest_noisy_raw_gb, candidates, guard_gb):
+    """The launcher's disk decision: v5_rules.disk_decision, as Runner.schedule calls it (the cases call this)."""
+    return V.disk_decision(allowance_gb, peak_gb, free_gb, largest_noisy_raw_gb, candidates, guard_gb=guard_gb)
+
+
 class Runner:
     def __init__(self, mode, plan, root, m, env_add, insts, allowance):
         self.mode, self.plan, self.root, self.m, self.env_add = mode, plan, root, m, env_add
         self.insts, self.allowance = insts, allowance
-        self.xor3 = threading.BoundedSemaphore(XOR3_IN_FLIGHT)
         self.stop = threading.Event()
         self.up0 = uptime_s()
         self.lock = threading.Lock()
         self.not_run = []                           # noisy rounds not executed, with their cause
         self.lost = []                              # instances lost by interruption
         self.est = estimate_peak(plan)
+        self.allowance_gb = None
+        self.run_dup = lambda x: CP.remote_duplicate(self.m, x)
+        self.run_u = lambda e: CP.untrained(self.m, e)
         self.table = root / "RUNS_TABLE.tsv"
         if not self.table.exists():
             self.table.write_text("instance\tstep\tstart_utc\tend_utc\tstatus\tcpu_s\twall_s\tfree_gb_before\t"
@@ -222,22 +240,6 @@ class Runner:
                 (self.root / "CONTAINER_CHANGED.json").write_text(CP.dumps(dict(old=self.up0, new=uptime_s(), at=CP.now(),
                                                                                 seen_by="runner, before a step")))
                 journal(self.root, event="container changed", old=self.up0, new=uptime_s())
-
-    # ---- phase A: deck .. C0 for one instance
-    def phase_a(self, inst):
-        sem = self.xor3 if inst.s["tag"] == "XOR3" else None
-        if sem:
-            sem.acquire()
-        try:
-            for name, argv, outs, kind, cwd, cores in self.chain_steps(inst):
-                ctx = self.m.seal_lock if name == "sealpush" else CP._Null()
-                with ctx:
-                    if not self.step(inst, name, argv, outs, kind, cwd, cores):
-                        return False
-            return self.round(inst, 0)
-        finally:
-            if sem:
-                sem.release()
 
     def chain_steps(self, inst):
         out = []
@@ -290,32 +292,189 @@ class Runner:
         f = inst.dir / "V5" / "prediction.json"
         return f.exists() and json.loads(f.read_text()).get("v5", {}).get("designated_noisy") is True
 
-    # ---- phase B: the noisy rounds, after every own D and N0 is final (§10), noisy deferred first (§11.6)
-    def phase_b(self, inst, n):
-        soft = self.plan.guard_gb + self.est["largest_noisy_raw_gb"]
-        free = round(CP.free_gb(self.root), 2)
-        if free < soft:
-            with self.lock:
-                self.not_run.append(dict(instance=inst.dir.name, round=f"N{n}",
-                                         cause=f"deferred for disk: {free} GB free, below the soft margin {soft} GB "
-                                               f"(guard {self.plan.guard_gb} + largest noisy raw)"))
-                self.m.held.append(dict(instance=inst.dir.name, step=f"N{n}", free_gb=free, soft_margin_gb=soft))
-            return False
+    # ---- the jobs: chain parts (deck, inv, D, N0), duplicates, U, noisy rounds (§10, v5_rules.start_decision)
+    def chain_parts(self, inst):
+        """[(kind, steps)] in order: deck; inv (front only); D (D, v5, seal, sealpush); N0 (N0 and C0, by round)."""
+        parts = []
+        for st in self.chain_steps(inst):
+            k = CHAIN_KIND[st[0]]
+            if not parts or parts[-1][0] != k:
+                parts.append((k, []))
+            parts[-1][1].append(st)
+        return parts + [("N0", None)]
+
+    def run_part(self, inst, kind, steps):
+        if kind == "N0":
+            return self.round(inst, 0)
+        for name, argv, outs, k, cwd, cores in steps:
+            ctx = self.m.seal_lock if name == "sealpush" else CP._Null()
+            with ctx:
+                if not self.step(inst, name, argv, outs, k, cwd, cores):
+                    return False
+        return True
+
+    def part_cause(self, inst, kind, steps):
+        """(status, cause) of a part that did not finish, from its first step entry not done."""
+        names = ["N0", "C0"] if kind == "N0" else [s[0] for s in steps]
+        for n in names:
+            st = inst.status["steps"].get(n)
+            if st and st.get("status") != "done":
+                return st["status"], f"{n}: {st.get('why') or st['status']}"
+            if not st:
+                held = [h for h in self.m.held if h.get("instance") == inst.dir.name and h.get("step") == n]
+                if held:
+                    return "held_for_disk", f"{n}: held by the step's own disk guard, {held[-1].get('free_gb')} GB free"
+                return "not_run", f"{n}: no status entry (the runner stopped before it)"
+        return "failed", "the part returned without a status entry"
+
+    def noisy_round(self, inst, n):
         with NOISY:
-            sem = self.xor3 if inst.s["tag"] == "XOR3" else None
-            if sem:
-                sem.acquire()
+            return self.round(inst, n)
+
+    def disk_now(self, cands):
+        al = self.allowance_gb if self.allowance_gb is not None else float("inf")
+        return disk_gate(al, self.est["peak_gb"], round(CP.free_gb(self.root), 2), self.est["largest_noisy_raw_gb"],
+                         cands, self.plan.guard_gb)
+
+    def schedule(self, ex, insts, controls, errors, dup_results, tick_s=30.0):
+        """The one scheduling loop. At every completion (and every TICK_S), the pending jobs go through
+        v5_rules.start_decision (order, XOR3 cap, the noisy gate), then v5_rules.disk_decision (floor, soft margin).
+        A job held or deferred for disk stays pending while any job runs; when nothing runs and nothing can start, every
+        pending job becomes final with its cause. Nothing is rerun and nothing is deleted here."""
+        me = MACHINE
+        jobs, fns, futs, extra = {}, {}, {}, {}
+        chains = {}
+
+        def add(jid, kind, tag, fn, status="pending", origin=me, **kw):
+            jobs[jid] = dict(id=jid, kind=kind, tag=tag, origin=origin, runs_on=me, status=status, cause="")
+            fns[jid], extra[jid] = fn, kw
+
+        for i in insts:
+            ids = []
+            for k, (kind, steps) in enumerate(self.chain_parts(i)):
+                jid = f"{i.dir.name}/{kind}"
+                add(jid, kind, i.s["tag"], (lambda i=i, kind=kind, steps=steps: self.run_part(i, kind, steps)),
+                    "pending" if k == 0 else "waiting", inst=i, steps=steps)
+                ids.append(jid)
+            chains[i.dir.name] = ids
+        for x in self.plan.duplicates:
+            tag = CP.specmod.load(HERE / x["spec"])["tag"]
+            add(f"DUP_{tag}_{x['seed']}/dup", "dup", tag, (lambda x=x: self.run_dup(x)),
+                origin=x.get("home_machine") or "home", dup=x)
+        u_done = set()
+
+        def chain_final(i):
+            return all(jobs[j]["status"] in V.FINAL for j in chains[i.dir.name])
+
+        def on_chain_final(i):
+            if self.designated(i):
+                for n in range(1, self.plan.rounds + 1):
+                    add(f"{i.dir.name}/N{n}", f"N{n}", i.s["tag"], (lambda i=i, n=n: self.noisy_round(i, n)), inst=i, n=n)
+            elif not (i.dir / "V5" / "prediction.json").exists():
+                for n in range(1, self.plan.rounds + 1):
+                    self.not_run.append(dict(instance=i.dir.name, round=f"N{n}",
+                                             cause="no sealed V5 prediction: designation unknown"))
+            g = i.group
+            group = [x for x in insts if x.group == g]
+            if g in self.plan.u_groups and g not in u_done and all(chain_final(x) for x in group):
+                u_done.add(g)
+                el = sorted((x for x in group if (x.dir / "D" / "prediction.json").exists() and
+                             json.loads((x.dir / "D" / "prediction.json").read_text())["eligible_K0"]),
+                            key=lambda x: x.seed)
+                if el:
+                    add(f"U_{el[0].dir.name}/U", "U", el[0].s["tag"], (lambda e=el[0]: self.run_u(e)), inst=el[0])
+
+        def close(jid, status, cause):
+            jobs[jid].update(status=status, cause=cause)
+            journal(self.root, job=jid, status=status, cause=cause)
+
+        def finished(jid, f):
+            j, kw = jobs[jid], extra[jid]
             try:
-                ok = self.round(inst, n)
-            finally:
-                if sem:
-                    sem.release()
-        if not ok:
-            st = inst.status["steps"].get(f"N{n}") or inst.status["steps"].get(f"C{n}") or {}
-            with self.lock:
-                self.not_run.append(dict(instance=inst.dir.name, round=f"N{n}",
-                                         cause=st.get("why") or st.get("status") or "held, or the runner stopped"))
-        return ok
+                res, err = f.result(), None
+            except BaseException as e:
+                res, err = None, repr(e)
+                errors.append(dict(job=j["kind"], id=jid, error=err))
+            if j["kind"] == "dup":
+                if res is not None:
+                    dup_results.append(res)
+                ok = bool(res and res.get("ok"))
+                return close(jid, "done" if ok else "failed", "" if ok else (res or {}).get("why") or err or "failed")
+            if j["kind"] == "U":
+                if res is not None:
+                    controls["U"].append(res)
+                return close(jid, "done" if res is not None else "failed", "" if res is not None else err)
+            i = kw["inst"]
+            if res:
+                close(jid, "done", "")
+            elif j["kind"] in V.NOISY:
+                st = i.status["steps"].get(j["kind"]) or i.status["steps"].get(f"C{kw['n']}") or {}
+                cause = err or st.get("why") or st.get("status") or "the runner stopped before it"
+                close(jid, "interrupted" if self.stop.is_set() else (st.get("status") or "failed"), cause)
+                with self.lock:
+                    self.not_run.append(dict(instance=i.dir.name, round=j["kind"], cause=cause))
+            else:
+                st, cause = self.part_cause(i, j["kind"], kw["steps"] or [])
+                if self.stop.is_set() and st in ("not_run", "failed"):
+                    st, cause = "interrupted", cause + "; the container changed"
+                close(jid, st if st in V.FINAL else "failed", err or cause)
+            if j["kind"] in V.CHAIN:
+                ids = chains[i.dir.name]
+                rest = ids[ids.index(jid) + 1:]
+                if jobs[jid]["status"] == "done" and rest:
+                    jobs[rest[0]]["status"] = "pending"
+                else:
+                    for r in rest:
+                        close(r, "not_run", f"not run: {j['kind']} ended {jobs[jid]['status']}")
+                if chain_final(i):
+                    on_chain_final(i)
+
+        last = None
+        while True:
+            for f in [f for f in futs if f.done()]:
+                finished(futs.pop(f), f)
+            if self.stop.is_set():
+                for j in jobs.values():
+                    if j["status"] in ("pending", "waiting"):
+                        close(j["id"], "not_run", "not run: the runner stopped (the container changed)")
+            running = [j for j in jobs.values() if j["status"] == "running"]
+            free = self.plan.cores - sum(1 for j in running if j["kind"] != "dup")
+            start = decide(me, free, list(jobs.values())) if not self.stop.is_set() else []
+            d = self.disk_now([jobs[s] for s in start]) if start else None
+            if d:
+                for s in d["start"]:
+                    jobs[s]["status"] = "running"
+                    futs[ex.submit(fns[s])] = s
+                note = (tuple(h["id"] for h in d["held_for_disk"]), tuple(d["deferred"]))
+                if note != last and any(note):
+                    journal(self.root, event="disk decision", held_for_disk=d["held_for_disk"],
+                            deferred_for_disk=d["deferred_for_disk"])
+                    with self.lock:
+                        for h in d["held_for_disk"] + d["deferred_for_disk"]:
+                            self.m.held.append(dict(job=h["id"], cause=h["cause"], at=CP.now()))
+                last = note
+            if not futs:
+                if d and (d["held_for_disk"] or d["deferred_for_disk"]):
+                    for h in d["held_for_disk"]:
+                        close(h["id"], "held_for_disk", h["cause"] + "; nothing else runs, so it stays held")
+                    for h in d["deferred_for_disk"]:
+                        close(h["id"], "held_for_disk", h["cause"] + "; nothing else runs, so it is not run")
+                        with self.lock:
+                            self.not_run.append(dict(instance=h["id"].split("/")[0], round=h["id"].split("/")[1],
+                                                     cause=h["cause"]))
+                    continue
+                left = [j for j in jobs.values() if j["status"] in ("pending", "waiting")]
+                if not left:
+                    break
+                if not start:
+                    for j in left:
+                        close(j["id"], "not_run", "not run: no rule lets it start and nothing else runs")
+                    continue
+            if futs:
+                cf.wait(list(futs), timeout=tick_s, return_when=cf.FIRST_COMPLETED)
+        self.jobs = jobs
+        (self.root / "JOBS.json").write_text(CP.dumps(sorted(jobs.values(), key=lambda j: j["id"])))
+        return jobs
 
 
 class _Noisy:
@@ -449,50 +608,13 @@ def cmd_run(mode, template, plan_path, root, *rest):
             if v["status"] == "interrupted"]
     R = Runner(mode, plan, root, m, env_add, insts, kw.get("allowance"))
     R.lost = lost
+    if kw.get("allowance"):
+        R.allowance_gb = json.loads(Path(kw["allowance"]).read_text()).get("proven_writable_gb")
     journal(root, event="run start", host=socket.gethostname(), uptime_s=R.up0, estimate=R.est, pid=os.getpid())
     threading.Timer(PS_SECOND_PROOF_S, ps_proof, args=(root, "second, by the runner")).start()
-    errors, controls, chain_done = [], dict(U=[], duplicate=[]), set()
+    errors, controls, dup_results = [], dict(U=[], duplicate=[]), []
     with cf.ThreadPoolExecutor(max_workers=64) as ex:
-        dups = {ex.submit(CP.remote_duplicate, m, x): x for x in plan.duplicates}   # §10: not blocking, own priority
-        live = {ex.submit(R.phase_a, i): ("A", i) for i in insts}
-        while live:
-            done, _ = cf.wait(live, return_when=cf.FIRST_COMPLETED)
-            for f in done:
-                kind, i = live.pop(f)
-                try:
-                    f.result()
-                except BaseException as e:
-                    errors.append(dict(job=kind, instance=i.dir.name, error=repr(e)))
-                if kind == "A":
-                    chain_done.add(i.dir.name)
-                    group = [x for x in insts if x.group == i.group]
-                    if i.group in plan.u_groups and all(x.dir.name in chain_done for x in group):
-                        el = sorted((x for x in group if (x.dir / "D" / "prediction.json").exists() and
-                                     json.loads((x.dir / "D" / "prediction.json").read_text())["eligible_K0"]),
-                                    key=lambda x: x.seed)
-                        if el:
-                            live[ex.submit(CP.untrained, m, el[0])] = ("U", el[0])
-                    if len(chain_done) == len(insts):          # every own D and N0 final: the noisy phase (§10)
-                        journal(root, event="noisy phase opens")
-                        for x in insts:
-                            if R.designated(x):
-                                for n in range(1, plan.rounds + 1):
-                                    live[ex.submit(R.phase_b, x, n)] = ("B", x)
-                            elif not (x.dir / "V5" / "prediction.json").exists():
-                                for n in range(1, plan.rounds + 1):
-                                    R.not_run.append(dict(instance=x.dir.name, round=f"N{n}",
-                                                          cause="no sealed V5 prediction: designation unknown"))
-                elif kind == "U":
-                    try:
-                        controls["U"].append(f.result())
-                    except BaseException:
-                        pass
-        dup_results = []
-        for f in cf.as_completed(dups):
-            try:
-                dup_results.append(f.result())
-            except BaseException as e:
-                errors.append(dict(job="dup", instance=dups[f].get("home_instance"), error=repr(e)))
+        R.schedule(ex, insts, controls, errors, dup_results)
     finish(R, insts, trees, controls, errors, dup_results)
     return True
 

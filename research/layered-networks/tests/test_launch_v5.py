@@ -15,15 +15,17 @@ import launch_v5 as L  # noqa: E402
 
 def plan(groups, keep_raw=(), duplicates=(), cores=4, guard=20.0):
     return types.SimpleNamespace(groups=groups, keep_raw=set(keep_raw), duplicates=list(duplicates), cores=cores,
-                                 guard_gb=guard, launch_gb=40.0, remote="origin", delay_s=0.0, rounds=3)
+                                 guard_gb=guard, launch_gb=40.0, remote="origin", delay_s=0.0, rounds=3, u_groups=[])
 
 
 def runner(p, root):
     m = types.SimpleNamespace(held=[], seal_lock=threading.Lock(), budget=L.PriorityBudget(p.cores))
     R = L.Runner.__new__(L.Runner)
     R.mode, R.plan, R.root, R.m, R.env_add, R.insts, R.allowance = "test", p, Path(root), m, {}, [], None
-    R.xor3, R.stop, R.up0, R.lock = threading.BoundedSemaphore(L.XOR3_IN_FLIGHT), threading.Event(), L.uptime_s(), threading.Lock()
-    R.not_run, R.lost, R.est = [], [], L.estimate_peak(p)
+    R.stop, R.up0, R.lock = threading.Event(), L.uptime_s(), threading.Lock()
+    R.not_run, R.lost, R.est, R.allowance_gb = [], [], L.estimate_peak(p), None
+    R.run_dup = lambda x: dict(instance="dup", ok=True)
+    R.run_u = lambda e: dict(instance=e.dir.name, ok=True)
     R.table = Path(root) / "RUNS_TABLE.tsv"
     R.table.write_text("header\n")
     return R
@@ -89,9 +91,9 @@ def test_priority_budget_serves_noisy_last():
 
 
 class FakeInst:
-    def __init__(self, d, tag="XOR3", front=True):
+    def __init__(self, d, tag="XOR3", front=True, seed=1):
         self.dir, self.spec_path, self.s = Path(d), Path("specs/xor3.json"), dict(tag=tag, front=front)
-        self.status = dict(steps={})
+        self.status, self.group, self.seed = dict(steps={}), tag, seed
 
     def steps_chain(self):
         d = self.dir
@@ -121,35 +123,85 @@ def test_chain_steps_v5_step_and_seal_of_V5():
         assert seal[1][-1] == i.dir / "V5" and i.dir / "D" not in seal[1]
 
 
+def designate(i):
+    (i.dir / "V5").mkdir(parents=True, exist_ok=True)
+    (i.dir / "V5" / "prediction.json").write_text(json.dumps(dict(v5=dict(designated_noisy=True))))
+
+
+def schedule(R, insts, **kw):
+    import concurrent.futures as cf
+    controls, errors, dups = dict(U=[]), [], []
+    with cf.ThreadPoolExecutor(max_workers=32) as ex:
+        jobs = R.schedule(ex, insts, controls, errors, dups, tick_s=0.05, **kw)
+    assert not errors, errors
+    return jobs
+
+
 def test_at_most_two_xor3_in_flight():
+    """The running loop: XOR3 chains (deck, D, N0) and their noisy rounds never put a third instance in flight."""
     with tempfile.TemporaryDirectory() as d:
-        R = runner(plan({}), d)
-        live, peak, lock = [0], [0], threading.Lock()
+        R = runner(plan({}, cores=8), d)
+        live, peak, lock, log = set(), [0], threading.Lock(), []
 
-        def step(inst, *a, **k):
+        def work(inst, what):
             with lock:
-                live[0] += 1
-                peak[0] = max(peak[0], live[0])
-            time.sleep(0.05)
+                live.add(inst.dir.name)
+                peak[0] = max(peak[0], len(live))
+                log.append((what, inst.dir.name))
+            time.sleep(0.03)
             with lock:
-                live[0] -= 1
+                live.discard(inst.dir.name)
             return True
-        R.step = step
-        R.round = lambda inst, n: True
-        insts = [FakeInst(Path(d) / str(k)) for k in range(6)]
-        ts = [threading.Thread(target=R.phase_a, args=(i,)) for i in insts]
-        [t.start() for t in ts]
-        [t.join(5) for t in ts]
-        assert peak[0] == 2, peak
+        R.run_part = lambda inst, kind, steps: work(inst, kind)
+        R.noisy_round = lambda inst, n: work(inst, f"N{n}")
+        insts = [FakeInst(Path(d) / str(k), seed=k) for k in range(5)]
+        for i in insts:
+            designate(i)
+        jobs = schedule(R, insts)
+        assert peak[0] <= 2, peak
+        assert all(j["status"] == "done" for j in jobs.values()), jobs
+        first_noisy = min(k for k, (w, _) in enumerate(log) if w.startswith("N") and w != "N0")
+        assert all(w in ("deck", "D", "N0") for w, _ in log[:first_noisy]) and \
+            sum(w == "N0" for w, _ in log[:first_noisy]) == 5, "every own N0 is final before any noisy round"
 
 
-def test_noisy_deferred_below_soft_margin():
+def test_dup_first_and_noisy_after_every_own_N0():
     with tempfile.TemporaryDirectory() as d:
-        p = plan({"XOR3": dict(spec="specs/xor3.json", seeds=[1])}, guard=1e6)
-        R = runner(p, d)
-        R.round = lambda inst, n: (_ for _ in ()).throw(AssertionError("a deferred round must not start"))
-        assert R.phase_b(FakeInst(d), 1) is False
-        assert R.not_run[0]["cause"].startswith("deferred for disk") and R.m.held[0]["step"] == "N1"
+        R = runner(plan({}, cores=1, duplicates=[dict(spec="specs/not1.json", seed=7, home_machine="K02")]), d)
+        log = []
+        R.run_part = lambda inst, kind, steps: log.append(f"{inst.dir.name}/{kind}") or True
+        R.noisy_round = lambda inst, n: log.append(f"{inst.dir.name}/N{n}") or True
+        R.run_dup = lambda x: log.append("dup") or dict(ok=True)
+        i = FakeInst(Path(d) / "a", tag="NOT1", front=False)
+        designate(i)
+        schedule(R, [i])
+        assert log[0] == "dup" and log.index("a/N0") < log.index("a/N1"), log
+
+
+def test_noisy_deferred_below_soft_margin_then_final():
+    with tempfile.TemporaryDirectory() as d:
+        R = runner(plan({}, guard=0.0), d)
+        R.est = dict(R.est, largest_noisy_raw_gb=1e9)       # soft margin far above any free space
+        R.run_part = lambda inst, kind, steps: True
+        R.noisy_round = lambda inst, n: (_ for _ in ()).throw(AssertionError("a deferred round must not start"))
+        i = FakeInst(d)
+        designate(i)
+        jobs = schedule(R, [i])
+        assert jobs[f"{i.dir.name}/N0"]["status"] == "done"
+        n1 = jobs[f"{i.dir.name}/N1"]
+        assert n1["status"] == "held_for_disk" and n1["cause"].startswith("deferred for disk"), n1
+        assert R.not_run and R.not_run[0]["cause"].startswith("deferred for disk")
+
+
+def test_floor_holds_N0_with_its_cause():
+    with tempfile.TemporaryDirectory() as d:
+        R = runner(plan({}, guard=1e9), d)
+        R.run_part = lambda inst, kind, steps: (_ for _ in ()).throw(AssertionError("nothing starts below the floor"))
+        i = FakeInst(d, tag="NOT1", front=False)
+        jobs = schedule(R, [i])
+        dk = jobs[f"{i.dir.name}/deck"]
+        assert dk["status"] == "held_for_disk" and "below the floor" in dk["cause"], dk
+        assert jobs[f"{i.dir.name}/N0"]["status"] == "not_run"
 
 
 def test_seal_gate_refuses_without_pushed_seal():

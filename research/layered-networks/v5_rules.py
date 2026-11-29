@@ -18,6 +18,7 @@ import statistics
 XOR3_IN_FLIGHT = 2
 NOISY = ("N1", "N2", "N3")
 CHAIN = ("deck", "inv", "D", "N0")
+CONTROLS = ("U",)
 FINAL = ("done", "failed", "timeout", "interrupted", "refused", "held_for_disk", "not_run")
 THRESHOLDS = dict(NOT1=30, ANDOR3=20, XOR3=20)
 DIRECT_NS = 11200
@@ -34,28 +35,35 @@ def documented_final(job):
 
 def start_decision(machine, free_cores, jobs):
     """The ordered list of job ids MACHINE starts now, one core each.
-    Order of service: duplicates first, then the chain steps (deck, inv, D, N0) in list order, then the noisy rounds.
-    - A chain step of an XOR3 instance starts only while fewer than 2 XOR3 instances are in flight on the machine (an
-      instance is in flight while any of its chain steps runs).
+    Order of service: duplicates first, then the chain steps (deck, inv, D, N0) in list order, then the controls (U),
+    then the noisy rounds.
+    - A chain step or a noisy round of an XOR3 instance starts only while fewer than 2 XOR3 instances are in flight on
+      the machine. An instance is in flight while any of its chain steps or noisy rounds runs, and also between two
+      chain steps (a chain step done, a later one pending), so that a started chain keeps its place.
     - The noisy rounds start only once every chain step of the machine's OWN instances (origin == machine, runs_on ==
       machine) is final with a documented status; a duplicate, running or pending, never blocks them; another
       machine's steps never do.
-    - A job starts only if it is pending and runs on this machine."""
+    - A job starts only if it is pending and runs on this machine. A job of another kind is never started here."""
     mine = [j for j in jobs if j.get("runs_on") == machine]
     own_chain = [j for j in mine if j["kind"] in CHAIN and j.get("origin") == machine]
     chain_final = all(documented_final(j) for j in own_chain)
     inst = lambda j: j["id"].split("/")[0]
-    in_flight = {inst(j) for j in mine if j["kind"] in CHAIN and j["tag"] == "XOR3" and j["status"] == "running"}
+    x3 = [j for j in mine if j["tag"] == "XOR3" and j["kind"] in CHAIN + NOISY]
+    in_flight = {inst(j) for j in x3 if j["status"] == "running"}
+    for i in {inst(j) for j in x3}:
+        ch = [j for j in x3 if inst(j) == i and j["kind"] in CHAIN]
+        if any(j["status"] == "done" for j in ch) and any(j["status"] == "pending" for j in ch):
+            in_flight.add(i)
     pending = [j for j in mine if j["status"] == "pending"]
     order = ([j for j in pending if j["kind"] == "dup"] + [j for j in pending if j["kind"] in CHAIN]
-             + [j for j in pending if j["kind"] in NOISY])
+             + [j for j in pending if j["kind"] in CONTROLS] + [j for j in pending if j["kind"] in NOISY])
     start, cores = [], free_cores
     for j in order:
         if cores <= 0:
             break
         if j["kind"] in NOISY and not chain_final:
             continue
-        if j["kind"] in CHAIN and j["tag"] == "XOR3" and inst(j) not in in_flight:
+        if j["kind"] in CHAIN + NOISY and j["tag"] == "XOR3" and inst(j) not in in_flight:
             if len(in_flight) >= XOR3_IN_FLIGHT:
                 continue
             in_flight.add(inst(j))
@@ -68,19 +76,26 @@ def start_decision(machine, free_cores, jobs):
 
 def disk_decision(allowance_gb, estimated_peak_gb, free_gb, largest_noisy_raw_gb, candidates, guard_gb=20.0):
     """The batch is refused when estimated_peak + guard > allowance (the proven writable space). Then, per step:
-    free < guard: nothing starts, every candidate is held for disk with its cause; guard <= free < guard + largest
-    noisy raw (the soft margin): noisy rounds are deferred, N0 and duplicates start; otherwise everything starts.
-    'Below' is strict. Nothing is ever deleted here."""
-    out = dict(batch_refused=estimated_peak_gb + guard_gb > allowance_gb, start=[], deferred=[], held_for_disk=[],
-               deleted=[])
+    - free < guard (the floor): nothing starts; every N0 candidate, own or duplicate (and any other chain step), is
+      held_for_disk with its cause; every noisy round is deferred_for_disk with its cause;
+    - guard <= free < guard + largest noisy raw (the soft margin): noisy rounds are deferred_for_disk with their cause,
+      N0 and duplicates start;
+    - otherwise everything starts.
+    'Below' is strict. `deferred` lists the ids of `deferred_for_disk`. Nothing is ever deleted here."""
+    out = dict(batch_refused=estimated_peak_gb + guard_gb > allowance_gb, start=[], deferred=[], deferred_for_disk=[],
+               held_for_disk=[], deleted=[])
     if out["batch_refused"]:
         return out
     soft = guard_gb + largest_noisy_raw_gb
     for c in candidates:
-        if free_gb < guard_gb:
-            out["held_for_disk"].append(dict(id=c["id"], cause=f"held for disk: {free_gb} GB free, below the guard "
+        noisy = c["kind"] in NOISY
+        if free_gb < guard_gb and not noisy:
+            out["held_for_disk"].append(dict(id=c["id"], cause=f"held for disk: {free_gb} GB free, below the floor "
                                                                  f"{guard_gb} GB"))
-        elif free_gb < soft and c["kind"] in NOISY:
+        elif free_gb < soft and noisy:
+            where = (f"below the floor {guard_gb} GB" if free_gb < guard_gb else
+                     f"below the soft margin {soft} GB (guard {guard_gb} + largest noisy raw {largest_noisy_raw_gb})")
+            out["deferred_for_disk"].append(dict(id=c["id"], cause=f"deferred for disk: {free_gb} GB free, {where}"))
             out["deferred"].append(c["id"])
         else:
             out["start"].append(c["id"])
