@@ -40,8 +40,18 @@ This is analysis.py's `main`, copied unchanged except for these listed changes:
    regenerates it: stage_d6 predict in a fresh folder (equal to D/prediction.json), then stage_d7 augment on it
    (equal to the seal, byte for byte), and checks that the seal minus its v5 field and the entries stage_d7 adds to
    `code` is D/prediction.json, and that V5/prediction.json is the seal.
+8. **The v5 campaign announce** (format layered-draw-announce/3, campaign mode only, on this path only; analysis.py's
+   /1 and /2 stay unchanged for the historical records). Its lines: format, mode campaign, excluded_sha256 (the
+   campaign's exclusion list), register_sha256 (the register, the freeze's EXCLUDED.json), sizes, and optionally
+   second_scan_sha256. At the announce's exact commit the verifier re-reads EXCLUDED_PUBLISHED.json and
+   EXCLUDED_REGISTER.json and checks both sha256 values; the register must be the freeze's EXCLUDED.json byte for byte;
+   it then REBUILDS the list from the register and both rehearsals' verified seeds (campaign_list) and requires byte
+   equality, so a list with any seed added or missing is refused even with its sha256 recomputed. A cited second
+   scan must be at the commit with that sha256 (a cross-check only, never a seed source); the old scan-verify record
+   is not read.
 """
 import datetime  # noqa: F401  (used by the copied main)
+import hashlib
 import json
 import tempfile
 import subprocess
@@ -67,12 +77,15 @@ ROWS_V5 = A.ROWS + ("premise_violated", "not_eligible_v5")
 
 def check_draw(kw, mode, outdir, tree_commit=None, **k):
     """Listed change 4: analysis.py's check_draw, unchanged, with the v5 size pins in place of its own for this call."""
-    saved = A.DRAW_SIZES, A.DRAW_SIZES_REHEARSAL
+    saved = A.DRAW_SIZES, A.DRAW_SIZES_REHEARSAL, A.parse_announce, A.check_announce_files, A.check_scan_verify
     A.DRAW_SIZES, A.DRAW_SIZES_REHEARSAL = dict(DRAW_SIZES_V5), dict(DRAW_SIZES_REHEARSAL_V5)
+    if mode == "campaign":                                # listed change 8: the /3 announce, on this path only
+        A.parse_announce, A.check_announce_files = parse_announce_v5, check_announce_files_v5
+        A.check_scan_verify = lambda *a_, **k_: None      # the scan-verify record of the withdrawn procedure is not read
     try:
         return A.check_draw(kw, mode, outdir, tree_commit, **k)
     finally:
-        A.DRAW_SIZES, A.DRAW_SIZES_REHEARSAL = saved
+        A.DRAW_SIZES, A.DRAW_SIZES_REHEARSAL, A.parse_announce, A.check_announce_files, A.check_scan_verify = saved
 
 
 def expected_plans_v5(draw, mode):
@@ -92,6 +105,88 @@ def expected_plans_v5(draw, mode):
         wp, _ = plan_split3.split(dict(draw, groups=dict(XOR3=x3[REHEARSAL_MAIN_XOR3_V5:])), t, MACHINES)
         wave = {f"W{k:02d}": p for k, p in enumerate(wp, start=1)}
     return {f"K{k:02d}": p for k, p in enumerate(plans, start=1)}, wave, t
+
+
+ANNOUNCE_FORMAT_V5 = "layered-draw-announce/3"
+ANNOUNCE_REGISTER_KEY = "register_sha256"
+ANNOUNCE_REGISTER_FILE = "EXCLUDED_REGISTER.json"
+ANNOUNCE_V5_KEYS = ("format", "mode", "excluded_sha256", ANNOUNCE_REGISTER_KEY, "sizes")
+_ANNOUNCE_V5 = {}                                        # the v5 campaign announce's commit files, once read
+
+
+def parse_announce_v5(b):
+    """Listed change 8: the v5 campaign announce (/3); /1 (rehearsals) as analysis.py parses it; /2 refused here."""
+    try:
+        lines = b.decode().split("\n")
+    except UnicodeDecodeError:
+        refuse("DRAW_ANNOUNCE.txt is not UTF-8")
+    if lines and lines[-1] == "":
+        lines = lines[:-1]
+    kv = dict((ln.split(" ", 1) + [""])[:2] for ln in lines)
+    fmt = kv.get("format")
+    if fmt == A.ANNOUNCE_FORMAT:
+        return A.parse_announce(b)
+    if fmt != ANNOUNCE_FORMAT_V5:
+        refuse(f"DRAW_ANNOUNCE.txt: format {fmt!r}: the v5 path reads {ANNOUNCE_FORMAT_V5} (campaign) and "
+               f"{A.ANNOUNCE_FORMAT} (rehearsals) only")
+    extra = set(kv) - set(ANNOUNCE_V5_KEYS)
+    if len(kv) != len(lines) or not set(ANNOUNCE_V5_KEYS) <= set(kv) or extra - {A.ANNOUNCE_SCAN_KEY}:
+        refuse(f"DRAW_ANNOUNCE.txt in {ANNOUNCE_FORMAT_V5} is not exactly the lines {ANNOUNCE_V5_KEYS}, plus optionally "
+               f"{A.ANNOUNCE_SCAN_KEY}")
+    if kv["mode"] != "campaign":
+        refuse(f"DRAW_ANNOUNCE.txt: {ANNOUNCE_FORMAT_V5} is the campaign announce only, not mode {kv['mode']!r}")
+    for k in ("excluded_sha256", ANNOUNCE_REGISTER_KEY, A.ANNOUNCE_SCAN_KEY):
+        v = kv.get(k)
+        if v is not None and not (len(v) == 64 and all(c in "0123456789abcdef" for c in v)):
+            refuse(f"DRAW_ANNOUNCE.txt: {k} {v[:80]!r} is not exactly 64 lowercase hex characters")
+    try:
+        sizes = {g: int(v) for g, v in (x.split("=") for x in kv["sizes"].split())}
+    except ValueError:
+        refuse(f"DRAW_ANNOUNCE.txt: sizes {kv['sizes']!r}")
+    out = dict(format=fmt, mode="campaign", excluded_sha256=kv["excluded_sha256"],
+               register_sha256=kv[ANNOUNCE_REGISTER_KEY], sizes=sizes)
+    if A.ANNOUNCE_SCAN_KEY in kv:
+        out[A.ANNOUNCE_SCAN_KEY] = kv[A.ANNOUNCE_SCAN_KEY]
+    return out
+
+
+def check_announce_files_v5(at, An, kw, mode):
+    """Listed change 8, O1 for /3: the files at the exact announce commit. The list and the register must be there
+    with the announced sha256; the register must be the freeze's EXCLUDED.json; a cited second scan must be there
+    with its sha256; each byte-equal to its key's file when given. The rebuild of the list is check_campaign_announce_v5."""
+    if An.get("format") != ANNOUNCE_FORMAT_V5:
+        return A.check_announce_files(at, An, kw, mode)
+    pairs = [(A.ANNOUNCE_LIST_FILE, "excluded_sha256", "excluded"), (ANNOUNCE_REGISTER_FILE, ANNOUNCE_REGISTER_KEY, None)]
+    if A.ANNOUNCE_SCAN_KEY in An:
+        pairs.append((A.ANNOUNCE_SCAN_FILE, A.ANNOUNCE_SCAN_KEY, "second_scan"))
+    for name, key, arg in pairs:
+        b = at.get(name)
+        if b is None:
+            refuse(f"the announce commit has no {name}: the announced {key} names nothing published")
+        if hashlib.sha256(b).hexdigest() != An.get(key):
+            refuse(f"the announce commit's {name} has sha256 {hashlib.sha256(b).hexdigest()[:12]}, not the announced "
+                   f"{key} {str(An.get(key))[:12]}")
+        if arg and arg in kw and read_file(kw[arg], f"{arg}=") != b:
+            refuse(f"the {arg}= file is not byte-equal to the announce commit's {name}")
+    if at[ANNOUNCE_REGISTER_FILE] != (HERE / "EXCLUDED.json").read_bytes():
+        refuse(f"the announce commit's {ANNOUNCE_REGISTER_FILE} is not the freeze's EXCLUDED.json (the register)")
+    _ANNOUNCE_V5.update(at=dict(at), announce=dict(An))
+
+
+def check_campaign_announce_v5(at, An, r2, rb2, r1, rb1):
+    """Listed change 8: the link between the two announced files. Both sha256 values again, then the list REBUILT from
+    the register and both rehearsals' verified seeds and noise seeds (campaign_list), byte for byte."""
+    lb, rg = at.get(A.ANNOUNCE_LIST_FILE), at.get(ANNOUNCE_REGISTER_FILE)
+    if lb is None or rg is None:
+        refuse("the v5 campaign announce commit lacks its list or its register")
+    if hashlib.sha256(lb).hexdigest() != An["excluded_sha256"] or hashlib.sha256(rg).hexdigest() != An[ANNOUNCE_REGISTER_KEY]:
+        refuse("the v5 campaign announce's files do not have the announced sha256 values")
+    want = campaign_list(json.loads(rg), r2, rb2, r1, rb1)
+    if lb != want:
+        g, w = set(json.loads(lb).get("seeds") or []), set(json.loads(want)["seeds"])
+        refuse(f"the announced exclusion list is not the register plus both rehearsals' seeds and noise seeds: "
+               f"{len(g - w)} added {sorted(g - w)[:10]}, {len(w - g)} missing {sorted(w - g)[:10]}")
+    return dict(rebuilt_equal=True, list_sha256=An["excluded_sha256"], register_sha256=An[ANNOUNCE_REGISTER_KEY])
 
 
 def _check_draw_at(sizes, rkw, mode, outdir, tree_commit, **k):
@@ -154,6 +249,9 @@ def check_rehearsal_seeds(kw, draw_info, outdir, tree_commit, strict, mode=None,
         check_exact_list(kw["excluded"], campaign_list(pinned, *verified["rehearsal2"], *verified["rehearsal1"]),
                          f"{whose} excluded= list",
                          "the register (the freeze's EXCLUDED.json) and both rehearsals' verified seeds and noise seeds")
+        if _ANNOUNCE_V5.get("at") is not None:              # online: the announce commit's own files, rebuilt
+            out["announce_v5"] = check_campaign_announce_v5(_ANNOUNCE_V5["at"], _ANNOUNCE_V5["announce"],
+                                                            *verified["rehearsal2"], *verified["rehearsal1"])
         out["exact_union"] = dict(of="register + rehearsal 2 + rehearsal 1", sha256=sha(kw["excluded"]),
                                   register_sha256=sha(HERE / "EXCLUDED.json"),
                                   rehearsal2_list=dict(file=Path(r2x).name, sha256=sha(r2x)))

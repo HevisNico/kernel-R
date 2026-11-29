@@ -279,6 +279,60 @@ def test_regenerate_v5_recomputes_the_v5_seal():
         finally:
             V.regen_d6 = real
 
+
+def test_v5_campaign_announce():
+    """Listed change 8: the /3 announce. Accepted when its list is the register plus both rehearsals; refused for a
+    wrong register sha256, a missing seed, an ADDED seed with the list's sha256 recomputed in the announce, and a
+    cited second scan whose sha256 does not match; /2 is refused on the v5 path."""
+    import hashlib
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        kw, info, d2 = two_rehearsal_fixture(d)
+        r1b = Path(kw["rehearsal1_draw"]).read_bytes()
+        r1, rb2 = json.loads(r1b), Path(kw["rehearsal_draw"]).read_bytes()
+        reg = (V.HERE / "EXCLUDED.json").read_bytes()
+        good = V.A.campaign_list(json.loads(reg), d2, rb2, r1, r1b)
+        h = lambda b: hashlib.sha256(b).hexdigest()
+
+        def announce(lst, register=reg, scan=None, scan_named=None):
+            txt = (f"format layered-draw-announce/3\nmode campaign\nexcluded_sha256 {h(lst)}\nregister_sha256 {h(register)}\n"
+                   "sizes NOT1=60 ANDOR3=32 XOR3=53\n" + (f"second_scan_sha256 {scan_named}\n" if scan_named else ""))
+            at = {V.A.ANNOUNCE_LIST_FILE: lst, V.ANNOUNCE_REGISTER_FILE: register}
+            if scan is not None:
+                at[V.A.ANNOUNCE_SCAN_FILE] = scan
+            return V.parse_announce_v5(txt.encode()), at
+
+        def verdict(lst, **k):
+            try:
+                An, at = announce(lst, **k)
+                V.check_announce_files_v5(at, An, {}, "campaign")
+                return V.check_campaign_announce_v5(at, An, d2, rb2, r1, rb1=r1b)
+            except SystemExit as e:
+                return str(e)
+        ok = verdict(good)
+        assert isinstance(ok, dict) and ok["rebuilt_equal"], ok
+        assert "not the freeze's EXCLUDED.json" in verdict(good, register=reg + b" ")       # a wrong register
+        lst = json.loads(good)
+        w12 = d2["groups"]["XOR3"][-1]
+        miss = dict(lst, seeds=[x for x in lst["seeds"] if x != w12])
+        assert "missing" in verdict(json.dumps(miss).encode())                          # a missing seed
+        new = next(x for x in range(10000, 100000) if x not in set(lst["seeds"]))
+        import draw_seeds
+        added = draw_seeds.canon(dict(lst, seeds=sorted(lst["seeds"] + [new])))
+        r = verdict(added)                                                               # sha recomputed in the announce
+        assert isinstance(r, str) and "1 added" in r and str(new) in r, r
+        scan = b'{"seeds": []}\n'
+        assert isinstance(verdict(good, scan=scan, scan_named=h(scan)), dict)             # a cited scan that matches
+        r = verdict(good, scan=scan, scan_named=h(b"other"))                             # a cited scan that does not
+        assert isinstance(r, str) and "EXCLUDED_SECOND_SCAN.json has sha256" in r, r
+        try:
+            V.parse_announce_v5(b"format layered-draw-announce/2\nmode campaign\nexcluded_sha256 " + b"0" * 64 +
+                                b"\nsizes NOT1=60 ANDOR3=32 XOR3=53\nsecond_scan_sha256 " + b"0" * 64 + b"\n")
+            raise AssertionError("/2 must be refused on the v5 path")
+        except SystemExit as e:
+            assert "the v5 path reads" in str(e)
+        assert V.A.parse_announce is not V.parse_announce_v5, "analysis.py's own parser is untouched"
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

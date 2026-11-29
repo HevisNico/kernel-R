@@ -152,6 +152,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - rounds 1–3 with noise seeds 10 S + n;
   - noise off in stage D and N0.
 - **The report:** the counts of designated, finished and compared rounds, and every round not executed with its cause (report_v5.py).
+- **What the noise result is.** It is report_v5's comparison of each noisy round with the seal: arrival dates against the sealed ranges, then the symbols. The comparison.json files of N1–N3, written by the frozen chain, compare a round only when the old K3 rule gave it room, so for a designated instance without that room they read "observed only"; they are not the v5 noise result.
 
 ## 7. Launch (launch_v5.py; dev/campaign_v5/LAUNCHER_DESIGN.md)
 
@@ -239,6 +240,11 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - rehearsal 1's 18 seeds and 72 noise seeds;
   - every seed of the XOR study, steps 1 to 3, with their noise seeds (development seeds, among them the 30 step-3 calibration and helper seeds);
   - rehearsal 2's seeds, all 32 XOR3 included whether or not the complementary wave runs, with their noise seeds.
+- **The campaign announce (format layered-draw-announce/3)** (decided). It names the sha256 of the campaign's exclusion list and the sha256 of the register (the freeze's EXCLUDED.json); a second scan's sha256 is optional. The analysis, at the announce's exact commit:
+  - re-reads the list and the register and checks both sha256 values; the register must be the freeze's EXCLUDED.json;
+  - rebuilds the list from the register and both rehearsals' verified seeds with their noise seeds, and requires byte equality. A list with a seed added or missing is refused, even with its sha256 recomputed in the announce;
+  - checks a cited second scan against its sha256; the scan is a cross-check only, never a source of seeds.
+  - The earlier formats (/1 for the rehearsals, /2 of the withdrawn campaign) are read for the historical records only.
 - **The scan is a cross-check only.** The scan of every branch runs once at the freeze. It reports file and line for every difference from the register, and never adds a seed automatically. A seed it finds that the register lacks is reviewed and added by hand before the freeze.
 - **Machines:** 12, with plans by the pinned splitter from the draw in the fixed group order.
 
