@@ -310,7 +310,9 @@ def layer_v5(res, M):
         # regeneration keeps an observed refutation; on its own it creates none.
         seal = r.get("seal") or {}
         identical = seal.get("regenerated_identical", True) is True
-        defect = not identical or bool((r.get("K0") or {}).get("seal_defect"))
+        k0_ = r.get("K0") or {}
+        defect = (not identical or bool(k0_.get("seal_defect")) or bool(k0_.get("not_sealed"))
+                  or seal.get("log_ok") is False)
         source = "the seal" if not defect else "the seal, regenerated identical (the defect is in the seal log)"
         if defect and not identical and (r.get("K0") or {}).get("counted") and r["K0"].get("refuted"):
             regen = _REGEN_V5.get((str(R.path), name))
@@ -352,6 +354,13 @@ def layer_v5(res, M):
                     f"PREMISE VIOLATED WITH {'A DIFFERING WORD' if n0.get('symbol_mismatches') else 'A STOP BY ITS OWN CHECK'}: "
                     f"{name} on {r['machine']}: an N0 arrival outside its sealed range and {what}. Not a refutation, "
                     f"not counted; published in full under counts.premise_violated")
+        if defect and not identical:                      # a seal that does not reproduce, not a counted refutation
+            k0 = r.get("K0") or {}
+            res.setdefault("machines_attention", []).append(
+                f"SEAL DEFECT: {name} on {r['machine']}: the v5 seal "
+                + ("could not be regenerated" if _REGEN_V5.get((str(R.path), name)) is None else "regenerates differently")
+                + f" ({seal.get('regeneration_why')}); no v5 field reclassifies it; "
+                + ("an agreement under a defective seal counts for nothing" if k0.get("not_sealed") else "not counted"))
         if defect and identical:                          # the seal-log defect, at the top, whatever the outcome
             k0 = r.get("K0") or {}
             outcome = ("the refutation stands, counted" if k0.get("counted") and k0.get("refuted") else

@@ -600,6 +600,11 @@ def test_seal_defect_rows_agree_with_counts_and_groups():
         assert g["counted"] == c["counted"] == sum(1 for r in res["instances"] if r["K0"].get("counted"))
         assert sorted(x["id"] for x in res["verdict_v5"]["excluded"]) == sorted(
             r["instance"] for r in res["instances"] if not r["K0"].get("counted") and not r["K0"].get("not_sealed"))
+        att = res["machines_attention"]                   # every seal defect at the top, with its cause
+        for r in res["instances"]:
+            assert any(f": {r['instance']} on K08: " in m for m in att), (r["instance"], att)
+        assert any(m.startswith("SEAL DEFECT: XOR3_77 on K08: the v5 seal could not be regenerated")
+                   and m.endswith("an agreement under a defective seal counts for nothing") for m in att), att
 
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
