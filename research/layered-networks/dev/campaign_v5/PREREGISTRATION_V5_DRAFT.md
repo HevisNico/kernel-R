@@ -1,115 +1,291 @@
-# Campaign v5: preregistration (DRAFT, for review)
+# Campaign v5: inverter cells and layered networks, preregistration (DRAFT 2)
 
-Development draft, 2026-11-29. Not frozen, not pushed. Each decision of the plan is quoted here and marked "(decided)". Everything else is the method that implements it, with the file that does so.
+**Status.** Development draft, 2026-11-29, for review. It is not frozen and not pushed. It becomes the preregistration once it is frozen, pushed alone after the v5 freeze commit, and before the v5 seed draw.
 
-## 1. Question and verdict
+**Notation.**
+- The decisions of the plan are quoted, marked "(decided …)", with their date and time in UTC.
+  - A quote marked "wording to check" is a rendering whose exact wording is checked against the record before the freeze.
+  - A time marked "≈" is the decision log, to about 5 minutes. A time without "≈" is exact, from the session events. The exact times of the "≈" items will be set from the event log before the freeze.
+- Numbers are marked [K] measured, [I] inferred or [G] estimated.
+- "Fixed at the freeze" marks a value that only the freeze commit can give. It is written into FREEZE.txt and copied here before this file is pushed.
 
-- For each group (NOT1, ANDOR3, XOR3), the official verdict is at K0, from the N0 run of each counted instance. One differing letter refutes.
-- "The official verdict remains K0." (decided)
-- **A counted instance** is one that is eligible before N under the frozen eligibility (§4, §5), whose N0 finished, and whose N0 arrivals all lie in their sealed ranges (bound (b), §5). Only counted instances enter the verdict (decision of 2026-11-29).
-- **Outcomes per group:**
-  - "established": the threshold of held instances is reached (§2) and no counted instance is refuted;
-  - "refuted": at least one counted instance has a letter that differs from its sealed word;
-  - otherwise "held on n instances, not established".
-- The noisy rounds N1–N3 are reported separately and are exploratory.
+## 0. Relation to the previous preregistration
 
-## 2. Sizes and thresholds
+This document stands alone. The previous preregistration, research/layered-networks/PREDICTION.md at 321284af (sha256 17700ab7fa12d17b8bdaca60b2be805d1632ba0c795bf440abc39157adc42ab9), was withdrawn before its campaign's draw. Its sections are handled as follows. "Kept" means restated here, with only the v5 changes named.
 
-- **Sizes:** NOT1 60, ANDOR3 32, XOR3 53, so 145 instances.
-  - The XOR3 size comes from the yield lot under the v5 eligibility: 13 eligible out of 24, L0 = 0.3788 (90 % Wilson, z = 1.6449), ⌈20/L0⌉ = 53.
-  - ANDOR3: 19/24 at K0, L0 = 0.6295, ⌈20/L0⌉ = 32.
-  - Source: dev/campaign_v5/yield_sizes_v5.py; YIELD_LOT_RULE_2.md:107, :109, :111.
-- **NOT1** (decided, exact text): "The sizing rule fixes the NOT1 sample at 60 instances (YIELD_LOT_RULE_2.md, §4). Under PREDICTION.md §4, the K0 verdict is “established” for NOT1 if at least 30 instances hold and none is refuted. For ANDOR3 and XOR3, the corresponding threshold is 20 held instances per group, with no refutation in that group. All eight NOT1 instances in the yield lot were eligible at K0."
-- **XOR3** (decided): "Going below 53 XOR3 would reduce the probability of obtaining 20 held instances; it would remain possible."
+| PREDICTION.md section | In v5 |
+|---|---|
+| §1 What is tested (three groups, one function each, mismatch draw, 27 °C, typical corner, the family design point) | kept, §1 |
+| §2 The primary claim: stage D, the kernel as the last word, the inverter gate, sealing (a)–(c), the direct comparison | kept, §2, with the v5 seal fields, the XOR3 eligibility (§4) and the timing bounds (§5) |
+| §2 "No prediction, no claim" | kept, §2 |
+| §2 complementary analysis (can only flag, two versions of every count) | kept, §9 |
+| §3 sizes from the yield lot | replaced, §3 (XOR3 53 under the v5 eligibility; K3 sizing removed) |
+| §4 "established" and its thresholds | replaced, §1 and §3 (K0 only; NOT1 30, ANDOR3 and XOR3 20) |
+| §4 the K3 rows | removed: K3 is not counted in v5; the noise report is exploratory (§6) |
+| §4 the P(not established) table | replaced, §3 |
+| §5 machines, budget, fallback, moves of whole plans | replaced, §7 (the launcher) and §11 |
+| §5a noise, in one place | kept for the injected model and the noise seeds, §6; the selection rule is replaced |
+| §6 controls U, S, duplicate | kept, §9 |
+| §7 seeds, beacon, exclusion, template, FREEZE_PINS, blinding, data kept | kept, §10, with the v5 sizes, branches and pins |
+| §8 premises, decisions, failure rules, D4, zero-noise identity, known limits | kept, §9 and §12, with the v5 premise (bound (b)) and the v5 known limits |
+| §9 order of steps | replaced, §13 |
 
-## 3. Budget
+## 1. What is tested, and the verdict
 
-- Decision of 2026-11-29:
-  - the sizes stay 145;
-  - the indicative budget of 280 core-h REPLACES, for this campaign, the ceiling and its cut rule (YIELD_LOT_RULE_2.md §4);
-  - the expected cost is about 300 core-h including controls, an estimate;
-  - the duration on 12 machines is about 9–10 h, an estimate to be revised after the rehearsal;
-  - no size cut is ever applied.
-- Estimates behind it (dev/campaign_v5/cost_v5.py):
-  - 304.0 core-h with the yield rule's per-step constants;
-  - 270.7 core-h with rehearsal-1 measured times.
-  - The XOR3 noisy round is measured on one instance. The ANDOR3 noisy round is not measured.
+- **The groups.** Three drawn groups, one function each. Every instance is an independent SKY130 mismatch draw (setseed S on the whole deck), at 27 °C, typical corner, at the family design point:
+  - G1 NOT1, y = ¬x;
+  - G2 ANDOR3, (x0 ∧ x1) ∨ x2;
+  - G3 XOR3, y = x0 ⊕ x1.
+- **The official verdict is at K0**, from the N0 run of each counted instance. One differing letter, cell bit or output in a completed comparison refutes.
+- "The official verdict remains K0." (decided ≈ 15:20Z)
+- **A counted instance** must meet three conditions:
+  - it is eligible before N under the frozen eligibility (§4 for XOR3; the kernel's K0 eligibility for NOT1 and ANDOR3);
+  - its N0 finished;
+  - its N0 arrivals all lie in their sealed ranges (bound (b), §5).
+  Only counted instances enter the verdict. "The measures describe the rule. The verdict is counted separately, on counted instances." (decided 2026-11-29T15:51:01Z)
+- **Outcomes, per group:**
+  - "established": at least the threshold of held instances (§3), and no counted instance refuted;
+  - "refuted": at least one counted instance has a letter, cell bit or output that differs from its seal. A refutation prevails over every count;
+  - otherwise "held on n instances, not established" (or "held on one instance", or "not established" when none holds).
+- **All three groups together:** "refuted" if any group is refuted; "established" only if each group is; otherwise worded per group.
+- **N1–N3:** the noisy rounds are reported separately and are exploratory (§6).
 
-## 4. XOR3 eligibility (outside the Lean kernel; a declared empirical premise)
+## 2. The primary claim: a direct test
 
-Implemented in eligibility_v5.py.
+- **Stage D, before any network run, on the same deck and seed:**
+  - every R cell is measured alone, fitted and gated at K0. The Lean kernel has the last word on Cell.Valid (stage_d6, leancell.py);
+  - every inverter is gated in the network deck (invinst.indeck);
+  - the prediction is written: every training word, every output on all 2^m patterns, every cell bit, the skew slots' silence and eligibility.
+- **The v5 fields.** stage_d7.py then writes V5/prediction.json, which is the prediction plus:
+  - the XOR3 eligibility (§4);
+  - the sealed arrival ranges (§5);
+  - the announced letter of every targeted read (§8);
+  - the noise designation (§6).
+  It never writes D/.
+- **Sealing**, as in PREDICTION.md §2 (a)–(c), unchanged:
+  - (a) V5/ is sealed before its own N0 starts;
+  - (b) the seal leaves the machine first, in one append-only commit on the machine's seal-log branch, pushed plainly. Its time is the one GitHub records;
+  - (c) the one analysis regenerates every prediction on another machine and checks it byte-identical to its seal.
+  - **New in v5:** before N0, the launcher also checks, by a read-only fetch by name, that the seal commit is public.
+- **No prediction, no claim.** A run on an instance that is not eligible is reported as observed. It counts for no claim and no refutation.
 
-- "This clause bears on the F reads; the s letters of the word remain to be tested in the network." (decided)
-- Per both cell c1_0 and c1_1, from stage D's record:
+## 3. Sizes and thresholds
+
+- **Sizes:** NOT1 60, ANDOR3 32, XOR3 53; 145 instances.
+  - The rule is YIELD_LOT_RULE_2.md §4: N = ⌈20 / L0⌉, with L0 the lower end of the 90 % Wilson interval, z = 1.6449 (:107, :111). NOT1 is fixed at 60 (:109).
+  - The yield lot (evidence/yield-lot-K01…K12, 56 dev seeds, all stage D "done") [K]:
+    - ANDOR3: 19/24 at K0, L0 0.6295, N = 32;
+    - XOR3: 13/24 under the v5 eligibility, L0 0.3788, N = 53;
+    - NOT1: 8/8, L0 0.7473; ⌈20/L0⌉ would be 27, and it is fixed at 60.
+  - Source: dev/campaign_v5/yield_sizes_v5.py.
+- "Confirmed: the XOR3 size is 53 for the campaign." (decided ≈ 15:42Z; wording to check)
+- (decided ≈ 16:00Z, wording as given) "The sizing rule fixes the NOT1 sample at 60 instances (YIELD_LOT_RULE_2.md, §4). Under PREDICTION.md §4, the K0 verdict is “established” for NOT1 if at least 30 instances hold and none is refuted. For ANDOR3 and XOR3, the corresponding threshold is 20 held instances per group, with no refutation in that group. All eight NOT1 instances in the yield lot were eligible at K0."
+- "Going below 53 XOR3 would reduce the probability of obtaining 20 held instances; it would remain possible." (decided ≈ 16:05Z)
+- **What the margin at 53 means.** At the lower Wilson bound the expected number of eligible XOR3 is 53 × 0.3788 = 20.08, for a threshold of 20. In that unfavourable case, any eligible instance lost to an interruption, or found "premise violated", leaves the group "held, not established". The same effect applies at 53 as below 53, as soon as one eligible instance is lost.
+- **P(not established | every prediction right)** [I, binomial on the number of eligible instances, at the lot's point rate / at its lower 90 % bound]:
+
+| | NOT1 (30 of 60) | ANDOR3 (20 of 32) | XOR3 (20 of 53) |
+|---|---|---|---|
+| no instance lost | ≈ 0 / ≈ 0 | ≈ 0.9 % / ≈ 40 % | ≈ 0.6 % / ≈ 44 % |
+| one eligible XOR3 lost | | | ≈ 0.8 % / ≈ 48 % |
+| three eligible XOR3 lost | | | ≈ 1.6 % / ≈ 57 % |
+
+Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not established" even if every prediction is right.
+
+## 4. XOR3 eligibility: a declared empirical premise, outside the Lean kernel (eligibility_v5.py)
+
+- "This clause bears on the F reads; the s letters of the word remain to be tested in the network." (decided 2026-11-29T15:15:16Z)
+- (decided 2026-11-29T15:15:16Z; wording to check) The minimum of the margins over the F reads is kept. A cell whose first F passes the 1 580 ns threshold but whose second falls below it is set aside.
+- **Per both cell c1_0 and c1_1, from stage D's record:**
   1. The kept reads are the two-port reads, in lesson and test slots, with arrivals at T + 2 400 / T + 2 400 ns. Any two-port read off that schedule makes the cell not measurable.
   2. A read is F when it has both an emission and a latch. One without the other makes the cell not measurable.
   3. margin = min(arrivals) + 20 000 − latch, in integer ns.
-  4. The MINIMUM margin over the kept F reads must be ≥ 1 580 ns (inclusive). A cell with no two-port F read, or with an s after an F in its lesson (the abnormal word, which fails loudly), is ineligible.
+  4. The minimum margin over the kept F reads must be ≥ 1 580 ns (inclusive; 1 579 fails). A cell with no two-port F read is ineligible. An s after an F in the cell's lesson is the abnormal word: ineligible, reported loudly.
   5. Each cell publishes three numbers: the first-F margin, the lesson minimum and the overall minimum.
-- XOR3 eligible = eligible_K0 (the kernel's) AND the clause on both cells AND timing bound (a).
-- No silence is ever announced.
-- Checked on the 44 known statuses: yield lot 13/24, step-3 calibrations 10/20. In rehearsal 1, 27735 and 88529 are ineligible. There were 0 off-schedule reads and 0 anomalies.
-- Under the full rule (possible schedules and the frozen variant), the 13 retained yield-lot seeds all stay eligible. The smallest rule margin is 758.55 ns (6181 c1_0, 2.0 µs).
+- **XOR3 eligible** = the kernel's K0 eligibility AND the clause on both cells AND timing bound (a) (§5).
+- No silence is ever announced from it.
+- **When each constant was fixed.** This is what makes the clause a prediction and not a fit to the result.
+  - The frozen variant's k = 22.362415809996453 ns/µs², with thresholds −150 / +50 ns, comes from the step-2b seal (29d1ec4b).
+  - The 1 580 ns threshold was fixed on 2026-11-29 at 09:44Z, before any step-3 replay. It was not revised after step 3 (worst residual −82 ns at 2.4 µs, against a 250 ns guard).
+  - The guard rule max(50 ns, 5 × the largest gap) was written before the 12 inverters were looked at for that purpose.
+  - The amendment to the minimum over F reads, and its extension to test reads, were decided before the freeze. No status changed among the 44 known.
+- **Checked on the 44 known statuses** [K]:
+  - yield lot 13/24, step-3 calibrations 10/20;
+  - in rehearsal 1, 27735 and 88529 are ineligible, 46230 and 75255 eligible;
+  - 0 off-schedule reads, 0 anomalies.
+- **Under the full rule** (every possible schedule and the frozen variant), the 13 retained yield-lot seeds all stay eligible. The smallest rule margin is 758.55 ns (6181 c1_0, at 2.0 µs).
+- **NOT1 and ANDOR3:** their eligibility is the kernel's K0 alone. What is asserted for them is their sealed words, outputs and cell bits, as in PREDICTION.md. In rehearsal 1:
+  - ANDOR3's both cell received simultaneous arrivals in the network;
+  - NOT1 has no two-port read.
 
 ## 5. Timing (arrival_bound.py)
 
-- **Bound (a), ex ante.** The inverter stage's measured latch is inverter_gate.json `measures.K0.emit` × 20 µs, unrounded. The instance is ineligible if latch + 50 ns > 10 800 ns.
-- **Sealed ranges.** Per port, the grid instants of (latch − 50) and (latch + 50), by the network's own rule: the arrival after T is 400 · ⌈(x + 2 400)/400⌉ ns, an inclusive integer ceiling (run.py:70-72, :182). The direct port is at T + 11 200 ns.
-- **Abstention.** A read abstains only if the combinations of its sealed instants give different answers. Two instants with the same answer stay eligible, and both are sealed.
-- **The guard** (decided): "The 50 ns guard is computed on N0 and applied as is to N1–N3." Justification: dev/campaign_v5/GUARD_NOTE.md.
+- **Bound (a), ex ante.** The inverter stage's measured latch is inverter_gate.json `measures.K0.emit` × 20 µs, unrounded. The instance is ineligible if latch + 50 ns > 10 800 ns, that is latch > 10 750 ns.
+  - The field is the same quantity as MEASURE.json's emit_absent_tu, to 0.01 ns on the 12 rehearsal-1 inverters (cross-checked against the step-0 data).
+- **Sealed ranges.** Per port, the grid instants of (latch − 50) and (latch + 50), by the network's own rule: the arrival after T is 400 · ⌈(x + 2 400) / 400⌉ ns, an inclusive integer ceiling (run.py:70-72, :182). The direct port is at T + 11 200 ns.
+  - (decided 2026-11-29T15:15:16Z; wording to check) "If the uncertainty on the latch allows two arrival schedules, the seal must cover both. If the rule gives F at both schedules, F may be announced. If it gives different answers, or does not cover one of the schedules, the read abstains."
+- **The guard.** "The 50 ns guard is computed on N0 and applied as is to N1–N3." (decided ≈ 15:30Z) Justification: dev/campaign_v5/GUARD_NOTE.md.
   - The largest N0 gap is 5.94 ns, so guard = max(50, 29.7) = 50 ns.
   - Guard set without noise; 13.96 ns gap observed under noise on one instance (75255 N1), for information.
-- **Bound (b), after the fact.** It uses the network ARRIVAL DATES only and is computed before any letter comparison. An arrival outside its sealed range makes the instance "premise violated, not counted". It is still published, with its observed and announced words.
+- **Bound (b), after the fact, the definition of "counted".**
+  - It covers EVERY two-port read of the layer-1 cells in N0, lessons and tests. The skew slots are excluded, since their dates are set by design.
+  - It uses the arrival dates only, computed before any letter comparison.
+  - An arrival outside its sealed range makes the instance "premise violated, not counted".
+  - Such an instance is still published, with its observed times, observed word and announced word.
+  - A premise-violated instance whose observed word differs from its sealed word is flagged at the TOP of the results as such. It is not a refutation, but it must not be lost in a table.
+- **The two columns, for N0 and for every noisy round** (the commitment of PREDICTION_NOTE_2.md): for each targeted read and each network, "arrivals within the sealed ranges?" (with the observed time) and "symbol as announced?" are reported SEPARATELY. An arrival outside its range stays visible even when the symbol is right.
 
-## 6. Noise
+## 6. Noise (exploratory)
 
-- (decided) "The seal made before N0 designates all K0-eligible instances for the three rounds N1–N3. Each round is compared with the same sealed word as N0. An out-of-range arrival or a divergent symbol at N0 does not remove the instance from the noisy set. If a failure prevents a round from starting or finishing, it stays in the report with its cause. The report gives, per round and per distinct seed, arrivals in range and symbol agreement, with N0 alongside. The official verdict remains K0."
-- "K0-eligible" means the frozen eligibility: for XOR3, §4 and bound (a); for NOT1 and ANDOR3, K0. room_K3 plays no part, and no K3 condition stops the K0 chain.
-- The report publishes the counts of designated, finished and compared rounds (report_v5.py).
+- (decided ≈ 15:20Z) "The seal made before N0 designates all K0-eligible instances for the three rounds N1–N3. Each round is compared with the same sealed word as N0. An out-of-range arrival or a divergent symbol at N0 does not remove the instance from the noisy set. If a failure prevents a round from starting or finishing, it stays in the report with its cause. The report gives, per round and per distinct seed, arrivals in range and symbol agreement, with N0 alongside. The official verdict remains K0."
+- **"K0-eligible" means the frozen eligibility:** for XOR3, §4 with bound (a); for NOT1 and ANDOR3, K0. room_K3 plays no part, and no K3 condition stops the K0 chain.
+- **Injected model:** as PREDICTION.md §5a, unchanged:
+  - campaign (a)'s model on every R cell;
+  - noise3's two sources on every C5 inverter;
+  - rounds 1–3 with noise seeds 10 S + n;
+  - noise off in stage D and N0.
+- **The report:** the counts of designated, finished and compared rounds, and every round not executed with its cause (report_v5.py).
 
-## 7. Launch rule (launch_v5.py; LAUNCHER_DESIGN.md §10)
+## 7. Launch (launch_v5.py; dev/campaign_v5/LAUNCHER_DESIGN.md)
 
-- (decided) "No N0 will be sacrificed to run a noisy round. A failure can still prevent an N0 from finishing."
+- "No N0 will be sacrificed to run a noisy round. A failure can still prevent an N0 from finishing." (decided ≈ 16:05Z)
 - The instances designated for N1–N3 stay designated from the seal on.
-- The noisy rounds start only when every instance planned for D and N0 has finished or received a documented final status. **Per machine:** each launcher knows only its own plan. This precision was adopted after review; it may still be revised before the freeze.
+- (decided ≈ 16:05Z; wording to check) "The noisy rounds start when every instance planned for D and N0 has either finished or received a documented final status."
+  - **Per machine:** each launcher knows only its own plan. This precision was adopted after review; it may still be revised before the freeze.
 - Cross-machine duplicates do not block the noisy rounds. They run as soon as their seal is available, with priority over noisy rounds for cores.
-- Every noisy round not executed stays visible in the report with its cause.
-- Disk (a requirement of the plan):
+- At most 2 XOR3 instances are in flight at once on a machine.
+- **Before the first run, and again after any container recreation**, both are blocking:
+  - envcheck;
+  - the chain check XOR3_88529 case 3.
+- **Disk:**
   - the free disk margin is logged before and after every step;
-  - the writable space is proven by a BOUNDED probe (45 GB), run only on the environment test session and never on a machine carrying a batch; it states "at least X GB writable, proven at <time>", and is not read from df;
+  - the writable space is proven by a BOUNDED probe (45 GB), run only on the environment test session, never on a machine carrying a batch. It states "at least X GB writable, proven at <time>";
   - a batch whose estimated peak + guard exceeds X refuses to start;
   - under the guard, noisy rounds are deferred first;
-  - nothing is deleted beyond the frozen chain's own deletions (LAUNCHER_DESIGN.md §11).
+  - nothing is deleted beyond the frozen chain's own deletions.
+- **Resume:** "nothing is rerun". A step found running becomes "interrupted"; its instance is "not completed", never relaunched and never replaced. RESULT publishes, per machine, the instances lost by interruption.
 
-## 8. Measures (PREDICTION_NOTE_2.md, "Next question — XOR"): the decisions, 2026-11-29
+## 8. Measures (PREDICTION_NOTE_2.md, "Next question — XOR"; decisions of 2026-11-29T15:51:01Z and 15:52:31Z)
 
-- **What the measures describe, and what the verdict counts.** The measures describe the rule. The verdict is counted separately, on counted instances only (§1). A "premise violated" instance appears in the measures, with its observed times and symbols, but not in the verdict.
-- **The reads measured.** On N0: the two-port reads of the layer-1 both cells, in lessons AND tests.
-- **The announced letter of a test-slot read**, sealed before N0 (stage_d7.py, `announced.tests`). It uses the same sealed ranges and the same frozen variant as the lessons.
-  - For each test pattern x at which a both cell receives both its inputs, the cell's expected letter is the sealed prediction's cell bit at that pattern. That bit is stage D's composed table at the simultaneous mask (1, 2).
+- **The reads.** The targeted reads are the two-port reads of the layer-1 both cells, in lessons AND tests, on N0.
+  - The list is fixed from the PROTOCOL (the plan, the seal and the design), independently of the traces received.
+  - If a machine goes down, its planned reads stay in the denominator. Without a stage-D word, the design minimum applies: `hold` lesson reads per cell, plus the test read.
+- **The announced letter of a test-slot read**, sealed before N0 (stage_d7.py, `announced.tests`). It uses the same sealed ranges and the same frozen variant.
+  - At each test pattern where a both cell receives both inputs, the cell's expected letter is the sealed prediction's cell bit at that pattern, which is stage D's composed table at the simultaneous mask (1, 2).
   - A bit F gets the cell's variant call at the sealed schedules. A bit s stays s.
   - A missing bit stops the seal loudly; no letter is invented.
-- **The letters.** The sealed s letters COUNT as predictions issued. The headline measure is over ALL sealed letters. The F-only and s-only measures are given alongside.
-- **The measures and their denominators**, as in PREDICTION_NOTE_2.md:
-  - **Coverage** = reads that received a prediction / targeted two-port reads of ALL drawn XOR3 instances, eligible or not. An ineligible instance announces nothing, so all its reads are abstentions.
-  - **Accuracy** = correct / predictions issued AND verified. Issued-but-unverified predictions are reported separately (an instance whose N0 gave no record).
-  - **Per-network agreement** = networks in which every announced and verified letter is correct / networks that received at least one prediction. The number of networks entirely in abstention is given too.
-  - The eligible-only denominator is kept as an extra, labelled line, not as a headline.
-- **Rehearsal 1, for information** (dev/campaign_v5/regress_report_v5.py on the 6 XOR3 instances): coverage 21/65, accuracy 21/21, per-network agreement 2/2, 4 networks entirely in abstention. Every test-slot letter of the two eligible instances was announced F and observed F.
+- **The letters.** "The sealed s letters count as predictions issued." (decided 2026-11-29T15:51:01Z) The headline is over ALL sealed letters. F only and s only are given alongside.
+- **Coverage** = targeted reads that received a prediction / targeted reads of ALL drawn XOR3 instances, eligible or not. The detail keeps two causes apart; both reduce coverage, for different reasons:
+  - "abstention by the rule";
+  - "no prediction produced because of a failure".
+- **Accuracy** = correct / predictions issued AND verified. Issued but unverified predictions are reported separately.
+- **Per-network agreement**: three categories over ONE denominator, the networks that received at least one prediction (decided 2026-11-29T15:52:31Z):
+  - AGREEING: every issued letter verified and correct;
+  - DISAGREEING: at least one verified letter wrong; a single one is enough;
+  - INCOMPLETELY VERIFIED: every verified letter correct, but at least one issued letter unverified.
+  - The number of networks entirely in abstention is also given.
+- **Extra line:** the eligible-only denominator, labelled, never as a headline.
+- **Rehearsal 1, for information** [K] (dev/campaign_v5/regress_report_v5.py on its 6 XOR3 instances):
+  - coverage 21/63, with 42 abstentions by the rule and 0 failures;
+  - accuracy 21/21;
+  - agreeing 2 of 2;
+  - 4 networks entirely in abstention.
 
-## 9. Open before the freeze
+## 9. Controls, premises, D4, the complementary analysis
 
-- **Advance approvals for pushes.** The plan's written approval, in advance, naming branch and folder, for the automatic seal pushes (one per instance) and for any seed-move record (LAUNCHER_DESIGN.md §9.1).
-- **Seed moves.** The rule must be written, and the plan derived for a moved seed shown to pass `check` unchanged, before the freeze. If not: no moves, and a lost machine's seed is "not executed" (decision of 2026-11-29).
-- **Tests on the step-3 test session.** The byte-identity diff and the end-to-end tests (LAUNCHER_DESIGN.md §3.3 and §8), and the bounded writable-space probe (§11.4).
-- **The 11 review points of 2026-11-29**, still to be made:
-  - a standalone document, or a table of what is kept from PREDICTION.md;
-  - the draw rule, the exclusion register, the freeze, the hashes, the machines, the D4 solo-scan checks, U and the duplicates, and the publication order;
-  - bound (b)'s scope written out;
-  - the known limits;
-  - NOT1 and ANDOR3;
-  - a rehearsal-2 section;
-  - the losses at size 53;
-  - the French originals with their times.
-- **Draw sizes.** analysis.py's check_draw still pins DRAW_SIZES = 60/32/37. The v5 draw check must use 60/32/53.
-- **Step-5 measurements.** The noisy-round cost and the unpublished disk parts: kernel build, PDK, logs.
+- **Kept, as PREDICTION.md §6:**
+  - U: untrained, one per group on its first eligible instance; no R-cell output fires;
+  - S: one skew slot per both cell in every stage-N run; the cell stays silent;
+  - the cross-machine duplicate: one instance per group, judged by check_duplicate.py. It records and verifies the seal at its introducing commit, the fix of the NOT1_18985 defect of rehearsal 1.
+- **Kept, as PREDICTION.md §8:**
+  - the open premises (the leak along the trajectory, the measured real hypotheses, the latch delay, the routed walk);
+  - D4 on every 6th instance of each group in draw order, with the regate rule;
+  - the zero-noise identity check;
+  - the failure rules (not completed, a completed comparison that differs counts refuted, a run stopped by its own check is refuted, a defective seal never removes a refutation).
+- **New premise in v5: bound (b)** (§5), checked by the analysis on every counted instance.
+- **The complementary analysis**, kept as PREDICTION.md §2: it can only flag, so it can only lower a count, and every count is given in two versions.
+
+## 10. Seeds, freeze, blinding
+
+- **Kept, as PREDICTION.md §7:**
+  - the draw by draw_seeds.py from the drand quicknet beacon, at the first round at least 600 s after GitHub's push time of the commit that creates the announcement branch;
+  - one canonical value; the fixed group order; the signature verified (beacon_verify.py);
+  - the draw range 10000–99999; noise seeds 10 S + n excluded and checked;
+  - blinding, with progress counts only;
+  - one analysis, run twice and byte-identical;
+  - every stage-N record and trace extract kept for the complementary analysis;
+  - any fix after the freeze means a new freeze commit, an amendment pushed alone, and a new rehearsal.
+- **Changed for v5:**
+  - sizes NOT1 = 60, ANDOR3 = 32, XOR3 = 53. analysis_v5.py pins them, and the v5 draw check must use them;
+  - analysis.check_draw still pins 60/32/37 (§14).
+- **Fixed at the freeze:**
+  - the freeze commit and branch;
+  - FREEZE_PINS.json and its sha256 (with launch_v5.py, analysis_v5.py, stage_d7.py, arrival_bound.py, eligibility_v5.py and report_v5.py added);
+  - the Lean kernel sources' sha256;
+  - each machine's ENV.json static_sha256;
+  - the announcement and result branches.
+- **Exclusion register, fixed at the freeze:**
+  - the scan of every branch;
+  - plus rehearsal 1's 18 seeds and 72 noise seeds;
+  - plus every seed of the XOR3 steps 1 to 3 (development seeds, among them the 30 step-3 calibration and helper seeds);
+  - plus rehearsal 2's seeds, and those of its complementary wave, with their noise seeds;
+  - each with its sha256, and the announcement carries it.
+- **Machines:** 12, with plans by the pinned splitter from the draw in the fixed group order.
+
+## 11. Budget
+
+- (decided ≈ 16:05Z; wording to check) "Budget, N0 first. The 145 planned instances are kept; the indicative budget of 280 core-hours replaces, for this campaign, the ceiling and its cut rule. The expected cost is about 300 core-hours, including controls."
+- **The duration** on 12 machines is about 9–10 h, an estimate to be revised after rehearsal 2. No size cut is ever applied.
+- **Estimates** (dev/campaign_v5/cost_v5.py):
+  - 304.0 core-h with the yield rule's per-step constants;
+  - 270.7 core-h with rehearsal-1 measured times.
+  - The XOR3 noisy round is measured on one instance. The ANDOR3 noisy round is not measured [G].
+
+## 12. Known limits
+
+- **The fitted law.** The clause and the announced letters rest on a fitted law: the frozen variant, k = 22.362415809996453 ns/µs², thresholds −150 / +50 ns.
+  - It was validated on isolated cells up to 2.4 µs: in step 3, 0 F→s errors on 362 calls; worst residual −82 ns at 2.4 µs.
+  - Beyond about 4 µs, late latches remain unexplained.
+- **The evidence for the transfer to the network is retrospective.** It comes from six XOR3 networks of rehearsal 1:
+  - twelve cells;
+  - one schedule at 2.0 µs;
+  - no network cell seen between 640 and 2 090 ns of margin.
+  Rehearsal 2 is the first sealed test in a fresh network.
+- **Under noise,** the gap between the law and the network ranged from −201 to +338 ns on one instance. Nothing is asserted under noise.
+- **ANDOR3's either cell** has one two-port test read with a real separation in the network of 0.8 or 2.4 µs. Five rehearsal-1 networks gave 2.4, 2.4, 0.8, 0.8 and 2.4 µs, all F. It is calibrated at zero separation, a limit already declared. ANDOR3's both cell and all of NOT1 see no arrival gap.
+- **The limits of PREDICTION.md §8 are carried.**
+- **Simulation only:** one simulator, one corner, injected noise, no parasitics, no silicon.
+
+## 13. Order of steps
+
+1. The v5 code on research/campaign-v5-dev, with its tests.
+2. The step-3 test session:
+   - the bounded writable-space probe;
+   - envcheck and the chain check;
+   - the byte-identity diff and the end-to-end tests.
+3. The freeze commit.
+4. This file, pushed alone.
+5. Rehearsal 2.
+6. The draw announcement, pushed alone.
+7. The seed draw.
+8. The campaign, blinded, each seal pushed before its N0.
+9. One analysis.
+10. The report.
+
+## 14. Rehearsal 2 (its section, filled after it runs, before the campaign's announcement)
+
+- **Criterion:**
+  - zero differing letter on the counted instances;
+  - at least 8 eligible XOR3 instances that are counted (eligible, N0 finished, arrivals in their sealed ranges) with no divergent word;
+  - the rate of instances lost by interruption, per machine.
+- **The result**, and whether the sizes or the duration were revised because of it, with the reason.
+
+## 15. Open before the freeze
+
+- **Advance approvals for pushes:** a written approval, in advance, naming branch and folder, for the automatic seal pushes (one per instance) and for any seed-move record.
+- **Seed moves:** the rule must be written, and the plan derived for a moved seed shown to pass `check` unchanged, before the freeze. Otherwise there are no moves, and a lost machine's seed is "not executed" (decided).
+- **The draw check:** analysis.check_draw's DRAW_SIZES 60/32/37 → 60/32/53.
+- **The step-3 test session:** the byte-identity diff, the end-to-end tests and the bounded probe.
+- **Step-5 measurements:** the noisy-round cost (XOR3 on more than one instance, ANDOR3 at all) and the unpublished disk parts (kernel build, PDK, logs).
+- **The exact times of the decisions** marked "≈".
+- **The values "fixed at the freeze"** of §10.
