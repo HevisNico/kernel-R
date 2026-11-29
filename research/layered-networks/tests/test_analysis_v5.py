@@ -96,6 +96,12 @@ def test_n0_stopped_by_its_own_check():
         assert res["instances"][0]["K0"]["refuted"] is True and res["instances"][1]["K0"] == dict(counted=False, premise_violated=True)
         assert any(m.startswith("PREMISE VIOLATED WITH A STOP BY ITS OWN CHECK: XOR3_9") for m in res["machines_attention"])
         assert V.verdict_input(rows[0])["N0"] == "stopped_by_check"
+        res = V.layer_counts_v5(res, None)                    # the counts and the group verdict RESULTS.json carries
+        c = res["counts"]["XOR3"]["K0"]
+        assert [x["instance"] for x in c["refuted_stopped_by_own_check"]["list"]] == ["XOR3_8"], c
+        assert [x["instance"] for x in c["premise_violated"]["list"]] == ["XOR3_9"]
+        assert res["groups"]["XOR3"]["K0"]["refuted_instances"] == ["XOR3_8"]
+        assert "refuted" in res["groups"]["XOR3"]["K0"]["verdict"], res["groups"]["XOR3"]["K0"]["verdict"]
 
 
 def test_thresholds_and_driver():
