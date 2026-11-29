@@ -7,7 +7,7 @@ withdrawn by this note.
 
 ## Why
 
-The science of v5 was ready. Its machinery was not readable any more. Each risk met during development had been answered
+The scientific rules of v5 were decided. Its machinery was not readable any more. Each risk met during development had been answered
 with one more mechanism:
 - a seal pushed per instance before its network stages;
 - rules for defective seals;
@@ -17,7 +17,9 @@ with one more mechanism:
 
 The draft preregistration had grown to about 7 300 words. On 2026-11-29 the end-to-end tests of the candidate launcher
 (`c501fdf4`) were run for the first time. Most failures came from the test fixtures and the comparison tool, not from
-the code under test: E11, E12, E13 and E15. E6 could not run as designed in one container. Code reading and independent
+the code under test: E11, E12, E13 and E15. E6 is read as unable to run as designed in one container (not confirmed on
+its output). The end-to-end run was not completed: E14 (the analysis on a launcher root) had not finished, and E5, E7
+and E8 were stopped, when this note was written. Code reading and independent
 reproduction found no defect in the pinned code that would change a verdict, a count or the blinding. But a design
 whose own tests fail mostly on their machinery cannot be followed by a reader. It is set aside.
 
@@ -25,8 +27,9 @@ whose own tests fail mostly on their machinery cannot be followed by a reader. I
 
 These are reused by the next design. They were obtained before this note and do not depend on the v5 launcher.
 - The exploratory XOR study, in three steps, with a rule sealed before every replay. In step 3 there were 540 replays
-  over 20 seeds. The variant rule called `F` right 310 times out of 310 and `s` right 475 times out of 482. On the main
-  range of arrival separations (0.8–1.6 µs) it made no error on any cell.
+  over 20 seeds. The variant rule called `F` right 310 times out of 310 and `s` right 475 times out of 482. At the
+  separations met in the network (0.8, 1.6 and 2.0 µs) it made no error on any cell; its seven errors lie between 6.4
+  and 8.8 µs.
   [Step 1](https://github.com/HevisNico/kernel-R/blob/b68fcccc/research/layered-networks/dev/rehearsal1/xor_step1/STEP1_REPORT.md),
   [step 2](https://github.com/HevisNico/kernel-R/blob/b68fcccc/research/layered-networks/dev/xor_step2/STEP2_REPORT.md),
   [step 3](https://github.com/HevisNico/kernel-R/blob/b68fcccc/research/layered-networks/dev/xor_step3/STEP3_REPORT.md).
