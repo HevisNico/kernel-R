@@ -156,3 +156,8 @@ Results, all with no difference:
 Declared limits: K0 eligibility was read from D.log, not recomputed; latch precision is 1 ns.
 
 m_cal has now been computed three times, by three independent paths, with no difference.
+
+- **Integer arrival check (09:4xZ, integrator, before any replay).** Reading analyze_step3.py back showed one float
+  comparison left: the replay's times_us were checked against the slot-2 arrivals with round(x, 3). The check is now in
+  integer ns, `arrivals − T == round(1000 × times_us)`. The dry run was rerun: S1–S4 still give 0 differences, and every
+  output is byte-identical.

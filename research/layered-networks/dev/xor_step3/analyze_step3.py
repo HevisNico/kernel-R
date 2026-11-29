@@ -4,8 +4,8 @@ Written before any step-3 calibration record or replay result was read; tested o
   analyze_step3.py PREDICTION_STEP3.json OUT.json REPLAY_JSON [REPLAY_JSON ...]
 
 Each REPLAY_JSON is a grid_replay3.py output (replay.json). A replay is used only if status == "done" and
-deck_identical is true; others are listed as rejected. A reading is matched by (seed, cell, dates p1/p2 rounded to
-1 ns); the dates are checked against the slot-2 arrivals. Two usable replays of the same reading must agree on symbol
+deck_identical is true; others are listed as rejected. A reading is matched by (seed, cell, dates p1/p2 in integer
+ns); the dates are checked, in integer ns, against the slot-2 arrivals. Two usable replays of the same reading must agree on symbol
 and latch, else the script stops. Observed symbol: F if the slot-2 read has an emission, else s. Signed margin (ns) =
 (earlier arrival + 20 us) - latch; undefined for s.
 
@@ -97,8 +97,8 @@ def main():
         s2 = rj["slots"][2]
         for c, d in rj["times_us"].items():
             r = [x for x in s2["reads"] if f"c{x['layer']}_{x['index']}" == c][0]
-            arr = [(a - s2["T"]) / 1000 for a in r["arrivals"]]
-            assert [round(a, 3) for a in arr] == [round(x, 3) for x in d], (p, c, arr, d)
+            arr = [a - s2["T"] for a in r["arrivals"]]
+            assert arr == [round(x * 1000) for x in d], (p, c, arr, d)
             sym = "F" if r["emission"] is not None else "s"
             lat = None if r["latch"] is None else r["latch"] - s2["T"]
             first = round(min(d) * 1000)
