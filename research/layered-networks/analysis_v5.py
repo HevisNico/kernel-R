@@ -39,7 +39,9 @@ This is analysis.py's `main`, copied unchanged except for these listed changes:
 7. **The seal check** (regenerate_v5, and layer_seals copied with it). The seal is V5/prediction.json. The analysis
    regenerates it: stage_d6 predict in a fresh folder (equal to D/prediction.json), then stage_d7 augment on it
    (equal to the seal, byte for byte), and checks that the seal minus its v5 field and the entries stage_d7 adds to
-   `code` is D/prediction.json, and that V5/prediction.json is the seal.
+   `code` is D/prediction.json, and that V5/prediction.json is the seal. layer_seals is copied with that call, with
+   r["seal"].regeneration_state ("identical", "different", "failed") added for layer_v5, and with the ls-remote source
+   described as "an ls-remote log"; nothing else differs from analysis.py's.
 8. **The v5 campaign announce** (format layered-draw-announce/3, campaign mode only, on this path only; analysis.py's
    /1 and /2 stay unchanged for the historical records). Its lines: format, mode campaign, excluded_sha256 (the
    campaign's exclusion list), register_sha256 (the register, the freeze's EXCLUDED.json), sizes, and optionally
@@ -627,9 +629,10 @@ def regenerate_v5(R, name, plan, status, kernel_build, seal_rel):
 
 
 def layer_seals(M, times_src, kernel_build, th, campaign, rule, outdir, logs):
-    """Listed change 7: analysis.py's layer_seals, copied unchanged except that the seal check is regenerate_v5 (which
-    includes the D/prediction.json and V5/prediction.json checks) in place of regenerate and the D/prediction.json
-    comparison."""
+    """Listed change 7: analysis.py's layer_seals, copied unchanged except for three things: the seal check is
+    regenerate_v5 (which includes the D/prediction.json and V5/prediction.json checks) in place of regenerate and the
+    D/prediction.json comparison; r["seal"] also records regeneration_state ("identical", "different" or "failed"), which
+    layer_v5 reads; and the ls-remote source is described as "an ls-remote log"."""
     rows, observed, failed, controls, envs, defects = [], [], [], dict(U=[], duplicate=[], S=[], cross_machine_duplicates=[]), {}, []
     by_inst = {}
     for machine, m in M.items():
