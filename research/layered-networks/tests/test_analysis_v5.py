@@ -498,11 +498,13 @@ def test_v5_campaign_announce_read_at_the_commit():
 
 
 
-def seal_row(n, machine, identical, refuted=True, why_log="2 lines for this instance in the seal log, not exactly one"):
+def seal_row(n, machine, identical, refuted=True, why_log="2 lines for this instance in the seal log, not exactly one",
+             state=None):
     k0 = dict(counted=True, refuted=True, seal_defect=True) if refuted else dict(counted=False, not_sealed=True)
     return dict(machine=machine, instance=n, group="XOR3", seed=int(n.split("_")[1]), K0=k0,
                 comparisons=dict(C0=dict(verdict="refuted" if refuted else "agrees")),
                 seal=dict(regenerated_identical=identical, log_ok=False if identical else True,
+                          regeneration_state="identical" if identical else (state or "failed"),
                           regeneration_why=None if identical else "regeneration failed: test",
                           log=dict(why=why_log) if identical else dict(why="ok")))
 
@@ -557,7 +559,8 @@ def test_seal_defect_c_failed_or_different_regeneration_keeps_the_refutation():
             g = json.loads((Path(t) / n / "seal" / f"{n}.json").read_text())
             g["v5"]["eligibility"] = dict(eligible=el, why=[] if el else ["regenerated: not eligible"])
             V._REGEN_V5[(str(Path(t)), n)] = g
-        res = run_v5(t, [seal_row(n, "K07", False) for n in ("XOR3_63", "XOR3_64", "XOR3_65", "XOR3_66")], "K07")
+        res = run_v5(t, [seal_row(n, "K07", False, state="different" if n in ("XOR3_65", "XOR3_66") else "failed")
+                         for n in ("XOR3_63", "XOR3_64", "XOR3_65", "XOR3_66")], "K07")
         for r in res["instances"]:
             assert r["K0"] == dict(counted=True, refuted=True, seal_defect=True), (r["instance"], r["K0"])
         att = res["machines_attention"]
@@ -605,6 +608,70 @@ def test_seal_defect_rows_agree_with_counts_and_groups():
             assert any(f": {r['instance']} on K08: " in m for m in att), (r["instance"], att)
         assert any(m.startswith("SEAL DEFECT: XOR3_77 on K08: the v5 seal could not be regenerated")
                    and m.endswith("an agreement under a defective seal counts for nothing") for m in att), att
+
+
+def test_seal_defect_matrix():
+    """Every single-instance case: sealed eligibility (2) x N0 arrivals in or out of range (2) x the K0 shapes the
+    chain produces under a seal defect (an agreement -> not_sealed; a refutation -> seal_defect; a stop by its own check
+    -> seal_defect; an N0 not completed -> unchanged) (4) x the regeneration state (identical, different, failed) (3),
+    plus the same 16 with no defect: 64 cases. Each must follow the decided rule, pass the analysis's own invariants (it
+    refuses otherwise), and agree with counts, groups, the v5 verdict and the noise report."""
+    shapes = {
+        "agree": (dict(counted=False, not_sealed=True), dict(verdict="agrees"), dict(counted=True, refuted=False)),
+        "refuted": (dict(counted=True, refuted=True, seal_defect=True), dict(verdict="refuted"),
+                    dict(counted=True, refuted=True)),
+        "stopped": (dict(counted=True, refuted=True, stopped_by_own_check=True, seal_defect=True),
+                    dict(run_kind="noiseless", verdict=None, stopped_by_own_check=True, why="failed: test"),
+                    dict(counted=True, refuted=True, stopped_by_own_check=True)),
+        "not_completed": (dict(counted=False), None, dict(counted=False)),
+    }
+    n_cases = 0
+    for el in (True, False):
+        for out in (False, True):
+            for shape, (k0_def, c0, k0_clean) in shapes.items():
+                for state in ("identical", "different", "failed", None):
+                    with tempfile.TemporaryDirectory() as t:
+                        V._REGEN_V5.clear()
+                        inst(t, "XOR3_1", el, outside=out)
+                        if state is None:
+                            seal, k0 = dict(regenerated_identical=True, log_ok=True), dict(k0_clean)
+                        else:
+                            seal = dict(regenerated_identical=state == "identical", regeneration_state=state,
+                                        regeneration_why=None if state == "identical" else "test",
+                                        log_ok=state != "identical", log=dict(why="test log defect"))
+                            k0 = dict(k0_def)
+                            if state == "different":
+                                g = json.loads((Path(t) / "XOR3_1" / "seal" / "XOR3_1.json").read_text())
+                                g["v5"]["eligibility"] = dict(eligible=not el, why=[])
+                                V._REGEN_V5[(str(Path(t)), "XOR3_1")] = g
+                        row = dict(machine="K01", instance="XOR3_1", group="XOR3", seed=1, K0=k0, K3=dict(counted=False),
+                                   comparisons=dict(C0=c0), seal=seal)
+                        res = V.layer_v5(dict(instances=[row], groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]),
+                                         {"K01": dict(R=FakeRoot(t))})
+                        att = list(res.get("machines_attention") or [])
+                        res = V.layer_counts_v5(res, None)       # the invariants run inside; a breach refuses
+                        r = res["instances"][0]
+                        label = (el, out, shape, state)
+                        if state in (None, "identical"):
+                            want = (dict(counted=False, not_eligible_v5=True) if not el else
+                                    dict(counted=False, premise_violated=True) if out else k0)
+                            assert r["K0"] == want, (label, r["K0"])
+                            assert r["v5"]["status"] == ("ineligible" if not el else "premise_violated" if out else "eligible")
+                        else:
+                            assert r["K0"] == k0, (label, r["K0"])               # nothing reclassified, nothing created
+                            assert r["v5"]["status"] == "not established" and r["v5"]["eligible"] is None, label
+                            assert res["noise_v5"]["N1"]["designated"] == 0, label
+                        if state is not None:
+                            assert any(": XOR3_1 on K01: " in m for m in att), (label, att)
+                        if state in ("different", "failed"):
+                            assert not any("could not be regenerated (None)" in m for m in att), label
+                        refuted = bool(r["K0"].get("counted") and r["K0"].get("refuted"))
+                        assert (res["groups"]["XOR3"]["K0"]["refuted_instances"] == ["XOR3_1"]) == refuted, label
+                        vt = res["verdict_v5"]["per_tag"].get("XOR3", {})
+                        assert vt.get("refuted", 0) == int(refuted), (label, vt)
+                        n_cases += 1
+    V._REGEN_V5.clear()
+    assert n_cases == 64
 
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]

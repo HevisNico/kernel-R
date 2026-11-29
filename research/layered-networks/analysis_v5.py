@@ -301,49 +301,66 @@ def layer_v5(res, M):
             if R.exists(f"{name}/N{n}/noisy_record.json"):
                 R.file(f"{name}/N{n}/noisy_record.json")          # under a verified manifest, or refused
         rep = report_v5.instance_report(name, pred, R.path / name, status)
-        reports.append(rep)
-        # a seal defect (decision of 2026-11-29): the v5 status comes from the seal only when the v5 seal regenerated
-        # IDENTICAL, byte for byte (the defect is then in the seal log alone: the recomputation establishes what the
-        # rule would have announced; the log only establishes when the seal was published). When the regeneration
-        # failed or differs, a refutation already observed stays counted and refuted, flagged at the top; the
-        # regenerated fields are published beside it, for information only, and reclassify nothing. A failed
-        # regeneration keeps an observed refutation; on its own it creates none.
+        # A seal defect (decision of 2026-11-29). The regeneration state is EXPLICIT (regeneration_state, written by
+        # layer_seals from regenerate_v5): "identical", "different" or "failed"; never inferred from the absence of a
+        # regenerated prediction.
+        # - identical (the defect is in the seal log alone): the seal's v5 status holds, for every row, agreements
+        #   included: ineligible -> not_eligible_v5; an arrival out of range -> premise_violated; eligible and in range
+        #   -> the K0 analysis.py gave (a refutation stays, with seal_defect; an agreement counts for nothing). The
+        #   recomputation establishes what the rule would have announced; the log only when the seal was published.
+        # - different or failed: the v5 status is NOT ESTABLISHED. K0 is analysis.py's (an observed refutation stays,
+        #   counted; an agreement counts for nothing); nothing is reclassified, and none is created. The sealed (and
+        #   the regenerated) v5 fields are published for information only, and the instance enters the measures and
+        #   the noise report as "no prediction produced because of a failure".
+        # - every defect is at the top of the results with its exact cause.
         seal = r.get("seal") or {}
-        identical = seal.get("regenerated_identical", True) is True
         k0_ = r.get("K0") or {}
-        defect = (not identical or bool(k0_.get("seal_defect")) or bool(k0_.get("not_sealed"))
+        defect = (seal.get("regenerated_identical") is False or bool(k0_.get("seal_defect")) or bool(k0_.get("not_sealed"))
                   or seal.get("log_ok") is False)
-        source = "the seal" if not defect else "the seal, regenerated identical (the defect is in the seal log)"
-        if defect and not identical and (r.get("K0") or {}).get("counted") and r["K0"].get("refuted"):
-            regen = _REGEN_V5.get((str(R.path), name))
+        state = None
+        if defect:
+            state = "identical" if seal.get("regenerated_identical") is True else seal.get("regeneration_state")
+            if state not in ("identical", "different", "failed"):
+                refuse(f"{name}: a seal defect with no explicit regeneration state ({seal.get('regeneration_state')!r})")
+        n0 = rep["rounds"]["N0"]
+        sealed_info = dict(eligible=rep["eligible"], N0_arrivals_in_range=n0.get("arrivals_in_range"),
+                           designated_noisy=rep["designated_noisy"])
+        if state in ("different", "failed"):
+            regen = _REGEN_V5.get((str(R.path), name)) if state == "different" else None
             info = None
             if regen is not None:
                 rr = report_v5.instance_report(name, regen, R.path / name, status)
-                info = dict(eligible=rr["eligible"], N0_arrivals_in_range=rr["rounds"]["N0"].get("arrivals_in_range"))
+                info = dict(eligible=rr["eligible"], N0_arrivals_in_range=rr["rounds"]["N0"].get("arrivals_in_range"),
+                            designated_noisy=rr["designated_noisy"])
+            reports.append(report_v5.failed_instance_report(name, tag, r["seed"]))
+            r["v5"] = dict(status="not established", eligible=None, designated_noisy=None, N0_arrivals_in_range=None,
+                           N0_outside=None, rounds={},
+                           eligibility_from=f"none: the v5 seal {'regenerates differently' if state == 'different' else 'could not be regenerated'}",
+                           sealed_for_information=sealed_info, regenerated_for_information=info)
+            k0 = r.get("K0") or {}
+            outcome = ("the refutation stands, counted" if k0.get("counted") and k0.get("refuted") else
+                       "an agreement under a defective seal counts for nothing" if k0.get("not_sealed") else "not counted")
             res.setdefault("machines_attention", []).append(
-                f"REFUTED WITH A SEAL DEFECT: {name} on {r['machine']}: the v5 seal "
-                + ("could not be regenerated" if regen is None else "regenerates differently")
-                + f" ({seal.get('regeneration_why')}); no v5 field reclassifies it, and the refutation stands, counted")
-            r["v5"] = dict(eligible=True, eligibility_from="none: the seal is defective and does not reproduce; the "
-                                                         "observed refutation stands", designated_noisy=rep["designated_noisy"],
-                           N0_arrivals_in_range=None, N0_outside=None, rounds={},
-                           regenerated_for_information=info)
+                f"{'REFUTED WITH A SEAL DEFECT' if k0.get('counted') and k0.get('refuted') else 'SEAL DEFECT'}: {name} on "
+                f"{r['machine']}: the v5 seal "
+                + ("regenerates differently" if state == "different" else "could not be regenerated")
+                + f" ({seal.get('regeneration_why')}); its v5 status is not established and no v5 field reclassifies it; "
+                + outcome)
             continue
-        n0 = rep["rounds"]["N0"]
-        r["v5"] = dict(eligible=rep["eligible"], designated_noisy=rep["designated_noisy"],
-                       eligibility_from=source,
+        reports.append(rep)
+        v5status = "ineligible" if not rep["eligible"] else "premise_violated" if n0.get("arrivals_in_range") is False \
+            else "eligible"
+        r["v5"] = dict(status=v5status, eligible=rep["eligible"], designated_noisy=rep["designated_noisy"],
+                       eligibility_from="the seal" if state is None else
+                       "the seal, regenerated identical (the defect is in the seal log)",
                        why=(v5.get("eligibility") or {}).get("why"), N0_arrivals_in_range=n0.get("arrivals_in_range"),
                        N0_outside=n0.get("outside"), rounds={k: {x: v.get(x) for x in ("designated", "finished",
                                                                                       "compared", "cause",
                                                                                       "arrivals_in_range")}
                                                              for k, v in rep["rounds"].items()})
-        if (r.get("K0") or {}).get("not_sealed"):         # an agreement under a defective seal counts for nothing
-            pass
-        elif defect and not identical:                    # a seal that does not reproduce classifies nothing
-            pass
-        elif not rep["eligible"]:
+        if v5status == "ineligible":
             r["K0"] = dict(counted=False, not_eligible_v5=True)
-        elif n0.get("arrivals_in_range") is False:
+        elif v5status == "premise_violated":
             r["K0"] = dict(counted=False, premise_violated=True)
             r["v5"]["published"] = dict(observed=n0.get("announced"), outside=n0.get("outside"))
             stopped0 = bool(((r.get("comparisons") or {}).get("C0") or {}).get("stopped_by_own_check"))
@@ -354,14 +371,7 @@ def layer_v5(res, M):
                     f"PREMISE VIOLATED WITH {'A DIFFERING WORD' if n0.get('symbol_mismatches') else 'A STOP BY ITS OWN CHECK'}: "
                     f"{name} on {r['machine']}: an N0 arrival outside its sealed range and {what}. Not a refutation, "
                     f"not counted; published in full under counts.premise_violated")
-        if defect and not identical:                      # a seal that does not reproduce, not a counted refutation
-            k0 = r.get("K0") or {}
-            res.setdefault("machines_attention", []).append(
-                f"SEAL DEFECT: {name} on {r['machine']}: the v5 seal "
-                + ("could not be regenerated" if _REGEN_V5.get((str(R.path), name)) is None else "regenerates differently")
-                + f" ({seal.get('regeneration_why')}); no v5 field reclassifies it; "
-                + ("an agreement under a defective seal counts for nothing" if k0.get("not_sealed") else "not counted"))
-        if defect and identical:                          # the seal-log defect, at the top, whatever the outcome
+        if state == "identical":                          # the seal-log defect, at the top, whatever the outcome
             k0 = r.get("K0") or {}
             outcome = ("the refutation stands, counted" if k0.get("counted") and k0.get("refuted") else
                        "not eligible in v5, not counted" if k0.get("not_eligible_v5") else
@@ -371,6 +381,7 @@ def layer_v5(res, M):
             res.setdefault("machines_attention", []).append(
                 f"SEAL-LOG DEFECT: {name} on {r['machine']}: the v5 seal regenerated identical; the defect is in the "
                 f"seal log ({(seal.get('log') or {}).get('why') or 'see seal_defects'}); {outcome}")
+    v5_invariant_reports(res, reports)
     res["verdict_v5"] = verdict_v5(res)
     res["noise_v5"] = report_v5.noise_counts(reports)
     res["measures_v5"] = report_v5.measures(reports)
@@ -383,6 +394,70 @@ def layer_v5(res, M):
     return rt(res)
 
 
+def v5_invariant_reports(res, reports):
+    """The analysis's own check (it refuses on any breach): every instance's v5 status, its K0, and the report the
+    measures and the noise report read, say the same thing."""
+    by = {x["instance"]: x for x in reports}
+    bad = []
+    for r in res["instances"]:
+        v5, k0, n = r.get("v5"), r.get("K0") or {}, r["instance"]
+        if v5 is None:
+            continue
+        st, x = v5.get("status"), by.get(n)
+        if x is None:
+            bad.append(f"{n}: no report for the measures")
+            continue
+        if st == "ineligible" and not k0.get("not_eligible_v5"):
+            bad.append(f"{n}: v5 ineligible but K0 {k0}")
+        if st == "premise_violated" and not k0.get("premise_violated"):
+            bad.append(f"{n}: v5 premise violated but K0 {k0}")
+        if st in ("eligible", "not established") and (k0.get("not_eligible_v5") or k0.get("premise_violated")):
+            bad.append(f"{n}: v5 {st} but K0 {k0}")
+        if st == "not established":
+            if v5.get("eligible") is not None or x.get("eligible") is not None or x.get("designated_noisy") is not None:
+                bad.append(f"{n}: v5 not established, but an eligibility or a designation is used")
+            if any(t["cause"] != report_v5.FAILURE for t in x.get("targeted") or []):
+                bad.append(f"{n}: v5 not established, but its targeted reads are not counted as a failure")
+        else:
+            if bool(x.get("eligible")) != (st in ("eligible", "premise_violated")):
+                bad.append(f"{n}: v5 {st} but the measures read eligible={x.get('eligible')}")
+            if x.get("designated_noisy") != v5.get("designated_noisy"):
+                bad.append(f"{n}: v5 designation {v5.get('designated_noisy')} but the noise report reads {x.get('designated_noisy')}")
+    if bad:
+        refuse("the v5 rows and the reports disagree: " + "; ".join(bad[:10]))
+
+
+def v5_invariant_counts(res):
+    """The analysis's own check (it refuses on any breach): every instance's K0 and v5 status, against the counts row it
+    is filed in and the group lists."""
+    bad = []
+    for g, levels in res["counts"].items():
+        c = levels["K0"]
+        filed = {}
+        for row in ROWS_V5:
+            for x in c[row]["list"]:
+                filed.setdefault(x if isinstance(x, str) else x["instance"], []).append(row)
+        grp = res["groups"][g]["K0"]
+        for r in (r for r in res["instances"] if r["group"] == g):
+            n, k0, st = r["instance"], r.get("K0") or {}, (r.get("v5") or {}).get("status")
+            rows = filed.get(n, [])
+            if len(rows) != 1:
+                bad.append(f"{n}: filed in {rows}")
+                continue
+            want = ("not_eligible_v5" if k0.get("not_eligible_v5") else "premise_violated" if k0.get("premise_violated")
+                    else "not_sealed" if k0.get("not_sealed") else None)
+            if want and rows[0] != want:
+                bad.append(f"{n}: K0 {k0} filed under {rows[0]}")
+            if st == "ineligible" and rows[0] != "not_eligible_v5" or st == "premise_violated" and rows[0] != "premise_violated":
+                bad.append(f"{n}: v5 {st} filed under {rows[0]}")
+            if (k0.get("counted") and k0.get("refuted")) != (n in grp["refuted_instances"]):
+                bad.append(f"{n}: K0 {k0} against the group's refuted list")
+            if bool(k0.get("not_sealed")) != (n in grp["not_sealed"]):
+                bad.append(f"{n}: K0 {k0} against the group's not_sealed list")
+    if bad:
+        refuse("the v5 rows and the tables disagree: " + "; ".join(bad[:10]))
+
+
 def verdict_input(r):
     """One instance as v5_rules.verdict_table reads it (ADAPTER.md K), from analysis.py's row and the v5 layer."""
     c0 = (r.get("comparisons") or {}).get("C0") or {}
@@ -393,7 +468,8 @@ def verdict_input(r):
     else:
         n0, comp = "failed_to_finish", None
     v5 = r.get("v5") or {}
-    return dict(id=r["instance"], tag=tag_v5(r["group"]), eligible_before_N=bool(v5.get("eligible")), N0=n0,
+    elig = bool((r.get("K0") or {}).get("counted")) if v5.get("status") == "not established" else bool(v5.get("eligible"))
+    return dict(id=r["instance"], tag=tag_v5(r["group"]), eligible_before_N=elig, N0=n0,
                 N0_cause=c0.get("why") or (r.get("K0") or {}).get("why"), premise_violated=v5.get("N0_arrivals_in_range") is False,
                 comparison=comp)
 
@@ -464,6 +540,7 @@ def layer_counts_v5(res, sizes):
             out[g][lv] = dict(instances=len(rs), counted=n["held"] + n["refuted"] + n["refuted_stopped_by_own_check"],
                               **{k: dict(n=n[k], list=row[k]) for k in ROWS_V5})
     res["counts"] = out
+    v5_invariant_counts(res)
     for g, v in res["counts"].items():
         if v["K0"]["counted"] != res["groups"][g]["K0"]["counted"]:
             refuse(f"the counts of {g} K0 differ from the verdict's: {v['K0']['counted']} vs {res['groups'][g]['K0']['counted']}")
@@ -582,7 +659,9 @@ def layer_seals(M, times_src, kernel_build, th, campaign, rule, outdir, logs):
                     ok2, det2 = False, dict(why="no valid seal")
                 else:
                     ok2, det2 = seal_log(R, r["instance"], plan, status, logs, times_src, campaign, outdir)
-                r["seal"] = dict(regenerated_identical=ok1, regeneration_why=why1, log_ok=ok2, log=det2)
+                state = "identical" if ok1 else ("different" if (str(R.path), r["instance"]) in _REGEN_V5 else "failed")
+                r["seal"] = dict(regenerated_identical=ok1, regeneration_state=state, regeneration_why=why1, log_ok=ok2,
+                                 log=det2)
                 if not (ok1 and ok2):
                     defects.append(dict(machine=machine, instance=r["instance"], regenerated=why1 or "identical",
                                         log=det2.get("why") or "ok"))
