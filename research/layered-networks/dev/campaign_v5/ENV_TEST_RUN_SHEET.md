@@ -60,10 +60,10 @@ python3 -B LN/launch_v5.py raw-sha256-without-date W/chain3/replay.raw
 ## 4. The unit suites (no simulation)
 
 ```
-cd LN && for t in test_arrival_bound test_eligibility_v5 test_report_v5 test_launch_v5 test_analysis_v5 test_work_tree test_seal_defect_grid_v5; do python3 -B tests/$t.py | tail -1; done
+cd LN && for t in test_arrival_bound test_eligibility_v5 test_report_v5 test_launch_v5 test_analysis_v5 test_work_tree test_identity_diff test_seal_defect_grid_v5; do python3 -B tests/$t.py | tail -1; done
 ```
 
-- **Expected:** "10 tests passed", "12 tests passed", "10 tests passed", "21 tests passed", "17 tests passed", "5 tests passed", "80 single-instance cases and one group of 7 run; departures from the rule: 0".
+- **Expected:** "10 tests passed", "12 tests passed", "10 tests passed", "21 tests passed", "17 tests passed", "5 tests passed", "4 tests passed" (test_identity_diff), "80 single-instance cases and one group of 7 run; departures from the rule: 0".
   - test_launch_v5 includes a bounded probe of 1 GB in a temporary folder, deleted afterwards, and four runs of the real scheduling loop (Runner.schedule) with stub jobs.
 
 Then the independent cases, from research/campaign-v5-tests fetched by name into W/cases (read-only):
@@ -84,10 +84,18 @@ python3 -B LN/dev/campaign_v5/identity_diff.py W/identity K02
   - `campaign.py run test` and `launch_v5.py run test` on the same test template and plan_split3's plan K02 (NOT1_6213), each against its own local bare seal remote;
   - then every file of the two roots is compared.
   - It takes about the time of one NOT1 instance with its noisy rounds, twice.
+- **Compare only**, on two existing roots, no simulation (run 3's roots first):
+
+```
+python3 -B LN/dev/campaign_v5/identity_diff.py compare W/identity/root_A_campaign W/identity/root_B_launch_v5 W/identity/COMPARE.json U=no
+```
+
+- **The criterion** is the closed one of identity_diff.py's docstring: every file byte-identical unless a (file, JSON pointer) rule of its closed list explains each difference; chained hashes computed; the positive equalities P1–P10; closed one-side-only lists.
 - **Expected:**
-  - exit 0, with summary `unexpected: 0`, `semantic: 0` and `runs_ok: true`;
-  - W/identity/IDENTITY_DIFF.json lists every differing file with its reason.
-- **Report:** IDENTITY_DIFF.json in full, and any UNEXPECTED or SEMANTIC line as it is.
+  - exit 0; the output prints each of P1–P10 with "ok", A's /controls/U content, and the last line `UNEXPECTED 0  SEMANTIC 0 …`;
+  - it also prints, for review: the log diffs outside the "Reference value" lines (D/session.log, N0–N3/session.log, the 5 inverter ngspice.log files), extract/* by pointer and trace.raw under the no-Date rule, KERNEL_BUILD.json and status.json in full.
+- **Limits of this test**, stated: K02 is a NOT1, so the XOR3 path is covered by E5 and E14, not by this test; the room_K3-false case is not exercised; K02 is not a U group, so the U control is not exercised by this test.
+- **Report:** IDENTITY_DIFF.json (or COMPARE.json) in full, and any UNEXPECTED, SEMANTIC or FAILED line as it is.
 
 ## 6. End-to-end tests, which need a real run (tests/test_launch_v5_e2e.py)
 

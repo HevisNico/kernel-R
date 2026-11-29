@@ -171,9 +171,11 @@ def round_report(pred, rec):
 def partial_dates(pred, rec):
     """The dates of a round that did not finish (an N0 stopped by its own check leaves a partial record): bound (b) on
     every arrival the record holds. One recorded arrival out of its sealed range establishes the violation
-    (arrivals_in_range False); otherwise the dates are "not verified", with the arrivals observed (each in range) and
-    the targeted two-port reads with no recorded arrival listed apart. No letter is read: the letters of a round that
-    did not finish are never verified (the measures count them issued, not verified)."""
+    (arrivals_in_range False). Otherwise: True if every planned targeted two-port read has both its arrivals recorded,
+    else "not verified". reads_planned (n) and reads_judged (k, the planned reads with both arrivals recorded) give the
+    line "k reads judged out of n planned"; the arrivals observed and the planned reads with no recorded arrival are
+    listed apart. No letter is read: the letters of a round that did not finish are never verified (the measures count
+    them issued, not verified)."""
     rg = ranges_of(pred)
     if rg is None:
         return dict(partial=True)
@@ -185,7 +187,8 @@ def partial_dates(pred, rec):
         if x.get("layer") == 1:
             slot_of[("lesson", f"c1_{x['cell']}", x["group"], x["round"])] = x["slot"]
     missing = []
-    for t in (targeted_reads(pred) if pred.get("tag") == "XOR3" else []):
+    planned = targeted_reads(pred) if pred.get("tag") == "XOR3" else []
+    for t in planned:
         if t["kind"] != "lesson":
             if not any(x["kind"] == "test" and x["cell"] == t["cell"] for x in b["rows"]):
                 missing.append(dict(kind="test", cell=t["cell"], pattern=t.get("pattern")))
@@ -193,8 +196,10 @@ def partial_dates(pred, rec):
         s = slot_of.get(("lesson", t["cell"], t["group"], t["round"]))
         if s is None or (s, t["cell"]) not in both:
             missing.append(dict(kind="lesson", cell=t["cell"], group=t["group"], round=t["round"], slot=s))
-    return dict(partial=True, arrivals_in_range=False if b["premise_violated"] else NOT_VERIFIED,
-                arrivals=b["arrivals"],
+    n, k = len(planned), len(planned) - len(missing)
+    verdict = False if b["premise_violated"] else True if n and k == n else NOT_VERIFIED
+    return dict(partial=True, arrivals_in_range=verdict, arrivals=b["arrivals"], reads_planned=n, reads_judged=k,
+                reads_line=f"{k} reads judged out of {n} planned",
                 outside=[dict(slot=o["slot"], cell=o["cell"], port=o["port"], observed_rel_ns=o["observed_rel_ns"],
                               sealed_ns=o["sealed_ns"]) for o in b["outside"]],
                 arrivals_observed=[dict(slot=x["slot"], cell=x["cell"], port=x["port"], observed_rel_ns=x["observed_rel_ns"],

@@ -361,8 +361,9 @@ def layer_v5(res, M):
                                                                                       "arrivals_in_range")}
                                                              for k, v in rep["rounds"].items()})
         if n0.get("partial"):                              # a partial N0 record: what was verified, what is missing
-            r["v5"]["N0_partial"] = dict(arrivals_observed=n0.get("arrivals_observed"),
-                                         reads_without_arrivals=n0.get("reads_without_arrivals"))
+            r["v5"]["N0_partial"] = dict(reads_line=n0.get("reads_line"), reads_judged=n0.get("reads_judged"),
+                                         reads_planned=n0.get("reads_planned"), arrivals_observed=n0.get("arrivals_observed"),
+                                         reads_without_arrivals=n0.get("reads_without_arrivals"), N0_step=n0.get("cause"))
         if v5status == "ineligible":
             r["K0"] = dict(counted=False, not_eligible_v5=True)
         elif v5status == "premise_violated":

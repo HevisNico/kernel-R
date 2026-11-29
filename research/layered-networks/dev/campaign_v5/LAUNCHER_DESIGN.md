@@ -95,6 +95,9 @@ The disk guard during the run (disk_guard_gb; C<n> exempt, GUARD_EXEMPT.json) is
 | driver.log | differs | other driver |
 | CHECKS.json, RUNS_TABLE.tsv, OPS_NOTE.txt, CONTAINER_CHANGED.json | only in launch_v5 roots | new files |
 
+- **The criterion now applied** (dev/campaign_v5/identity_diff.py, its docstring): default byte identity; a closed list of tolerated differences by (file, JSON pointer), each with its class; chained hashes tolerated only when the hashed file is itself explained, computed to a fixed point; the positive equalities P1–P10; closed lists of one-side-only files. RESULT.json is compared pointer by pointer like the rest, never accepted whole.
+- **/controls/U, declared:** on a machine NOT assigned the U control, campaign.untrained writes, per instance, the placeholder {instance, ok: None, why: "U of this group runs on another machine"}. Exactly that form is tolerated at RESULT.json's /controls/U on such a machine, and nothing else; on the machine assigned U, a missing or placeholder control is flagged.
+
 ### 3.4 Resume after interruption
 
 - **Kept unchanged:** "nothing is rerun, we resume".

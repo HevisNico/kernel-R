@@ -141,6 +141,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - Such an instance is still published, with its observed times, observed word and announced word.
   - A premise-violated instance whose observed word differs from its sealed word, or whose N0 was stopped by its own check, is flagged at the TOP of the results as such, and published first. It is not a refutation, but it must not be lost in a table.
   - **An N0 stopped by its own check leaves a partial record.** Its dates are judged on the arrivals that record holds: one recorded arrival outside its sealed range is enough to make the instance premise violated. If every recorded arrival is in range, its dates are "not verified", and the report lists the arrivals observed and the targeted reads with no recorded arrival. Reading a time verifies no letter: the letters of a round that did not finish enter the measures as issued, not verified.
+  - The report gives, for such a round, "k reads judged out of n planned". A reservation, stated plainly: an N0 stopped by its own check with every observed date in range stays counted refuted, although the stop may have come from a date not yet recorded.
 - **The two columns, for N0 and for every noisy round** (the commitment of PREDICTION_NOTE_2.md): for each targeted read and each network, "arrivals within the sealed ranges?" (with the observed time) and "symbol as announced?" are reported SEPARATELY. An arrival outside its range stays visible even when the symbol is right.
 
 ## 6. Noise (exploratory)
@@ -221,6 +222,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - in every case the seal defect is published with the seal defects and flagged at the top of the results;
   - the analysis checks this itself and refuses on any breach: every instance's v5 status, its K0, the counts row it is filed in, the group lists, and the report the measures and the noise report read must agree.
 - **The complementary check of an instance set aside under a defective seal log.** For every instance classed not eligible, or premise violated, with a defective seal log, the complementary analysis replays stage D for that seed on another machine and publishes the comparison of the record and of the v5 fields. This check can only flag: if it differs, the instance is flagged at the top and the report says its status is not established. It never changes the verdict.
+  - A sealed prediction is not byte-reproducible from one run of stage D to the next: it carries the environment's hash (/env_sha256) and the inverter gate's source hash (/inverter_gate/source/sha256), which differ between runs. The replay therefore compares the scientific projection, not the bytes: the record's core (record_core), and the prediction without those two pointers. (Regenerating a prediction from its own sealed records, (c) of §2, stays byte for byte.)
 - **New premise in v5: bound (b)** (§5), checked by the analysis on every counted instance.
 - **The complementary analysis**, kept as PREDICTION.md §2: it can only flag, so it can only lower a count, and every count is given in two versions.
 

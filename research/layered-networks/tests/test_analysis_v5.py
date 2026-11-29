@@ -167,6 +167,20 @@ def retrieved_rehearsal1_draw():
     return got.stdout
 
 
+EXPECTED_SOURCE_COMMITS = dict(scan="e38b4df39ee3dac881951e0dee5bd8b3362c70db", rehearsal1=R1_DRAW_COMMIT,
+                               xor_step1="e12463c4140d568159648e76a81eccf59d5f3530",
+                               xor_step2="e12463c4140d568159648e76a81eccf59d5f3530",
+                               xor_step3="e12463c4140d568159648e76a81eccf59d5f3530")
+
+
+def source_commit_problems(reg):
+    """The freeze's register must name, for each part, the expected full commit it was read at, and carry each one in
+    its refs (the refs are commit shas; a branch name proves nothing)."""
+    sc = reg["register"].get("source_commits")
+    out = [] if sc == EXPECTED_SOURCE_COMMITS else [f"source_commits {sc}"]
+    return out + [f"{c} ({k}) not in refs" for k, c in EXPECTED_SOURCE_COMMITS.items() if c not in set(reg["refs"])]
+
+
 def scan_stand_in(d, register):
     """A stand-in for the old procedure's second scan, in draw_seeds.scan's exact shape (its format, rule, refs with
     HEAD and main at one tip, seeds, count, seeds_sha256, canonical bytes), holding the register's seeds. The register
@@ -212,10 +226,13 @@ def test_campaign_rereads_both_rehearsals_r2_at_6_6_32():
         accepted = set(json.loads(Path(kw["excluded"]).read_text())["seeds"])
         assert len(r1s) == 18 and want <= accepted, sorted(want - accepted)[:5]
         reg = json.loads((V.HERE / "EXCLUDED.json").read_text())
-        if "register" in reg:                                # the freeze's register names its source by commit
+        if "register" in reg:                                # the freeze's register names its sources by commit
             part = reg["register"]["parts"]["rehearsal1"]
-            assert R1_DRAW_COMMIT[:8] in part["source"] and part["sha256"] == __import__("hashlib").sha256(r1b).hexdigest()
+            assert part["sha256"] == __import__("hashlib").sha256(r1b).hexdigest()
             assert want <= set(reg["seeds"]), sorted(want - set(reg["seeds"]))[:5]
+            assert source_commit_problems(reg) == [], source_commit_problems(reg)
+            cut = dict(reg, refs=[x for x in reg["refs"] if x != R1_DRAW_COMMIT])      # negative: one source commit gone
+            assert any(R1_DRAW_COMMIT in x for x in source_commit_problems(cut)), "a missing source commit must be seen"
         # the negative case: the same list without one rehearsal-1 seed is refused, naming it
         import draw_seeds as D_
         import hashlib as H_
@@ -805,6 +822,13 @@ def test_n0_stopped_by_its_own_check_in_its_real_form():
         assert [(x["slot"], x["port"]) for x in n0["arrivals_observed"]] == [(0, 1), (0, 2), (1, 1)]
         assert any(m["kind"] == "lesson" and m["round"] == 1 and m["slot"] == 1 for m in n0["reads_without_arrivals"]), n0
         assert "announced" not in n0 and "symbol_mismatches" not in n0                 # no letter read
+        # k of n: the present arrival pair is judged, the cut read is not; the N0 stop status is kept
+        assert (n0["reads_judged"], n0["reads_planned"]) == (n0["reads_planned"] - len(n0["reads_without_arrivals"]),
+                                                             len(RV.targeted_reads(pred))), n0
+        assert n0["reads_judged"] >= 1 and n0["reads_judged"] < n0["reads_planned"], n0
+        assert n0["reads_line"] == f"{n0['reads_judged']} reads judged out of {n0['reads_planned']} planned"
+        assert n0["cause"] == "exit 1" and st["steps"]["N0"]["status"] == "failed" and "C0" not in st["steps"]
+        assert r8["v5"]["N0_partial"]["reads_line"] == n0["reads_line"] and r8["v5"]["N0_partial"]["N0_step"] == "exit 1"
         n9 = RV.instance_report("XOR3_9", json.loads((Path(t) / "XOR3_9" / "seal" / "XOR3_9.json").read_text()),
                                 Path(t) / "XOR3_9", st)["rounds"]["N0"]
         assert n9["arrivals_in_range"] is False and n9["outside"][0]["observed_rel_ns"] == 13200, n9
