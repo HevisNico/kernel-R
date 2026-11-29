@@ -1,0 +1,338 @@
+"""Plan v5 campaign analysis: analysis.py's checks, with the v5 counting. Development only.
+
+  analysis_v5.py MODE OUTDIR ROOT [ROOT ...] [the keys of analysis.py]
+
+This is analysis.py's `main`, copied unchanged except for these listed changes:
+1. **The driver** (LAUNCHER_DESIGN.md §3.2). In campaign and rehearsal modes, every root's ENV.json `campaign` must be
+   exactly {driver_sha256 = sha(launch_v5.py), steps_provider_sha256 = sha(campaign.py), driver "launch_v5",
+   template_sha256 = the frozen template, mode CAMPAIGN}. Any other driver, including campaign.py's own roots, any
+   other template, test mode or a mix refuses.
+2. **The v5 layer** (layer_v5), after analysis.py's layers and before the counts. Per home instance, from its SEALED
+   prediction (seal/<name>.json, which launch_v5 seals from V5/):
+   - not eligible under the frozen v5 eligibility (v5.eligibility.eligible false): K0 not counted, row "not_eligible_v5",
+     with the reasons;
+   - eligible, and an N0 arrival outside its sealed range (bound (b), report_v5, dates only): "premise violated, not
+     counted" (row "premise_violated"), published with its observed and announced words;
+   - otherwise analysis.py's K0 (held or refuted from the comparison) stands.
+   - K3 is not counted in v5: the K3 counting under room_K3 is retired. The noise report (report_v5.noise_counts) and the
+     three measures of PREDICTION_NOTE_2.md (both denominators, F and s letters separately and together) are
+     published beside the verdict; they are exploratory. The official verdict is K0.
+3. **The thresholds** (decision of 2026-11-29): "established" at K0 needs at least 30 held instances and no
+   refutation for NOT1, and at least 20 held instances and no refutation for ANDOR3 and for XOR3. They replace
+   thresholds.json's K0 values, which are still read and checked as analysis.py does.
+4. **The sizes**: DRAW_SIZES_V5 = NOT1 60, ANDOR3 32, XOR3 53 (decision of 2026-11-29); analysis.py's check_draw reads its
+   own DRAW_SIZES (60/32/37), so the v5 draw check is still to be made consistent before the freeze (listed, not done).
+"""
+import datetime  # noqa: F401  (used by the copied main)
+import json
+from pathlib import Path
+import sys
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from analysis import *  # noqa: E402,F401,F403  (analysis.py's checks, unchanged)
+import analysis as A  # noqa: E402
+import report_v5  # noqa: E402
+
+FORMAT_V5 = "layered-campaign-analysis-v5/1"
+THRESHOLDS_V5 = dict(NOT1=30, ANDOR3=20, XOR3=20)
+DRAW_SIZES_V5 = dict(NOT1=60, ANDOR3=32, XOR3=53)
+ROWS_V5 = A.ROWS + ("premise_violated", "not_eligible_v5")
+
+
+def V5_DRIVER():
+    return dict(driver_sha256=sha(HERE / "launch_v5.py"), steps_provider_sha256=sha(HERE / "campaign.py"),
+                driver="launch_v5", template_sha256=CP.FROZEN_TEMPLATE_SHA256, mode="CAMPAIGN")
+
+
+def root_driver_v5(root):
+    env = json.loads((Path(root) / "ENV.json").read_text()) if (Path(root) / "ENV.json").exists() else {}
+    c = env.get("campaign") or {}
+    return {k: c.get(k) for k in ("driver_sha256", "steps_provider_sha256", "driver", "template_sha256", "mode")}
+
+
+def layer_v5(res, M):
+    """The v5 counting (item 2 of the docstring). Reads, through each Root, only verified files."""
+    reports = []
+    for r in res["instances"]:
+        r["K3"] = dict(counted=False, retired_v5=True)
+        if r.get("not_run") or r.get("unverified"):
+            continue
+        R, name = M[r["machine"]]["R"], r["instance"]
+        rel = f"{name}/seal/{name}.json"
+        if not R.exists(rel):
+            r["K0"] = dict(counted=False, not_sealed=True)
+            continue
+        pred = R.json(rel)
+        v5 = pred.get("v5")
+        if v5 is None:
+            refuse(f"{R.path}: {rel} has no v5 fields (sealed by stage_d6, not by the v5 chain)")
+        status = R.json(f"{name}/status.json")
+        for n in range(4):
+            if R.exists(f"{name}/N{n}/noisy_record.json"):
+                R.file(f"{name}/N{n}/noisy_record.json")          # under a verified manifest, or refused
+        rep = report_v5.instance_report(name, pred, R.path / name, status)
+        reports.append(rep)
+        n0 = rep["rounds"]["N0"]
+        r["v5"] = dict(eligible=rep["eligible"], designated_noisy=rep["designated_noisy"],
+                       why=(v5.get("eligibility") or {}).get("why"), N0_arrivals_in_range=n0.get("arrivals_in_range"),
+                       N0_outside=n0.get("outside"), rounds={k: {x: v.get(x) for x in ("designated", "finished",
+                                                                                      "compared", "cause",
+                                                                                      "arrivals_in_range")}
+                                                             for k, v in rep["rounds"].items()})
+        if not rep["eligible"]:
+            r["K0"] = dict(counted=False, not_eligible_v5=True)
+        elif n0.get("arrivals_in_range") is False:
+            r["K0"] = dict(counted=False, premise_violated=True)
+            r["v5"]["published"] = dict(observed=n0.get("announced"), outside=n0.get("outside"))
+    res["noise_v5"] = report_v5.noise_counts(reports)
+    res["measures_v5"] = dict(eligible_only=report_v5.measures(reports, True), all_xor3=report_v5.measures(reports, False))
+    regroup(res, lambda g, level: THRESHOLDS_V5[tag_v5(g)] if level == "K0" else 10 ** 9)
+    for g, v in res["groups"].items():
+        v["K3"]["verdict"] = "not counted in v5 (the noise report is exploratory; the official verdict is K0)"
+    res["family"] = family_of(res["groups"])
+    res["family"]["K3"] = "not counted in v5"
+    res["thresholds_v5"] = THRESHOLDS_V5
+    return rt(res)
+
+
+def tag_v5(g):
+    return g if g in THRESHOLDS_V5 else g.split("_")[0]
+
+
+def layer_counts_v5(res, sizes):
+    """analysis.layer_counts, with the two v5 rows."""
+    failed = {}
+    for f in res.get("run_failed", []):
+        levels = ("K0", "K3") if f["level"] == "stage D" else (f["level"],)
+        for lv in levels:
+            failed.setdefault((f.get("machine"), f["instance"], lv), f.get("first_failing"))
+    out = {}
+    for g in sorted(res["groups"]):
+        rs = sorted((r for r in res["instances"] if r["group"] == g), key=lambda r: (r["machine"], r["instance"]))
+        out[g] = {}
+        for lv in ("K0", "K3"):
+            row = {k: [] for k in ROWS_V5}
+            for r in rs:
+                x = r.get(lv) or {}
+                name = r["instance"]
+                if r.get("not_run"):
+                    row["not_run"].append(dict(instance=name, machine=r["machine"], why=r.get("why")))
+                elif x.get("counted") and x.get("refuted") and x.get("stopped_by_own_check"):
+                    row["refuted_stopped_by_own_check"].append(dict(instance=name))
+                elif x.get("counted") and x.get("refuted"):
+                    row["refuted"].append(name)
+                elif x.get("counted"):
+                    row["held"].append(name)
+                elif x.get("premise_violated"):
+                    row["premise_violated"].append(dict(instance=name, outside=(r.get("v5") or {}).get("N0_outside")))
+                elif x.get("not_eligible_v5"):
+                    row["not_eligible_v5"].append(dict(instance=name, why=(r.get("v5") or {}).get("why")))
+                elif x.get("premise_flagged_D4"):
+                    row["premise_flagged_D4"].append(name)
+                elif x.get("not_sealed"):
+                    row["not_sealed"].append(dict(instance=name))
+                elif (r["machine"], name, lv) in failed:
+                    ff = failed[(r["machine"], name, lv)] or never_run(r, lv)
+                    row["not_completed"].append(dict(instance=name, step=ff.get("step"), status=ff.get("status")))
+                else:
+                    row["no_prediction"].append(name)
+            n = {k: len(v) for k, v in row.items()}
+            if sum(n.values()) != len(rs):
+                refuse(f"the counts of {g} {lv} do not sum to its instances: {n} vs {len(rs)}")
+            out[g][lv] = dict(instances=len(rs), counted=n["held"] + n["refuted"] + n["refuted_stopped_by_own_check"],
+                              **{k: dict(n=n[k], list=row[k]) for k in ROWS_V5})
+    res["counts"] = out
+    for g, v in res["counts"].items():
+        if v["K0"]["counted"] != res["groups"][g]["K0"]["counted"]:
+            refuse(f"the counts of {g} K0 differ from the verdict's: {v['K0']['counted']} vs {res['groups'][g]['K0']['counted']}")
+    return rt(res)
+
+
+def main(mode, outdir, *args):
+    if sys.flags.optimize:                                 # A5
+        refuse("Python runs with -O (sys.flags.optimize): run analysis.py without it")
+    if mode not in MODES:
+        refuse(f"mode {mode!r} is none of {', '.join(MODES)}")
+    strict = mode != "test"                                # campaign and rehearsal: every campaign-mode refusal
+    args = [str(a) for a in args]
+    kw = {}
+    for a in args:                                          # A4
+        if "=" in a:
+            k, v = a.split("=", 1)
+            if k not in KEYS:
+                refuse(f"unknown argument {a!r} (keys: {', '.join(KEYS)}; a root path cannot contain '=')")
+            if k in kw:
+                refuse(f"argument {k} given twice")
+            kw[k] = v
+    roots = [Path(a).resolve() for a in args if "=" not in a]
+    if not roots:
+        refuse("no root")
+    if len(set(roots)) != len(roots):                       # D9
+        refuse(f"a root is given more than once: {sorted(str(r) for r in roots if roots.count(r) > 1)}")
+    for r in roots:
+        if not r.is_dir():
+            refuse(f"{r} is not a folder")
+    out = Path(outdir).resolve()
+    for r in roots:
+        if out == r or r in out.parents:
+            refuse(f"OUTDIR {out} lies inside the root {r}")
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):     # B10
+        refuse(f"OUTDIR {out} exists and is not an empty folder")
+    drivers = {f"root_{k}": root_driver_v5(r) for k, r in enumerate(roots, start=1)}
+    times = kw.get("times", "github")
+    tf = Path(kw.get("thresholds", str(HERE / "thresholds.json"))).resolve()
+    controls = kw.get("controls")
+    pc = CP.pins_check()
+    if strict:
+        if CP.pins_refusal(pc):
+            refuse(f"{mode} mode: " + CP.pins_refusal(pc))
+        pinned = {p: h for fs in json.loads(CP.PINS.read_text())["groups"].values() for p, h in fs.items()}
+        if tf != (HERE / "thresholds.json").resolve() or pinned.get("research/layered-networks/thresholds.json") != sha(tf):
+            refuse(f"{mode} mode reads the pinned thresholds.json only")
+        if times != "github":                                          # B7
+            refuse(f"{mode} mode: times must be github, not {times!r}")
+        noise_commit = json.loads(CP.FROZEN_TEMPLATE.read_text())["noise_commit"]
+        trees = [p for p, h in CP.worktrees() if h == noise_commit and CP.git_head(p)[1]]
+        if not trees:
+            refuse(f"{mode} mode: no clean worktree at the template's noise_commit {noise_commit[:12]}")
+        want = (Path(trees[0]) / "research" / "layered-networks").resolve()
+        if controls is not None and Path(controls).resolve() != want:
+            refuse(f"{mode} mode: controls must be the noise tree at {noise_commit[:12]} ({want})")
+        controls = str(want)
+        bad = [m for m, d in drivers.items() if d != V5_DRIVER()]             # §3.2: exactly the launch_v5 pair
+        if bad:
+            refuse(f"roots not run by this launch_v5.py (steps of this campaign.py) on the frozen template in campaign "
+                   f"mode: {bad}")
+        bad = [f"root_{k}" for k, r in enumerate(roots, start=1) if root_pins(r) != pc["pins_sha256"]]
+        if bad:
+            refuse(f"roots whose driver checked another FREEZE_PINS.json than this tree's ({pc['pins_sha256'][:12]}): {bad}")
+        if "draw" not in kw:
+            refuse(f"{mode} mode: draw=DRAW.json is required")
+        if mode == "campaign" and "second_scan" not in kw:
+            second_scan_refusal_missing()
+    if mode != "campaign" and "second_scan" in kw:
+        refuse(f"{mode} mode: second_scan= is for campaign mode only")
+    th = json.loads(tf.read_text())
+    tips = None
+    if "tips" in kw:
+        tips = dict(file=Path(kw["tips"]).name, sha256=sha(kw["tips"]), tips=json.loads(Path(kw["tips"]).read_text()))
+    # D10: every manifest line of every root, before anything is read
+    Rs = [Root(r) for r in roots]
+    bad = {str(R.path): R.walk() for R in Rs}
+    bad = {k: v for k, v in bad.items() if v}
+    if bad:
+        refuse("files that differ from their manifests, or are missing: " + json.dumps(bad)[:4000])
+    # D8, D9: the machines
+    out.mkdir(parents=True, exist_ok=True)
+    draw_info, notice, template_rule, sizes = None, [], None, None
+    M = {}
+    if "draw" in kw:
+        draw, draw_info, dn = check_draw(kw, mode, out, pc.get("tree_commit"))
+        sizes = draw_info["sizes"]
+        if dn:
+            notice.append(dn)
+        if mode in ("campaign", "rehearsal") or (("rehearsal_draw" in kw or "rehearsal1_draw" in kw)
+                                                  and draw_info.get("recomputed")):
+            draw_info["rehearsal"] = check_rehearsal_seeds(kw, draw_info, out, pc.get("tree_commit"), strict, mode)
+        expected, tmpl = expected_plans(draw)
+        template_rule = tmpl["testError_rule"]
+        by = {}
+        for R in Rs:
+            k = match_plan(R, expected, strict)
+            if k in by:
+                refuse(f"two roots on machine {k}: {by[k].path} and {R.path}")
+            by[k] = R
+        for k, p in expected.items():
+            M[k] = dict(R=by.get(k), plan=rt(p))
+    else:
+        for k, R in enumerate(Rs, start=1):
+            plan = R.json("PLAN.json") or R.json("PLAN_INPUT.json")
+            if plan is None:
+                refuse(f"{R.path}: no PLAN.json")
+            M[f"machine_{k}"] = dict(R=R, plan=plan)
+        notice.append("no draw: the expected plans are each root's own PLAN.json (test mode, no draw=)")
+    if strict and template_rule is None:
+        refuse(f"{mode} mode: no expected plans")
+    seen = {}
+    for k, m in M.items():
+        if m["R"] is None:
+            continue
+        check_folders(m["R"], m["plan"])
+        for name, g, s in home_instances(m["plan"]):
+            if (m["R"].path / name / "status.json").exists():
+                if (g, s) in seen:
+                    refuse(f"the home instance {g} {s} is in more than one root: {seen[(g, s)]} and {k}")
+                seen[(g, s)] = k
+    logs = {}
+    if strict:                    # N3: no drawn instance was sealed before its draw's round (a seed reused or not excluded)
+        import beacon_chain
+        import beacon_verify
+        t_round = datetime.datetime.fromtimestamp(beacon_verify.round_time(beacon_chain.QUICKNET, draw_info["round"]),
+                                                  datetime.timezone.utc)
+        drawn = {n for m in M.values() for n, g, s in home_instances(m["plan"])}
+        early = []
+        for k, m in M.items():
+            sp_ = m["plan"].get("seal_push") or {}
+            if not sp_ or sp_.get("dry"):
+                continue
+            lines, tm, err = log_for(sp_, logs, times, strict, out)
+            early += [f"{x['instance']} on {sp_['branch']} ({tm[x['commit']]})" for x in lines
+                      if x["instance"] in drawn and x["commit"] in tm and parse_utc(tm[x["commit"]]) < t_round]
+        if early:
+            refuse(f"drawn instances sealed before the draw's round ({t_round.isoformat()}): {early}")
+    if mode == "rehearsal":
+        notice.insert(0, "REHEARSAL: not the campaign; its outcomes count for no claim")
+    before = sums_of(roots)
+    build = kernel_library(out)
+    res = layer_seals(M, times, build, th, strict, template_rule, out, logs)
+    res = layer_stage_n_seal_log(res, M, th)
+    res = layer_thresholds(res, tf, th)
+    res = layer_record_seal_log(res, M)
+    res = layer_duplicates(res, M, controls)
+    res = layer_d4(res, M)
+    res = layer_v5(res, M)
+    res = layer_counts_v5(res, sizes)
+    after = sums_of(roots)
+    if after != before:
+        refuse(f"a root's SHA256SUMS changed during the analysis: {before} -> {after}")
+    notice += res.pop("machines_attention", [])
+    detail = {}
+    for k, m in M.items():
+        R = m["R"]
+        if R is None:
+            detail[k] = dict(root=None)
+            continue
+        rr = R.json("RESULT.json") if R.finished else R.json("RESULT_INSTANCES.json") if R.instances_done else None
+        detail[k] = dict(root=str(R.path), finished=R.finished, instances_done=R.instances_done,
+                         job_errors=(rr or {}).get("job_errors"), stopped_for_disk=(rr or {}).get("stopped_for_disk"),
+                         files_verified=len(R.verified), files_anchored_by_status=sorted(R.anchored),
+                         files_read=len(R.reads), files_read_unmanifested=sorted(x for x in R.reads
+                                                                                 if x not in R.verified and x not in R.anchored))
+    pre = "REHEARSAL: " if mode == "rehearsal" else ""
+    for g, v in res["groups"].items():                    # A8 and the rehearsal, in the verdict lines
+        note = ((res.get("d4_audit") or {}).get("groups") or {}).get(g, {}).get("note")
+        for lv in ("K0", "K3"):
+            v[lv]["verdict"] = pre + v[lv]["verdict"] + (f" ({note})" if note and lv == "K0" else "")
+    res["family"] = {lv: pre + x for lv, x in res["family"].items()}
+    res.update(format=FORMAT_V5, analysis_sha256=sha(HERE / "analysis.py"), analysis_v5_sha256=sha(__file__),
+               mode=mode.upper(),
+               NOTICE=notice, draw=draw_info, machines_detail=detail, tips=tips,
+               unmanifested_rule=UNMANIFESTED, own_check_rule=dict(prefix="failed: ", simulator_end=list(SIMULATOR_END)),
+               stage_d_script_rule=RULE10, kernel_sources_sha256=CP.KERNEL_SOURCES, root_drivers=drivers,
+               roots_sha256sums=dict(before=before, after=after), pins=pc)
+    (out / "RESULTS.json").write_bytes(canon(res))
+    listed = [out / "RESULTS.json"] + (sorted((out / "activity").glob("*.json")) if (out / "activity").exists() else [])
+    (out / "SHA256SUMS").write_text("".join(f"{sha(p)}  {p.relative_to(out)}\n" for p in listed))
+    print(json.dumps(dict(results_sha256=sha(out / "RESULTS.json"), mode=res["mode"], notice=notice,
+                          counts={g: {lv: {k: (x[k]["n"] if isinstance(x[k], dict) else x[k]) for k in ("counted",) + ROWS_V5}
+                                      for lv, x in v.items()} for g, v in res["counts"].items()}), indent=1))
+    return True
+
+
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 4:
+        sys.exit(__doc__)
+    sys.exit(0 if main(*sys.argv[1:]) else 1)
