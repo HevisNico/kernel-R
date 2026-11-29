@@ -490,10 +490,32 @@ def e14_analysis_on_a_launch_v5_root(w):
                     defects=defects(res0), forged=forged, analysis_tail=(a0.stdout + a0.stderr)[-300:])
 
 
+def e15_from_two_working_directories(w):
+    """E15: the byte-identity diff (dev/campaign_v5/identity_diff.py) and the refusal case E1, each run as a subprocess
+    from the repository root and from inside research/layered-networks (the Work.tree clone must not depend on the cwd)."""
+    top = Path(subprocess.run(["git", "-C", str(HERE), "rev-parse", "--show-toplevel"], capture_output=True,
+                              text=True).stdout.strip())
+    out, ok = {}, True
+    for label, cwd in (("root", top), ("layered-networks", HERE)):
+        wd = w.wd / f"e15_{label}"
+        idf = sh(PY, "-B", HERE / "dev" / "campaign_v5" / "identity_diff.py", wd / "identity", "K02", cwd=cwd)
+        rep = jread(wd / "identity" / "IDENTITY_DIFF.json") or {}
+        summ = rep.get("summary") or {}
+        e1 = sh(PY, "-B", HERE / "tests" / "test_launch_v5_e2e.py", wd / "e2e", "E1", cwd=cwd)
+        res = jread(wd / "e2e" / "TEST_E2E.json") or {}
+        good = (idf.returncode == 0 and summ.get("unexpected") == 0 and summ.get("semantic") == 0
+                and e1.returncode == 0 and (res.get("E1") or {}).get("ok") is True)
+        out[label] = dict(identity_rc=idf.returncode, identity_summary=summ, e1_rc=e1.returncode,
+                          e1_ok=(res.get("E1") or {}).get("ok"), tail=(idf.stderr + e1.stderr)[-300:])
+        ok = ok and good
+    return ok, out
+
+
 CASES = [("E1", e1_refusals), ("E2", e2_disk_start_refusal), ("E3", e3_n0_first), ("E4", e4_failed_n0_keeps_noisy),
          ("E5", e5_xor3_cap), ("E6", e6_duplicate_first_never_blocking), ("E7", e7_u_not_blocking),
          ("E8", e8_soft_margin), ("E9", e9_floor), ("E10", e10_interrupt_resume), ("E11", e11_container_change),
-         ("E12", e12_seal_not_public), ("E13", e13_probe_refusals), ("E14", e14_analysis_on_a_launch_v5_root)]
+         ("E12", e12_seal_not_public), ("E13", e13_probe_refusals), ("E14", e14_analysis_on_a_launch_v5_root),
+         ("E15", e15_from_two_working_directories)]
 
 
 def main(*argv):
