@@ -42,16 +42,17 @@ This document stands alone. The previous preregistration, research/layered-netwo
   - G1 NOT1, y = ¬x;
   - G2 ANDOR3, (x0 ∧ x1) ∨ x2;
   - G3 XOR3, y = x0 ⊕ x1.
-- **Two official levels, K0 and K3, counted separately** (decided 2026-11-29T21:13:07Z, confirmed 21:16:05Z):
+- **Two official levels, K0 and K3, counted separately** (decided 2026-11-29T21:10:38Z):
   - K0, from the N0 run of each counted instance;
-  - K3, from the three noisy rounds N1–N3 of each instance whose seal certifies the margin (room_K3, fixed by stage D before any network run), as in PREDICTION.md at 321284af (§2 l.27–28, §4 l.48–64, §8 l.119). XOR3 is official at K3 too: an XOR3 instance counts at K3 when it has the frozen v5 eligibility (§4) AND room_K3. An instance without room is published as observed, with no claim;
-  - one differing letter, cell bit or output in a completed comparison refutes, at either level.
+  - K3, from the three noisy rounds N1–N3 of each instance whose seal certifies the margin (room_K3, fixed by stage D before any network run), as in PREDICTION.md at 321284af (§2 l.27–28, §4 l.48–64, §8 l.119). XOR3 is official at K3 too: an XOR3 instance counts at K3 when it has the frozen v5 eligibility (§4) AND room_K3. An instance without room is published as observed, with no claim (the counted set at K3, those with room, and XOR3 official at K3: decided 2026-11-29T21:13:07Z);
+  - one differing letter, cell bit or output in a completed comparison refutes, at either level;
+  - a premise violation at K0 does not remove the instance from K3: the two levels are judged separately (PREDICTION.md at 321284af, §8 l.119).
 - **A counted instance at K0** must meet three conditions:
   - it is eligible before N under the frozen eligibility (§4 for XOR3; the kernel's K0 eligibility for NOT1 and ANDOR3);
   - its N0 completed: it finished, or it was stopped by its own check because of what the circuit did, which is a completed comparison and counts refuted (§9). A simulator crash, a timeout, a failure to start or an interruption is "not completed" and is not counted;
   - its N0 arrivals all lie in their sealed ranges (bound (b), §5).
   Only counted instances enter the verdict. The analysis decides it with v5_rules.verdict_table. A premise-violated instance stopped by its own check is not counted either; it is published first, flagged at the top of the results, like a premise-violated instance with a differing word. "The measures describe the rule. The verdict is counted separately, on counted instances." (decided 2026-11-29T15:51:01Z)
-- **A K3 candidate, judged by R1** (decided 2026-11-29T21:13:07Z, confirmed 21:16:05Z), round by round (v5_rules.verdict_table_k3, which the analysis runs):
+- **A K3 candidate, judged by R1** (decided 2026-11-29T21:16:05Z), round by round (v5_rules.verdict_table_k3, which the analysis runs):
   - each noisy round N1, N2, N3 is judged on its own, dates first, against the SAME sealed ranges as N0, with the 50 ns guard as is. If a recorded arrival of a round is out of its range, that round's letters are not judged;
   - the instance is REFUTED at K3 as soon as a round with its dates in range shows a different letter, or is stopped by its own check with no arrival out of range, even if another round is out of range. A premise violation in one round never erases a refutation observed in another;
   - otherwise it is "premise violated, not counted" at K3 if at least one round is out of range. It is published at the top of the results;
@@ -91,9 +92,9 @@ This document stands alone. The previous preregistration, research/layered-netwo
     - XOR3: 13/24 under the v5 eligibility, L0 0.3788, N = 53;
     - NOT1: 8/8, L0 0.7473; ⌈20/L0⌉ would be 27, and it is fixed at 60.
   - Source: dev/campaign_v5/yield_sizes_v5.py.
-- "Confirmed: XOR3 size = 53 for the campaign." (decided ≈ 15:42Z)
+- "Confirmed: XOR3 size = 53 for the campaign." (decided 2026-11-29T15:25:40Z)
 - (decided ≈ 16:00Z, wording as given) "The sizing rule fixes the NOT1 sample at 60 instances (YIELD_LOT_RULE_2.md, §4). Under PREDICTION.md §4, the K0 verdict is “established” for NOT1 if at least 30 instances hold and none is refuted. For ANDOR3 and XOR3, the corresponding threshold is 20 held instances per group, with no refutation in that group. All eight NOT1 instances in the yield lot were eligible at K0."
-- "Going below 53 XOR3 would reduce the probability of obtaining 20 held instances; it would remain possible." (decided ≈ 16:05Z)
+- "Going below 53 XOR3 would reduce the probability of obtaining 20 held instances; it would remain possible." (decided 2026-11-29T15:33:35Z)
 - **What the margin at 53 means.** At the lower Wilson bound the expected number of eligible XOR3 is 53 × 0.3788 = 20.08, for a threshold of 20. In that unfavourable case, any eligible instance lost to an interruption, or found "premise violated", leaves the group "held, not established". The same effect applies at 53 as below 53, as soon as one eligible instance is lost.
 - **P(not established | every prediction right)** [I, binomial on the number of eligible instances, at the lot's point rate / at its lower 90 % bound]:
 
@@ -105,7 +106,7 @@ This document stands alone. The previous preregistration, research/layered-netwo
 
 Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not established" even if every prediction is right.
 
-- **K3: the sizes are kept, with no cut** (decided 2026-11-29T21:13:07Z, confirmed 21:16:05Z). The K3 threshold is 5 held instances and no refutation, for every group (thresholds.json, read and checked by the analysis). What 60 / 32 / 53 give at K3 is declared here, before any campaign data [I, binomial on the number of K3 candidates, from the yield lot; dev/campaign_v5/k3_sizes_v5.py, at the lot's point rate / at its lower 90 % Wilson bound L3]:
+- **K3: the sizes are kept, with no cut** (sizes decided 2026-11-29T15:33:35Z; kept under noise, decided 2026-11-29T21:13:07Z). The K3 threshold is 5 held instances and no refutation, for every group (thresholds.json, read and checked by the analysis). What 60 / 32 / 53 give at K3 is declared here, before any campaign data [I, binomial on the number of K3 candidates, from the yield lot; dev/campaign_v5/k3_sizes_v5.py, at the lot's point rate / at its lower 90 % Wilson bound L3]:
 
 | | NOT1 (60) | ANDOR3 (32) | XOR3 (53) |
 |---|---|---|---|
@@ -150,7 +151,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - The field is the same quantity as MEASURE.json's emit_absent_tu, to 0.01 ns on the 12 rehearsal-1 inverters (cross-checked against the step-0 data).
 - **Sealed ranges.** Per port, the grid instants of (latch − 50) and (latch + 50), by the network's own rule: the arrival after T is 400 · ⌈(x + 2 400) / 400⌉ ns, an inclusive integer ceiling (run.py:70-72, :182). The direct port is at T + 11 200 ns.
   - (decided 2026-11-29T15:15:16Z) "If the uncertainty on the latch allows two arrival schedules, the seal must cover both. If the rule gives F at both schedules, F may be announced. If it gives different answers, or does not cover one of the schedules, the read abstains."
-- **The guard.** "The 50 ns guard is computed on N0 and applied as is to N1–N3." (decided ≈ 15:30Z) Justification: dev/campaign_v5/GUARD_NOTE.md.
+- **The guard.** "The 50 ns guard is computed on N0 and applied as is to N1–N3." (decided 2026-11-29T15:19:47Z) Justification: dev/campaign_v5/GUARD_NOTE.md.
   - The largest N0 gap is 5.94 ns, so guard = max(50, 29.7) = 50 ns.
   - Guard set without noise; 13.96 ns gap observed under noise on one instance (75255 N1), for information.
 - **Bound (b), after the fact, the definition of "counted".**
@@ -166,23 +167,23 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 
 ## 6. Noise: the K3 level
 
-- (decided ≈ 15:20Z) "The seal made before N0 designates all K0-eligible instances for the three rounds N1–N3. Each round is compared with the same sealed word as N0. An out-of-range arrival or a divergent symbol at N0 does not remove the instance from the noisy set. If a failure prevents a round from starting or finishing, it stays in the report with its cause. The report gives, per round and per distinct seed, arrivals in range and symbol agreement, with N0 alongside." That decision's last sentence, on the official verdict, is replaced by the two official levels of §1.
-- **"K0-eligible" means the frozen eligibility:** for XOR3, §4 with bound (a); for NOT1 and ANDOR3, K0. room_K3 plays no part in the designation, and no K3 condition stops the K0 chain. The designated set contains every K3 candidate (room_K3 implies K0 eligibility in stage D), so the launcher runs N1–N3 on all of them unchanged.
+- (decided 2026-11-29T15:11:29Z) "The seal made before N0 designates all K0-eligible instances for the three rounds N1–N3. Each round is compared with the same sealed word as N0. An out-of-range arrival or a divergent symbol at N0 does not remove the instance from the noisy set. If a failure prevents a round from starting or finishing, it stays in the report with its cause. The report gives, per round and per distinct seed, arrivals in range and symbol agreement, with N0 alongside." That decision's last sentence, on the official verdict, is replaced by the two official levels of §1.
+- **"K0-eligible" means the frozen eligibility:** for XOR3, §4 with bound (a); for NOT1 and ANDOR3, K0. room_K3 plays no part in the designation. An allowance mismatch fails the inverters step (indeck_noise4.py exits 1), so the instance has no stage D and no seal; no other K3 condition stops the K0 chain. The designated set contains every K3 candidate (room_K3 implies K0 eligibility in stage D), so the launcher runs N1–N3 on all of them unchanged.
 - **Injected model:** as PREDICTION.md §5a, unchanged:
   - campaign (a)'s model on every R cell;
   - noise3's two sources on every C5 inverter;
   - rounds 1–3 with noise seeds 10 S + n;
   - noise off in stage D and N0.
 - **The report:** the counts of designated, finished and compared rounds, and every round not executed with its cause (report_v5.py).
-- **The noise result is official at K3** (decided 2026-11-29T21:13:07Z, confirmed 21:16:05Z). On every K3 candidate (§1), the comparison.json of each round N1–N3, written by the frozen chain (which compares a round only when the instance has room), gives the letters; report_v5 gives the round's arrival dates against the sealed ranges; R1 (§1) combines them. On a designated instance without room, the comparison files read "observed only": it is published as observed, with no claim.
+- **The noise result is official at K3** (decided 2026-11-29T21:10:38Z; the counted set, those with room, and XOR3 official under noise: decided 2026-11-29T21:13:07Z). On every K3 candidate (§1), the comparison.json of each round N1–N3, written by the frozen chain (which compares a round only when the instance has room), gives the letters; report_v5 gives the round's arrival dates against the sealed ranges; R1 (§1) combines them. On a designated instance without room, the comparison files read "observed only": it is published as observed, with no claim.
 - **The noise report** stays published beside the K3 verdict, for every designated instance: its rounds, their dates and their symbols.
 
 ## 7. Launch (launch_v5.py; dev/campaign_v5/LAUNCHER_DESIGN.md)
 
-- "No N0 will be sacrificed to run a noisy round. A failure can still prevent an N0 from finishing." (decided ≈ 16:05Z)
+- "No N0 will be sacrificed to run a noisy round. A failure can still prevent an N0 from finishing." (decided 2026-11-29T15:33:35Z)
 - **No moves.** v5 moves no seed; a lost machine's unstarted seeds are "not executed" and stay in the report with their cause.
 - The instances designated for N1–N3 stay designated from the seal on.
-- (decided ≈ 16:05Z) "The noisy rounds start when every instance planned for D and N0 has either finished or received a documented final status."
+- (decided 2026-11-29T15:33:35Z) "The noisy rounds start when every instance planned for D and N0 has either finished or received a documented final status."
 - **Per machine**, a precision adopted after review: each launcher knows only its own plan, so "every instance planned" means every instance of that machine's own plan.
   - **What it means in operation.** Machines do not wait for each other. K01 may start its first N1 as soon as its own D and N0 steps are final, while K12 is still running stage D. Not all 145 instances need a final status before the first noisy round anywhere.
   - This protects the official result on each machine: no N0 of that machine is ever delayed by its own noisy rounds. A slow or lost machine does not hold back the others.
@@ -199,7 +200,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - nothing is deleted beyond the frozen chain's own deletions.
 - **Resume:** "nothing is rerun". A step found running becomes "interrupted"; its instance is "not completed", never relaunched and never replaced. RESULT publishes, per machine, the instances lost by interruption.
 
-## 8. Measures (PREDICTION_NOTE_2.md, "Next question — XOR"; decisions of 2026-11-29T15:51:01Z and 15:52:31Z)
+## 8. Measures (PREDICTION_NOTE_2.md, "Next question — XOR"; decisions of 2026-11-29T15:51:01Z and 15:52:40Z)
 
 - **The reads.** The targeted reads are the two-port reads of the layer-1 both cells, in lessons AND tests, on N0.
   - The list is fixed from the PROTOCOL (the plan, the seal and the design), independently of the traces received.
@@ -213,7 +214,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - "abstention by the rule";
   - "no prediction produced because of a failure".
 - **Accuracy** = correct / predictions issued AND verified. Issued but unverified predictions are reported separately.
-- **Per-network agreement**: three categories over ONE denominator, the networks that received at least one prediction (decided 2026-11-29T15:52:31Z):
+- **Per-network agreement**: three categories over ONE denominator, the networks that received at least one prediction (decided 2026-11-29T15:52:40Z):
   - AGREEING: every issued letter verified and correct;
   - DISAGREEING: at least one verified letter wrong; a single one is enough;
   - INCOMPLETELY VERIFIED: every verified letter correct, but at least one issued letter unverified.
@@ -237,7 +238,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - D4 on every 6th instance of each group in draw order, with the regate rule;
   - the zero-noise identity check;
   - the failure rules (not completed, a completed comparison that differs counts refuted, a run stopped by its own check is refuted, a defective seal never removes a refutation).
-- **A defective seal and the v5 fields** (decided 2026-11-29). For an instance whose seal has any defect, whatever its N0 gave:
+- **A defective seal and the v5 fields** (decided 2026-11-29T17:38:30Z). For an instance whose seal has any defect, whatever its N0 gave:
   - the v5 seal regenerates IDENTICAL, byte for byte, v5 fields included, from stage-D records under a verified manifest (the defect is then in the seal log alone): the v5 status is the seal's, which is the frozen code's. Ineligible: not_eligible_v5, not counted. An arrival out of its range: premise violated. Eligible and in range: a refutation stays refuted, flagged seal_defect, and an agreement counts for nothing (not sealed). The recomputation establishes what the rule would have announced; the log only establishes when the seal was published;
   - the regeneration fails, or differs from the seal, whatever eligibility is written or regenerated: the v5 status is not established. A refutation already observed stays, counted; an agreement counts for nothing (not sealed); nothing else is reclassified. The sealed and the regenerated v5 fields are published beside it for information only, and the instance enters the measures and the noise report as "no prediction produced because of a failure". A failed regeneration keeps a refutation already observed; on its own it creates none;
   - in every case the seal defect is published with the seal defects and flagged at the top of the results;
@@ -260,8 +261,8 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 - **Changed for v5:**
   - sizes NOT1 = 60, ANDOR3 = 32, XOR3 = 53. analysis_v5.py pins them, and the v5 draw check must use them;
   - analysis_v5.py calls analysis.py's check_draw unchanged, with its own size pins: 60/32/53 in campaign mode, and 6/6/32 (NOT1/ANDOR3/XOR3) in rehearsal mode. In rehearsal mode the plans are those of the first 20 XOR3 indices, plus, if the wave runs, those of indices 21–32 alone; every group is checked against its expected size (20 XOR3, or 32 with the wave).
-- **The freeze branch** (decided 2026-11-29, ≈ 17:38Z, between 17:38:11Z and 17:39:18Z): the v5 freeze commit is a fast-forward of research/layered-campaign-freeze from 5d02acce, the earlier freeze, which is an ancestor of the v5 code; pushed history is never rewritten. The analysis's pin (FREEZE_BRANCH) is unchanged.
-- **The seal branches** (decided 2026-11-29, ≈ 17:38Z, between 17:38:11Z and 17:39:18Z): the v5 seals go on evidence/combined-seals-K01..K12, append-only, with rehearsal 1's lines kept. A rehearsal seed is excluded from the draw, so no drawn instance can share a name with a rehearsal-1 seal; a second seal of one instance is refused at its push, and the analysis refuses a drawn instance sealed before the draw (N3). Push approvals stay per branch and per folder.
+- **The freeze branch** (decided 2026-11-29T17:38:30Z): the v5 freeze commit is a fast-forward of research/layered-campaign-freeze from 5d02acce, the earlier freeze, which is an ancestor of the v5 code; pushed history is never rewritten. The analysis's pin (FREEZE_BRANCH) is unchanged.
+- **The seal branches** (decided 2026-11-29T17:38:30Z): the v5 seals go on evidence/combined-seals-K01..K12, append-only, with rehearsal 1's lines kept. A rehearsal seed is excluded from the draw, so no drawn instance can share a name with a rehearsal-1 seal; a second seal of one instance is refused at its push, and the analysis refuses a drawn instance sealed before the draw (N3). Push approvals stay per branch and per folder.
 - **Fixed at the freeze:**
   - the freeze commit and branch;
   - FREEZE_PINS.json and its sha256 (with launch_v5.py, analysis_v5.py, stage_d7.py, arrival_bound.py, eligibility_v5.py, report_v5.py and v5_rules.py added);
@@ -272,7 +273,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - rehearsal 1's 18 seeds and 72 noise seeds;
   - every seed of the XOR study, steps 1 to 3, with their noise seeds (development seeds, among them the 30 step-3 calibration and helper seeds);
   - rehearsal 2's seeds, all 32 XOR3 included whether or not the complementary wave runs, with their noise seeds.
-- **The campaign announce (format layered-draw-announce/3)** (decided). It names the sha256 of the campaign's exclusion list and the sha256 of the register (the freeze's EXCLUDED.json); a second scan's sha256 is optional. The analysis, at the announce's exact commit:
+- **The campaign announce (format layered-draw-announce/3)** (decided 2026-11-29T17:04:06Z). It names the sha256 of the campaign's exclusion list and the sha256 of the register (the freeze's EXCLUDED.json); a second scan's sha256 is optional. The analysis, at the announce's exact commit:
   - re-reads the list and the register and checks both sha256 values; the register must be the freeze's EXCLUDED.json;
   - rebuilds the list from the register and both rehearsals' verified seeds with their noise seeds, and requires byte equality. A list with a seed added or missing is refused, even with its sha256 recomputed in the announce;
   - checks a cited second scan against its sha256; the scan is a cross-check only, never a source of seeds.
@@ -282,7 +283,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
 
 ## 11. Budget
 
-- "Budget, N0 first. The 145 planned instances are kept: 60 NOT1, 32 ANDOR3 and 53 XOR3. The indicative budget of 280 core-hours replaces the ceiling and its cut rule for this campaign. The expected cost is about 300 core-hours, controls included." (decided ≈ 16:05Z)
+- "Budget, N0 first. The 145 planned instances are kept: 60 NOT1, 32 ANDOR3 and 53 XOR3. The indicative budget of 280 core-hours replaces the ceiling and its cut rule for this campaign. The expected cost is about 300 core-hours, controls included." (decided 2026-11-29T15:33:35Z)
 - **The duration** on 12 machines is about 9–10 h, an estimate to be revised after rehearsal 2. No size cut is ever applied.
 - **Estimates** (dev/campaign_v5/cost_v5.py):
   - 304.0 core-h with the yield rule's per-step constants;
@@ -302,6 +303,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   Rehearsal 2 is the first sealed test in a fresh network.
 - **Under noise,** the gap between the law and the network ranged from −201 to +338 ns on one instance. The XOR3 evidence under noise is one network over three rounds.
 - **What room_K3 certifies.** It certifies each cell's and each inverter's noise margin alone. It does not certify the effect of noise on the latch time, nor on the gap between the law and the network: a K3 candidate's round can leave its sealed range, and is then premise violated at K3.
+- **The K3 allowance of the inverters is an estimate** (PREDICTION.md at 321284af, §5a l.89). It is the injected level as measured in a trace (noise4_budget.json: σ_δ 417.6 µV, ×1.25 over noise.json, and σ_η 8.653e-4 x, ×1.10), an estimate from two noise-seed draws (98011 and 98014), the larger of each taken. The injected model it measures is described there as pessimistic (l.116: 262 µV injected against 66 µV for the device model on a read of the stored voltage, and 1.7 to 1.8 times the drift of a read).
 - **ANDOR3's either cell** has one two-port test read with a real separation in the network of 0.8 or 2.4 µs. Five rehearsal-1 networks gave 2.4, 2.4, 0.8, 0.8 and 2.4 µs, all F. It is calibrated at zero separation, a limit already declared. ANDOR3's both cell and all of NOT1 see no arrival gap.
 - **A limit of the per-instance report (report_v5.py), stated and not changed:** "k reads judged out of n planned" counts the planned targeted two-port reads only. The other test reads of a round that did not finish are in neither k nor n.
 - **The limits of PREDICTION.md §8 are carried.**
@@ -342,7 +344,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - the wave is a self-contained split: the frozen splitter, unchanged, applied to those 12 seeds alone, with its own cross-machine duplicate and its own D4 solo scans (decided);
   - the wave is decided on the NUMBER of counted eligible instances, from the arrival dates, before any letter is compared, and never on letters;
   - if the total is still under 8, rehearsal 2 is "not conclusive for XOR3": nothing is refuted, and what follows is decided then (see Status).
-- **The wave under noise, R2, fixed in advance** (decided 2026-11-29T21:13:07Z, confirmed 21:16:05Z):
+- **The wave under noise, R2, fixed in advance** (decided 2026-11-29T21:16:05Z):
   - the same wave of 12 (indices 21–32) also runs if fewer than 3 of the first 20 XOR3 are sealed "v5-eligible AND room_K3". This trigger is read from the seals, before any network run and without any letter; it adds to the K0 trigger and never removes it;
   - if the total over the 32 stays under 3, the result is "not conclusive for XOR3 under noise", decided then, like the K0 minimum of 8;
   - written in advance: the wave will run often under this rule, about 9 % of the time at the lot's rate and about 48 % at its lower bound (dev/campaign_v5/k3_sizes_v5.py; "not conclusive under noise" about 0.7 % and 17 %). This is not an anomaly;

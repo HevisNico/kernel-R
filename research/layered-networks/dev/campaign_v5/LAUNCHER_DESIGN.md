@@ -19,12 +19,12 @@ Three rules hold throughout:
 | Scheduling: every instance at once, limited only by the `cores` budget (cmd_run, campaign.py:1011-1013; Budget :512-531). | Its own scheduler. At most 2 XOR3 instances in flight; the other tags follow the same `cores` budget. |
 | The N0 cut-off: `Instance.chain` returns None when `round(0)` fails, and then no N1–N3 starts (:691-692, :1025-1028). | **Noise rule.** N1–N3 are submitted for every DESIGNATED instance once its seal is public, whatever N0 gives, including when N0 fails. A round that cannot start or finish keeps a status entry with its cause. |
 | room_K3 selects the noisy rounds (:693, :1025-1028). | **Noise rule.** The designated list is read from the sealed prediction.json (`designated_noisy`, §6). It equals the frozen eligibility at seal time (XOR3: K0, margin clause and bound (a); NOT1 and ANDOR3: K0). room_K3 is not read. |
-| The K3 budget stops the K0 chain before D (`inv/K3_BUDGET.json` not ok, :685-690). | K3_BUDGET.json is recorded in status.json. It never stops a step. |
+| The K3 budget stops the K0 chain before D (`inv/K3_BUDGET.json` not ok, :685-690). | K3_BUDGET.json is recorded in status.json; the scheduler does not read it. But an allowance mismatch fails the inverters step (indeck_noise4.py exits 1), so the instance has no stage D and no seal; no other K3 condition stops the K0 chain. |
 | U: per group, after the group's chains, on the first K0-eligible instance (:1029-1033). | Unchanged in rule. launch_v5.py submits it at the same point, with the argv that `steps` prints. |
 
 The noise rule therefore lives in exactly two places: the sealed `designated_noisy` field (written by the stage-D wrapper, §6) and launch_v5.py's scheduler, which reads only that field. analysis.py's noise report (DESIGNATED / FINISHED / COMPARED) reads the same field.
 
-**K3 as an official level (decision of 2026-11-29T21:13:07Z, confirmed 21:16:05Z): no launcher change.** A K3 candidate has room_K3 and the frozen v5 eligibility. In stage D, room_K3 implies K0 eligibility (stage_d.py:338, `room = elig and …`), so every K3 candidate is designated, and launch_v5.py already runs N1–N3 on it, whatever N0 gives. The designated set is a superset of the K3 candidates; the K3 counting is the analysis's (analysis_v5.layer_k3_v5, R1). room_K3 is read by the analysis from the seal, where stage D's own gates set it; launch_v5.py still never reads it, and K3_BUDGET.json is still recorded and never stops a step.
+**K3 as an official level (decision of 2026-11-29T21:13:07Z, confirmed 21:16:05Z): no launcher change.** A K3 candidate has room_K3 and the frozen v5 eligibility. In stage D, room_K3 implies K0 eligibility (stage_d.py:338, `room = elig and …`), so every K3 candidate is designated, and launch_v5.py already runs N1–N3 on it, whatever N0 gives. The designated set is a superset of the K3 candidates; the K3 counting is the analysis's (analysis_v5.layer_k3_v5, R1). room_K3 is read by the analysis from the seal, where stage D's own gates set it; launch_v5.py still never reads it, and K3_BUDGET.json is still recorded and not read by the scheduler; an allowance mismatch fails the inverters step (indeck_noise4.py exits 1), so the instance has no stage D and no seal; no other K3 condition stops the K0 chain.
 
 ## 2. What launch_v5.py imports from campaign.py, unchanged
 
@@ -208,7 +208,7 @@ It runs on 7 roots, taken read-only by name from evidence/combined-rehearsal-K<n
   - N0 fails, and N1–N3 still start for a designated instance;
   - a non-designated instance gets no noisy round;
   - room_K3 false does not matter;
-  - K3_BUDGET not ok does not stop D.
+  - the scheduler does not read K3_BUDGET.json; an allowance mismatch fails the inverters step (indeck_noise4.py exits 1), so the instance has no stage D and no seal; no other K3 condition stops the K0 chain.
 - **Resume:** an interrupted step is never rerun; a done step with a changed output refuses.
 - **Container watch:** the container's identity (boot_id) changes between two steps, so the runner stops, and resume reruns the checks first. An alternating `uptime -s` changes nothing.
 - **Commit:** a staged path outside the batch is refused.
@@ -228,7 +228,7 @@ It runs on 7 roots, taken read-only by name from evidence/combined-rehearsal-K<n
 5. **Eligibility and announced letters agree.** v5 never announces a silence: for an eligible instance, `announced` is F at every sealed schedule, on every two-port F read (1 580 − 1 089.45 = 490 ns of room at 2.0 µs). stage_d7 asserts it and stops loudly otherwise. For an ineligible instance `announced` is absent: nothing is asserted.
 6. **Container recreation**: see §4.7, detection at resume.
 7. **What "nothing is rerun" costs.** A container recreated when an idle session wakes loses every instance in flight on that machine: they stay "not completed" and are never resumed. The rule is unbiased and is kept. RESULT publishes, per machine, the number of instances lost by interruption. Rehearsal 2 measures that rate. In rehearsal 1, one instance was lost this way: ANDOR3_66680 on K12 (D interrupted).
-8. **K3_BUDGET no longer stops the K0 chain.** On the archived yield lot this changes no rate: the yield lot ran campaign_run3.py up to D, without any K3_BUDGET step (no inv/K3_BUDGET.json on any of evidence/yield-lot-K01..K12), and all 56 instances reached D with status "done". So 0 instances were stopped before D for that reason, and the sizes 53 / 60 / 32 rest on rates the change does not touch.
+8. **The K3 budget, as a scheduler condition, no longer stops the K0 chain.** Still, an allowance mismatch fails the inverters step (indeck_noise4.py exits 1), so the instance has no stage D and no seal; no other K3 condition stops the K0 chain. On the archived yield lot this changes no rate: the yield lot ran campaign_run3.py up to D, without any K3_BUDGET step (no inv/K3_BUDGET.json on any of evidence/yield-lot-K01..K12), and all 56 instances reached D with status "done". So 0 instances were stopped before D for that reason, and the sizes 53 / 60 / 32 rest on rates the change does not touch.
 9. **How stage_d7 runs.** `campaign.py steps` prints stage_d6's argv for D. launch_v5.py does not change that argv: it runs `stage_d7.py augment SPEC D_DIR inverters=…` as ONE EXTRA STEP, named "v5", between D and seal. status.json therefore has one more step entry than campaign.py's. That is a listed difference of the §3.3 diff.
 
 ## 10. The launch rule: N0 first (decision of 2026-11-29, with two precisions adopted after review)
