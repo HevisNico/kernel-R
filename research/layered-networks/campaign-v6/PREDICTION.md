@@ -1,0 +1,454 @@
+# Campaign v6: NOT1, ANDOR3 and XOR3 on layered networks, predictions
+
+**Campaign v6's preregistration**, `research/layered-networks/campaign-v6/PREDICTION.md`. Code:
+`research/campaign-v6-dev`, frozen on `research/campaign-v6-freeze`. Its text up to Appendix B is recorded by SHA-256
+in the freeze commit (A.12). Appendix B is filled after rehearsal 2; the file is then pushed alone, with the exclusion
+list as a separate file, and that commit's hash gives the campaign's seeds. Nothing in the text up to Appendix B ever
+changes: a wrong rule is corrected by an amendment, pushed alone before what it concerns.
+
+**Earlier attempts.** The withdrawn preregistration,
+[`research/layered-networks/PREDICTION.md` at `321284af`](https://github.com/HevisNico/kernel-R/blob/321284af/research/layered-networks/PREDICTION.md),
+and the abandoned v5 design,
+[`CAMPAIGN_V5_ABORTED.md`](https://github.com/HevisNico/kernel-R/blob/docs/campaign-v5-aborted/research/layered-networks/CAMPAIGN_V5_ABORTED.md).
+This file stands alone. It keeps v5's science. Its launcher is the layered chain's driver at the freeze `5d02acce`;
+from the function-family campaign (`research/function-family-campaign/`) it takes the record published once and the
+single analysis.
+
+**Words.**
+- **K0, K3**: the cell gate without noise, and with the noise allowance; "room_K3" means the gate holds at K3.
+- **F, s**: a cell's letter in a read: F it fires (emission and latch), s it stays silent.
+- **Both cell**: a layer-1 cell that receives two inputs (two ports) in the same read.
+- **Stage D**: the per-cell measures, gates and prediction, before any network run.
+- **Stage N**: the network runs, N0 without noise, N1–N3 the noisy rounds.
+
+---
+
+## In one page
+
+**The goal.** Simulated SKY130 cells, each with its own mismatch draw, are joined in small layered networks. Three
+groups, one function each, at 27 °C, typical corner, the family design point:
+- NOT1, y = ¬x;
+- ANDOR3, y = (x0 ∧ x1) ∨ x2;
+- XOR3, y = x0 ⊕ x1.
+
+Every cell is measured alone, the network's answers are **predicted before any network run**, with Lean's kernel as
+the last word on each cell, and the network runs test the prediction.
+
+**The instances.** 145 fresh instances: **60 NOT1, 32 ANDOR3, 53 XOR3**, sized from the yield lot (Appendix A.1).
+Seeds from the hash of the commit that publishes this file (section 1); never extended, replaced or rerun.
+
+**What is predicted.**
+- **Eligible**: stage D holds at K0 under the kernel; for XOR3, also the 1 580 ns margin rule and bound (a)
+  (A.2). On an eligible instance, the noiseless run N0 is predicted to the letter: every training word, cell bit and
+  output.
+- **Room** (room_K3): stage D holds at K3. On an eligible instance with room, each noisy round N1–N3 is predicted to
+  give the same letters.
+- **Without eligibility or room, there is no prediction.** N0 still runs on every instance whose stage D is done;
+  on an ineligible one it is reported as "observed" and counts for no verdict (§3).
+
+**What counts.** Two levels, judged separately: **K0** from N0, and **K3** from N1–N3, each round judged alone (rule
+R1, Appendix A.4). An instance is counted only when its run completed and, for XOR3, every arrival lies in its
+sealed range (Appendix A.3).
+- **Established** for a group: at least 30 held for NOT1, 20 for ANDOR3, 20 for XOR3 at K0; 5 for every group at K3;
+  and no counted instance refuted.
+- **Refuted**: one letter, cell bit or output that differs on one counted instance.
+- Otherwise: "held on n instances, not established".
+
+**The barrier.** Each machine runs all its stage D work, then pushes **one** prediction record commit. No network run
+starts on that machine until the commit is public and its files match their hashes on disk.
+
+**Known in advance** (A.6). Even if every prediction is right, ANDOR3 and XOR3 may end "held, not established" at
+K0. ANDOR3 is not expected to be established at K3.
+
+**The scope.** Simulation only: one simulator, one corner, injected noise, no parasitics, no silicon.
+
+---
+
+## 1. The instances and the seeds
+
+- **Seeds** are derived from the full 40-hex hash of a commit, with a label, by the rule of Appendix A.7.
+  - **Rehearsal 2**: from the freeze commit's hash, label `kernel-R campaign v6 rehearsal 2`.
+  - **The campaign**: from the hash of the commit that publishes this file, label `kernel-R campaign v6`. That
+    commit touches no pinned file; the analysis checks this against the freeze's pin list.
+- **The exclusion list** is a file inside the commit whose hash is used. It is built by hand from the seeds known to
+  be used, each with its noise seeds `10 S + n` (Appendix A.7). There is no scan of every branch.
+- **The draw result** (each seed, its group and its machine) is published in the commit that follows.
+- **Twelve machines**, K01 to K12, split by the draw alone (A.7).
+- **One freeze commit, pushed once.** If a freeze must be redone, the old one stays public with the reason. Any
+  rehearsal seed simulated under it joins the exclusion list.
+- **Never extended, never rerun.** An incomplete run makes its instance "not completed", with its cause.
+
+## 2. Stage D and the prediction record
+
+- **Stage D**, per instance, on the same deck and seed, as at `321284af` §2: every R cell measured alone, fitted
+  and gated at K0 and K3, with the Lean kernel as the last word (`Cell.Valid`); every inverter gated in the network
+  deck; the prediction written (words, cell bits, outputs, skew slots, eligibility, room_K3). For XOR3, also the
+  margin rule (A.2), the sealed arrival ranges (A.3) and the announced letter of every targeted read.
+- **D4** is a pure audit: every instance is gated with the assumed bound 0.005; a separate solo-scan measurement on
+  a sample fixed by the draw checks the bound, after the record commit (A.9).
+- **Fail closed.** When the inverters' K3 budget is not ok, stage D is refused and the instance has no prediction.
+- **The record commit, one per machine.** When every stage D job of the machine has a final status, the machine
+  pushes one commit to its own record branch (`evidence/campaign-v6-records-K01` … `K12`; in rehearsal 2,
+  `evidence/campaign-v6-rehearsal2-records-K01` … `K12`), listing **every instance drawn for it**, failed ones
+  included, with:
+  - its status (done, or failed with the cause);
+  - its eligibility, room_K3 and designation for N1–N3;
+  - its prediction files themselves, and the SHA-256 of every stage D file.
+- **Append-only**: one commit above its base, the draw-result commit (A.12). The driver refuses a second push; the
+  analysis checks it.
+- **Stage D files.** Right after its record commit, and before N0, each machine pushes its stage D files to its
+  results branch (`evidence/campaign-v6-Knn`; in rehearsal 2, `evidence/campaign-v6-rehearsal2-Knn`, §3). The
+  analysis reads them there (A.12).
+- **The barrier.** No network stage starts on a machine until its record commit is public (fetched by name), its
+  stage D files are pushed, and every file on disk matches its hash in the record commit. The driver checks this at
+  every start, resume or new container.
+- **Nothing changes between D and N**: no size, threshold, instance list or limit.
+- **Order on each machine**: every stage D ends, then the record commit becomes public and the stage D files are
+  pushed, then the network runs may start. Each machine goes at its own pace; only U waits for other machines (§3).
+  No per-instance seals, no duplicates.
+
+## 3. The network runs
+
+On each machine, after its barrier, in a fixed sequence whatever the results:
+- **stage N0**: one noiseless run on **every** instance whose stage D is done. On an instance the record commit fixed as
+  ineligible, N0 is "observed": it shows what such a network does where the rule abstains, and enters no verdict;
+- **stages N1, N2, N3**: one noisy round each, only on the instances the record designates for noise (every eligible
+  instance); room_K3 decides only what counts at K3;
+- **control S**: one skew slot per both cell in every network run;
+- **control U**: one untrained run per group, on the group's first eligible seed in draw order (A.10); the analysis
+  judges it. Only U waits: with a machine chosen in advance, the XOR3 control could be lost while eligible instances
+  ran elsewhere.
+- **The launcher compares nothing.** After each network run it keeps the observations the analysis needs (in
+  particular the letters, the available arrivals and the run's status). Once the extract is verified, it deletes the
+  raw trace, except for the runs designated before execution. If the extraction or its verification fails, it keeps
+  the raw trace and reports the incident; this holds for every run, U included. The central analysis compares the
+  observations with the sealed predictions and assigns the verdicts. Machines therefore go on at their own pace.
+  The extract: A.13.
+- **The retention list**, fixed by this text and so by the draw: the raw trace of **every XOR3 N0**, in rehearsal 2
+  and in the campaign, ineligible instances included. In rehearsal 1 the observed word was enough to see the extra s,
+  but it was the trace that allowed going back to the voltages and arrival times. The D4 sample answers another
+  question, the 0.005 bound, and plays no part in it.
+- **Publication.** After each stage, each machine pushes once to its own evidence branch (`evidence/campaign-v6-K01`
+  … `K12`; in rehearsal 2, `evidence/campaign-v6-rehearsal2-K01` … `K12`), with the pushes approved in advance: for
+  each network run, the small run record (letters, first-layer arrival dates, status: `noisy_record.json`, or
+  `untrained_record.json` for U), the SHA-256 of its extract and the SHA-256 of any retained raw trace; the statuses;
+  the D4 audit's records. The `-records-Knn` branches hold only the predictions published before the network runs;
+  these `-Knn` branches hold the results.
+- **Extracts and raw traces stay on the machine** until the analysis ends. Only those the analysis designates are
+  published, each checked against its published SHA-256 (A.13). This is enough because every verdict is computed from
+  the run record (A.13). Publishing every extract would be about 15–20 GB for the campaign; GitHub recommends staying
+  under 5 GB per repository, and a refused push mid-campaign would force improvisation.
+- **Noise**: the injected model of `321284af` §5a, unchanged; noise off in stage D and N0. Round `n` of seed `S` has
+  noise seed `10 S + n`.
+- **Limits**: `10 × ceil(2 × expected / 10)`, from rehearsal 2's measured costs (Appendix B).
+- **Blocking checks** at every driver start: the environment check, and the chain check, a byte replay of
+  XOR3_88529 case 3 against its frozen reference. A machine that fails runs nothing.
+- **Resume: nothing is rerun.** A run found interrupted makes its instance "not completed", never relaunched.
+
+## 4. The claims
+
+Separate verdicts, per group and level (Appendix A.5): **K0** on N0 (counted by A.3); **K3** on N1–N3, by R1 (A.4);
+**all three groups together**, per level, refuted if any group is and established only if each is; **U** and **S**.
+The **XOR3 measures** (coverage, accuracy, per-network agreement) are reported, not verdicts. A premise violation at
+K0 does not remove an instance from K3.
+
+## 5. Rehearsal 2
+
+- **Composition**: 6 NOT1, 6 ANDOR3 and **32 XOR3**, in the campaign's configuration, N1–N3, U, S and the D4
+  audit included, with no conditional wave. The two small groups exercise their own chain end to end; the 32 XOR3
+  put the effort on the part that changed.
+- **Criteria** (A.8), applied when its analysis ends:
+  - a different letter, cell bit or output on a counted instance, at K0 or K3, in any group: **a new freeze**;
+  - fewer than 8 XOR3 counted at K0, or fewer than 3 XOR3 K3 candidates: **"not conclusive"**. Nothing is refuted.
+    What follows is decided then, in its own file.
+- **Zero-noise identity**, once, here (A.11).
+- **A scientific refutation in rehearsal 2 is published**, even when all the software worked.
+- The result, costs, limits and budget go into Appendix B.
+
+## 6. The analysis
+
+As in the function-family campaign:
+- **one analysis**, at the end, frozen with the code;
+- no letter, output or score of any network run is looked at before the last stage has ended on every machine;
+- the analysis, on a machine that ran no instance, first makes the checks of A.12: per machine, regeneration of every
+  prediction to the byte, order against the record commit, one record commit; globally, pins, the text's hash, the
+  draw and the instance set;
+- **a failed check can only lower a verdict**: a per-machine failure removes that machine's held instances, a global
+  failure leaves nothing established, and an observed difference on a counted instance stays "refuted" (A.12).
+
+## 7. The code
+
+- **The launcher** is `campaign.py` at `5d02acce`, which already ran D then N on 12 machines. It executes the plan
+  and records what happened. **One analysis assigns every verdict of Appendix A**, U's included.
+- **Its order on each machine** becomes: every stage D ends, then the record commit becomes public and the stage D
+  files are pushed, then the network runs may start; today each instance goes from its own stage D straight to its
+  N0. Other machines go at their own pace.
+- **Kept as they are**: the instance steps (deck, inverters, stage D, the local seal folder, N runs through
+  `controls4.py`), the K3-budget refusal, nothing rerun, the time limits, the disk guard, the template and pin check.
+- **Removed or replaced**, because they act on a result or follow the old design: noisy rounds only on room_K3;
+  the comparison after each run and the deletion of the raw trace when it "agrees"; verdicts and eligibility copied
+  into each machine's result; U on the first eligible instance of that machine, and U's raw kept only when it fails;
+  the per-instance seal push and its wait; the remote duplicate; stage D with the audited instance's own solo value.
+- **Added**, no code yet: the record commit and the barrier; the seed rule and split; designation from the record;
+  U across machines and its time limit; the two phases on each machine; the retention rule; the per-stage
+  publication; the separate D4 audit measurement; the draw check.
+- **The analysis** reuses, as libraries, `compare_d2.compare`, `analysis.regenerate`, `d4_regate.py` and
+  `layer_d4` adapted to A.9. `check_draw` is not reused: it is built around the old draw (beacon signature, announce
+  branch and its time). A new, short draw check replaces it; the check itself stays mandatory (A.12).
+- **From `draw_seeds.py`**, only the exclusion test (the seed and its noise seeds `10 S + j`, j = 0 to 3) and the
+  formula that turns a hash into a seed (A.7). The all-branch scan and the beacon draw are not reused.
+- **Reused from v5 at `b68fcccc`**, by SHA-256, after a review confirms they apply Appendix A: `eligibility_v5.py`,
+  `arrival_bound.py`, `stage_d7.py`, the K3 functions of `v5_rules.py`, the measures of `report_v5.py`, and the logic
+  of `analysis_v5.regenerate_v5`. The review checks in particular what the 1 580 ns margin measures and to which reads.
+  A function that already computes the right quantity is not rewritten. `launch_v5.py` and `analysis_v5.py` are not
+  reused as a whole.
+
+## 8. Order
+
+1. The code, with its tests.
+2. **The freeze commit**, pushed once, with the exclusion list for rehearsal 2 and this text's SHA-256.
+3. The rehearsal 2 draw result, in the next commit; rehearsal 2 runs.
+4. **This file, pushed alone**, with Appendix B and the campaign's exclusion list, only if rehearsal 2 shows no
+   difference on a counted instance at either level, is conclusive on both floors, and has verified the zero-noise
+   identity (A.11).
+5. The campaign draw result, in the next commit.
+6. On each machine: stage D, the record commit, N0, N1, N2, N3.
+7. The one analysis, then the report.
+
+## 9. What this campaign cannot show
+
+- Nothing about silicon, a layout, parasitics, another corner, or any noise but the injected model.
+- **The XOR3 rule rests on a fitted law** (k = 22.362415809996453 ns/µs², thresholds −150 / +50 ns), validated on
+  isolated cells in step 3 and, in networks, only on six rehearsal-1 networks.
+- **room_K3** certifies each cell's and inverter's noise margin alone, not the effect of noise on arrival times. A
+  K3 round can leave its sealed range.
+- **The inverters' K3 noise allowance** is an estimate from two noise draws (98011 and 98014), the larger of each
+  value taken.
+- **Machine dependence** is covered only by the blocking chain check on each machine. There is no duplicate.
+- **A lost machine loses its extracts and its raw traces**, which stay on it until the analysis ends; its published
+  run records, which carry every verdict input, remain.
+- **Raw traces.** For a run outside the retention list (every run but the XOR3 N0), a diverging letter can be
+  checked in the extract, but a voltage that is not in the extract cannot be looked up afterwards.
+- **D4** rests on an assumed bound; the audit checks it on the 6th, 12th, … instance of each group and assumes no
+  other instance of the group is worse than its worst audited one (A.9).
+- **The seeds.** Whoever makes a seed commit could in principle try several. Any code change changes the seeds, and
+  judging a seed set needs stage D on all 145 instances. The exclusion list comes from known used seeds, not a scan.
+
+---
+
+## Appendix A. The rules that fix a count or a verdict
+
+### A.1 Sizes and thresholds
+
+- Rule: `N = ceil(20 / L0)`, with L0 the lower end of the 90 % Wilson interval (z = 1.6449), on the yield lot's
+  56 development seeds (`YIELD_LOT_RULE_2.md` §4). NOT1 is fixed at 60.
+  - ANDOR3: 19/24 at K0, L0 0.6295, N = 32.
+  - XOR3: 13/24 under the margin rule, L0 0.3788, N = 53. "Confirmed: XOR3 size = 53 for the campaign." (decided)
+  - NOT1: 8/8, L0 0.7473; the rule would give 27; fixed at 60.
+- K0 thresholds: 30 held for NOT1, 20 for ANDOR3, 20 for XOR3. K3 threshold: 5 held for every group.
+
+### A.2 XOR3 eligibility
+
+For each both cell, c1_0 and c1_1, from stage D's record:
+1. The kept reads are the two-port reads, in lesson and test slots, with arrivals at T + 2 400 / T + 2 400 ns. A
+   two-port read off that schedule makes the cell not measurable.
+2. A read is F when it has both an emission and a latch. One without the other makes the cell not measurable.
+3. margin = min(arrivals) + 20 000 − latch, in integer ns.
+4. The minimum margin over the kept F reads must be **≥ 1 580 ns** (1 579 fails). A cell with no two-port F read is
+   ineligible. An s after an F in the lesson is the abnormal word: ineligible, reported loudly.
+5. Each cell publishes its first-F margin, its lesson minimum and its overall minimum.
+
+**Bound (a)**: the inverter's latch is `measures.K0.emit` × 20 µs, unrounded; the instance is ineligible if
+latch > 10 750 ns.
+
+**XOR3 eligible** = the kernel's K0 eligibility AND rule 1–4 on both cells AND bound (a). NOT1 and ANDOR3: the
+kernel's K0 eligibility alone.
+
+### A.3 Sealed ranges and "counted"
+
+The ranges and bound (b) concern XOR3 only.
+- **Ranges.** Per port, the grid instants of latch − 50 ns and latch + 50 ns, by the network's rule: the arrival
+  after T is `400 · ceil((x + 2 400) / 400)` ns. The direct port is at T + 11 200 ns. If two schedules are possible,
+  the seal covers both: F is announced if the rule gives F at both, otherwise the read abstains.
+- **The guard**, 50 ns, is computed on N0 and applied as is to N1–N3.
+- **Bound (b).** Every two-port read of a layer-1 cell in N0, lessons and tests (not the skew slots), is judged on
+  its arrival dates first, before any letter. One arrival out of range: "premise violated, not counted". The instance
+  is still published, at the top of the results if its word differs or its run was stopped by its own check.
+- **Counted at K0** = eligible, N0 completed, and, for XOR3, every N0 arrival in range. A run stopped by its own
+  check, with every recorded arrival in range, is completed and counts refuted. A crash, a timeout or an interruption
+  is "not completed".
+
+### A.4 K3 and rule R1
+
+- **K3 candidate** = eligible (A.2) AND room_K3.
+- Each round N1, N2, N3 is judged alone: dates first, against the same ranges as N0. A round with an arrival out of
+  range has its letters not judged.
+- **Refuted at K3** as soon as one round with its dates in range shows a different letter, or is stopped by its own
+  check with no arrival out of range. A premise violation in one round never erases a refutation in another.
+- Otherwise **"premise violated, not counted"** if any round is out of range.
+- Otherwise **held** if the three rounds are complete and conform. A missing round means "not completed".
+
+### A.5 Outcomes and XOR3 measures
+
+- Per group and level: **established** at the threshold of held instances (A.1) and no refutation; **refuted** on
+  one counted difference, which prevails over every count; otherwise "held on n instances, not established", "held on
+  one instance", or "not established".
+- **Observed runs**: the N0 of an ineligible instance is "observed". Its reads stay in the coverage denominator;
+  its result enters neither accuracy nor any verdict.
+- **U and S**: U holds if its record's status is "done" and no R-cell read of any test slot has an emission; it is
+  refuted if one has; with any other status it is "not completed". "No eligible U" and "U not designated": A.10.
+  S holds if every both cell stays silent in every skew slot of every network run, and is refuted otherwise. Neither
+  changes a group's verdict.
+- **XOR3 measures**, over the targeted reads: the two-port reads of both cells in N0, lessons and tests, fixed from
+  the plan, not from the traces.
+  - Coverage = reads with a prediction / reads of all drawn XOR3 instances. Two causes kept apart: "abstention by the
+    rule", "no prediction because of a failure".
+  - Accuracy = correct / issued and verified. Issued but unverified reported apart. The headline is over all sealed
+    letters, with F only and s only beside it.
+  - Per-network agreement, over the networks with at least one prediction: agreeing, disagreeing (one wrong verified
+    letter is enough), incompletely verified. Networks entirely in abstention are counted apart.
+  - An eligible-only line, labelled, never a headline.
+
+### A.6 Known in advance
+
+P(not established at K0 | every prediction right), binomial at the lot's point rate / its lower 90 % bound: NOT1
+≈ 0 / ≈ 0; ANDOR3 ≈ 0.9 % / ≈ 40 %; XOR3 ≈ 0.6 % / ≈ 44 %, ≈ 0.8 % / ≈ 48 % with one eligible XOR3 lost.
+
+At K3, expected candidates: NOT1 37.5 / 20.9, ANDOR3 4.0 / 1.6, XOR3 13.2 / 7.2. P(fewer than 5): NOT1 ≈ 0, ANDOR3
+≈ 63 % / ≈ 98 %, XOR3 ≈ 0.1 % / ≈ 13.9 %. **ANDOR3 is not expected to be established at K3**, so neither is "all
+three groups together" at K3.
+
+### A.7 Seeds
+
+- Group by group, in the fixed order NOT1, ANDOR3, XOR3, for `k = 0, 1, 2, …`:
+  `H = SHA-256(commit + "|" + label + "|" + group + "|" + str(k))`, read as a big-endian integer, with `commit` the
+  40-hex hash; candidate `S = 10 000 + (H mod 90 000)`. This is `draw_seeds.draw`'s formula at `5d02acce`, with the
+  commit and the label in place of the beacon and the round.
+- A candidate is kept if it is not in the exclusion list, not already kept in any group, and none of `10 S + j`,
+  j = 0 to 3, is in the list (`draw_seeds.draw`'s test).
+- The first kept seeds of each group are its seeds, in draw order (campaign 60, 32, 53; rehearsal 6, 6, 32).
+- **The split.** Within each group, seeds are dealt in draw order to K01, K02, …, K12, one machine at a time in
+  turn. When the group changes, dealing continues from the next machine, not from K01. In the campaign:
+  - NOT1: 5 per machine, the last on K12;
+  - ANDOR3, from K01: 3 on K01–K08, 2 on K09–K12;
+  - XOR3, from K09: 5 on K09–K12 and K01, 4 on K02–K08.
+- In rehearsal 2: NOT1 on K01–K06, ANDOR3 on K07–K12, XOR3 from K01: 3 on K01–K08, 2 on K09–K12.
+- **The exclusion list** holds every seed and every noise seed already used, with no bound on their size: the
+  layered campaign's `EXCLUDED.json` on `main`, rehearsal 1, the yield lot, the XOR study steps 1–3, earlier
+  campaigns, and, for the campaign, rehearsal 2 and any rehearsal simulated under a superseded freeze.
+
+### A.8 Rehearsal 2
+
+- A new freeze on any different letter, cell bit or output on a counted instance, at K0 or K3, in any group.
+- "Not conclusive" with fewer than 8 XOR3 counted at K0, or fewer than 3 XOR3 K3 candidates. This floor makes the
+  rehearsal readable; it is not statistical power.
+- "Not conclusive" also while the zero-noise identity is unverified (A.11).
+- Reported: the rate of instances lost by interruption, per machine.
+
+### A.9 D4
+
+- **What 0.005 is.** An assumed bound: `d4_stage` in `calibration.json`, the maximum of six 2x development
+  measurements rounded up; twelve such measurements exist, all below it (max 0.00405) [`321284af` §8]. It enters every
+  cell's gate budget, `H_D4 = ceil((2 if both else 1) × d × d4_stage)` (`fit.py`), so it bears on K0 eligibility and
+  room_K3.
+- **The audit**, a separate measurement: a stage D run with solo scans on the 6th, 12th, … instance of each group in
+  draw order (campaign 10 NOT1, 5 ANDOR3, 8 XOR3; rehearsal 2: 1, 1, 5). It runs on the machine holding the
+  instance, after that machine's record commit is public, alongside its network runs, so it cannot touch any
+  prediction. Its own gate is not used. Every measured value is published. An audited instance whose stage D is not
+  done has no audit, and no other instance replaces it.
+- **The rule.** Every instance is sealed with D4 = 0.005. If the maximum D4 measured by the audit of a group is
+  strictly above 0.005, the analysis rechecks, with that maximum, the margins of every counted instance of the group,
+  the audited instances included, at each level concerned. An instance that keeps its margin keeps its verdict. An
+  instance that loses its margin is marked "premise flagged (D4)" and does not count towards the threshold of held
+  instances. A refutation already observed stays counted and also carries the mark. The sealed predictions are
+  unchanged.
+- A D4 exceedance triggers a check of the group's margins; it is never enough to refute a prediction.
+- **Declared limit**: the check assumes no instance of the group is worse than its worst audited one.
+- For information: in rehearsal 1, the largest audited D4 was NOT1 0.000055, ANDOR3 0.0039, XOR3 0.0031.
+
+### A.10 Control U
+
+- U runs on the group's first eligible seed in draw order, on the machine that holds it.
+- **Designation**: a seed is designated when it is recorded eligible and the fate of every earlier seed of the group
+  is known, that is, when the record commits of the machines holding those seeds are public.
+- That machine runs U as soon as the seed is designated, after its own barrier. No other machine waits.
+- **Time limit: 6 hours**, from the end of the last N0–N3 run of the machine that may run U; each such machine has
+  its own deadline.
+  - If the last needed record commit becomes public before the deadline, the machine launches U, even if U then
+    ends after the deadline.
+  - If a needed record commit is still missing at the deadline, the report says "U not designated" and names the
+    missing record commit.
+- **No fallback**: if U is not designated by its deadline, it is "U not designated", and no later seed and no other
+  machine takes over.
+- "No eligible U" is reserved for the case where every seed of the group is known to be ineligible.
+
+### A.11 The zero-noise identity
+
+- **The case, fixed in advance**: the first XOR3 seed of rehearsal 2 in draw order. It is known from the draw, and by
+  A.7 it goes to K01 (NOT1 fills K01–K06, ANDOR3 K07–K12, so XOR3 starts again at K01). K01 runs the control after
+  its own barrier, without waiting for other machines' record commits.
+- If it cannot run (for example, its stage D is not done), it is "not run", with the cause, and the report says the
+  zero-noise identity remains unverified. No other seed replaces it.
+- It runs whether the seed is eligible or not: it compares N0 with the noise path at amplitude 0 and needs no
+  prediction.
+- **Unverified counts as "not conclusive"** for §8 step 4: this file is not pushed for the campaign until the identity
+  is verified.
+- Once, in rehearsal 2: the same case goes through N0 and through the noise path at amplitude 0. Their scientific
+  outputs must agree: the same words, lessons, tests, skews and emissions, with u equal to ±1 in the record's last
+  digit. Latch dates and inverter x readings are listed, not judged. If they do not agree: a new freeze.
+- If the campaign uses the same code and configuration for both paths, this control is enough. A change that touches
+  either path is a reason to run it again.
+
+### A.12 The analysis's checks
+
+- **Per machine**:
+  - **regeneration**: the stage D files are read from the machine's results branch and must match the SHA-256 in
+    its record commit; every prediction, regenerated from them, is byte-identical to the record commit's;
+  - **order**: every published run record is later than the time GitHub records for that commit;
+  - **one record**: the record branch holds exactly one commit above its base, the draw-result commit (§1): the
+    rehearsal 2 draw result for `-rehearsal2-records-Knn`, the campaign draw result for `-records-Knn`.
+- **Global**:
+  - **pins**: the commit that publishes this file touches no pinned file;
+  - **text**: this file's bytes, from its start to the line before the heading line that begins `## Appendix B`,
+    have the SHA-256 recorded at the freeze;
+  - **draw**: the draw recomputed from the commit's public hash and the exclusion list held inside that commit
+    equals the published draw; otherwise the analysis refuses;
+  - **instances**: the instances run are exactly the instances drawn, no more and no fewer.
+- **A failed check can only lower a verdict.**
+  - A per-machine check fails: that machine contributes no held instance.
+  - A global check fails: nothing is established.
+  - In both cases, an observed difference on a counted instance stays "refuted", whatever check failed.
+
+### A.13 The run record and the extract
+
+- **The verdicts need only the run record** (`noisy_record.json`, published after each stage): `compare_d.compare`
+  (`5d02acce`, which `compare_d2.compare` calls) reads the letters from it, and `arrival_bound.check_record`
+  (`b68fcccc`) reads the first-layer slot and arrival dates from it. Neither reads the extract.
+- **U's record** is `untrained_record.json`, published like the other run records; the analysis judges U from it
+  alone. The fields it needs are in that file (`controls2.untrained`, `5d02acce`): `status`, `tests` (the test slots),
+  and for each test slot its `reads` with `layer`, `index` and `emission`, and its `info.pattern`.
+- **The extract** is written after every network run and kept on the machine with its SHA-256 published. An extract
+  the analysis designates is published and must match that SHA-256; otherwise it is reported and not used.
+- **The extract's signals** (`trace_extract.py` at `5d02acce`): the time vector; per R cell, its latch node
+  `v(x<c>.p)` and, per port, `v(x<c>.vmem<p>)` and `v(x<c>.x<p>.sum)`, whose difference is the stored voltage u_p;
+  per inverter, `v(xn<j>.p)` and `v(xn<j>.vq)`. Original columns, not resampled.
+- **With them**: the run's record (letters, arrival dates, status).
+- **Why they suffice for a divergence like ssFF → sssFF** (rehearsal 1, seeds 27735 and 88529): such a divergence is
+  one read whose cell did not latch. The extract shows, for that read, the stored voltage on each port, whether and
+  when the latch node rose, and when the inverter feeding the other port fired. Those are the quantities of the
+  margin rule (A.2) and of the step 1–3 replays. Internal nodes outside this list cannot be looked up afterwards.
+
+## Appendix B. Rehearsal 2 (filled before this file is pushed)
+
+- The draw commit, and the result per group and level, any scientific refutation included.
+- The measured costs, and the network limits by section 3's rule.
+- **Sizes**, measured per group: a run record, an extract, and the stage D files. Estimates from rehearsal 1 for the
+  stage D files: about 16 MB per XOR3, 8 MB per NOT1 and 1 MB per ANDOR3, i.e. about 1.4 GB for the campaign and
+  0.6 GB for rehearsal 2.
+- **Disk**: the peak simultaneous occupation per machine measured in rehearsal 2, with the retained XOR3 N0 raws
+  coexisting with the runs in progress; it sizes the campaign. About 20 GB more per machine from N0 on ineligible
+  instances, and about 10 GB per machine of retained raws, are estimates only.
+- **The budget and duration**, estimated from rehearsal 2's measured core-hours and the elapsed time on its slowest
+  machine. Until then, 280 core-hours is only a historical reference.
+- **A compute limit**, if there is a real one, stated here, before the draw, so that no cut is improvised during
+  the campaign. If none is stated, there is none.
