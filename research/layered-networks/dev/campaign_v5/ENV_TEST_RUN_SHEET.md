@@ -89,7 +89,14 @@ python3 -B LN/dev/campaign_v5/identity_diff.py W/identity K02
   - W/identity/IDENTITY_DIFF.json lists every differing file with its reason.
 - **Report:** IDENTITY_DIFF.json in full, and any UNEXPECTED or SEMANTIC line as it is.
 
-## 6. End-to-end tests, which need a real run (tests/test_launch_v5_e2e.py, to be written)
+## 6. End-to-end tests, which need a real run (tests/test_launch_v5_e2e.py)
+
+```
+cd LN && python3 -B tests/test_launch_v5_e2e.py W/e2e
+```
+
+- It runs the cases below in order and writes W/e2e/TEST_E2E.json. `--list` prints them. Report TEST_E2E.json in full.
+- Without ngspice, Lean 4.35.0 or the PDK it prints SKIPPED and exits 0; that is not a pass.
 
 Each test uses the Work helpers of tests/test_campaign.py (a tree, a local bare seal remote, a test template, plan_split3's plans) and runs `launch_v5.py` in TEST mode. Every test also checks three things:
 - JOBS.json gives every job a final status, with a non-empty cause unless it is "done";
@@ -100,12 +107,12 @@ Each test uses the Work helpers of tests/test_campaign.py (a tree, a local bare 
 |---|---|---|---|
 | E1 | refusals | each row of LAUNCHER_DESIGN.md §3.1, through `launch_v5.py launch` | the row's message, exit 1, nothing started (no status.json) |
 | E2 | the start refusal on disk | allowance=FILE whose proven_writable_gb < estimated peak + guard | "refused: estimated peak … exceeds the proven writable …", nothing started |
-| E3 | N0 first, then the noisy rounds | a plan with 2 NOT1 and 1 XOR3, all designated | in RUNS_TABLE.tsv, the first N1 starts after the last own N0/C0 ends |
+| E3 | N0 first, then the noisy rounds | the home plan K01 (NOT1_6212, with U) | in RUNS_TABLE.tsv, the first N1 starts after the last own N0/C0 ends |
 | E4 | a failed N0 still gets N1–N3 | a test template whose N0 limit kills one designated instance's N0 | that N0 "timeout"; its N1–N3 run after the other chains are final |
 | E5 | at most 2 XOR3 in flight | a plan with 3 XOR3 instances | from RUNS_TABLE.tsv times, never more than 2 XOR3 instances between their first chain step's start and their last noisy round's end, counting the gaps between chain steps |
 | E6 | the duplicate first, never blocking | a duplicate whose home seal arrives late (pushed by the test after the own N0s) | the own noisy rounds start before the duplicate's N0; once the seal is there, the duplicate's N0 starts before any noisy round still pending |
 | E7 | U after the chains, not blocking | a plan with U_groups | U starts after its group's chains are final, and the noisy rounds do not wait for it |
-| E8 | the soft margin | a test template whose guard is just below the free space after N0 | noisy rounds "deferred for disk … below the soft margin …"; N0 not held |
+| E8 | the soft margin | one XOR3 instance, a test template whose guard is 1 GB below the free space at the start (NOT1's noisy raw, 0.034 GB, is a narrower window than its own chain's writes) | noisy rounds "deferred for disk … below the soft margin …"; N0 not held |
 | E9 | the floor | free space below the guard from the start (a guard larger than the free space) | every N0 "held_for_disk … below the floor …", every noisy round deferred with its cause, nothing started, nothing deleted |
 | E10 | interruption and resume | SIGTERM to the runner during D, then `resume` | D "interrupted", never rerun; its later parts "not run"; RESULT lost = 1 |
 | E11 | container change | a stub `uptime` on PATH whose output changes between two steps | CONTAINER_CHANGED.json; nothing more starts; pending jobs "not run" with that cause; `resume` reruns CHECKS.json first |

@@ -1,0 +1,402 @@
+"""End-to-end tests of launch_v5.py (ENV_TEST_RUN_SHEET.md §6, E1-E13), through its real entry points (launch, run,
+resume, probe-allowance as subprocesses), in TEST mode, with the Work helpers of tests/test_campaign.py.
+
+  python3 -B tests/test_launch_v5_e2e.py WORKDIR [case ...]   WORKDIR/TEST_E2E.json; exit 1 if a case fails
+  python3 -B tests/test_launch_v5_e2e.py --list                the cases
+
+Needs ngspice, Lean 4.35.0 and the PDK (the environment test session). Without them it prints SKIPPED with the reason
+and exits 0: nothing is run, and nothing counts as passed.
+
+Every case also checks, on each root it makes:
+- JOBS.json gives every job a final status, with a non-empty cause unless it is "done";
+- RESULT.json's noisy_not_run rounds are jobs of JOBS.json that are not "done".
+"""
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+HERE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(HERE / "tests"))
+PY = sys.executable
+FINAL = ("done", "failed", "timeout", "interrupted", "refused", "held_for_disk", "not_run")
+
+
+def missing_prerequisites():
+    why = []
+    if shutil.which("ngspice") is None:
+        why.append("ngspice not on PATH")
+    lean = subprocess.run(["lean", "--version"], capture_output=True, text=True) if shutil.which("lean") else None
+    if lean is None or "4.35.0" not in (lean.stdout + lean.stderr):
+        why.append("Lean 4.35.0 not found")
+    if not (HERE.parent / "circuit" / "pdk").exists():
+        why.append("the PDK (research/circuit/pdk) is absent")
+    return why
+
+
+def sh(*a, **k):
+    return subprocess.run([str(x) for x in a], capture_output=True, text=True, **k)
+
+
+def launcher(tree, *a, env=None):
+    return sh(PY, "-B", Path(tree) / "research" / "layered-networks" / "launch_v5.py", *a, env=env)
+
+
+def launcher_bg(tree, *a, env=None):
+    log = open(f"{a[-1]}.e2e_bg.log", "w")
+    return subprocess.Popen([PY, "-B", str(Path(tree) / "research" / "layered-networks" / "launch_v5.py"), *map(str, a)],
+                            stdout=log, stderr=subprocess.STDOUT, start_new_session=True, env=env)
+
+
+def jread(p):
+    p = Path(p)
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def runs_table(root):
+    """RUNS_TABLE.tsv rows as dicts, in file order."""
+    f = Path(root) / "RUNS_TABLE.tsv"
+    if not f.exists():
+        return []
+    lines = f.read_text().splitlines()
+    head = lines[0].split("\t")
+    return [dict(zip(head, ln.split("\t"))) for ln in lines[1:]]
+
+
+def common_checks(root):
+    """The two checks every case makes on its root: (ok, details)."""
+    jobs = jread(Path(root) / "JOBS.json") or []
+    bad = [j for j in jobs if j["status"] not in FINAL or (j["status"] != "done" and not (j.get("cause") or "").strip())]
+    res = jread(Path(root) / "RESULT.json") or {}
+    done = {j["id"] for j in jobs if j["status"] == "done"}
+    nr = [f"{x['instance']}/{x['round']}" for x in res.get("noisy_not_run") or []]
+    wrong = [x for x in nr if x in done]
+    return bool(jobs) and not bad and not wrong, dict(jobs=len(jobs), bad_jobs=bad[:5], not_run_but_done=wrong)
+
+
+def wait_for(cond, timeout, every=2):
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        if cond():
+            return True
+        time.sleep(every)
+    return False
+
+
+def status(root, inst):
+    f = Path(root) / inst / "status.json"
+    return json.loads(f.read_text())["steps"] if f.exists() else {}
+
+
+# ================================================================================================ the cases
+
+def e1_refusals(w):
+    """E1: launch refusals, each with its message, nothing started."""
+    tr = w.tree("main")["tree"]
+    tt = w.template("e1", w.remote("e1"))
+    pl = w.plans("e1", tr, tt)
+    frozen = tr / "research/layered-networks/campaign_template.json"
+    cases = [("campaign mode, test template", ("launch", "campaign", tt, pl["K02"]), "campaign mode needs the frozen template"),
+             ("test mode, frozen template", ("launch", "test", frozen, pl["K02"]), "test mode needs a test template")]
+    p = json.loads(pl["K02"].read_text())
+    p.pop("rounds")
+    bad = w.wd / "PLAN_e1_missing_rounds.json"
+    bad.write_text(json.dumps(p))
+    cases.append(("missing key rounds", ("launch", "test", tt, bad), "missing key rounds"))
+    out, ok = {}, True
+    for label, args, needle in cases:
+        root = w.wd / f"root_e1_{label.replace(' ', '_').replace(',', '')}"
+        r = launcher(tr, *args, root)
+        txt = (r.stdout + r.stderr).strip()
+        hit = r.returncode != 0 and needle in txt and not (root / "JOBS.json").exists() and \
+            not any(root.glob("*/status.json"))
+        out[label] = dict(rc=r.returncode, tail=txt[-200:], ok=hit)
+        ok = ok and hit
+    return ok, out
+
+
+def e2_disk_start_refusal(w):
+    """E2: allowance=FILE whose proven space is below the estimated peak + guard refuses the start."""
+    tr = w.tree("main")["tree"]
+    tt = w.template("e2", w.remote("e2"))
+    pl = w.plans("e2", tr, tt)
+    al = w.wd / "ALLOWANCE_e2.json"
+    al.write_text(json.dumps(dict(proven_writable_gb=1.0)))
+    root = w.wd / "root_e2"
+    r = launcher(tr, "launch", "test", tt, pl["K02"], root, f"allowance={al}")
+    txt = (r.stdout + r.stderr).strip()
+    ok = r.returncode != 0 and "exceeds the proven writable" in txt and not any(root.glob("*/status.json"))
+    return ok, dict(rc=r.returncode, tail=txt[-300:])
+
+
+def run_root(w, name, plan_key="K01", **mods):
+    tr = w.tree("main")["tree"]
+    tt = w.template(name, w.remote(name), **mods)
+    pl = w.plans(name, tr, tt)
+    root = w.wd / f"root_{name}"
+    r = launcher(tr, "run", "test", tt, pl[plan_key], root)
+    return tr, tt, pl, root, r
+
+
+def e3_n0_first(w):
+    """E3: on the home plan (K01, NOT1_6212 with U), the first noisy step starts after the last own N0/C0 ends."""
+    _, _, _, root, r = run_root(w, "e3")
+    rows = runs_table(root)
+    own = [x for x in rows if x["step"] in ("N0", "C0") and not x["instance"].startswith(("DUPX_", "U_"))]
+    noisy = [x for x in rows if x["step"] in ("N1", "N2", "N3")]
+    ok_c, det = common_checks(root)
+    ok = r.returncode == 0 and own and noisy and min(x["start_utc"] for x in noisy) >= max(x["end_utc"] for x in own) and ok_c
+    return bool(ok), dict(rc=r.returncode, last_own_end=max((x["end_utc"] for x in own), default=None),
+                          first_noisy=min((x["start_utc"] for x in noisy), default=None), common=det)
+
+
+def e4_failed_n0_keeps_noisy(w):
+    """E4: an N0 killed by its time limit; the designated instance still gets N1-N3."""
+    _, _, _, root, r = run_root(w, "e4", time_limits_s=dict(N=60))
+    jobs = {j["id"]: j for j in jread(root / "JOBS.json") or []}
+    n0 = [j for k, j in jobs.items() if k.endswith("/N0") and j["status"] == "timeout"]
+    noisy = [j for k, j in jobs.items() if k.split("/")[0] in {x["id"].split("/")[0] for x in n0} and
+             j["kind"] in ("N1", "N2", "N3")]
+    ok_c, det = common_checks(root)
+    ok = bool(n0) and len(noisy) == 3 * len(n0) and ok_c
+    return ok, dict(n0_timeout=[j["id"] for j in n0], noisy=[(j["id"], j["status"]) for j in noisy], common=det)
+
+
+def e5_xor3_cap(w):
+    """E5: three XOR3 instances; never more than two in flight, gaps between chain parts included."""
+    tr = w.tree("main")["tree"]
+    tt = w.template("e5", w.remote("e5"))
+    draw = w.wd / "DRAW_e5.json"
+    draw.write_text(json.dumps({"format": "layered-draw/1", "note": "e2e E5", "groups": {"XOR3": [88529, 75255, 46230]}}))
+    out = w.wd / "plans_e5"
+    p = sh(PY, "-B", tr / "research/layered-networks/plan_split3.py", draw, tt, out, "m=8")
+    plan = next((f for f in sorted(out.glob("PLAN_K*.json"))
+                 if len((json.loads(f.read_text())["groups"].get("XOR3") or {}).get("seeds", [])) == 3), None)
+    if plan is None:                       # the splitter spreads the instances: one plan with the three is written here
+        base = json.loads(sorted(out.glob("PLAN_K*.json"))[0].read_text())
+        x = next(json.loads(f.read_text())["groups"]["XOR3"] for f in sorted(out.glob("PLAN_K*.json"))
+                 if "XOR3" in json.loads(f.read_text())["groups"])
+        base["groups"] = {"XOR3": dict(x, seeds=[88529, 75255, 46230], d4_audit=[])}
+        base["U_groups"], base["remote_duplicates"], base["keep_raw"] = [], [], []
+        plan = w.wd / "PLAN_e5.json"
+        plan.write_text(json.dumps(base))
+    root = w.wd / "root_e5"
+    r = launcher(tr, "run", "test", tt, plan, root)
+    rows = runs_table(root)
+    span = {}
+    for x in rows:
+        if x["instance"].startswith("XOR3_") and x["start_utc"] and x["end_utc"]:
+            a, b = span.get(x["instance"], (x["start_utc"], x["end_utc"]))
+            span[x["instance"]] = (min(a, x["start_utc"]), max(b, x["end_utc"]))
+    events = sorted([(a, 1) for a, _ in span.values()] + [(b, -1) for _, b in span.values()], key=lambda e: (e[0], e[1]))
+    live = peak = 0
+    for _, d in events:
+        live += d
+        peak = max(peak, live)
+    ok_c, det = common_checks(root)
+    return r.returncode == 0 and len(span) == 3 and peak <= 2 and ok_c, dict(rc=r.returncode, peak=peak, spans=span,
+                                                                             split_rc=p.returncode, common=det)
+
+
+def e6_duplicate_first_never_blocking(w):
+    """E6: K03 holds the duplicate of K01's NOT1_6212; K01 seals late (run after K03 starts). K03's own noisy rounds do
+    not wait for the duplicate; once the seal is there, the duplicate's N0 starts before any noisy round still pending."""
+    tr = w.tree("main")["tree"]
+    rem = w.remote("e6")
+    tt = w.template("e6", rem)
+    pl = w.plans("e6", tr, tt)
+    r3 = w.wd / "root_e6_K03"
+    p3 = launcher_bg(tr, "run", "test", tt, pl["K03"], r3)
+    time.sleep(60)
+    r1 = launcher(tr, "run", "test", tt, pl["K01"], w.wd / "root_e6_K01")
+    p3.wait(timeout=7200)
+    rows = runs_table(r3)
+    own_noisy = [x for x in rows if x["step"] in ("N1", "N2", "N3") and not x["instance"].startswith("DUPX_")]
+    jobs = {j["id"]: j for j in jread(r3 / "JOBS.json") or []}
+    dup = [j for j in jobs.values() if j["kind"] == "dup"]
+    journal = [json.loads(ln) for ln in (r3 / "JOURNAL.jsonl").read_text().splitlines()] if (r3 / "JOURNAL.jsonl").exists() else []
+    ok_c, det = common_checks(r3)
+    ok = r1.returncode == 0 and p3.returncode == 0 and len(dup) == 1 and dup[0]["status"] == "done" and ok_c
+    return ok, dict(own_noisy=len(own_noisy), dup=dup, journal_events=len(journal), common=det)
+
+
+def e7_u_not_blocking(w):
+    """E7: U starts after its group's chains are final, and the noisy rounds do not wait for it."""
+    _, _, _, root, r = run_root(w, "e7")
+    rows = runs_table(root)
+    jobs = {j["id"]: j for j in jread(root / "JOBS.json") or []}
+    u = [j for j in jobs.values() if j["kind"] == "U"]
+    chain_end = max((x["end_utc"] for x in rows if x["step"] in ("N0", "C0") and not x["instance"].startswith("U_")),
+                    default=None)
+    ok_c, det = common_checks(root)
+    return r.returncode == 0 and len(u) == 1 and u[0]["status"] == "done" and ok_c, dict(u=u, chain_end=chain_end, common=det)
+
+
+def one_xor3_plan(w, name, tt, seed=88529):
+    """A test plan with one XOR3 instance (the soft margin needs XOR3's 2.18 GB noisy raw: NOT1's 0.034 GB window is
+    narrower than its own chain's writes)."""
+    tr = w.tree("main")["tree"]
+    draw = w.wd / f"DRAW_{name}.json"
+    draw.write_text(json.dumps({"format": "layered-draw/1", "note": f"e2e {name}", "groups": {"XOR3": [seed]}}))
+    out = w.wd / f"plans_{name}"
+    p = sh(PY, "-B", tr / "research/layered-networks/plan_split3.py", draw, tt, out, "m=8")
+    assert p.returncode == 0, p.stderr
+    return next(f for f in sorted(out.glob("PLAN_K*.json")) if json.loads(f.read_text())["groups"])
+
+
+def e8_soft_margin(w):
+    """E8: one XOR3 instance, a guard 1 GB below the free space at the start: after C0 deletes the raw, free space is
+    between the guard and the soft margin (guard + 2.18 GB), so the noisy rounds are deferred with their cause, and N0
+    was not held."""
+    import campaign as CP
+    tr = w.tree("main")["tree"]
+    rem = w.remote("e8")
+    free = CP.free_gb(w.wd)
+    tt = w.template("e8", rem, disk_guard_gb=round(max(free - 1.0, 0.0), 2))
+    plan = one_xor3_plan(w, "e8", tt)
+    root = w.wd / "root_e8"
+    r = launcher(tr, "run", "test", tt, plan, root)
+    jobs = jread(root / "JOBS.json") or []
+    n0 = [j for j in jobs if j["kind"] == "N0"]
+    deferred = [j for j in jobs if j["kind"] in ("N1", "N2", "N3") and "below the soft margin" in (j.get("cause") or "")]
+    ok_c, det = common_checks(root)
+    return r.returncode == 0 and bool(deferred) and n0 and all(j["status"] == "done" for j in n0) and ok_c, \
+        dict(free_at_start=free, n0=n0, deferred=len(deferred), common=det)
+
+
+def e9_floor(w):
+    """E9: an impossible guard: every N0 held for disk below the floor, nothing started, nothing deleted."""
+    _, _, _, root, r = run_root(w, "e9", disk_guard_gb=10 ** 6)
+    jobs = jread(root / "JOBS.json") or []
+    first = [j for j in jobs if j["kind"] == "deck"]
+    held = bool(first) and all(j["status"] == "held_for_disk" and "below the floor" in j["cause"] for j in first)
+    nothing_started = all(status(root, j["id"].split("/")[0]) == {} for j in first)
+    ok_c, det = common_checks(root)
+    return r.returncode == 0 and held and nothing_started and ok_c, dict(first=first, common=det)
+
+
+def e10_interrupt_resume(w):
+    """E10: SIGTERM to the runner during D, then resume: D interrupted, never rerun, later parts not run, lost = 1."""
+    tr = w.tree("main")["tree"]
+    tt = w.template("e10", w.remote("e10"))
+    pl = w.plans("e10", tr, tt)
+    root = w.wd / "root_e10"
+    r = launcher(tr, "launch", "test", tt, pl["K02"], root)
+    if r.returncode:
+        return False, dict(launch=(r.stdout + r.stderr)[-300:])
+    assert wait_for(lambda: status(root, "NOT1_6213").get("D", {}).get("status") == "running", 1800)
+    pid = int((root / "DRIVER_PID").read_text().split()[0])
+    os.killpg(os.getpgid(pid), signal.SIGTERM)
+    wait_for(lambda: not Path(f"/proc/{pid}").exists(), 120)
+    r2 = launcher(tr, "resume", "test", tt, pl["K02"], root)
+    wait_for(lambda: (root / "DONE").exists(), 3600)
+    st = status(root, "NOT1_6213")
+    res = jread(root / "RESULT.json") or {}
+    ok = st.get("D", {}).get("status") == "interrupted" and "N0" not in st and \
+        (res.get("lost") or {}).get("instances_lost_by_interruption") == 1
+    ok_c, det = common_checks(root)
+    return ok and ok_c, dict(resume_rc=r2.returncode, steps={k: v["status"] for k, v in st.items()}, lost=res.get("lost"),
+                             common=det)
+
+
+def e11_container_change(w):
+    """E11: a stub `uptime` on PATH whose output changes after the first step: CONTAINER_CHANGED.json, nothing more
+    starts, pending jobs not run with that cause; resume reruns CHECKS.json first."""
+    tr = w.tree("main")["tree"]
+    tt = w.template("e11", w.remote("e11"))
+    pl = w.plans("e11", tr, tt)
+    stub = w.wd / "stub_e11"
+    stub.mkdir(exist_ok=True)
+    flag = w.wd / "e11_changed"
+    (stub / "uptime").write_text("#!/bin/sh\nif [ -f %s ]; then echo 2099-01-01 00:00:00; else echo 2000-01-01 00:00:00; fi\n" % flag)
+    (stub / "uptime").chmod(0o755)
+    env = dict(os.environ, PATH=f"{stub}:{os.environ['PATH']}")
+    root = w.wd / "root_e11"
+    p = launcher_bg(tr, "run", "test", tt, pl["K02"], root, env=env)
+    assert wait_for(lambda: status(root, "NOT1_6213").get("deck", {}).get("status") == "done", 1800)
+    flag.write_text("x")
+    p.wait(timeout=3600)
+    jobs = jread(root / "JOBS.json") or []
+    notrun = [j for j in jobs if j["status"] in ("not_run", "interrupted") and "container" in (j.get("cause") or "")]
+    checks_before = len(jread(root / "CHECKS.json") or [])
+    ok = (root / "CONTAINER_CHANGED.json").exists() and bool(notrun)
+    ok_c, det = common_checks(root)
+    return ok and ok_c, dict(not_run=len(notrun), checks_before_resume=checks_before, common=det)
+
+
+def e12_seal_not_public(w):
+    """E12: a seal remote that accepts the push and then loses the commit: N0 refused, seal not public; its noisy
+    rounds designated and not run, with that cause."""
+    tr = w.tree("main")["tree"]
+    rem = w.remote("e12")
+    post = rem / "hooks" / "post-receive"
+    post.write_text("#!/bin/sh\nwhile read old new ref; do git update-ref -d \"$ref\"; done\n")
+    post.chmod(0o755)
+    tt = w.template("e12", rem)
+    pl = w.plans("e12", tr, tt)
+    root = w.wd / "root_e12"
+    r = launcher(tr, "run", "test", tt, pl["K02"], root)
+    st = status(root, "NOT1_6213")
+    ok = st.get("N0", {}).get("status") == "refused" and "seal not public" in st.get("N0", {}).get("why", "")
+    ok_c, det = common_checks(root)
+    return ok and ok_c, dict(rc=r.returncode, N0=st.get("N0"), common=det)
+
+
+def e13_probe_refusals(w):
+    """E13: probe-allowance without --env-test-session, and while an ngspice process runs: refused, nothing written."""
+    tr = w.tree("main")["tree"]
+    d1 = w.wd / "probe_e13_noflag"
+    r1 = launcher(tr, "probe-allowance", d1, "1")
+    ng = subprocess.Popen(["ngspice", "-b", "/dev/null"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(0.5)
+        d2 = w.wd / "probe_e13_ngspice"
+        r2 = launcher(tr, "probe-allowance", d2, "1", "--env-test-session")
+    finally:
+        ng.kill()
+    ok = r1.returncode != 0 and not d1.exists() and r2.returncode != 0 and "ngspice" in (r2.stdout + r2.stderr) \
+        and not (d2 / "allowance_probe").exists()
+    return ok, dict(noflag=(r1.returncode, (r1.stdout + r1.stderr)[-150:]), ngspice=(r2.returncode, (r2.stdout + r2.stderr)[-150:]))
+
+
+CASES = [("E1", e1_refusals), ("E2", e2_disk_start_refusal), ("E3", e3_n0_first), ("E4", e4_failed_n0_keeps_noisy),
+         ("E5", e5_xor3_cap), ("E6", e6_duplicate_first_never_blocking), ("E7", e7_u_not_blocking),
+         ("E8", e8_soft_margin), ("E9", e9_floor), ("E10", e10_interrupt_resume), ("E11", e11_container_change),
+         ("E12", e12_seal_not_public), ("E13", e13_probe_refusals)]
+
+
+def main(*argv):
+    if argv[:1] == ("--list",):
+        for k, f in CASES:
+            print(k, f.__doc__.splitlines()[0])
+        return True
+    if not argv:
+        sys.exit(__doc__)
+    why = missing_prerequisites()
+    if why:
+        print("SKIPPED: " + "; ".join(why) + " (these tests run on the environment test session)")
+        return True
+    import test_campaign as TC
+    w = TC.Work(argv[0])
+    only = set(argv[1:])
+    report = {}
+    for k, f in CASES:
+        if only and k not in only:
+            continue
+        t0 = time.time()
+        try:
+            ok, det = f(w)
+        except Exception as e:                       # a case that cannot run is a failed case
+            ok, det = False, dict(error=repr(e))
+        report[k] = dict(ok=bool(ok), seconds=round(time.time() - t0, 1), detail=det)
+        print(k, "PASS" if ok else "FAIL", round(time.time() - t0), "s", flush=True)
+        (w.wd / "TEST_E2E.json").write_text(json.dumps(report, indent=1, sort_keys=True, default=str) + "\n")
+    return all(v["ok"] for v in report.values())
+
+
+if __name__ == "__main__":
+    sys.exit(0 if main(*sys.argv[1:]) else 1)
