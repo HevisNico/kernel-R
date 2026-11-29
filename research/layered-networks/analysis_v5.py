@@ -89,6 +89,11 @@ def layer_v5(res, M):
         elif n0.get("arrivals_in_range") is False:
             r["K0"] = dict(counted=False, premise_violated=True)
             r["v5"]["published"] = dict(observed=n0.get("announced"), outside=n0.get("outside"))
+            if n0.get("symbol_mismatches"):                  # flagged at the TOP of the results (preregistration §5)
+                res.setdefault("machines_attention", []).append(
+                    f"PREMISE VIOLATED WITH A DIFFERING WORD: {name} on {r['machine']}: an N0 arrival outside its sealed "
+                    f"range and {len(n0['symbol_mismatches'])} letter(s) differing from the seal. Not a refutation, "
+                    f"not counted; published in full under counts.premise_violated")
     res["noise_v5"] = report_v5.noise_counts(reports)
     res["measures_v5"] = report_v5.measures(reports)
     regroup(res, lambda g, level: THRESHOLDS_V5[tag_v5(g)] if level == "K0" else 10 ** 9)

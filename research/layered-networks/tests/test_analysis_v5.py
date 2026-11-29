@@ -58,6 +58,20 @@ def test_layer_v5_and_counts():
         assert res["counts"]["XOR3"]["K3"]["counted"] == 0 and "not counted in v5" in res["groups"]["XOR3"]["K3"]["verdict"]
         assert res["groups"]["XOR3"]["K0"]["verdict"] == "held on one instance"
         assert res["noise_v5"]["N1"]["designated"] == 2
+        assert not res.get("machines_attention")          # XOR3_2's word agrees: no top-level flag
+
+
+def test_premise_violated_with_a_differing_word_is_flagged_at_the_top():
+    with tempfile.TemporaryDirectory() as t:
+        inst(t, "XOR3_7", True, outside=True)
+        rec = json.loads((Path(t) / "XOR3_7" / "N0" / "noisy_record.json").read_text())
+        rec["slots"][0]["reads"][0]["emission"] = 5           # observed F where the seal says s
+        (Path(t) / "XOR3_7" / "N0" / "noisy_record.json").write_text(json.dumps(rec))
+        rows = [dict(machine="K02", instance="XOR3_7", group="XOR3", seed=7, K0=dict(counted=True, refuted=True))]
+        res = V.layer_v5(dict(instances=rows, groups={"XOR3": {"K0": {}, "K3": {}}}, run_failed=[]),
+                         {"K02": dict(R=FakeRoot(t))})
+        assert res["instances"][0]["K0"] == dict(counted=False, premise_violated=True)
+        assert any(m.startswith("PREMISE VIOLATED WITH A DIFFERING WORD: XOR3_7") for m in res["machines_attention"])
 
 
 def test_thresholds_and_driver():

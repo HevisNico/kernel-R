@@ -217,7 +217,7 @@ Stated plainly: at the lower bounds, ANDOR3 and XOR3 may well end "held, not est
   - any fix after the freeze means a new freeze commit, an amendment pushed alone, and a new rehearsal.
 - **Changed for v5:**
   - sizes NOT1 = 60, ANDOR3 = 32, XOR3 = 53. analysis_v5.py pins them, and the v5 draw check must use them;
-  - analysis.check_draw still pins 60/32/37 (§14).
+  - analysis.check_draw still pins 60/32/37 (§15).
 - **Fixed at the freeze:**
   - the freeze commit and branch;
   - FREEZE_PINS.json and its sha256 (with launch_v5.py, analysis_v5.py, stage_d7.py, arrival_bound.py, eligibility_v5.py and report_v5.py added);
