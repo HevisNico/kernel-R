@@ -470,9 +470,9 @@ The detail of section 7, unchanged.
   the comparison after each run and the deletion of the raw trace when it "agrees"; verdicts and eligibility copied
   into each machine's result; U on the first eligible instance of that machine, and U's raw kept only when it fails;
   the per-instance seal push and its wait; the remote duplicate; stage D with the audited instance's own solo value.
-- **Added**, no code yet: the record commit and the barrier; the seed rule and split; designation from the record;
-  U across machines and its time limit; the two phases on each machine; the retention rule; the per-stage
-  publication; the separate D4 audit measurement; the draw check.
+- **Added**: the record commit and the barrier; the seed rule and split; designation from the record; U as the final
+  step, from the published records, with no time limit; the two phases on each machine; the retention rule; the
+  per-stage publication; the separate D4 audit measurement; the draw check.
 - **The analysis** reuses, as libraries, `compare_d2.compare`, `analysis.regenerate`, `d4_regate.py` and
   `layer_d4` adapted to A.9. `check_draw` is not reused: it is built around the old draw (beacon signature, announce
   branch and its time). A new, short draw check replaces it; the check itself stays mandatory (A.12).

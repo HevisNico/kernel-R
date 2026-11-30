@@ -355,9 +355,19 @@ class Analysis(unittest.TestCase):
             c = Campaign(t)
             c.publish(machines=("K01",))
             w = Path(t) / "w"
-            with self.assertRaises(SystemExit):
-                AV.analyse("rehearsal2", c.remote, w, c.draw_commit, c.draw_commit, c.freeze, times="bare",
+            with self.assertRaises(SystemExit) as e:
+                AV.analyse("test", c.remote, w, c.draw_commit, c.draw_commit, c.freeze, times="bare",
                            kernel_build="/none", machines=["K01"], regenerate_fn=lambda *a: (True, None))
+            self.assertIn("draw check", str(e.exception))
+
+    def test_machines_only_in_test_mode(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = Campaign(t)
+            for mode in ("rehearsal2", "campaign"):
+                with self.assertRaises(SystemExit) as e:
+                    AV.analyse(mode, c.remote, Path(t) / f"w_{mode}", c.freeze, c.draw_commit, c.freeze,
+                               times="bare", kernel_build="/none", machines=["K01"])
+                self.assertIn("machines=", str(e.exception))
 
     def test_text_check(self):
         with tempfile.TemporaryDirectory() as t:

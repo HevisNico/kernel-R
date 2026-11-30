@@ -3,7 +3,7 @@ published (the record branches and the results branches), makes the checks of A.
 its sealed prediction, and assigns every verdict of Appendix A. The launcher assigns none.
 
   analysis_v6.py MODE REMOTE WORK OUT.json seed=SEED_COMMIT draw=DRAW_COMMIT freeze=FREEZE_COMMIT
-                 [times=github|bare] [kernel_build=DIR] [machines=K01,K02,...]
+                 [times=github|bare] [kernel_build=DIR] [machines=K01,K02,...]   (machines=: test mode only)
 
 MODE: rehearsal2, campaign, or test (a test run: any times source, TEST roots accepted, nothing else relaxed).
 REMOTE: the repository (a URL, or a local bare repository in tests). WORK: an empty folder for the fetched files.
@@ -435,6 +435,8 @@ def analyse(mode, remote, work, seed, draw_commit, freeze, times="github", kerne
             regenerate_fn=regenerate):
     if mode not in MODES:
         refuse(f"mode {mode!r}")
+    if machines and mode != "test":
+        refuse("machines= is for a partial test pass; rehearsal 2 and the campaign analyse all 15 machines")
     work = Path(work)
     if work.exists() and any(work.iterdir()):
         refuse(f"{work} is not empty")
