@@ -44,9 +44,11 @@ These are reused by the next design. They were obtained before this note and do 
 
 ## What comes next
 
-A new design, started from the launcher of the function-family campaign, which ran 204 runs to completion. It runs all
-stage D work first, publishes the prediction record once per machine, and only then runs the network stages. Its
-preregistration is written first and kept short, and the code does only what it states.
+A new design, campaign v6. Its launcher is the layered chain's driver at the freeze `5d02acce`, which ran rehearsal 1
+on 12 machines. From the function-family campaign, which ran 204 runs to completion, it takes the prediction record
+published once and the single analysis. It runs all stage D work first, publishes the prediction record once per
+machine, and only then runs the network stages. Its preregistration is written first, and the code does only what it
+states.
 
 ## Where everything is
 
