@@ -143,8 +143,9 @@ class Plans(unittest.TestCase):
             f.write_text(json.dumps(dict(TEMPLATE, u_deadline_s=3600)))
             with self.assertRaises(SystemExit):
                 CP.load_template("test", f)                                   # an unknown key is refused
+            CP.load_template("campaign", HERE / "campaign_template_v6.json")       # the frozen sha (the freeze commit)
             with self.assertRaises(SystemExit):
-                CP.load_template("campaign", HERE / "campaign_template_v6.json")    # not the frozen sha until the freeze
+                CP.load_template("test", HERE / "campaign_template_v6.json")        # test mode refuses the frozen one
 
 
 class AfterRun(unittest.TestCase):

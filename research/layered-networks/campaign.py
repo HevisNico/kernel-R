@@ -87,7 +87,7 @@ import trace_extract  # noqa: E402
 
 PY = sys.executable
 FROZEN_TEMPLATE = HERE / "campaign_template_v6.json"
-FROZEN_TEMPLATE_SHA256 = "TO BE FIXED AT THE FREEZE"
+FROZEN_TEMPLATE_SHA256 = "c76f233cf32dde55fbe646be715215e18d3927ae1bb14e5c1940fa80e651bd55"
 PINS = HERE / "FREEZE_PINS.json"
 MUST_BE_PINNED = ("research/layered-networks/campaign.py", "research/layered-networks/analysis_v6.py",
                   "research/layered-networks/campaign_template_v6.json", "research/layered-networks/records_v6.py",

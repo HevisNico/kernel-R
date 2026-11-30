@@ -116,3 +116,16 @@ wording without changing a rule. Each is listed here with its diff:
 - `1f8ae9dd`, `campaign-v6/PREDICTION.md`, A.14, one line: "for a failed stage D, the simulator's own status line" →
   "for a failed stage D, the simulator's own status message" (the code records the simulator's whole fatal message).
 - The commit that adds these results: `campaign-v6/TEST_RUNS_V6.md` only.
+- The freeze commit, which:
+  - sets `FROZEN_TEMPLATE_SHA256` in `campaign.py` to the SHA-256 of `campaign_template_v6.json` (unchanged);
+  - regenerates `FREEZE_PINS.json` with `pins_v6.py` (new), after that constant is set;
+  - adds the rehearsal-2 exclusion list `campaign-v6/EXCLUDED_REHEARSAL2.json`, built and checked by
+    `excluded_v6.py` (new): the register, rehearsal 1, the yield lot, XOR steps 2 and 3, and §5's seeds, each with
+    10 S + 0..3;
+  - adds `campaign-v6/FREEZE_V6.json`, with the text's SHA-256;
+  - changes the wording of A.15: "U as the final step, from the published records, with no time limit" → "… with no
+    waiting deadline" (the run keeps its time limit);
+  - changes the template test of `tests/test_launcher_v6.py` to the frozen state: campaign mode accepts the template,
+    test mode refuses it.
+
+  It is checked before any push by `campaign.py check campaign …` and by `pins_check`.
