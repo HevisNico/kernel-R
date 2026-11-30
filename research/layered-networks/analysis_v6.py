@@ -11,7 +11,7 @@ REMOTE: the repository (a URL, or a local bare repository in tests). WORK: an em
 What it reuses, as libraries (§7): compare_d2.compare (the letters, cell bits, outputs and skew slots of a run against
 its seal), arrival_bound.check_record (bound (b), XOR3 only), report_v5 (targeted reads, round reports, the measures),
 v5_rules.k3_instance through rules_v6, d4_regate (the D4 audit's values and the regate), analysis.own_check, the logic
-analysis_v5.regenerate_v5 (byte-identical, imported, only that function called: stage_d6.py predict then
+from_v5.regenerate_v5 (analysis_v5.regenerate_v5 of b68fcccc, body unchanged: stage_d6.py predict then
 stage_d7.py augment, byte for byte),
 draw_v6.check, sealpush.times (GitHub's push times), tests/check_noise_identity2.py (A.11's criterion). It calls none
 of analysis.py's verdict paths (main, analyze_root, layer_seals, check_draw, layer_duplicates, layer_counts, word).
@@ -166,16 +166,16 @@ def check_pins(repo, publish_commit, freeze_commit):
 # ================================================================================================ 2. per machine
 
 def regenerate(res_dir, name, row, status, kernel_build):
-    """A.12 regeneration: analysis_v5.regenerate_v5 (b68fcccc, byte-identical, imported as a library and only this
-    function called), on an analysis.Root of the machine's results tree whose readable files are exactly the record's
+    """A.12 regeneration: from_v5.regenerate_v5 (analysis_v5.regenerate_v5 of b68fcccc, body unchanged), on an
+    analysis.Root of the machine's results tree whose readable files are exactly the record's
     stage D files of this instance, anchored at their SHA-256 in the record commit. Returns (ok, why)."""
     import analysis
-    import analysis_v5
+    import from_v5
     R_ = analysis.Root(res_dir)
     R_.anchored = {f"{name}/{rel}": h for rel, h in row["files"].items()}
     plan = dict(groups={row["group"]: dict(spec=draw_v6.SPECS[row["group"]])})
     status = dict(status, group=row["group"])
-    return analysis_v5.regenerate_v5(R_, name, plan, status, kernel_build, f"{name}/seal/{name}.json")
+    return from_v5.regenerate_v5(R_, name, plan, status, kernel_build, f"{name}/seal/{name}.json")
 
 
 def seal_prediction(seal_dir, tag, seed):

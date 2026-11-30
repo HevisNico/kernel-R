@@ -90,7 +90,8 @@ FROZEN_TEMPLATE_SHA256 = "TO BE FIXED AT THE FREEZE"
 PINS = HERE / "FREEZE_PINS.json"
 MUST_BE_PINNED = ("research/layered-networks/campaign.py", "research/layered-networks/analysis_v6.py",
                   "research/layered-networks/campaign_template_v6.json", "research/layered-networks/records_v6.py",
-                  "research/layered-networks/draw_v6.py", "research/layered-networks/rules_v6.py")
+                  "research/layered-networks/draw_v6.py", "research/layered-networks/rules_v6.py",
+                  "research/layered-networks/from_v5.py")
 PER_MACHINE = ("mode", "machine", "base", "draw_sha256", "draw_groups", "groups", "zero_noise_case")
 TEMPLATE_KEYS = {"cores", "disk_guard_gb", "disk_launch_gb", "k3_budget_sha256", "kit_commit", "noise_commit",
                  "overlay", "remote", "rounds", "stage_d_script", "stagen", "testError_rule", "time_limits_s",
@@ -891,12 +892,12 @@ def u_phase(m, insts, own_rec, record, last_run_end):
 # ================================================================================================ the blocking checks
 
 def blocking_checks(root, chaincheck, campaign_mode):
-    """At every driver start: launch_v5.blocking_checks (b68fcccc, byte-identical, imported as a library and only this
-    function called): envcheck_layered4, and the chain check, the byte replay of XOR3_88529 case 3 against
-    CHAIN_CHECK_REFERENCE.json. A failure refuses: nothing runs."""
-    import launch_v5
+    """At every driver start: from_v5.blocking_checks (launch_v5.blocking_checks of b68fcccc, body unchanged):
+    envcheck_layered4, and the chain check, the byte replay of XOR3_88529 case 3 against CHAIN_CHECK_REFERENCE.json.
+    A failure refuses: nothing runs."""
+    import from_v5
     kw = dict(chaincheck=chaincheck) if chaincheck else {}
-    return launch_v5.blocking_checks(root, kw, "campaign" if campaign_mode else "test", campaign_mode)
+    return from_v5.blocking_checks(root, kw, "campaign" if campaign_mode else "test", campaign_mode)
 
 
 # ================================================================================================ the run

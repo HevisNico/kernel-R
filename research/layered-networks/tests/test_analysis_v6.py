@@ -145,10 +145,10 @@ def stub_compare(sealdir, spec, f, kind):
 
 
 def guarded():
-    """Every function of analysis_v5.py but regenerate_v5 (and its regen_d6), and every analysis.py function but its
-    library helpers, made to raise (tests/old_paths_v6.py): the analysis must never reach one."""
+    """Every analysis.py function but its library helpers made to raise (tests/old_paths_v6.py): the analysis must
+    never reach one of its verdict paths."""
     import old_paths_v6
-    return old_paths_v6.guard("analysis", "analysis_v5")
+    return old_paths_v6.guard("analysis")
 
 
 def run(c, machines=None):
