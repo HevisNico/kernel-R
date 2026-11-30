@@ -397,6 +397,39 @@ def zero_noise(machines, case):
 
 # ================================================================================================ the whole
 
+def u_control(ms, seeds, g):
+    """A.10: the designated seed from the published records (the group's first recorded-eligible seed in draw order),
+    every U run found on any machine's results branch, and the verdict from the runs on the designated seed only (refuted
+    if one has an emission, held if one holds and none is refuted, otherwise "not completed"). A run on another seed is
+    reported and not used."""
+    fate = {}
+    for m in ms.values():
+        for r in (m.get("record") or {}).get("instances", []):
+            if r["group"] == g:
+                fate[r["seed"]] = bool(r["status"] == "done" and r["eligible"])
+    state, x = R.u_designation(seeds, fate)
+    runs = {}
+    for k, m in ms.items():
+        rd = m.get("results_dir")
+        for f in sorted(rd.glob(f"U_{g}_*/U/untrained_record.json")) if rd else []:
+            runs.setdefault(int(f.parent.parent.name.split("_")[-1]), []).append((k, json.loads(f.read_text())))
+    found = {s: [k for k, _ in v] for s, v in runs.items()}
+    if state == "no eligible U":
+        return dict(verdict="no eligible U", designated=None, runs=found)
+    if state != "designated":
+        return dict(verdict=R.NOT_COMPLETED, designated=None, runs=found,
+                    why=f"no designation: seeds {x} are in no published record")
+    words = [R.u_verdict(rec) for _, rec in runs.get(x, [])]
+    other = {s: v for s, v in found.items() if s != x}
+    if not words:
+        return dict(verdict=R.NOT_COMPLETED, designated=x, runs=found, other_seeds=other,
+                    why="U was not run on the designated seed")
+    fires = [f for w, fs in words for f in fs]
+    verdict = R.REFUTED if any(w == R.REFUTED for w, _ in words) else \
+        R.HELD if any(w == R.HELD for w, _ in words) else R.NOT_COMPLETED
+    return dict(verdict=verdict, designated=x, instance=f"{g}_{x}", fires=fires, runs=found, other_seeds=other)
+
+
 def analyse(mode, remote, work, seed, draw_commit, freeze, times="github", kernel_build=None, machines=None,
             regenerate_fn=regenerate):
     if mode not in MODES:
@@ -467,29 +500,8 @@ def analyse(mode, remote, work, seed, draw_commit, freeze, times="github", kerne
                                 R.THRESHOLDS[lv][gname])
             groups[lv][gname] = R.final_group_verdict(v, gf)
         groups[lv]["all three groups"] = R.all_groups({gname: groups[lv][gname]["verdict"] for gname in R.GROUPS})
-    # controls
-    u = {}
-    for gname in R.GROUPS:
-        found = None
-        for k, m in ms.items():
-            x = m["instances"]
-            for name in x:
-                rd = m.get("results_dir")
-                f = rd / f"U_{name}" / "U" / "untrained_record.json" if rd else None
-                if x[name]["row"]["group"] == gname and f is not None and f.exists():
-                    found = (name, json.loads(f.read_text()))
-        st = {}
-        for k, m in ms.items():
-            f = m["results_dir"] / "U_STATUS.json" if m.get("results_dir") else None
-            if f is not None and f.exists():
-                st[k] = json.loads(f.read_text()).get(gname)
-        if found:
-            word, fires = R.u_verdict(found[1])
-            u[gname] = dict(instance=found[0], verdict=word, fires=fires, machines=st)
-        else:
-            states = {v["state"] for v in st.values() if v}
-            u[gname] = dict(verdict="no eligible U" if "no eligible U" in states else
-                            "U not designated" if "U not designated" in states else R.NOT_COMPLETED, machines=st)
+    # controls: U (A.10), on the seed designated from the published records, wherever it ran
+    u = {g: u_control(ms, draw["groups"][g], g) for g in R.GROUPS if g in draw["groups"]}
     s = R.s_verdict([(f"{n}/{run}", rec) for n, r in rows.items() for run, rec in r["records"]])
     measures = report_v5.measures([r["report"] for r in rows.values() if r["report"] is not None])
     result = dict(format=FORMAT, mode=mode, seed_commit=seed, draw_commit=draw_commit, freeze_commit=freeze,

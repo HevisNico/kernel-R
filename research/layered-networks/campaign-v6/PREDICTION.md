@@ -108,7 +108,7 @@ K0. ANDOR3 is not expected to be established at K3.
   every start, resume or new container.
 - **Nothing changes between D and N**: no size, threshold, instance list or limit.
 - **Order on each machine**: every stage D ends, then the record commit becomes public and the stage D files are
-  pushed, then the network runs may start. Each machine goes at its own pace; only U waits for other machines (§3).
+  pushed, then the network runs may start. Each machine goes at its own pace; U runs at the end (§3).
   No per-instance seals, no duplicates.
 
 ## 3. The network runs
@@ -119,9 +119,8 @@ On each machine, after its barrier, in a fixed sequence whatever the results:
 - **stages N1, N2, N3**: one noisy round each, only on the instances the record designates for noise (every eligible
   instance); room_K3 decides only what counts at K3;
 - **control S**: one skew slot per both cell in every network run;
-- **control U**: one untrained run per group, on the group's first eligible seed in draw order (A.10); the analysis
-  judges it. Only U waits: with a machine chosen in advance, the XOR3 control could be lost while eligible instances
-  ran elsewhere.
+- **control U**, the final step: one untrained run per group, on the group's first eligible seed in draw order, once
+  every machine's record commit is public (A.10); the analysis checks the seed and judges it.
 - **The launcher compares nothing.** After each network run it keeps the observations the analysis needs (in
   particular the letters, the available arrivals and the run's status). After each N run (N0–N3, NZ, the D4 audit),
   once the extract is verified, it deletes the raw trace, except for the runs designated before execution; if the
@@ -153,7 +152,7 @@ On each machine, after its barrier, in a fixed sequence whatever the results:
     publishes this file. In campaign mode the launcher reads them there, and refuses if the file is absent or
     malformed.
   - The D4 audit's limit follows stage D's rule, since it reruns a full stage D with solo scans.
-  - The v5 step's limit is 600 s. While U waits, a machine re-reads the other record branches every 300 s.
+  - The v5 step's limit is 600 s.
 - **Blocking checks** at every driver start: the environment check, and the chain check, a byte replay of
   XOR3_88529 case 3 against its frozen reference. A machine that fails runs nothing.
 - **Resume: nothing is rerun.** A run found interrupted makes its instance "not completed", never relaunched.
@@ -228,7 +227,7 @@ As in the function-family campaign:
    shows no difference on a counted instance at either level, is conclusive on both floors, and has verified the
    zero-noise identity (A.11).
 5. The campaign draw result, in the next commit.
-6. On each machine: stage D, the record commit, N0, N1, N2, N3.
+6. On each machine: stage D, the record commit, N0, N1, N2, N3. Then, once every record commit is public, U.
 7. The one analysis, then the report.
 
 ## 9. What this campaign cannot show
@@ -392,19 +391,13 @@ At 60 / 39 / 69 (`sizes_v6.py`), binomial at the lot's point rate / its lower 90
 
 ### A.10 Control U
 
-- U runs on the group's first eligible seed in draw order, on the machine that holds it.
-- **Designation**: a seed is designated when it is recorded eligible and the fate of every earlier seed of the group
-  is known, that is, when the record commits of the machines holding those seeds are public.
-- That machine runs U as soon as the seed is designated, after its own barrier. No other machine waits.
-- **Time limit: 6 hours**, from the end of the last N0–N3 run of the machine that may run U; each such machine has
-  its own deadline.
-  - If the last needed record commit becomes public before the deadline, the machine launches U, even if U then
-    ends after the deadline.
-  - If a needed record commit is still missing at the deadline, the report says "U not designated" and names the
-    missing record commit.
-- **No fallback**: if U is not designated by its deadline, it is "U not designated", and no later seed and no other
-  machine takes over.
-- "No eligible U" is reserved for the case where every seed of the group is known to be ineligible.
+- U is the final step. Once every machine's record commit is public, every prediction is published, and the first
+  eligible seed of each group in draw order is known from the records.
+- U runs once per group on that seed. Any machine may run it: U is deterministic and needs only the spec and the
+  seed. Its run is published on that machine's results branch.
+- The analysis checks that U ran on the designated seed; a run on another seed is reported and not used. Without a
+  run on the designated seed, U is "not completed".
+- "No eligible U": every seed of the group is recorded ineligible.
 
 ### A.11 The zero-noise identity
 

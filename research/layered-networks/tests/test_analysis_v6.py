@@ -140,6 +140,27 @@ class Campaign:
             RV.push_results(self.remote, xb, self.draw_commit, k, "N0", files, root / "results_log.json")
 
 
+def urec(status="done", emission=None):
+    return dict(status=status, tests=[0], slots=[dict(info=dict(pattern=[0, 1]),
+                                                      reads=[dict(layer=1, index=0, emission=emission)])])
+
+
+def publish_u(c, k, runs):
+    """The final U publication on machine K's results branch: RUNS {(group, seed): untrained_record}."""
+    root = c.t / "roots" / k
+    files = {}
+    for (g, seed), rec in runs.items():
+        f = root / f"U_{g}_{seed}" / "U" / "untrained_record.json"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(rec))
+        files[f"U_{g}_{seed}/U/untrained_record.json"] = f
+    st = root / "U_STATUS.json"
+    st.write_text("{}\n")
+    files["U_STATUS.json"] = st
+    xb = RV.branches("rehearsal2", k)[1]
+    RV.push_results(c.remote, xb, c.draw_commit, k, "U", files, root / "results_log.json")
+
+
 def stub_compare(sealdir, spec, f, kind):
     return dict(verdict=json.loads(Path(f).read_text())["fake_verdict"])
 
@@ -284,6 +305,35 @@ class Analysis(unittest.TestCase):
         self.assertEqual(res["S"]["not_finished"], [dict(run=f"{n}/N0", status="timeout")])
         self.assertGreaterEqual(res["S"]["skew_slots"], 6 + 6 + 32)     # every N0, the timed-out one included
         self.assertEqual(res["instances"][n]["K0"], R.NOT_COMPLETED)
+
+    def test_u_on_the_designated_seed_from_any_machine(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = Campaign(t)
+            c.publish()
+            x = c.draw["groups"]["XOR3"]
+            a = c.draw["groups"]["ANDOR3"]
+            self.assertNotEqual(c.draw["machines"]["K02"].get("XOR3", {}).get("seeds", [None])[0], x[0])
+            publish_u(c, "K02", {("XOR3", x[0]): urec()})                         # run on K02, held by K13
+            publish_u(c, "K05", {("ANDOR3", a[1]): urec(), ("NOT1", c.draw["groups"]["NOT1"][0]):
+                                 urec("failed: x", emission=5)})
+            res = run(c)
+        self.assertEqual(res["U"]["XOR3"]["verdict"], R.HELD)
+        self.assertEqual(res["U"]["XOR3"]["designated"], x[0])
+        self.assertEqual(res["U"]["XOR3"]["runs"], {x[0]: ["K02"]})
+        self.assertEqual(res["U"]["ANDOR3"]["verdict"], R.NOT_COMPLETED)          # it ran on the wrong seed
+        self.assertEqual(res["U"]["ANDOR3"]["other_seeds"], {a[1]: ["K05"]})
+        self.assertEqual(res["U"]["NOT1"]["verdict"], R.REFUTED)                  # an emission, whatever the status
+
+    def test_no_eligible_u_and_not_run(self):
+        def plan(gname, seed, i):
+            return dict(eligible=gname != "NOT1", room=False, verdict="agrees")
+        with tempfile.TemporaryDirectory() as t:
+            c = Campaign(t, plan)
+            c.publish()
+            res = run(c)
+        self.assertEqual(res["U"]["NOT1"]["verdict"], "no eligible U")
+        self.assertEqual(res["U"]["XOR3"]["verdict"], R.NOT_COMPLETED)
+        self.assertEqual(res["U"]["XOR3"]["why"], "U was not run on the designated seed")
 
     def test_draw_tampered_refuses(self):
         with tempfile.TemporaryDirectory() as t:

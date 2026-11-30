@@ -13,6 +13,8 @@ designation of U. No module attribute is reassigned at run time, and every plan 
   campaign.py launch MODE TEMPLATE PLAN OUTROOT [chaincheck=DIR]   the checks, then `run` detached (setsid nohup); returns its pid
   campaign.py run    MODE TEMPLATE PLAN OUTROOT     the run itself (what launch and resume start), in the foreground
   campaign.py resume MODE TEMPLATE PLAN OUTROOT     `run` detached on an existing OUTROOT, after a stop
+  campaign.py u      MODE TEMPLATE PLAN OUTROOT [chaincheck=DIR]   control U, once every machine's record commit is
+                                                    public, on a finished OUTROOT of any machine (A.10)
   campaign.py steps  MODE TEMPLATE PLAN OUTROOT designated=yes|no
                                                     no-run mode: every step of every instance as JSON lines
   campaign.py check  MODE TEMPLATE PLAN             the template and plan checks alone, as JSON
@@ -41,9 +43,7 @@ ON EACH MACHINE, in a fixed sequence whatever the results (§2, §3):
    into D4/, on the plan's d4_audit seeds, its gate unused) and, on the machine holding it, **the zero-noise case**
    (rehearsal 2: the noise path at amplitude 0 into NZ/); then **N1, N2, N3** on the instances the record designates
    (V5 prediction v5.designated_noisy). Each network run is controls4.py with seal_log = the record commit;
-6. **U**: per group, on the group's first eligible seed in draw order, designated from the public record commits
-   (rules_v6.u_designation), with the 6-hour deadline after this machine's last N0-N3 run; only U waits;
-7. **one publication per stage** on the results branch: the run records, the SHA-256 of each extract and of each
+6. **one publication per stage** on the results branch: the run records, the SHA-256 of each extract and of each
    retained raw trace, the statuses, the D4 audit's records.
 
 AFTER EACH NETWORK RUN (§3): the extract is written (trace_extract.py) and verified; the raw trace is then deleted,
@@ -95,7 +95,7 @@ MUST_BE_PINNED = ("research/layered-networks/campaign.py", "research/layered-net
 PER_MACHINE = ("mode", "machine", "base", "draw_sha256", "draw_groups", "groups", "zero_noise_case")
 TEMPLATE_KEYS = {"cores", "disk_guard_gb", "disk_launch_gb", "k3_budget_sha256", "kit_commit", "noise_commit",
                  "overlay", "remote", "rounds", "stage_d_script", "stagen", "testError_rule", "time_limits_s",
-                 "u_deadline_s", "u_poll_s", "what"}
+                 "what"}
 KINDS = ("deck", "inverters", "D", "v5", "seal", "N", "D4", "U")
 LIMITS_FILE = HERE / "campaign-v6" / "LIMITS.json"         # the campaign's network limits (§3), not pinned
 LIMITS_FORMAT = "campaign-v6-limits/1"
@@ -274,10 +274,6 @@ def load_template(mode, path):
         raise Refused("refused: this driver runs stage_d6.py and controls4 only")
     if set(t["time_limits_s"]) != set(KINDS):
         raise Refused("refused: time_limits_s incomplete")
-    if mode == "campaign" and t["u_deadline_s"] != rules_v6.U_DEADLINE_S:
-        raise Refused(f"refused: u_deadline_s must be {rules_v6.U_DEADLINE_S} (A.10)")
-    if not (isinstance(t["u_deadline_s"], (int, float)) and t["u_deadline_s"] > 0):
-        raise Refused("refused: u_deadline_s must be a positive number")
     if t["time_limits_s"]["D4"] != t["time_limits_s"]["D"]:
         raise Refused("refused: the D4 audit's limit follows stage D's (§3): time_limits_s D4 must equal D")
     return t, dict(mode="CAMPAIGN" if mode == "campaign" else "TEST", template=str(Path(path).resolve()),
@@ -407,8 +403,6 @@ class Plan:
         self.remote = p["remote"]
         self.rule = p["testError_rule"]
         self.limits = {k: float(v) for k, v in p["time_limits_s"].items()}
-        self.u_deadline_s = float(p["u_deadline_s"])
-        self.u_poll_s = float(p["u_poll_s"])
         self.kit_tree, self.noise_tree = Path(p["kit_tree"]), Path(p["noise_tree"])
         self.nz = self.noise_tree / "research" / "layered-networks"
         self.kit = self.kit_tree / "research" / "circuit" / "inverter" / "instances"
@@ -800,26 +794,28 @@ def retained(inst, name):
 
 # ================================================================================================ U
 
-def untrained(m, inst, record):
-    """U on INST (A.10 designated it): controls4.py untrained, seal_log = the record commit. The launcher records the
-    run; the analysis judges U from untrained_record.json. U has no extract (§3): its raw trace is always kept
-    (retained(inst, "U")), and untrained.json, which the U publication carries, holds its SHA-256 and that of its
+def untrained(m, group, seed, record):
+    """U on GROUP's SEED (A.10 designated it, from the public record commits): controls4.py untrained, seal_log = the
+    record commit that lists the seed (RECORD: commit, branch). The launcher records the run; the analysis checks the
+    seed and judges U from untrained_record.json. U has no extract (§3): its raw trace is always kept
+    (retained(…, "U")), and untrained.json, which the U publication carries, holds its SHA-256 and that of its
     trace digest. A missing raw trace is no incident: the exit, the timeout and the record say what happened."""
     p = m.plan
-    d = m.root / f"U_{inst.dir.name}"
+    name = f"{group}_{seed}"
+    d = m.root / f"U_{name}"
     res_path = d / "untrained.json"
     if res_path.exists():
         return json.loads(res_path.read_text())
     ok_disk, free = m.guard(d.name, "U", "U")
     if not ok_disk:
-        return dict(instance=inst.dir.name, held_for_disk=True, why=f"held: {free} GB free, below the {p.guard_gb} GB guard")
+        return dict(instance=name, held_for_disk=True, why=f"held: {free} GB free, below the {p.guard_gb} GB guard")
     d.mkdir(exist_ok=True)
     script = p.nz / "controls4.py"
-    rc, cpu, to = run_child([PY, "-B", script, "untrained", HERE / inst.spec_path, d / "U", inst.seed,
+    rc, cpu, to = run_child([PY, "-B", script, "untrained", HERE / draw_v6.SPECS[group], d / "U", seed,
                              f"seal_log={record['commit']}", f"seal_branch={record['branch']}", f"overlay={p.overlay}"],
                             p.nz, d / "U.log", p.limits["U"])           # as in the chain, U takes no core of the budget
     raw, digest = d / "U" / "trace.raw", d / "U" / "trace.digest.json"
-    res = dict(instance=inst.dir.name, exit=rc, timed_out=to, cpu_s=cpu, tool=script.name,
+    res = dict(instance=name, seed=seed, group=group, record_commit=record["commit"], exit=rc, timed_out=to, cpu_s=cpu, tool=script.name,
                record=(d / "U" / "untrained_record.json").exists(),
                raw_retained_sha256=sha(raw) if raw.is_file() else None,
                trace_digest_sha256=sha(digest) if digest.is_file() else None)
@@ -827,66 +823,40 @@ def untrained(m, inst, record):
     return res
 
 
-def fates(m, own_rec):
-    """{group: {seed: True / False / None}} from the record commits that are public: this machine's own record, and
-    every other machine's record branch fetched by name. A seed of a machine whose record is not public is None."""
-    recs = {m.plan.machine: own_rec}
+def u_designations(m):
+    """A.10, once every machine's record commit is public: {group: dict(state="designated", seed, machine, record)}
+    for the group's first recorded-eligible seed in draw order, or dict(state="no eligible U"). Refused while a record
+    commit is missing: U runs only once every prediction is published. A seed no record lists leaves its group without
+    a designation ("seeds missing from the records"); U is then not run for it."""
+    p = m.plan
+    recs, missing = {}, []
     for k in draw_v6.MACHINES:
-        if k == m.plan.machine:
-            continue
         try:
-            pub = RV.public_record(m.plan.remote, RV.branches(m.plan.mode, k)[0], k)
+            pub = RV.public_record(p.remote, RV.branches(p.mode, k)[0], k)
         except SystemExit:
             pub = None
-        if pub is not None and pub[2] == [m.plan.base]:
-            recs[k] = pub[1]
-    out = {g: {} for g in m.plan.draw_groups}
-    for k, rec in recs.items():
+        if pub is None or pub[2] != [p.base]:
+            missing.append(k)
+        else:
+            recs[k] = pub
+    if missing:
+        raise Refused(f"refused: U runs once every machine's record commit is public; not yet public: {missing}")
+    fate = {g: {} for g in p.draw_groups}
+    for k, (commit, rec, _) in recs.items():
         for r in rec["instances"]:
-            out[r["group"]][r["seed"]] = bool(r["status"] == "done" and r["eligible"])
-    return out, sorted(recs)
-
-
-def u_phase(m, insts, own_rec, record, last_run_end):
-    """A.10 on this machine, for every group: run U when this machine holds the designated seed; wait while it may run
-    U (it holds the first recorded-eligible seed, an earlier seed's record not yet public), at most u_deadline_s after
-    its last N0-N3 run; past it, "U not designated", naming the missing record commits. No fallback."""
-    p = m.plan
-    out_f = m.root / "U_STATUS.json"
-    done = json.loads(out_f.read_text()) if out_f.exists() else {}
-    by_seed = {(i.group, i.seed): i for i in insts}
-    pending = [g for g in p.draw_groups if g not in done]
-    while pending:
-        fate, public = fates(m, own_rec)
-        for g in list(pending):
-            seeds = p.draw_groups[g]
-            des = rules_v6.u_designation(seeds, fate[g])
-            first_known = next((s for s in seeds if fate[g].get(s) is True), None)
-            mine = lambda s: p.holder(g, s) == p.machine
-            if des[0] == "designated":
-                if mine(des[1]):
-                    r = untrained(m, by_seed[(g, des[1])], record)
-                    done[g] = dict(state="run", seed=des[1], run=r)
-                else:
-                    done[g] = dict(state="designated elsewhere", seed=des[1], machine=p.holder(g, des[1]))
-            elif des[0] == "no eligible U":
-                done[g] = dict(state="no eligible U")
-            elif first_known is None or not mine(first_known):
-                done[g] = dict(state="not this machine", waiting_for=des[1])
-            else:
-                missing = sorted({RV.branches(p.mode, p.holder(g, s))[0] for s in des[1]})
-                st = rules_v6.u_status(des, mine, last_run_end, time.time(), missing, p.u_deadline_s)
-                if isinstance(st, tuple):
-                    done[g] = dict(state="U not designated", candidate=first_known, missing_record_commits=st[1],
-                                   deadline_s=p.u_deadline_s)
-                else:
-                    continue
-            pending.remove(g)
-            out_f.write_text(dumps(done))
-        if pending:
-            time.sleep(p.u_poll_s)
-    out_f.write_text(dumps(done))
-    return done
+            fate[r["group"]][r["seed"]] = bool(r["status"] == "done" and r["eligible"])
+    out = {}
+    for g, seeds in p.draw_groups.items():
+        state, x = rules_v6.u_designation(seeds, fate[g])
+        if state == "designated":
+            k = p.holder(g, x)
+            out[g] = dict(state="designated", seed=x, machine=k,
+                          record=dict(commit=recs[k][0], branch=RV.branches(p.mode, k)[0]))
+        elif state == "no eligible U":
+            out[g] = dict(state="no eligible U")
+        else:
+            out[g] = dict(state="seeds missing from the records", seeds=x)
+    return out
 
 
 # ================================================================================================ the blocking checks
@@ -1031,12 +1001,45 @@ def cmd_run(mode, template_path, plan_path, root, *rest):
     for k in range(1, plan.rounds + 1):
         all_of(lambda i: i.run(i.step_round(k, record), False), [i for i in done_d if i.designated()], f"N{k}")
         publish(m, f"N{k}", stage_files(m, insts, f"N{k}", (f"N{k}",)))
-    lf = root / "LAST_RUN_END.json"                   # the U deadline's origin, kept across resumes
-    if not lf.exists():
-        lf.write_text(dumps(dict(at=now(), t=time.time())))
-    last_run_end = json.loads(lf.read_text())["t"]
-    # 6. U, with its designation and deadline (only U waits)
-    u = u_phase(m, insts, rec, record, last_run_end)
+    # the machine's result: statuses only (U is a separate final step: campaign.py u)
+    summ = [i.summary() for i in insts]
+    result = dict(trees=trees, instances=summ, job_errors=errors, stopped_for_disk=m.held,
+                  core_budget=dict(cores=m.budget.cores, peak_in_use=m.budget.peak), campaign=plan.campaign,
+                  record=record, incidents=json.loads((root / "INCIDENTS.json").read_text())
+                  if (root / "INCIDENTS.json").exists() else [])
+    (root / "RESULT.json").write_text(dumps(result))
+    files = sorted(p for p in root.glob("*/SHA256SUMS")) + [root / f for f in ("RESULT.json", "PLAN.json", "trees.json",
+                                                                               "RECORD.json")]
+    (root / "SHA256SUMS").write_text("".join(f"{sha(p)}  {p.relative_to(root)}\n" for p in files if p.exists()))
+    publish(m, "result", {"RESULT.json": root / "RESULT.json", "SHA256SUMS": root / "SHA256SUMS"})
+    (root / "INVENTORY_END").write_text(inventory())
+    (root / "DONE").write_text(f"{now()} {plan.campaign['mode']}\n")
+    return True
+
+
+def cmd_u(mode, template_path, plan_path, root, *rest):
+    """Control U (A.10), the final step, on the finished OUTROOT of any machine of this plan: refused until every
+    machine's record commit is public; then, per group, U on the designated seed (whichever machine holds it: U is
+    deterministic and needs only the spec and the seed), or "no eligible U". U_STATUS.json and every U run are
+    published once, as the "U" publication of this machine's results branch."""
+    kw = dict(a.split("=", 1) for a in rest)
+    plan, b, tc = check(mode, template_path, plan_path)
+    root = Path(root).resolve()
+    if not (root / "DONE").exists():
+        raise Refused(f"refused: {root} is not a finished run of this plan (no DONE)")
+    write_once(root / "PLAN.json", dumps(plan.raw).encode())
+    if ngspice_running():
+        raise Refused("refused: ngspice processes are running")
+    blocking_checks(root, kw.get("chaincheck"), mode == "campaign")
+    env_sha = set_env(plan.raw, root, plan.campaign)
+    env_add = dict(LAYERED_ENV_SHA256=env_sha, LAYERED_KERNEL_BUILD=str(build_kernel(root)))
+    os.environ.update(env_add)
+    m = Machine(plan, root, env_add)
+    des = u_designations(m)
+    out = {}
+    for g, x in des.items():
+        out[g] = dict(x, run=untrained(m, g, x["seed"], x["record"])) if x["state"] == "designated" else x
+    (root / "U_STATUS.json").write_text(dumps(out))
     ufiles = {"U_STATUS.json": root / "U_STATUS.json"}
     for d in sorted(root.glob("U_*")):
         if d.is_dir():
@@ -1044,19 +1047,6 @@ def cmd_run(mode, template_path, plan_path, root, *rest):
                 if (d / f).exists():
                     ufiles[f"{d.name}/{f}"] = d / f
     publish(m, "U", ufiles)
-    # the machine's result: statuses only
-    summ = [i.summary() for i in insts]
-    result = dict(trees=trees, instances=summ, U=u, job_errors=errors, stopped_for_disk=m.held,
-                  core_budget=dict(cores=m.budget.cores, peak_in_use=m.budget.peak), campaign=plan.campaign,
-                  record=record, incidents=json.loads((root / "INCIDENTS.json").read_text())
-                  if (root / "INCIDENTS.json").exists() else [])
-    (root / "RESULT.json").write_text(dumps(result))
-    files = sorted(p for p in root.glob("*/SHA256SUMS")) + [root / f for f in ("RESULT.json", "PLAN.json", "trees.json",
-                                                                               "RECORD.json", "U_STATUS.json")]
-    (root / "SHA256SUMS").write_text("".join(f"{sha(p)}  {p.relative_to(root)}\n" for p in files if p.exists()))
-    publish(m, "result", {"RESULT.json": root / "RESULT.json", "SHA256SUMS": root / "SHA256SUMS"})
-    (root / "INVENTORY_END").write_text(inventory())
-    (root / "DONE").write_text(f"{now()} {plan.campaign['mode']}\n")
     return True
 
 
@@ -1194,6 +1184,8 @@ if __name__ == "__main__":
     c, *a = sys.argv[1:] or ["help"]
     if c == "run" and len(a) >= 4:
         sys.exit(0 if cmd_run(*a) else 1)
+    elif c == "u" and len(a) >= 4:
+        sys.exit(0 if cmd_u(*a) else 1)
     elif c == "launch" and len(a) >= 4:
         sys.exit(0 if cmd_launch(*a) else 1)
     elif c == "resume" and len(a) >= 4:

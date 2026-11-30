@@ -19,7 +19,6 @@ import v5_rules  # noqa: E402
 GROUPS = ("NOT1", "ANDOR3", "XOR3")
 THRESHOLDS = dict(K0=dict(NOT1=30, ANDOR3=20, XOR3=20), K3=dict(NOT1=5, ANDOR3=5, XOR3=5))       # A.1
 REHEARSAL2_FLOORS = dict(xor3_counted_K0=8, xor3_K3_candidates=3)                                # A.8
-U_DEADLINE_S = 6 * 3600                                                                          # A.10
 
 # the per-instance words
 HELD, REFUTED = "held", "refuted"
@@ -163,7 +162,8 @@ def d4_effect(d4_star, frozen, rows):
 
 def u_designation(seeds, fate):
     """A.10. SEEDS: the group's seeds in draw order. FATE: {seed: True (recorded eligible), False (recorded not
-    eligible, stage D failed included), None or absent (its machine's record commit not public)}.
+    eligible, stage D failed included), None or absent (no record lists it)}. U runs once every record commit is
+    public, so a seed is unknown only when no record lists it.
     Returns ("designated", seed), ("waiting", [seeds whose fate is unknown, up to the candidate]) or ("no eligible U",
     None) when every seed is known to be ineligible."""
     unknown = []
@@ -175,20 +175,6 @@ def u_designation(seeds, fate):
         if f is True:
             return ("designated", s) if not unknown else ("waiting", unknown)
     return ("waiting", unknown) if unknown else ("no eligible U", None)
-
-
-def u_status(designation, machine_holds, last_run_end_s, now_s, missing_records, deadline_s=U_DEADLINE_S):
-    """A.10 on one machine that may run U (it holds a recorded-eligible seed of the group). The deadline is 6 hours
-    after the end of its last N0-N3 run; each such machine has its own. Returns "run U", "wait", "not this machine",
-    or ("U not designated", missing record commits). No fallback: past the deadline nothing else takes over."""
-    state, x = designation
-    if state == "designated":
-        return "run U" if machine_holds(x) else "not this machine"
-    if state == "no eligible U":
-        return "not this machine"
-    if last_run_end_s is not None and now_s - last_run_end_s >= deadline_s:
-        return ("U not designated", sorted(missing_records))
-    return "wait"
 
 
 # ================================================================================================ A.8, A.11

@@ -3,15 +3,16 @@ it builds a local bare remote standing for GitHub, a development "freeze" commit
 machines and a test template, and prints the commands to run on the environment with ngspice, Lean and SKY130. Development seeds only: every seed it
 draws must join the exclusion list of rehearsal 2.
 
-  python -B tests/devpass_v6.py WORK [machines=K06,K12,K13] [u_deadline_s=1800] [extra_excluded=FILE]
+  python -B tests/devpass_v6.py WORK [machines=K06,K12,K13] [extra_excluded=FILE]
 
 - the remote: WORK/remote.git, with sealpush's post-receive hook (the push times the analysis reads, times=bare);
 - the freeze stand-in: one commit holding campaign-v6/PREDICTION.md (this tree's), campaign-v6/FREEZE_V6.json (the
   text's SHA-256 up to the Appendix B heading) and the exclusion list (EXCLUDED.json's seeds, rehearsal 1's draw
   seeds with 10 S + 0..3, and FILE's integers, one per line); its hash seeds the draw (rehearsal2 sizes and label);
 - the draw-result commit (DRAW_REHEARSAL2.json), the base of every record and results branch;
-- WORK/plans/PLAN_Knn.json, and WORK/template_test.json: campaign_template_v6.json with remote = WORK/remote.git and
-  the given u_deadline_s (a test pass may shorten U's 6-hour deadline; campaign mode refuses it).
+- WORK/plans/PLAN_Knn.json, and WORK/template_test.json: campaign_template_v6.json with remote = WORK/remote.git.
+U (A.10) runs at the end, once every machine's record commit is public: with only some machines run, its designation
+is refused (the others' records are missing), as it must be.
 Under the 15-machine split (A.7): K13 holds the zero-noise case and the first XOR3 seed; K06 holds the 6th NOT1 and
 the 24th XOR3 seeds (D4); K12 holds the 6th ANDOR3 and the 30th XOR3 seeds (D4). The three machines together run every
 kind of step of every group.
@@ -85,7 +86,7 @@ def main(work, *rest):
     base = git("rev-parse", "HEAD")
     git("push", "-q", str(remote), "HEAD:refs/heads/main")
     t = json.loads((HERE / "campaign_template_v6.json").read_text())
-    t.update(remote=str(remote), u_deadline_s=float(kw.get("u_deadline_s", 1800)))
+    t.update(remote=str(remote))
     (work / "template_test.json").write_text(json.dumps(t, indent=1, sort_keys=True) + "\n")
     for m, p in D.plans(draw, t, base, machines).items():
         (work / "plans").mkdir(exist_ok=True)

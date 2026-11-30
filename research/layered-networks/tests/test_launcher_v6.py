@@ -96,7 +96,7 @@ class NoVerdict(unittest.TestCase):
 
         boom = lambda *a, **k: (_ for _ in ()).throw(AssertionError("U is never extracted"))
         with mock.patch.object(CP, "run_child", run_child), mock.patch.object(CP.trace_extract, "extract", boom):
-            res = CP.untrained(m, i, dict(commit="c" * 40, branch="b"))
+            res = CP.untrained(m, i.group, i.seed, dict(commit="c" * 40, branch="b"))
         u = m.root / f"U_{i.dir.name}" / "U"
         self.assertTrue((u / "trace.raw").exists())                          # kept
         self.assertFalse((u / "extract").exists())                           # no extract
@@ -139,15 +139,10 @@ class Plans(unittest.TestCase):
             f = Path(t) / "t.json"
             f.write_text(json.dumps(TEMPLATE))
             CP.load_template("test", f)
+            self.assertFalse({"u_deadline_s", "u_poll_s"} & set(TEMPLATE))   # A.10: no U deadline, no polling
             f.write_text(json.dumps(dict(TEMPLATE, u_deadline_s=3600)))
-            CP.load_template("test", f)                                   # a test pass may shorten U's deadline
-            with mock.patch.object(CP, "FROZEN_TEMPLATE_SHA256", CP.sha(f)), \
-                    mock.patch.object(CP, "pins_check", lambda: {}):
-                with self.assertRaises(SystemExit):
-                    CP.load_template("campaign", f)                         # never in campaign mode (A.10)
-            f.write_text(json.dumps(dict(TEMPLATE, u_deadline_s=0)))
             with self.assertRaises(SystemExit):
-                CP.load_template("test", f)
+                CP.load_template("test", f)                                   # an unknown key is refused
             with self.assertRaises(SystemExit):
                 CP.load_template("campaign", HERE / "campaign_template_v6.json")    # not the frozen sha until the freeze
 
@@ -199,57 +194,84 @@ class AfterRun(unittest.TestCase):
         self.assertTrue((self.f / "trace.raw").exists())
 
 
-class UPhase(unittest.TestCase):
+class UFinal(unittest.TestCase):
+    """A.10: U is the final step, run once every machine's record commit is public, on any machine; no waiting, no
+    deadline."""
+
     def setUp(self):
-        self.p, self.d = plan_for("K13")                          # the first XOR3 seed of rehearsal 2 is on K13
+        self.p, self.d = plan_for("K02")                          # a machine that does not hold the first XOR3 seed
         self.plan = CP.Plan(dict(self.p, kit_tree="/k", noise_tree="/n"), dict(mode="TEST"))
         self.m = CP.Machine.__new__(CP.Machine)
         self.m.plan, self.m.root = self.plan, Path(tempfile.mkdtemp())
-        self.insts = []
-        for g, gp in self.plan.groups.items():
-            for s in gp["seeds"]:
-                i = mock.Mock(group=g, seed=s)
-                self.insts.append(i)
-        self.ran = []
+        self.eligible = {}                                         # (group, seed) -> eligible; default False
 
-    def run_phase(self, fate_seq, clock):
-        seq = iter(fate_seq)
-        with mock.patch.object(CP, "fates", lambda m, rec: (next(seq), [])), \
-                mock.patch.object(CP, "untrained", lambda m, i, r: self.ran.append((i.group, i.seed)) or dict(ok=None)), \
-                mock.patch.object(CP.time, "sleep", lambda s: None), mock.patch.object(CP.time, "time", clock):
-            return CP.u_phase(self.m, self.insts, {}, dict(commit="c" * 40, branch="b"), 0.0)
+    def public(self, missing=()):
+        def pub(remote, branch, k):
+            if k in missing:
+                return None
+            rows = [dict(instance=f"{g}_{s}", group=g, seed=s, status="done", eligible=self.eligible.get((g, s), False))
+                    for g, v in self.d["machines"][k].items() for s in v["seeds"]]
+            return (k.lower() * 20)[:40], dict(instances=rows), [self.plan.base]
+        return pub
 
-    def test_designated_here(self):
-        g = self.p["draw_groups"]
-        first = g["XOR3"][0]                                       # on K13 in rehearsal 2
-        fate = {k: {s: False for s in v} for k, v in g.items()}
-        fate["XOR3"][first] = True
-        out = self.run_phase([fate], lambda: 0.0)
-        self.assertEqual(out["XOR3"]["state"], "run")
-        self.assertEqual(self.ran, [("XOR3", first)])
-        self.assertEqual(out["NOT1"]["state"], "no eligible U")
+    def test_designation_once_every_record_is_public(self):
+        x = self.p["draw_groups"]["XOR3"]
+        self.eligible[("XOR3", x[1])] = True                        # the first seed is ineligible, the second eligible
+        with mock.patch.object(CP.RV, "public_record", self.public()):
+            des = CP.u_designations(self.m)
+        k = self.plan.holder("XOR3", x[1])
+        self.assertEqual(des["XOR3"], dict(state="designated", seed=x[1], machine=k,
+                                           record=dict(commit=(k.lower() * 20)[:40],
+                                                       branch=CP.RV.branches("rehearsal2", k)[0])))
+        self.assertNotEqual(k, self.plan.machine)                  # any machine runs it, not only the holder
+        self.assertEqual(des["NOT1"], dict(state="no eligible U"))
 
-    def test_deadline_names_missing_records(self):
-        g = self.p["draw_groups"]
-        x = g["XOR3"]
-        mine = [s for s in x if self.plan.holder("XOR3", s) == "K13"]
-        fate = {k: {s: False for s in v} for k, v in g.items()}
-        for s in x[:x.index(mine[1])]:
-            fate["XOR3"].pop(s, None)                               # earlier seeds: their records not public
-        fate["XOR3"][mine[1]] = True
-        for s in x[:x.index(mine[1])]:
-            if self.plan.holder("XOR3", s) == "K13":
-                fate["XOR3"][s] = False
-        t = iter([0.0, rules_v6.U_DEADLINE_S - 1, rules_v6.U_DEADLINE_S + 1] + [10 ** 9] * 10)
-        out = self.run_phase([fate] * 10, lambda: next(t))
-        self.assertEqual(out["XOR3"]["state"], "U not designated")
-        self.assertTrue(out["XOR3"]["missing_record_commits"])
-        self.assertEqual(self.ran, [])                              # no fallback
+    def test_refused_while_a_record_is_missing(self):
+        with mock.patch.object(CP.RV, "public_record", self.public(missing=("K07",))):
+            with self.assertRaises(SystemExit) as e:
+                CP.u_designations(self.m)
+        self.assertIn("K07", str(e.exception))
+
+    def test_cmd_u_runs_the_designated_seeds_and_publishes(self):
+        x = self.p["draw_groups"]["XOR3"]
+        self.eligible[("XOR3", x[0])] = True
+        root = Path(tempfile.mkdtemp())
+        (root / "DONE").write_text("x\n")
+        ran, pubs = [], []
+
+        def untrained(m, g, s, record):
+            ran.append((g, s, record["commit"]))
+            d = root / f"U_{g}_{s}" / "U"
+            d.mkdir(parents=True)
+            (d / "untrained_record.json").write_text('{"status": "done"}\n')
+            return dict(instance=f"{g}_{s}")
+        with mock.patch.object(CP, "check", lambda *a: (self.plan, b"{}", {})), \
+                mock.patch.object(CP, "blocking_checks", lambda *a: None), \
+                mock.patch.object(CP, "set_env", lambda *a: "0" * 64), \
+                mock.patch.object(CP, "build_kernel", lambda r: Path("/kb")), \
+                mock.patch.object(CP, "ngspice_running", lambda: 0), \
+                mock.patch.object(CP.RV, "public_record", self.public()), \
+                mock.patch.object(CP, "untrained", untrained), \
+                mock.patch.object(CP, "publish", lambda m, kind, files: pubs.append((kind, sorted(files)))), \
+                mock.patch.dict(CP.os.environ, {}):
+            self.assertTrue(CP.cmd_u("test", "t", "p", root))
+        k = self.plan.holder("XOR3", x[0])
+        self.assertEqual(ran, [("XOR3", x[0], (k.lower() * 20)[:40])])
+        st = json.loads((root / "U_STATUS.json").read_text())
+        self.assertEqual((st["NOT1"]["state"], st["ANDOR3"]["state"], st["XOR3"]["state"]),
+                         ("no eligible U", "no eligible U", "designated"))
+        self.assertEqual(pubs, [("U", ["U_STATUS.json", f"U_XOR3_{x[0]}/U/untrained_record.json"])])
+
+    def test_cmd_u_refuses_an_unfinished_root(self):
+        with mock.patch.object(CP, "check", lambda *a: (self.plan, b"{}", {})):
+            with self.assertRaises(SystemExit):
+                CP.cmd_u("test", "t", "p", Path(tempfile.mkdtemp()))
 
 
 class Phases(unittest.TestCase):
     """cmd_run's sequence (§2, §3): every stage D; the record commit; the stage D files; the barrier; N0 with the D4
-    audit and the zero-noise case; N1..N3 on the designated instances only; U; one publication per stage."""
+    audit and the zero-noise case; N1..N3 on the designated instances only; one publication per stage. U is not
+    in it: it is the final step (campaign.py u)."""
 
     def test_order_K01(self):
         self.order("K01")
@@ -305,10 +327,6 @@ class Phases(unittest.TestCase):
             events.append(("barrier", None))
             return True, None
 
-        def u_phase(m, insts, rec, record, last):
-            events.append(("U", None))
-            return {}
-
         with mock.patch.object(CP, "check", lambda *a: (plan, b"{}", {})), \
                 mock.patch.object(CP, "blocking_checks", lambda *a: events.append(("checks", None))), \
                 mock.patch.object(CP, "set_env", lambda *a: "0" * 64), \
@@ -323,7 +341,6 @@ class Phases(unittest.TestCase):
                 mock.patch.object(CP.RV, "push_record", push_record), \
                 mock.patch.object(CP.RV, "push_results", push_results), \
                 mock.patch.object(CP.RV, "barrier", barrier), \
-                mock.patch.object(CP, "u_phase", u_phase), \
                 mock.patch.dict(CP.os.environ, {}):
             self.assertTrue(CP.cmd_run("test", "t", "p", root))
         kinds = [e[0] for e in events]
@@ -335,13 +352,12 @@ class Phases(unittest.TestCase):
         self.assertLess(kinds.index("publish"), kinds.index("barrier"))
         first_n = min(k for k, e in enumerate(events) if e[0] in ("N0", "D4", "NZ", "N1"))
         self.assertLess(kinds.index("barrier"), first_n)
-        self.assertEqual(pubs, ["stage_d", "N0", "D4", "N1", "N2", "N3", "U", "result"])
+        self.assertEqual(pubs, ["stage_d", "N0", "D4", "N1", "N2", "N3", "result"])   # U: campaign.py u, at the end
         every = [f for k in pubs for f in pub_files[k]]
         self.assertEqual(len(every), len(set(every)))                 # no path published twice: each one only adds
         self.assertFalse(any(f.endswith("/status.json") or f.endswith("/RUNS.json") for f in every))
         for k in ("N0", "N1", "N2", "N3"):
             self.assertTrue(pub_files[k] and all(f"/status/{k}.json" in f for f in pub_files[k] if "/status/" in f))
-        self.assertLess(max(k for k, e in enumerate(events) if e[0] == "N3"), kinds.index("U"))
         n0 = {e[1] for e in events if e[0] == "N0"}
         self.assertEqual(n0, set(designated))                       # N0 on every instance whose stage D is done
         n1 = {e[1] for e in events if e[0] == "N1"}

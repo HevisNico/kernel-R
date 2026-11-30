@@ -132,12 +132,8 @@ class A10(unittest.TestCase):
         self.assertEqual(R.u_designation([1, 2], {1: False, 2: False}), ("no eligible U", None))
         self.assertEqual(R.u_designation([1, 2], {1: False}), ("waiting", [2]))
 
-    def test_deadline_and_no_fallback(self):
-        des = ("waiting", [1])
-        self.assertEqual(R.u_status(des, lambda s: True, 0, R.U_DEADLINE_S - 1, ["K03"]), "wait")
-        self.assertEqual(R.u_status(des, lambda s: True, 0, R.U_DEADLINE_S, ["K03"]), ("U not designated", ["K03"]))
-        self.assertEqual(R.u_status(("designated", 2), lambda s: s == 2, 0, 10 ** 9, []), "run U")
-        self.assertEqual(R.u_status(("designated", 2), lambda s: False, 0, 0, []), "not this machine")
+    def test_no_deadline_left(self):
+        self.assertFalse(hasattr(R, "u_status") or hasattr(R, "U_DEADLINE_S"))       # A.10: U runs at the end
 
 
 class A11(unittest.TestCase):
