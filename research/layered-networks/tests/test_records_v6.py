@@ -43,8 +43,10 @@ class Records(unittest.TestCase):
                             "V5/prediction.json", "seal/SHA256SUMS", "seal/MANIFEST.json"):
                     (d / rel).parent.mkdir(parents=True, exist_ok=True)
                     (d / rel).write_text(f"{name} {rel}\n")
-            else:
-                d.mkdir(parents=True)
+            else:                                    # a failed stage D still leaves its files (the simulator stopped)
+                for rel in ("deck.spice", "D/record.json", "D/prediction.json", "D/fit_d.json", "D/cost_d.json"):
+                    (d / rel).parent.mkdir(parents=True, exist_ok=True)
+                    (d / rel).write_text(f"{name} {rel}\n")
         pred = dict(eligible_K0=True, room_K3=False, v5=dict(eligibility=dict(eligible=True), designated_noisy=True))
         self.rec = RV.record("rehearsal2", "K01", self.base, "p" * 64, [
             dict(instance="XOR3_11111", group="XOR3", seed=11111, dir=self.inst["XOR3_11111"], stage_d_done=True,
@@ -65,7 +67,8 @@ class Records(unittest.TestCase):
     def test_record_lists_every_instance(self):
         rows = {r["instance"]: r for r in self.rec["instances"]}
         self.assertEqual(rows["NOT1_22222"]["status"], "failed")
-        self.assertEqual(rows["NOT1_22222"]["files"], {})
+        self.assertEqual(sorted(rows["NOT1_22222"]["files"]), ["D/cost_d.json", "D/fit_d.json", "D/prediction.json",
+                                                               "D/record.json", "deck.spice"])
         self.assertEqual(rows["XOR3_11111"]["designated_noisy"], True)
         self.assertEqual(len(rows["XOR3_11111"]["files"]), 7)
 
@@ -80,7 +83,7 @@ class Records(unittest.TestCase):
         ok, why = RV.barrier(self.remote, self.rb, self.rp, self.rec, self.inst, self.log)
         self.assertTrue(ok, why)
         # the record commit holds the prediction files and RECORD.json, one commit above the base
-        pub = RV.public_record(self.remote, self.rb)
+        pub = RV.public_record(self.remote, self.rb, "K01")
         self.assertEqual(pub[0], commit)
         self.assertEqual(pub[2], [self.base])
         self.assertEqual(pub[1], self.rec)
@@ -88,7 +91,9 @@ class Records(unittest.TestCase):
             g("init", "-q", cwd=w)
             g("fetch", "-q", str(self.remote), f"refs/heads/{self.rb}", cwd=w)
             names = g("ls-tree", "-r", "--name-only", "FETCH_HEAD", cwd=w).split()
-        self.assertEqual(sorted(names), ["RECORD.json", "XOR3_11111/seal/MANIFEST.json", "XOR3_11111/seal/SHA256SUMS"])
+        top = "research/layered-networks/campaign-v6/records/K01"
+        self.assertEqual(sorted(names), ["DRAW.json", f"{top}/RECORD.json", f"{top}/XOR3_11111/seal/MANIFEST.json",
+                                         f"{top}/XOR3_11111/seal/SHA256SUMS"])     # the base's file stays
         # a second push is refused by the local file
         with self.assertRaises(SystemExit):
             RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)
@@ -98,6 +103,56 @@ class Records(unittest.TestCase):
         ok, why = RV.barrier(self.remote, self.rb, self.rp, self.rec, self.inst, self.log)
         self.assertFalse(ok)
         self.assertIn("differ", why)
+
+    def test_record_commit_only_adds(self):
+        commit = RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)
+        with tempfile.TemporaryDirectory() as w:
+            g("init", "-q", "--bare", cwd=w)
+            g("fetch", "-q", str(self.remote), f"refs/heads/{self.rb}:refs/heads/r", cwd=w)
+            ok, why, added = RV.additions(w, self.base, commit)
+            st = g("diff-tree", "-r", "--no-commit-id", "--name-status", self.base, commit, cwd=w).split("\n")
+        self.assertTrue(ok, why)
+        self.assertTrue(all(x.startswith("A\t") for x in st), st)
+        self.assertEqual(sorted(added), sorted(RV.record_files(self.rec, self.inst)))
+        # the failed instance's stage D files are pushed with the others, and hashed in the record
+        self.stage_d_push()
+        ok, why = RV.barrier(self.remote, self.rb, self.rp, self.rec, self.inst, self.log)
+        self.assertTrue(ok, why)
+        with tempfile.TemporaryDirectory() as w:
+            g("init", "-q", cwd=w)
+            g("fetch", "-q", str(self.remote), f"refs/heads/{self.xb}", cwd=w)
+            names = g("ls-tree", "-r", "--name-only", "FETCH_HEAD", cwd=w).split()
+        self.assertIn("NOT1_22222/D/record.json", names)
+        self.assertIn("NOT1_22222/D/fit_d.json", names)
+
+    def rewrite_record(self, change):
+        """Replace the remote record branch by one commit above the base that also applies CHANGE to the tree."""
+        with tempfile.TemporaryDirectory() as w:
+            g("init", "-q", cwd=w)
+            g("fetch", "-q", str(self.remote), f"refs/heads/{self.rb}", cwd=w)
+            g("checkout", "-q", "FETCH_HEAD", cwd=w)
+            change(Path(w))
+            g("add", "-A", ".", cwd=w)
+            g("-c", "user.email=none", "-c", "user.name=t", "commit", "-q", "--amend", "-m", "x", cwd=w)
+            g("push", "-q", "-f", str(self.remote), f"HEAD:refs/heads/{self.rb}", cwd=w)
+            return g("rev-parse", "HEAD", cwd=w)
+
+    def test_a_record_commit_that_deletes_or_changes_a_base_file_is_refused(self):
+        for change in (lambda w: (w / "DRAW.json").unlink(), lambda w: (w / "DRAW.json").write_text("changed\n")):
+            for f in (self.rp, self.log):
+                f.unlink(missing_ok=True)
+            g("update-ref", "-d", f"refs/heads/{self.rb}", cwd=self.remote)
+            g("update-ref", "-d", f"refs/heads/{self.xb}", cwd=self.remote)
+            RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)
+            self.stage_d_push()
+            commit = self.rewrite_record(change)
+            self.rp.write_text(RV.dumps(dict(commit=commit, branch=self.rb, base=self.base)))
+            ok, why = RV.barrier(self.remote, self.rb, self.rp, self.rec, self.inst, self.log)
+            self.assertFalse(ok)
+            self.assertIn("does not only add files", why)
+            self.rp.unlink()                                   # the crash window refuses it too
+            with self.assertRaises(SystemExit):
+                RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)
 
     def test_publications_append(self):
         RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)

@@ -20,7 +20,7 @@ Order of the work:
 1. global checks: the draw (draw_v6.check), the text (this file's bytes up to the Appendix B heading against the
    SHA-256 in the freeze commit's FREEZE_V6.json), the pins (the commit that publishes PREDICTION.md touches no
    pinned file; campaign only);
-2. per machine: the record branch has one commit above the draw commit; its RECORD.json lists exactly the machine's
+2. per machine: the record branch has one commit above the draw commit, which only adds files; its RECORD.json lists exactly the machine's
    drawn instances; the stage D files on the results branch match the record's SHA-256; every prediction regenerates
    byte for byte; every network run started after GitHub's push time of the record commit;
 3. per instance and level: A.3 (K0), A.4 (K3, R1), A.5 (observed N0, U, S, the XOR3 measures), A.9 (D4), A.12
@@ -103,11 +103,11 @@ def fetch_commit(repo, remote, commit):
     return subprocess.run(["git", "-C", str(repo), "cat-file", "-e", f"{commit}^{{commit}}"]).returncode == 0
 
 
-def export(repo, commit, dest):
-    """The tree of COMMIT, written into DEST (git archive)."""
+def export(repo, commit, dest, path=None):
+    """The tree of COMMIT (or only its folder PATH), written into DEST (git archive)."""
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
-    b = git(repo, "archive", "--format=tar", commit, binary=True)
+    b = git(repo, "archive", "--format=tar", commit, *([path] if path else []), binary=True)
     with tarfile.open(fileobj=io.BytesIO(b)) as t:
         t.extractall(dest, filter="data")
     return dest
@@ -212,9 +212,13 @@ def machine(ctx, k, expected):
     rb, xb = RV.branches(ctx["mode_names"], k)
     out = dict(machine=k, record_branch=rb, results_branch=xb, checks={}, instances={})
     tip = fetch_ref(ctx["repo"], ctx["remote"], rb)
-    if tip is None:                    # its drawn instances stay in the report, with no prediction
-        out["missing"] = "no record branch"
-        out["checks"]["one_record"] = (False, "no record branch")
+    top = RV.record_dir(k)
+    missing = ("no record branch" if tip is None else None if subprocess.run(
+        ["git", "-C", str(ctx["repo"]), "cat-file", "-e", f"{tip}:{top}/{RV.RECORD}"]).returncode == 0
+        else f"no {top}/{RV.RECORD} in the record commit")
+    if missing:                        # its drawn instances stay in the report, with no prediction
+        out["missing"] = missing
+        out["checks"]["one_record"] = (False, missing)
         for name in expected:
             gname, seed = name.split("_")
             out["instances"][name] = dict(row=dict(instance=name, group=gname, seed=int(seed), status="failed",
@@ -225,9 +229,11 @@ def machine(ctx, k, expected):
         return out
     parents = git(ctx["repo"], "rev-list", "--parents", "-n", "1", tip).split()[1:]
     out["record_commit"] = tip
-    out["checks"]["one_record"] = (parents == [ctx["draw"]],
-                                   None if parents == [ctx["draw"]] else f"parents {parents}, not the draw commit")
-    rec_dir = export(ctx["repo"], tip, ctx["work"] / k / "record")
+    adds, why_adds, _ = (RV.additions(ctx["repo"], ctx["draw"], tip) if parents == [ctx["draw"]]
+                         else (False, None, None))
+    out["checks"]["one_record"] = (parents == [ctx["draw"]] and adds,
+                                   f"parents {parents}, not the draw commit" if parents != [ctx["draw"]] else why_adds)
+    rec_dir = export(ctx["repo"], tip, ctx["work"] / k / "record", top) / top
     rec = json.loads((rec_dir / RV.RECORD).read_text())
     out["record"] = rec
     names = sorted(r["instance"] for r in rec["instances"])

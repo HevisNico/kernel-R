@@ -379,6 +379,51 @@ class Interrupted(unittest.TestCase):
         self.assertEqual(json.loads((d / "status.json").read_text())["steps"]["N0"]["status"], "interrupted")
 
 
+class FailedStageD(unittest.TestCase):
+    """§2: a failed stage D is recorded with the simulator's own status line, and its stage D files are hashed."""
+
+    def setUp(self):
+        p, _ = plan_for()
+        plan = CP.Plan(dict(p, kit_tree="/k", noise_tree="/n"), dict(mode="TEST"))
+        self.root = Path(tempfile.mkdtemp())
+        self.m = CP.Machine(plan, self.root, dict(LAYERED_ENV_SHA256="e" * 64, LAYERED_KERNEL_BUILD="/kb"))
+        self.g, self.seed = "XOR3", plan.groups["XOR3"]["seeds"][0]
+        self.d = self.root / f"XOR3_{self.seed}"
+        (self.d / "D").mkdir(parents=True)
+        (self.d / "inv").mkdir()
+        outs = dict(deck=["deck.spice"], inverters=["inv/inverter_gate.json", "inv/SHA256SUMS", "inv/K3_BUDGET.json"])
+        for f in sum(outs.values(), []):
+            (self.d / f).write_text(json.dumps(dict(ok=True)) + "\n")
+        steps = {k: dict(status="done", ended="x", outputs={f: CP.sha(self.d / f) for f in v}) for k, v in outs.items()}
+        steps["D"] = dict(status="failed", why="exit 1", ended="x")
+        (self.d / "status.json").write_text(json.dumps(dict(tag="XOR3", seed=self.seed, group=self.g,
+                                                            env_sha256="e" * 64, steps=steps)))
+        self.line = "doAnalyses: Too many iterations without convergence (tran 1u 0.30632 0 200n)"
+        for f in ("prediction.json", "fit_d.json", "cost_d.json"):
+            (self.d / "D" / f).write_text("{}\n")
+        (self.d / "D.log").write_text(f"setup\nfailed: {self.line}\n\n")
+
+    def test_cause_from_the_record(self):
+        (self.d / "D" / "record.json").write_text(json.dumps(dict(stage="D", status=f"failed: {self.line}")))
+        i = CP.Instance(self.m, self.g, self.seed)
+        self.assertFalse(i.stage_d_done())
+        self.assertEqual(i.stage_d_cause(), f"D failed: {self.line}")
+        rec = CP.RV.record("rehearsal2", "K01", "b" * 40, "p" * 64, [
+            dict(instance=i.dir.name, group=i.group, seed=i.seed, dir=i.dir, stage_d_done=i.stage_d_done(),
+                 cause=i.stage_d_cause(), prediction=i.prediction())])
+        row = rec["instances"][0]
+        self.assertEqual((row["status"], row["cause"], row["eligible"]), ("failed", f"D failed: {self.line}", None))
+        self.assertEqual(sorted(row["files"]), ["D/cost_d.json", "D/fit_d.json", "D/prediction.json", "D/record.json",
+                                                "deck.spice", "inv/K3_BUDGET.json", "inv/SHA256SUMS",
+                                                "inv/inverter_gate.json"])
+
+    def test_cause_from_the_log_then_the_exit_code(self):
+        i = CP.Instance(self.m, self.g, self.seed)                # no D/record.json: the log's last line
+        self.assertEqual(i.stage_d_cause(), f"D failed: failed: {self.line}")
+        (self.d / "D.log").unlink()                              # neither: the exit code
+        self.assertEqual(CP.Instance(self.m, self.g, self.seed).stage_d_cause(), "D failed: exit 1")
+
+
 class OldPaths(unittest.TestCase):
     """§7: of launch_v5.py, only blocking_checks (and the helpers it calls) is ever called."""
 

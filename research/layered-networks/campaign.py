@@ -693,13 +693,31 @@ class Instance:
         return all(self.done(n) for n, *_ in self.steps_chain())
 
     def stage_d_cause(self):
+        """The first step of the chain that is not done, and why. For a failed D, the why is the simulator's own status
+        line: D/record.json's status when it is not "done", else the last line of D.log; the exit code only when
+        neither exists."""
         for name, *_ in self.steps_chain():
             st = self.status["steps"].get(name)
             if not st:
                 return f"{name} not run"
             if st["status"] != "done":
-                return f"{name} {st['status']}" + (f": {st['why']}" if st.get("why") else "")
+                why = (self.simulator_status() if name == "D" else None) or st.get("why")
+                return f"{name} {st['status']}" + (f": {why}" if why else "")
         return None
+
+    def simulator_status(self):
+        """Stage D's own status line, or None: D/record.json's status (without its leading "failed: "), else the last
+        non-empty line of D.log."""
+        f = self.dir / "D" / "record.json"
+        try:
+            st = json.loads(f.read_text()).get("status") if f.is_file() else None
+        except ValueError:
+            st = None
+        if isinstance(st, str) and st and st != "done":
+            return st[len("failed: "):] if st.startswith("failed: ") else st
+        log = self.dir / "D.log"
+        lines = [x.strip() for x in log.read_text(errors="replace").splitlines() if x.strip()] if log.is_file() else []
+        return lines[-1] if lines else None
 
     def prediction(self):
         f = self.dir / "V5" / "prediction.json"
@@ -812,7 +830,7 @@ def fates(m, own_rec):
         if k == m.plan.machine:
             continue
         try:
-            pub = RV.public_record(m.plan.remote, RV.branches(m.plan.mode, k)[0])
+            pub = RV.public_record(m.plan.remote, RV.branches(m.plan.mode, k)[0], k)
         except SystemExit:
             pub = None
         if pub is not None and pub[2] == [m.plan.base]:

@@ -228,6 +228,25 @@ class Analysis(unittest.TestCase):
         self.assertTrue(k05 and all(r["K0"] == R.NO_PREDICTION for r in k05))
         self.assertEqual(res["groups"]["K0"]["XOR3"]["held"], 32 - len(c.draw["machines"]["K05"]["XOR3"]["seeds"]))
 
+    def test_record_commit_deleting_a_base_file_fails_one_record(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = Campaign(t)
+            c.publish()
+            rb = RV.branches("rehearsal2", "K03")[0]
+            w = Path(t) / "rewrite"
+            g("init", "-q", str(w), cwd=t)
+            g("fetch", "-q", str(c.remote), f"refs/heads/{rb}", cwd=w)
+            g("checkout", "-q", "FETCH_HEAD", cwd=w)
+            g("rm", "-q", D.DRAW_PATH["rehearsal2"], cwd=w)                 # the draw result dropped from the tree
+            g("-c", "user.email=none", "-c", "user.name=t", "commit", "-q", "--amend", "-m", "x", cwd=w)
+            g("push", "-q", "-f", str(c.remote), f"HEAD:refs/heads/{rb}", cwd=w)   # a local test remote
+            res = run(c)
+        self.assertEqual(res["global_failed"], [])
+        self.assertIn("one_record", res["machines"]["K03"]["failed"])
+        self.assertIn("does not only add files", str(res["machines"]["K03"]["checks"]["one_record"]))
+        self.assertTrue(all(not m["failed"] for k, m in res["machines"].items() if k != "K03"))
+        self.assertTrue(all(r["K0"] != R.HELD for r in res["instances"].values() if r["machine"] == "K03"))
+
     def test_draw_tampered_refuses(self):
         with tempfile.TemporaryDirectory() as t:
             c = Campaign(t)

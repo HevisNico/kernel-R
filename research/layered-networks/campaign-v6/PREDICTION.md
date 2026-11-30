@@ -91,13 +91,14 @@ K0. ANDOR3 is not expected to be established at K3.
   pushes one commit to its own record branch (`evidence/campaign-v6-records-K01` … `K12`; in rehearsal 2,
   `evidence/campaign-v6-rehearsal2-records-K01` … `K12`), listing **every instance drawn for it**, failed ones
   included, with:
-  - its status (done, or failed with the cause);
+  - its status (done, or failed with the cause: for a failed stage D, the simulator's own status line);
   - its eligibility, room_K3 and designation for N1–N3;
-  - its prediction files themselves, and the SHA-256 of every stage D file.
-- **Append-only**: one commit above its base, the draw-result commit (A.12). The driver refuses a second push; the
-  analysis checks it. After a crash between the push and its local record, a restart accepts the remote commit only
-  when the branch holds exactly one commit above its base and that commit's tree is identical to the local record;
-  any other case is refused.
+  - its prediction files themselves, and the SHA-256 of every stage D file, a failed instance's included.
+- **Append-only**: one commit above its base, the draw-result commit (A.12), that only adds files to the base's tree,
+  all under `campaign-v6/records/Knn/`; it deletes or changes none of the base's files. The driver refuses a second
+  push; the analysis checks it. After a crash between the push and its local record, a restart accepts the remote
+  commit only when the branch holds exactly one commit above its base, that commit only adds files, and the files it
+  adds are identical to the local record; any other case is refused.
 - **Stage D files.** Right after its record commit, and before N0, each machine pushes its stage D files to its
   results branch (`evidence/campaign-v6-Knn`; in rehearsal 2, `evidence/campaign-v6-rehearsal2-Knn`, §3). The
   analysis reads them there (A.12).
@@ -418,7 +419,8 @@ three groups together" at K3.
     its record commit; every prediction, regenerated from them, is byte-identical to the record commit's;
   - **order**: every published run record is later than the time GitHub records for that commit;
   - **one record**: the record branch holds exactly one commit above its base, the draw-result commit (§1): the
-    rehearsal 2 draw result for `-rehearsal2-records-Knn`, the campaign draw result for `-records-Knn`.
+    rehearsal 2 draw result for `-rehearsal2-records-Knn`, the campaign draw result for `-records-Knn`; that commit
+    only adds files to its base's tree, and deletes or changes none.
 - **Global**:
   - **pins**: the commit that publishes this file touches no pinned file;
   - **text**: this file's bytes, from its start to the line before the heading line that begins `## Appendix B`,
