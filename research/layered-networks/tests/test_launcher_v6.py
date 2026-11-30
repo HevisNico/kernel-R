@@ -262,6 +262,46 @@ class UFinal(unittest.TestCase):
                          ("no eligible U", "no eligible U", "designated"))
         self.assertEqual(pubs, [("U", ["U_STATUS.json", f"U_XOR3_{x[0]}/U/untrained_record.json"])])
 
+    def test_partial_test_pass_names_its_machines(self):
+        ms = ["K06", "K12", "K13"]
+        x = self.p["draw_groups"]["XOR3"]
+        theirs = [s for s in x if self.plan.holder("XOR3", s) in ms]
+        self.eligible[("XOR3", theirs[1])] = True                    # earlier seeds of other machines: unknown
+        with mock.patch.object(CP.RV, "public_record", self.public(missing=[k for k in CP.draw_v6.MACHINES
+                                                                             if k not in ms])):
+            with self.assertRaises(SystemExit):
+                CP.u_designations(self.m)                            # all 15 are required by default
+            des = CP.u_designations(self.m, ms)
+        self.assertEqual((des["XOR3"]["state"], des["XOR3"]["seed"]), ("designated", theirs[1]))
+        self.assertIn(des["XOR3"]["machine"], ms)
+
+    def run_cmd_u(self, mode, rest, missing=()):
+        root = Path(tempfile.mkdtemp())
+        (root / "DONE").write_text("x\n")
+        with mock.patch.object(CP, "check", lambda *a: (self.plan, b"{}", {})), \
+                mock.patch.object(CP, "blocking_checks", lambda *a: None), \
+                mock.patch.object(CP, "set_env", lambda *a: "0" * 64), \
+                mock.patch.object(CP, "build_kernel", lambda r: Path("/kb")), \
+                mock.patch.object(CP, "ngspice_running", lambda: 0), \
+                mock.patch.object(CP.RV, "public_record", self.public(missing=missing)), \
+                mock.patch.object(CP, "untrained", lambda m, g, s, r: dict(instance=f"{g}_{s}")), \
+                mock.patch.object(CP, "publish", lambda *a: None), \
+                mock.patch.dict(CP.os.environ, {}):
+            CP.cmd_u(mode, "t", "p", root, *rest)
+        return json.loads((root / "U_STATUS.json").read_text())
+
+    def test_cmd_u_machines_in_test_mode_only(self):
+        ms = ["K06", "K12", "K13"]
+        others = [k for k in CP.draw_v6.MACHINES if k not in ms]
+        st = self.run_cmd_u("test", ["machines=K06,K12,K13"], missing=others)
+        self.assertEqual(st["machines"], ms)
+        with self.assertRaises(SystemExit):
+            self.run_cmd_u("campaign", ["machines=K06,K12,K13"])          # never in campaign mode
+        with self.assertRaises(SystemExit):
+            self.run_cmd_u("campaign", [], missing=["K07"])                # the campaign needs all 15 records
+        with self.assertRaises(SystemExit):
+            self.run_cmd_u("test", ["machines=K06,K99"])
+
     def test_cmd_u_refuses_an_unfinished_root(self):
         with mock.patch.object(CP, "check", lambda *a: (self.plan, b"{}", {})):
             with self.assertRaises(SystemExit):

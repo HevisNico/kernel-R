@@ -13,8 +13,9 @@ designation of U. No module attribute is reassigned at run time, and every plan 
   campaign.py launch MODE TEMPLATE PLAN OUTROOT [chaincheck=DIR]   the checks, then `run` detached (setsid nohup); returns its pid
   campaign.py run    MODE TEMPLATE PLAN OUTROOT     the run itself (what launch and resume start), in the foreground
   campaign.py resume MODE TEMPLATE PLAN OUTROOT     `run` detached on an existing OUTROOT, after a stop
-  campaign.py u      MODE TEMPLATE PLAN OUTROOT [chaincheck=DIR]   control U, once every machine's record commit is
-                                                    public, on a finished OUTROOT of any machine (A.10)
+  campaign.py u      MODE TEMPLATE PLAN OUTROOT [chaincheck=DIR] [machines=K06,K12,K13]
+                                                    control U, once every machine's record commit is public, on a
+                                                    finished OUTROOT of any machine (A.10); machines= in test mode only
   campaign.py steps  MODE TEMPLATE PLAN OUTROOT designated=yes|no
                                                     no-run mode: every step of every instance as JSON lines
   campaign.py check  MODE TEMPLATE PLAN             the template and plan checks alone, as JSON
@@ -823,14 +824,17 @@ def untrained(m, group, seed, record):
     return res
 
 
-def u_designations(m):
+def u_designations(m, machines=None):
     """A.10, once every machine's record commit is public: {group: dict(state="designated", seed, machine, record)}
     for the group's first recorded-eligible seed in draw order, or dict(state="no eligible U"). Refused while a record
     commit is missing: U runs only once every prediction is published. A seed no record lists leaves its group without
-    a designation ("seeds missing from the records"); U is then not run for it."""
+    a designation ("seeds missing from the records"); U is then not run for it.
+    MACHINES (a partial test pass only; cmd_u refuses it in campaign mode): "every machine" is these machines, and the
+    designation is over the seeds they hold, from their records alone (analysis_v6's machines= does the same)."""
     p = m.plan
+    ms = list(machines) if machines else list(draw_v6.MACHINES)
     recs, missing = {}, []
-    for k in draw_v6.MACHINES:
+    for k in ms:
         try:
             pub = RV.public_record(p.remote, RV.branches(p.mode, k)[0], k)
         except SystemExit:
@@ -847,6 +851,7 @@ def u_designations(m):
             fate[r["group"]][r["seed"]] = bool(r["status"] == "done" and r["eligible"])
     out = {}
     for g, seeds in p.draw_groups.items():
+        seeds = [s for s in seeds if p.holder(g, s) in ms]
         state, x = rules_v6.u_designation(seeds, fate[g])
         if state == "designated":
             k = p.holder(g, x)
@@ -1024,6 +1029,13 @@ def cmd_u(mode, template_path, plan_path, root, *rest):
     published once, as the "U" publication of this machine's results branch."""
     kw = dict(a.split("=", 1) for a in rest)
     plan, b, tc = check(mode, template_path, plan_path)
+    machines = None
+    if "machines" in kw:
+        if mode == "campaign":
+            raise Refused("refused: machines= is for a partial test pass; the campaign always requires all 15 records")
+        machines = kw["machines"].split(",")
+        if not machines or any(k not in draw_v6.MACHINES for k in machines) or len(set(machines)) != len(machines):
+            raise Refused(f"refused: machines={kw['machines']} is not a list of distinct machines of {draw_v6.MACHINES}")
     root = Path(root).resolve()
     if not (root / "DONE").exists():
         raise Refused(f"refused: {root} is not a finished run of this plan (no DONE)")
@@ -1035,8 +1047,8 @@ def cmd_u(mode, template_path, plan_path, root, *rest):
     env_add = dict(LAYERED_ENV_SHA256=env_sha, LAYERED_KERNEL_BUILD=str(build_kernel(root)))
     os.environ.update(env_add)
     m = Machine(plan, root, env_add)
-    des = u_designations(m)
-    out = {}
+    des = u_designations(m, machines)
+    out = {} if machines is None else {"machines": machines}
     for g, x in des.items():
         out[g] = dict(x, run=untrained(m, g, x["seed"], x["record"])) if x["state"] == "designated" else x
     (root / "U_STATUS.json").write_text(dumps(out))

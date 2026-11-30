@@ -324,6 +324,21 @@ class Analysis(unittest.TestCase):
         self.assertEqual(res["U"]["ANDOR3"]["other_seeds"], {a[1]: ["K05"]})
         self.assertEqual(res["U"]["NOT1"]["verdict"], R.REFUTED)                  # an emission, whatever the status
 
+    def test_partial_test_pass_designates_like_the_launcher(self):
+        ms = ["K06", "K12", "K13"]
+        with tempfile.TemporaryDirectory() as t:
+            c = Campaign(t)
+            c.publish(machines=ms)
+            theirs = [s for s in c.draw["groups"]["XOR3"]
+                      if any(s in c.draw["machines"][k].get("XOR3", {}).get("seeds", []) for k in ms)]
+            publish_u(c, "K06", {("XOR3", theirs[0]): urec()})
+            w = Path(tempfile.mkdtemp()) / "work"
+            with mock.patch("compare_d2.compare", stub_compare), guarded():
+                res = AV.analyse("test", c.remote, w, c.freeze, c.draw_commit, c.freeze, times="bare",
+                                 kernel_build="/none", machines=ms, regenerate_fn=lambda *a: (True, None))
+        self.assertEqual(res["U"]["XOR3"]["designated"], theirs[0])
+        self.assertEqual(res["U"]["XOR3"]["verdict"], R.HELD)
+
     def test_no_eligible_u_and_not_run(self):
         def plan(gname, seed, i):
             return dict(eligible=gname != "NOT1", room=False, verdict="agrees")

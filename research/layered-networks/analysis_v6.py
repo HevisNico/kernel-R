@@ -401,7 +401,8 @@ def u_control(ms, seeds, g):
     """A.10: the designated seed from the published records (the group's first recorded-eligible seed in draw order),
     every U run found on any machine's results branch, and the verdict from the runs on the designated seed only (refuted
     if one has an emission, held if one holds and none is refuted, otherwise "not completed"). A run on another seed is
-    reported and not used."""
+    reported and not used. SEEDS: the group's seeds in draw order; in a partial test pass (machines=, test mode only),
+    those of the listed machines, as campaign.py u designates them."""
     fate = {}
     for m in ms.values():
         for r in (m.get("record") or {}).get("instances", []):
@@ -501,7 +502,9 @@ def analyse(mode, remote, work, seed, draw_commit, freeze, times="github", kerne
             groups[lv][gname] = R.final_group_verdict(v, gf)
         groups[lv]["all three groups"] = R.all_groups({gname: groups[lv][gname]["verdict"] for gname in R.GROUPS})
     # controls: U (A.10), on the seed designated from the published records, wherever it ran
-    u = {g: u_control(ms, draw["groups"][g], g) for g in R.GROUPS if g in draw["groups"]}
+    holder = {(g, s): k for k, gs in draw["machines"].items() for g, v in gs.items() for s in v["seeds"]}
+    in_scope = (lambda g, s: holder[(g, s)] in machines) if (mode == "test" and machines) else (lambda g, s: True)
+    u = {g: u_control(ms, [s for s in draw["groups"][g] if in_scope(g, s)], g) for g in R.GROUPS if g in draw["groups"]}
     s = R.s_verdict([(f"{n}/{run}", rec) for n, r in rows.items() for run, rec in r["records"]])
     measures = report_v5.measures([r["report"] for r in rows.values() if r["report"] is not None])
     result = dict(format=FORMAT, mode=mode, seed_commit=seed, draw_commit=draw_commit, freeze_commit=freeze,

@@ -11,8 +11,9 @@ draws must join the exclusion list of rehearsal 2.
   seeds with 10 S + 0..3, and FILE's integers, one per line); its hash seeds the draw (rehearsal2 sizes and label);
 - the draw-result commit (DRAW_REHEARSAL2.json), the base of every record and results branch;
 - WORK/plans/PLAN_Knn.json, and WORK/template_test.json: campaign_template_v6.json with remote = WORK/remote.git.
-U (A.10) runs at the end, once every machine's record commit is public: with only some machines run, its designation
-is refused (the others' records are missing), as it must be.
+U (A.10) runs at the end, once every machine's record commit is public. A partial test pass names its machines:
+`campaign.py u test ... machines=K06,K12,K13` checks those machines' records only and designates from their seeds,
+as the analysis does with the same machines= (test mode only; the campaign always requires all 15 records).
 Under the 15-machine split (A.7): K13 holds the zero-noise case and the first XOR3 seed; K06 holds the 6th NOT1 and
 the 24th XOR3 seeds (D4); K12 holds the 6th ANDOR3 and the 30th XOR3 seeds (D4). The three machines together run every
 kind of step of every group.
@@ -101,6 +102,10 @@ def main(work, *rest):
     for m in machines:
         print(f"  python -B campaign.py run test {work}/template_test.json {work}/plans/PLAN_{m}.json {work}/out_{m} "
               f"chaincheck=<the published XOR3_88529 folder of rehearsal 1>")
+    ms = ",".join(machines)
+    print(f"\nThen U, once every listed machine's run is DONE, on any one of them (here the first):\n"
+          f"  python -B campaign.py u test {work}/template_test.json {work}/plans/PLAN_{machines[0]}.json "
+          f"{work}/out_{machines[0]} chaincheck=<the published XOR3_88529 folder of rehearsal 1> machines={ms}")
     print(f"\nThen the analysis:\n  python -B analysis_v6.py test {remote} {work}/analysis {work}/RESULTS.json "
           f"seed={freeze} draw={base} freeze={freeze} times=bare machines={','.join(machines)}")
     shutil.rmtree(src / ".git" / "hooks", ignore_errors=True)
