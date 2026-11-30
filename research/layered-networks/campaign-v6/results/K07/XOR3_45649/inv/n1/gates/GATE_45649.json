@@ -1,0 +1,122 @@
+{
+ "allowance": {
+  "K0": {
+   "delta": "0",
+   "eta": "0"
+  },
+  "K3": {
+   "delta": "1253/500000",
+   "eta": "2597/1000000"
+  }
+ },
+ "attempts": [
+  {
+   "asserted": {
+    "K0": true,
+    "K3": true
+   },
+   "file": "Inverter_45649.lean",
+   "passed": true,
+   "per_premise": true
+  }
+ ],
+ "eligible_K0": true,
+ "front_end_fits": "not checked: skew or epsilon not set",
+ "kernel": {
+  "K0": true,
+  "K3": true
+ },
+ "kernel_agrees_with_mirror": true,
+ "margins": {
+  "K0": {
+   "firing_margin": 0.2787384680463943,
+   "leak_term": 0.0054,
+   "silence_margin": 0.18893709026595512
+  },
+  "K3": {
+   "firing_margin": 0.2736354680463943,
+   "leak_term": 0.0054,
+   "silence_margin": 0.18224105985470807
+  }
+ },
+ "measured": true,
+ "measures": {
+  "K0": {
+   "Q": "983171/1000000",
+   "aHi": "48869/100000",
+   "aLo": "48069/100000",
+   "aRef": "48469/100000",
+   "alpha": "1/250",
+   "delta": "3401/1000000",
+   "early": "191/1000",
+   "emit": "513623/1000000",
+   "eps0": "77/500000",
+   "etaH": "5609/125000",
+   "etaJ": "11937/500000",
+   "etaM": "777/200000",
+   "latchHi": "203/200000",
+   "latchLo": "507/500000"
+  },
+  "K3": {
+   "Q": "983171/1000000",
+   "aHi": "48869/100000",
+   "aLo": "48069/100000",
+   "aRef": "48469/100000",
+   "alpha": "1/250",
+   "delta": "3401/1000000",
+   "early": "19/100",
+   "emit": "513623/1000000",
+   "eps0": "77/500000",
+   "etaH": "5609/125000",
+   "etaJ": "11937/500000",
+   "etaM": "777/200000",
+   "latchHi": "203/200000",
+   "latchLo": "507/500000"
+  }
+ },
+ "mirror": {
+  "K0": {
+   "FiringAfter": true,
+   "FiringBefore": true,
+   "Order": true,
+   "Premises": true,
+   "SilenceAfter": true,
+   "SilenceBefore": true,
+   "Timing": true
+  },
+  "K3": {
+   "FiringAfter": true,
+   "FiringBefore": true,
+   "Order": true,
+   "Premises": true,
+   "SilenceAfter": true,
+   "SilenceBefore": true,
+   "Timing": true
+  }
+ },
+ "observed": {
+  "fired_absent": true,
+  "same_sample": true,
+  "silent_present": true
+ },
+ "open_premises": [
+  "[I] the leak along the trajectory: gate_silence and gate_firing (research/circuit/lean/CircuitInverterGateProof.lean, proof/inverter-bridge 13aba3a, built and audited here) take a time-varying leak with gap |leak u - a'| <= alpha and stateBound |actual u| <= X as hypotheses. The gate checks that both measured side rates lie in [a' - alpha, a' + alpha] and that the measured max |x| <= H0 hl (StateBound). That the cell's leak at every time is one of the two fitted side rates is a modelling step, not a measurement of leak(t).",
+  "the measured real hypotheses of gate_silence and gate_firing (actualLaw, integrability, initialError, helpError on every prefix, inhibitorySign and wrongSign split, wrongCharge, charge, offCharge, thresholdError, actualCont) are claims of the simulation, supplied as the outward-rounded numbers; they are not derived in Lean.",
+  "the latch: the contact-to-latch delay is a measured constant, not a proved bound."
+ ],
+ "room_K3": true,
+ "seed": 45649,
+ "state_bound": {
+  "absent_on_whole_slot": 1.2263234437844,
+  "limit": "27/20",
+  "verdict": true,
+  "xAbsent": "1225953/1000000",
+  "xPresent": "901211/1000000"
+ },
+ "timing": {
+  "emitEarly": "2/5",
+  "emitLate": "13/20",
+  "window": "1/4"
+ },
+ "verdict_status": "conditional on open_premises: not a proof that the instance meets the theorems"
+}
