@@ -456,6 +456,16 @@ class FailedStageD(unittest.TestCase):
         (self.d / "D.log").unlink()                              # neither: the exit code
         self.assertEqual(CP.Instance(self.m, self.g, self.seed).stage_d_cause(), "D failed: exit 1")
 
+    def test_a_timeout_keeps_its_own_why(self):
+        (self.d / "D" / "record.json").write_text(json.dumps(dict(stage="D", status=f"failed: {self.line}")))
+        st = json.loads((self.d / "status.json").read_text())
+        for status, why in (("timeout", "more than 60 s"), ("refused", "inv/K3_BUDGET.json is not ok"),
+                            ("interrupted", None)):
+            st["steps"]["D"] = dict(status=status, ended="x", **({"why": why} if why else {}))
+            (self.d / "status.json").write_text(json.dumps(st))
+            want = f"D {status}" + (f": {why}" if why else "")
+            self.assertEqual(CP.Instance(self.m, self.g, self.seed).stage_d_cause(), want)
+
 
 class OldPaths(unittest.TestCase):
     """§7: of launch_v5.py, only blocking_checks (and the helpers it calls) is ever called."""

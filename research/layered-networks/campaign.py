@@ -693,15 +693,15 @@ class Instance:
         return all(self.done(n) for n, *_ in self.steps_chain())
 
     def stage_d_cause(self):
-        """The first step of the chain that is not done, and why. For a failed D, the why is the simulator's own status
+        """The first step of the chain that is not done, and why. For a FAILED D, the why is the simulator's own status
         line: D/record.json's status when it is not "done", else the last line of D.log; the exit code only when
-        neither exists."""
+        neither exists. For a timeout, a refusal or an interruption, the step's own why is kept."""
         for name, *_ in self.steps_chain():
             st = self.status["steps"].get(name)
             if not st:
                 return f"{name} not run"
             if st["status"] != "done":
-                why = (self.simulator_status() if name == "D" else None) or st.get("why")
+                why = (self.simulator_status() if name == "D" and st["status"] == "failed" else None) or st.get("why")
                 return f"{name} {st['status']}" + (f": {why}" if why else "")
         return None
 
