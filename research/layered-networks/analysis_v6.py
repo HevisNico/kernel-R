@@ -417,14 +417,13 @@ def analyse(mode, remote, work, seed, draw_commit, freeze, times="github", kerne
     ms = {}
     for k in (machines or draw_v6.MACHINES):
         ms[k] = machine(ctx, k, expected[k])
-    # instances: every published record lists exactly its machine's drawn instances, and no record lists an instance
-    # outside the draw or one listed elsewhere. A machine with no record commit fails its own check (one_record).
-    listed = [r["instance"] for m in ms.values() for r in (m.get("record") or {}).get("instances", [])]
-    drawn = {n for v in expected.values() for n in v}
-    wrong = sorted(k for k, m in ms.items() if m.get("record") and not m["checks"]["instances"][0])
-    extra = sorted(set(listed) - drawn) + sorted({n for n in listed if listed.count(n) > 1})
-    g["instances"] = (not wrong and not extra, None if not wrong and not extra else
-                      f"records not matching the draw on {wrong}; instances outside the draw or listed twice {extra[:5]}")
+    # instances (A.12): GLOBAL when a record lists an instance outside the draw, one drawn for another machine, or
+    # one listed in another record (no instance can ever be added); a record that does not list all its machine's
+    # drawn instances, or a machine with no record, fails that machine's own check.
+    listed = [(k, r["instance"]) for k, m in ms.items() for r in (m.get("record") or {}).get("instances", [])]
+    names = [n for _, n in listed]
+    extra = sorted({n for k, n in listed if n not in expected.get(k, [])}) + sorted({n for n in names if names.count(n) > 1})
+    g["instances"] = (not extra, None if not extra else f"instances outside the draw or listed twice: {extra[:5]}")
     global_failed = sorted(c for c, (ok, _) in g.items() if not ok)
     # 3. per instance
     rows = {}

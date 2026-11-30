@@ -77,7 +77,7 @@ class Campaign:
         g("push", "-q", str(self.remote), "HEAD:refs/heads/main", cwd=src)
         self.plan_of = plan_of or (lambda gname, seed, i: dict(eligible=True, room=i % 4 == 0, verdict="agrees"))
 
-    def publish(self, machines=D.MACHINES, skip_record=(), tamper=()):
+    def publish(self, machines=D.MACHINES, skip_record=(), tamper=(), extra=None, drop=()):
         for k in machines:
             root = self.t / "roots" / k
             insts, dirs = [], {}
@@ -102,6 +102,12 @@ class Campaign:
                     sealmod.seal(d / "seal", d / "V5")
                     insts.append(dict(instance=name, group=gname, seed=s, dir=d, stage_d_done=True, cause=None,
                                       prediction=p))
+            for name in (extra or {}).get(k, []):                  # a record that lists an instance not drawn for it
+                d = root / name
+                d.mkdir(parents=True, exist_ok=True)
+                insts.append(dict(instance=name, group=name.split("_")[0], seed=int(name.split("_")[1]), dir=d,
+                                  stage_d_done=False, cause="D failed: exit 1", prediction=None))
+            insts = [x for x in insts if x["instance"] not in drop]
             rb, xb = RV.branches("rehearsal2", k)
             r = RV.record("rehearsal2", k, self.draw_commit, "p" * 64, insts)
             if k in skip_record:
@@ -251,6 +257,36 @@ class Analysis(unittest.TestCase):
             repo = AV.fetch(c.remote, Path(t) / "w")
             AV.fetch_commit(repo, c.remote, c.freeze)
             self.assertTrue(AV.check_text(repo, c.freeze, c.freeze)[0])
+
+    def test_instance_outside_the_draw_is_global(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = Campaign(t, lambda gname, seed, i: dict(eligible=True, room=False,
+                                                        verdict="refuted" if (gname, i) == ("XOR3", 0) else "agrees"))
+            c.publish(extra={"K02": ["NOT1_99999"]})
+            res = run(c)
+        self.assertIn("instances", res["global_failed"])
+        self.assertEqual(res["groups"]["K0"]["NOT1"]["verdict"], "not established")
+        self.assertEqual(res["groups"]["K0"]["XOR3"]["verdict"], "refuted")         # a refutation stays
+
+    def test_instance_listed_twice_is_global(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = Campaign(t)
+            first = f"XOR3_{c.draw['groups']['XOR3'][0]}"                          # drawn for K01
+            c.publish(extra={"K03": [first]})
+            res = run(c)
+        self.assertIn("instances", res["global_failed"])
+        self.assertEqual(res["groups"]["K0"]["XOR3"]["verdict"], "not established")
+
+    def test_record_missing_an_instance_fails_its_machine_only(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = Campaign(t)
+            gone = f"XOR3_{c.draw['machines']['K04']['XOR3']['seeds'][0]}"
+            c.publish(drop={gone})
+            res = run(c)
+        self.assertEqual(res["global_failed"], [])
+        self.assertIn("instances", res["machines"]["K04"]["failed"])
+        self.assertEqual([n for n, r in res["instances"].items() if r["machine"] == "K04" and r["K0"] == R.HELD], [])
+        self.assertEqual(res["groups"]["K0"]["XOR3"]["held"], 32 - len(c.draw["machines"]["K04"]["XOR3"]["seeds"]))
 
 
 class Limits(unittest.TestCase):

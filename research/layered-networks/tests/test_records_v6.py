@@ -150,6 +150,15 @@ class Records(unittest.TestCase):
         with self.assertRaises(SystemExit):
             RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)
 
+    def test_barrier_refuses_when_the_record_is_not_public(self):
+        RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)
+        self.stage_d_push()
+        self.assertTrue(RV.barrier(self.remote, self.rb, self.rp, self.rec, self.inst, self.log)[0])
+        g("update-ref", "-d", f"refs/heads/{self.rb}", cwd=self.remote)       # the branch is no longer public
+        ok, why = RV.barrier(self.remote, self.rb, self.rp, self.rec, self.inst, self.log)
+        self.assertFalse(ok)
+        self.assertIn("not at the record commit", why)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

@@ -80,6 +80,12 @@ class NoVerdict(unittest.TestCase):
 
 
 class Plans(unittest.TestCase):
+    def test_plans_command(self):
+        _, d = plan_for()
+        ps = draw_v6.plans(d, TEMPLATE, "b" * 40, ["K01", "K06"])
+        for m, p in ps.items():
+            self.assertEqual(CP.check_plan(p, TEMPLATE, "test"), [], m)
+
     def test_plan_agrees_with_the_draw(self):
         for k in draw_v6.MACHINES:
             p, _ = plan_for(k)
@@ -107,6 +113,12 @@ class Plans(unittest.TestCase):
             f.write_text(json.dumps(TEMPLATE))
             CP.load_template("test", f)
             f.write_text(json.dumps(dict(TEMPLATE, u_deadline_s=3600)))
+            CP.load_template("test", f)                                   # a test pass may shorten U's deadline
+            with mock.patch.object(CP, "FROZEN_TEMPLATE_SHA256", CP.sha(f)), \
+                    mock.patch.object(CP, "pins_check", lambda: {}):
+                with self.assertRaises(SystemExit):
+                    CP.load_template("campaign", f)                         # never in campaign mode (A.10)
+            f.write_text(json.dumps(dict(TEMPLATE, u_deadline_s=0)))
             with self.assertRaises(SystemExit):
                 CP.load_template("test", f)
             with self.assertRaises(SystemExit):
@@ -342,6 +354,27 @@ class Limits(unittest.TestCase):
             f.write_text(json.dumps(dict(TEMPLATE, time_limits_s=lim)))
             with self.assertRaises(SystemExit):
                 CP.load_template("test", f)
+
+
+class Interrupted(unittest.TestCase):
+    """The resume rule: a step found running is recorded interrupted and is never started again."""
+
+    def test_never_rerun(self):
+        p, _ = plan_for()
+        plan = CP.Plan(dict(p, kit_tree="/k", noise_tree="/n"), dict(mode="TEST"))
+        root = Path(tempfile.mkdtemp())
+        m = CP.Machine(plan, root, dict(LAYERED_ENV_SHA256="e" * 64, LAYERED_KERNEL_BUILD="/kb"))
+        g, seed = "XOR3", plan.groups["XOR3"]["seeds"][0]
+        d = root / f"XOR3_{seed}"
+        d.mkdir()
+        (d / "status.json").write_text(json.dumps(dict(tag="XOR3", seed=seed, group=g, env_sha256="e" * 64,
+                                                       steps={"N0": dict(status="running", started="x")})))
+        i = CP.Instance(m, g, seed)
+        self.assertEqual(i.status["steps"]["N0"]["status"], "interrupted")
+        with mock.patch.object(CP, "run_child", lambda *a, **k: (_ for _ in ()).throw(AssertionError("rerun"))):
+            self.assertFalse(i.step("N0", ["x"], [], "N", root))
+            self.assertFalse(CP.Instance(m, g, seed).step("N0", ["x"], [], "N", root))   # nor after another start
+        self.assertEqual(json.loads((d / "status.json").read_text())["steps"]["N0"]["status"], "interrupted")
 
 
 if __name__ == "__main__":

@@ -172,7 +172,7 @@ def u_designation(seeds, fate):
     return ("waiting", unknown) if unknown else ("no eligible U", None)
 
 
-def u_status(designation, machine_holds, last_run_end_s, now_s, missing_records):
+def u_status(designation, machine_holds, last_run_end_s, now_s, missing_records, deadline_s=U_DEADLINE_S):
     """A.10 on one machine that may run U (it holds a recorded-eligible seed of the group). The deadline is 6 hours
     after the end of its last N0-N3 run; each such machine has its own. Returns "run U", "wait", "not this machine",
     or ("U not designated", missing record commits). No fallback: past the deadline nothing else takes over."""
@@ -181,7 +181,7 @@ def u_status(designation, machine_holds, last_run_end_s, now_s, missing_records)
         return "run U" if machine_holds(x) else "not this machine"
     if state == "no eligible U":
         return "not this machine"
-    if last_run_end_s is not None and now_s - last_run_end_s >= U_DEADLINE_S:
+    if last_run_end_s is not None and now_s - last_run_end_s >= deadline_s:
         return ("U not designated", sorted(missing_records))
     return "wait"
 

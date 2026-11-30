@@ -2,6 +2,8 @@
 
   draw_v6.py draw MODE COMMIT EXCLUDED.json OUT.json      MODE: rehearsal2 or campaign; COMMIT: the 40-hex seed commit
   draw_v6.py check MODE REPO SEED_COMMIT DRAW_COMMIT      recompute from the commits, refuse if it differs (exit 1)
+  draw_v6.py plans DRAW.json TEMPLATE.json BASE OUTDIR [K01,K06]   each machine's plan (campaign.py's PLAN), BASE the
+                                                          draw-result commit
 
 The rule (A.7):
 - group by group, in the fixed order NOT1, ANDOR3, XOR3, for k = 0, 1, 2, ...:
@@ -153,11 +155,30 @@ def check(mode, repo, seed_commit, draw_commit):
     return True, None
 
 
+def plans(draw_result, template, base, machines=MACHINES):
+    """{machine: plan}: the template's keys and values, plus the per-machine keys campaign.check_plan expects."""
+    out = {}
+    for m in machines:
+        out[m] = dict(template, mode=draw_result["mode"], machine=m, base=base,
+                      draw_sha256=hashlib.sha256(canon(draw_result)).hexdigest(), draw_groups=draw_result["groups"],
+                      groups=draw_result["machines"][m], zero_noise_case=draw_result["zero_noise_case"])
+    return out
+
+
 def main(argv):
     if argv[:1] == ["draw"] and len(argv) == 5:
         r = draw(argv[1], argv[2], Path(argv[3]).read_bytes())
         Path(argv[4]).write_bytes(canon(r))
         print(json.dumps({g: v[:3] + ["..."] for g, v in r["groups"].items()}))
+        return True
+    if argv[:1] == ["plans"] and len(argv) in (5, 6):
+        ms = argv[5].split(",") if len(argv) == 6 else MACHINES
+        ps = plans(json.loads(Path(argv[1]).read_text()), json.loads(Path(argv[2]).read_text()), argv[3], ms)
+        out = Path(argv[4])
+        out.mkdir(parents=True, exist_ok=True)
+        for m, p in ps.items():
+            (out / f"PLAN_{m}.json").write_text(json.dumps(p, indent=1, sort_keys=True) + "\n")
+        print(json.dumps({m: {g: v["seeds"] for g, v in p["groups"].items()} for m, p in ps.items()}))
         return True
     if argv[:1] == ["check"] and len(argv) == 5:
         ok, why = check(argv[1], argv[2], argv[3], argv[4])

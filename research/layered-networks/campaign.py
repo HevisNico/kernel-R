@@ -273,8 +273,10 @@ def load_template(mode, path):
         raise Refused("refused: this driver runs stage_d6.py and controls4 only")
     if set(t["time_limits_s"]) != set(KINDS):
         raise Refused("refused: time_limits_s incomplete")
-    if t["u_deadline_s"] != rules_v6.U_DEADLINE_S:
+    if mode == "campaign" and t["u_deadline_s"] != rules_v6.U_DEADLINE_S:
         raise Refused(f"refused: u_deadline_s must be {rules_v6.U_DEADLINE_S} (A.10)")
+    if not (isinstance(t["u_deadline_s"], (int, float)) and t["u_deadline_s"] > 0):
+        raise Refused("refused: u_deadline_s must be a positive number")
     if t["time_limits_s"]["D4"] != t["time_limits_s"]["D"]:
         raise Refused("refused: the D4 audit's limit follows stage D's (§3): time_limits_s D4 must equal D")
     return t, dict(mode="CAMPAIGN" if mode == "campaign" else "TEST", template=str(Path(path).resolve()),
@@ -850,7 +852,7 @@ def u_phase(m, insts, own_rec, record, last_run_end):
                 done[g] = dict(state="not this machine", waiting_for=des[1])
             else:
                 missing = sorted({RV.branches(p.mode, p.holder(g, s))[0] for s in des[1]})
-                st = rules_v6.u_status(des, mine, last_run_end, time.time(), missing)
+                st = rules_v6.u_status(des, mine, last_run_end, time.time(), missing, p.u_deadline_s)
                 if isinstance(st, tuple):
                     done[g] = dict(state="U not designated", candidate=first_known, missing_record_commits=st[1],
                                    deadline_s=p.u_deadline_s)

@@ -422,7 +422,9 @@ three groups together" at K3.
     have the SHA-256 recorded at the freeze;
   - **draw**: the draw recomputed from the commit's public hash and the exclusion list held inside that commit
     equals the published draw; otherwise the analysis refuses;
-  - **instances**: the instances run are exactly the instances drawn, no more and no fewer;
+  - **instances**: no record lists an instance outside the draw, or one listed in another record: no instance can
+    ever be added. A machine that publishes no record fails its own check (one record): its instances have no
+    prediction, and the others still count;
   - **limits** (campaign): the commit the seeds come from contains `LIMITS.json`, equal to the limits written in
     Appendix B.
 - **A failed check can only lower a verdict.**
