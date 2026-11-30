@@ -128,8 +128,10 @@ class Campaign:
                 for n in runs:
                     (d / f"N{n}").mkdir(exist_ok=True)
                     v = c.get("verdict", "agrees") if n == 0 else c.get(f"verdict{n}", "agrees")
-                    (d / f"N{n}" / "noisy_record.json").write_text(json.dumps(rec(x["group"], x["seed"], verdict=v,
-                                                                                  rnd=n, skew_fire=c.get("skew"))))
+                    st_n = c.get("status", "done") if n == 0 else "done"
+                    (d / f"N{n}" / "noisy_record.json").write_text(json.dumps(rec(x["group"], x["seed"], status=st_n,
+                                                                                  verdict=v, rnd=n,
+                                                                                  skew_fire=c.get("skew"))))
                     files[f"{x['instance']}/N{n}/noisy_record.json"] = d / f"N{n}" / "noisy_record.json"
                     if x["instance"] in tamper:
                         st["steps"]["N0"]["started"] = "2000-01-01T00:00:00Z"
@@ -267,6 +269,21 @@ class Analysis(unittest.TestCase):
         self.assertTrue(all(r["K0"] != R.HELD for r in res["instances"].values() if r["machine"] == "K04"))
         # the other machines are read from the new paths: their N0 words are there
         self.assertEqual(res["groups"]["K0"]["XOR3"]["held"], 32 - len(c.draw["machines"]["K04"]["XOR3"]["seeds"]))
+
+    def test_s_lists_the_runs_that_did_not_finish(self):
+        def plan(gname, seed, i):
+            if (gname, i) == ("NOT1", 2):
+                return dict(eligible=True, room=False, status="timeout")
+            return dict(eligible=True, room=False, verdict="agrees")
+        with tempfile.TemporaryDirectory() as t:
+            c = Campaign(t, plan)
+            c.publish()
+            res = run(c)
+        n = f"NOT1_{c.draw['groups']['NOT1'][2]}"
+        self.assertEqual(res["S"]["verdict"], R.HELD)                   # its recorded skew slot still counts
+        self.assertEqual(res["S"]["not_finished"], [dict(run=f"{n}/N0", status="timeout")])
+        self.assertGreaterEqual(res["S"]["skew_slots"], 6 + 6 + 32)     # every N0, the timed-out one included
+        self.assertEqual(res["instances"][n]["K0"], R.NOT_COMPLETED)
 
     def test_draw_tampered_refuses(self):
         with tempfile.TemporaryDirectory() as t:

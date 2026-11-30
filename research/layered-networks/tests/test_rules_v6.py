@@ -94,12 +94,20 @@ class A5(unittest.TestCase):
         self.assertEqual(R.u_verdict(dict(status="done", tests=[0], slots=[slot(None)]))[0], R.HELD)
         self.assertEqual(R.u_verdict(dict(status="done", tests=[0], slots=[slot(123)]))[0], R.REFUTED)
         self.assertEqual(R.u_verdict(dict(status="failed: x", tests=[0], slots=[slot(None)]))[0], R.NOT_COMPLETED)
+        # an emission refutes U whatever the record's status
+        self.assertEqual(R.u_verdict(dict(status="failed: x", tests=[0], slots=[slot(7)]))[0], R.REFUTED)
         self.assertEqual(R.u_verdict(None)[0], R.NOT_COMPLETED)
 
     def test_s(self):
-        rec = lambda e: dict(skews=[0], slots=[dict(info=dict(cell="c1_0"), reads=[dict(emission=e)])])
+        rec = lambda e, st="done": dict(status=st, skews=[0], slots=[dict(info=dict(cell="c1_0"),
+                                                                           reads=[dict(emission=e)])])
         self.assertEqual(R.s_verdict([("a", rec(None)), ("b", rec(None))])["verdict"], R.HELD)
         self.assertEqual(R.s_verdict([("a", rec(None)), ("b", rec(5))])["verdict"], R.REFUTED)
+        # judged on the recorded skew slots whatever the status; the runs that did not finish are listed
+        s = R.s_verdict([("a", rec(None)), ("b", rec(None, "timeout"))])
+        self.assertEqual((s["verdict"], s["skew_slots"]), (R.HELD, 2))
+        self.assertEqual(s["not_finished"], [dict(run="b", status="timeout")])
+        self.assertEqual(R.s_verdict([("b", rec(5, "failed: x"))])["verdict"], R.REFUTED)
 
 
 class A9(unittest.TestCase):

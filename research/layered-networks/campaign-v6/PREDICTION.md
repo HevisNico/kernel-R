@@ -122,22 +122,23 @@ On each machine, after its barrier, in a fixed sequence whatever the results:
   judges it. Only U waits: with a machine chosen in advance, the XOR3 control could be lost while eligible instances
   ran elsewhere.
 - **The launcher compares nothing.** After each network run it keeps the observations the analysis needs (in
-  particular the letters, the available arrivals and the run's status). Once the extract is verified, it deletes the
-  raw trace, except for the runs designated before execution. If the extraction or its verification fails, it keeps
-  the raw trace and reports the incident; this holds for every run, U included. The central analysis compares the
-  observations with the sealed predictions and assigns the verdicts. Machines therefore go on at their own pace.
-  The extract: A.13.
-- **The retention list**, fixed by this text and so by the draw: the raw trace of **every XOR3 N0**, in rehearsal 2
-  and in the campaign, ineligible instances included. In rehearsal 1 the observed word was enough to see the extra s,
-  but it was the trace that allowed going back to the voltages and arrival times. The D4 sample answers another
-  question, the 0.005 bound, and plays no part in it.
+  particular the letters, the available arrivals and the run's status). After each N run (N0–N3, NZ, the D4 audit),
+  once the extract is verified, it deletes the raw trace, except for the runs designated before execution; if the
+  extraction or its verification fails, it keeps the raw trace and reports the incident. U has no extract; its raw
+  trace is always kept, and its SHA-256 is published. The central analysis compares the observations with the sealed
+  predictions and assigns the verdicts. Machines therefore go on at their own pace. The extract: A.13.
+- **The retention list**, fixed by this text and so by the draw: the raw trace of **every XOR3 N0** and of **every U
+  run**, in rehearsal 2 and in the campaign, ineligible instances included. In rehearsal 1 the observed word was
+  enough to see the extra s, but it was the trace that allowed going back to the voltages and arrival times. The D4
+  sample answers another question, the 0.005 bound, and plays no part in it.
 - **Publication.** After each stage, each machine pushes once to its own evidence branch (`evidence/campaign-v6-K01`
   … `K12`; in rehearsal 2, `evidence/campaign-v6-rehearsal2-K01` … `K12`), with the pushes approved in advance: for
   each network run, the small run record (letters, first-layer arrival dates, status: `noisy_record.json`, or
-  `untrained_record.json` for U), the SHA-256 of its extract and the SHA-256 of any retained raw trace; the statuses;
-  the D4 audit's records. The `-records-Knn` branches hold only the predictions published before the network runs;
-  these `-Knn` branches hold the results. Each push only adds files, under `campaign-v6/results/Knn/`, to the tree
-  before it (the draw-result commit's for the first); a file never changes, so a status is a new file per stage.
+  `untrained_record.json` for U), the SHA-256 of its extract and the SHA-256 of any retained raw trace (U has no
+  extract: for U, the SHA-256 of its retained raw trace); the statuses; the D4 audit's records. The `-records-Knn`
+  branches hold only the predictions published before the network runs; these `-Knn` branches hold the results.
+  Each push only adds files, under `campaign-v6/results/Knn/`, to the tree before it (the draw-result commit's for
+  the first); a file never changes, so a status is a new file per stage.
 - **Extracts and raw traces stay on the machine** until the analysis ends. Only those the analysis designates are
   published, each checked against its published SHA-256 (A.13). This is enough because every verdict is computed from
   the run record (A.13). Publishing every extract would be about 15–20 GB for the campaign; GitHub recommends staying
@@ -241,7 +242,7 @@ As in the function-family campaign:
 - **Machine dependence** is covered only by the blocking chain check on each machine. There is no duplicate.
 - **A lost machine loses its extracts and its raw traces**, which stay on it until the analysis ends; its published
   run records, which carry every verdict input, remain.
-- **Raw traces.** For a run outside the retention list (every run but the XOR3 N0), a diverging letter can be
+- **Raw traces.** For a run outside the retention list (every run but the XOR3 N0 and U), a diverging letter can be
   checked in the extract, but a voltage that is not in the extract cannot be looked up afterwards.
 - **D4** rests on an assumed bound; the audit checks it on the 6th, 12th, … instance of each group and assumes no
   other instance of the group is worse than its worst audited one (A.9).
@@ -309,10 +310,11 @@ The ranges and bound (b) concern XOR3 only.
   one instance", or "not established".
 - **Observed runs**: the N0 of an ineligible instance is "observed". Its reads stay in the coverage denominator;
   its result enters neither accuracy nor any verdict.
-- **U and S**: U holds if its record's status is "done" and no R-cell read of any test slot has an emission; it is
-  refuted if one has; with any other status it is "not completed". "No eligible U" and "U not designated": A.10.
-  S holds if every both cell stays silent in every skew slot of every network run, and is refuted otherwise. Neither
-  changes a group's verdict.
+- **U and S**: U is refuted if any R-cell read of a test slot in its record has an emission, whatever the record's
+  status; it holds if the status is "done" and none has; otherwise it is "not completed". "No eligible U" and "U not
+  designated": A.10. S is judged on the skew slots recorded in the network run records, whatever each record's
+  status: it holds if every both cell stays silent in every recorded skew slot, and is refuted otherwise; the report
+  lists, next to it, the runs that did not finish, with their status. Neither changes a group's verdict.
 - **XOR3 measures**, over the targeted reads: the two-port reads of both cells in N0, lessons and tests, fixed from
   the plan, not from the traces.
   - Coverage = reads with a prediction / reads of all drawn XOR3 instances. Two causes kept apart: "abstention by the
@@ -448,8 +450,9 @@ three groups together" at K3.
 - **U's record** is `untrained_record.json`, published like the other run records; the analysis judges U from it
   alone. The fields it needs are in that file (`controls2.untrained`, `5d02acce`): `status`, `tests` (the test slots),
   and for each test slot its `reads` with `layer`, `index` and `emission`, and its `info.pattern`.
-- **The extract** is written after every network run and kept on the machine with its SHA-256 published. An extract
-  the analysis designates is published and must match that SHA-256; otherwise it is reported and not used.
+- **The extract** is written after every N run (not U; U has none) and kept on the machine with its SHA-256
+  published. An extract the analysis designates is published and must match that SHA-256; otherwise it is reported
+  and not used.
 - **The extract's signals** (`trace_extract.py` at `5d02acce`): the time vector; per R cell, its latch node
   `v(x<c>.p)` and, per port, `v(x<c>.vmem<p>)` and `v(x<c>.x<p>.sum)`, whose difference is the stored voltage u_p;
   per inverter, `v(xn<j>.p)` and `v(xn<j>.vq)`. Original columns, not resampled.

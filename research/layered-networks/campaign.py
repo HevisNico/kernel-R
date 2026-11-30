@@ -770,7 +770,7 @@ def verify_extract(folder):
 
 
 def after_run(m, inst, folder, keep):
-    """§3, after each network run, whatever it gave: the extract first, verified; then the raw trace is deleted, except
+    """§3, after each N run (N0-N3, NZ, the D4 audit; never U, which has no extract), whatever it gave: the extract first, verified; then the raw trace is deleted, except
     for the retention list (KEEP). If the extraction or its verification fails, the raw trace is kept and the incident
     is reported. No comparison is read or made here."""
     folder = Path(folder)
@@ -793,15 +793,17 @@ def after_run(m, inst, folder, keep):
 
 
 def retained(inst, name):
-    """The retention list (§3), fixed by the text: the raw trace of every XOR3 N0."""
-    return inst.s["tag"] == "XOR3" and name == "N0"
+    """The retention list (§3), fixed by the text: the raw trace of every XOR3 N0 and of every U run."""
+    return name == "U" or (inst.s["tag"] == "XOR3" and name == "N0")
 
 
 # ================================================================================================ U
 
 def untrained(m, inst, record):
     """U on INST (A.10 designated it): controls4.py untrained, seal_log = the record commit. The launcher records the
-    run; the analysis judges U from untrained_record.json."""
+    run; the analysis judges U from untrained_record.json. U has no extract (§3): its raw trace is always kept
+    (retained(inst, "U")), and untrained.json, which the U publication carries, holds its SHA-256 and that of its
+    trace digest. A missing raw trace is no incident: the exit, the timeout and the record say what happened."""
     p = m.plan
     d = m.root / f"U_{inst.dir.name}"
     res_path = d / "untrained.json"
@@ -815,9 +817,11 @@ def untrained(m, inst, record):
     rc, cpu, to = run_child([PY, "-B", script, "untrained", HERE / inst.spec_path, d / "U", inst.seed,
                              f"seal_log={record['commit']}", f"seal_branch={record['branch']}", f"overlay={p.overlay}"],
                             p.nz, d / "U.log", p.limits["U"])           # as in the chain, U takes no core of the budget
+    raw, digest = d / "U" / "trace.raw", d / "U" / "trace.digest.json"
     res = dict(instance=inst.dir.name, exit=rc, timed_out=to, cpu_s=cpu, tool=script.name,
-               record=(d / "U" / "untrained_record.json").exists())
-    after_run(m, d.name, d / "U", keep=False)
+               record=(d / "U" / "untrained_record.json").exists(),
+               raw_retained_sha256=sha(raw) if raw.is_file() else None,
+               trace_digest_sha256=sha(digest) if digest.is_file() else None)
     res_path.write_text(dumps(res))
     return res
 
@@ -1038,9 +1042,6 @@ def cmd_run(mode, template_path, plan_path, root, *rest):
             for f in ("untrained.json", "U/untrained_record.json", "U/trace.digest.json"):
                 if (d / f).exists():
                     ufiles[f"{d.name}/{f}"] = d / f
-            sums = d / "U" / "extract" / "SHA256SUMS"
-            if sums.exists():
-                ufiles[f"{d.name}/U/extract/SHA256SUMS"] = sums
     publish(m, "U", ufiles)
     # the machine's result: statuses only
     summ = [i.summary() for i in insts]

@@ -111,8 +111,9 @@ def all_groups(verdicts):
 
 
 def u_verdict(record):
-    """A.5: U holds if its record's status is "done" and no R-cell read of any test slot has an emission; refuted if
-    one has; with any other status (or no record) "not completed". RECORD: untrained_record.json."""
+    """A.5: U is refuted if any R-cell read of a test slot in its record has an emission, whatever the record's
+    status; it holds if the status is "done" and none has; otherwise (no record included) it is "not completed".
+    RECORD: untrained_record.json."""
     if record is None:
         return NOT_COMPLETED, []
     fires = [dict(pattern=record["slots"][j]["info"].get("pattern"), cell=f"c{x['layer']}_{x['index']}")
@@ -123,16 +124,20 @@ def u_verdict(record):
 
 
 def s_verdict(records):
-    """A.5: S holds if every both cell stays silent in every skew slot of every network run; refuted otherwise.
-    RECORDS: the network run records (noisy_record.json); a record lists its skew slots in "skews"."""
-    fired, slots = [], 0
+    """A.5: S is judged on the skew slots recorded in the network run records, whatever each record's status: it holds
+    if every both cell stays silent in every recorded skew slot, and is refuted otherwise. NOT_FINISHED lists, next to
+    the verdict, the runs whose record's status is not "done", with that status. RECORDS: [(run name, the network run
+    record, noisy_record.json)]; a record lists its skew slots in "skews"."""
+    fired, slots, not_finished = [], 0, []
     for name, rec in records:
+        if rec.get("status") != "done":
+            not_finished.append(dict(run=name, status=rec.get("status")))
         for j in rec.get("skews", []):
             slots += 1
             r = rec["slots"][j]["reads"][0]
             if r.get("emission") is not None:
                 fired.append(dict(run=name, slot=j, cell=(rec["slots"][j].get("info") or {}).get("cell")))
-    return dict(verdict=REFUTED if fired else HELD, skew_slots=slots, fired=fired)
+    return dict(verdict=REFUTED if fired else HELD, skew_slots=slots, fired=fired, not_finished=not_finished)
 
 
 # ================================================================================================ A.9, D4

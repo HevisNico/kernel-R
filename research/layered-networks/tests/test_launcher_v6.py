@@ -77,6 +77,33 @@ class NoVerdict(unittest.TestCase):
         self.assertTrue(CP.retained(self.instance("XOR3"), "N0"))
         self.assertFalse(CP.retained(self.instance("XOR3"), "N1"))
         self.assertFalse(CP.retained(self.instance("NOT1"), "N0"))
+        for g in ("NOT1", "XOR3"):
+            self.assertTrue(CP.retained(self.instance(g), "U"))              # every U run
+
+    def test_u_keeps_its_raw_trace_and_publishes_its_hash(self):
+        i = self.instance("XOR3")
+        m = i.m
+        m.lock = CP.threading.Lock()
+        m.guard = lambda *a: (True, 100)
+
+        def run_child(argv, cwd, log, limit):
+            out = Path(argv[argv.index("untrained") + 2])
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "trace.raw").write_bytes(b"raw U trace")
+            (out / "trace.digest.json").write_text("{}\n")
+            (out / "untrained_record.json").write_text('{"status": "done"}\n')
+            return 0, 1.0, False
+
+        boom = lambda *a, **k: (_ for _ in ()).throw(AssertionError("U is never extracted"))
+        with mock.patch.object(CP, "run_child", run_child), mock.patch.object(CP.trace_extract, "extract", boom):
+            res = CP.untrained(m, i, dict(commit="c" * 40, branch="b"))
+        u = m.root / f"U_{i.dir.name}" / "U"
+        self.assertTrue((u / "trace.raw").exists())                          # kept
+        self.assertFalse((u / "extract").exists())                           # no extract
+        self.assertEqual(res["raw_retained_sha256"], CP.sha(u / "trace.raw"))
+        self.assertEqual(res["trace_digest_sha256"], CP.sha(u / "trace.digest.json"))
+        self.assertEqual(json.loads((u.parent / "untrained.json").read_text()), res)   # what the U push carries
+        self.assertFalse((m.root / "INCIDENTS.json").exists())               # no incident for the missing extract
 
 
 class Plans(unittest.TestCase):
