@@ -88,28 +88,13 @@ K0. ANDOR3 is not expected to be established at K3.
 - **D4** is a pure audit: every instance is gated with the assumed bound 0.005; a separate solo-scan measurement on
   a sample fixed by the draw checks the bound, after the record commit (A.9).
 - **Fail closed.** When the inverters' K3 budget is not ok, stage D is refused and the instance has no prediction.
-- **The record commit, one per machine.** When every stage D job of the machine has a final status, the machine
-  pushes one commit to its own record branch (`evidence/campaign-v6-records-K01` … `K15`; in rehearsal 2,
-  `evidence/campaign-v6-rehearsal2-records-K01` … `K15`), listing **every instance drawn for it**, failed ones
-  included, with:
-  - its status (done, or failed with the cause: for a failed stage D, the simulator's own status line);
-  - its eligibility, room_K3 and designation for N1–N3;
-  - its prediction files themselves, and the SHA-256 of every stage D file, a failed instance's included.
-- **Append-only**: one commit above its base, the draw-result commit (A.12), that only adds files to the base's tree,
-  all under `campaign-v6/records/Knn/`; it deletes or changes none of the base's files. The driver refuses a second
-  push; the analysis checks it. After a crash between the push and its local record, a restart accepts the remote
-  commit only when the branch holds exactly one commit above its base, that commit only adds files, and the files it
-  adds are identical to the local record; any other case is refused.
-- **Stage D files.** Right after its record commit, and before N0, each machine pushes its stage D files to its
-  results branch (`evidence/campaign-v6-Knn`; in rehearsal 2, `evidence/campaign-v6-rehearsal2-Knn`, §3). The
-  analysis reads them there (A.12).
-- **The barrier.** No network stage starts on a machine until its record commit is public (fetched by name), its
-  stage D files are pushed, and every file on disk matches its hash in the record commit. The driver checks this at
-  every start, resume or new container.
-- **Nothing changes between D and N**: no size, threshold, instance list or limit.
-- **Order on each machine**: every stage D ends, then the record commit becomes public and the stage D files are
-  pushed, then the network runs may start. Each machine goes at its own pace; U runs at the end (§3).
-  No per-instance seals, no duplicates.
+- **One record commit per machine**, append-only, once every stage D job of the machine has a final status. It
+  lists every instance drawn for the machine, failed ones included, with its status and cause, its eligibility,
+  room_K3 and designation for N1–N3, its prediction files and the SHA-256 of every stage D file (A.14).
+- **The barrier.** No network stage starts on a machine until its record commit is public, its stage D files are
+  pushed, and every file on disk matches its hash in the record commit (A.14).
+- **Nothing changes between D and N**: no size, threshold, instance list or limit. No per-instance seals, no
+  duplicates.
 
 ## 3. The network runs
 
@@ -121,41 +106,12 @@ On each machine, after its barrier, in a fixed sequence whatever the results:
 - **control S**: one skew slot per both cell in every network run;
 - **control U**, the final step: one untrained run per group, on the group's first eligible seed in draw order, once
   every machine's record commit is public (A.10); the analysis checks the seed and judges it.
-- **The launcher compares nothing.** After each network run it keeps the observations the analysis needs (in
-  particular the letters, the available arrivals and the run's status). After each N run (N0–N3, NZ, the D4 audit),
-  once the extract is verified, it deletes the raw trace, except for the runs designated before execution; if the
-  extraction or its verification fails, it keeps the raw trace and reports the incident. U has no extract; its raw
-  trace is always kept, and its SHA-256 is published. The central analysis compares the observations with the sealed
-  predictions and assigns the verdicts. Machines therefore go on at their own pace. The extract: A.13.
-- **The retention list**, fixed by this text and so by the draw: the raw trace of **every XOR3 N0** and of **every U
-  run**, in rehearsal 2 and in the campaign, ineligible instances included. In rehearsal 1 the observed word was
-  enough to see the extra s, but it was the trace that allowed going back to the voltages and arrival times. The D4
-  sample answers another question, the 0.005 bound, and plays no part in it.
-- **Publication.** After each stage, each machine pushes once to its own evidence branch (`evidence/campaign-v6-K01`
-  … `K15`; in rehearsal 2, `evidence/campaign-v6-rehearsal2-K01` … `K15`), with the pushes approved in advance: for
-  each network run, the small run record (letters, first-layer arrival dates, status: `noisy_record.json`, or
-  `untrained_record.json` for U), the SHA-256 of its extract and the SHA-256 of any retained raw trace (U has no
-  extract: for U, the SHA-256 of its retained raw trace); the statuses; the D4 audit's records. The `-records-Knn`
-  branches hold only the predictions published before the network runs; these `-Knn` branches hold the results.
-  Each push only adds files, under `campaign-v6/results/Knn/`, to the tree before it (the draw-result commit's for
-  the first); a file never changes, so a status is a new file per stage.
-- **Extracts and raw traces stay on the machine** until the analysis ends. Only those the analysis designates are
-  published, each checked against its published SHA-256 (A.13). This is enough because every verdict is computed from
-  the run record (A.13). Publishing every extract would be about 15–20 GB for the campaign; GitHub recommends staying
-  under 5 GB per repository, and a refused push mid-campaign would force improvisation.
+- **The launcher compares nothing.** It records each run and its status; the one analysis compares the observations
+  with the sealed predictions and assigns every verdict. Machines go at their own pace.
 - **Noise**: the injected model of `321284af` §5a, unchanged; noise off in stage D and N0. Round `n` of seed `S` has
   noise seed `10 S + n`.
-- **Limits**: `10 × ceil(2 × expected / 10)`.
-  - Rehearsal 2 runs with the limits of the frozen template.
-  - The campaign's network limits (N, U and the D4 audit) are computed by this rule from rehearsal 2's measured costs.
-    They are written in Appendix B and in `campaign-v6/LIMITS.json`, an unpinned file pushed in the commit that
-    publishes this file. In campaign mode the launcher reads them there, and refuses if the file is absent or
-    malformed.
-  - The D4 audit's limit follows stage D's rule, since it reruns a full stage D with solo scans.
-  - The v5 step's limit is 600 s.
-- **Blocking checks** at every driver start: the environment check, and the chain check, a byte replay of
-  XOR3_88529 case 3 against its frozen reference. A machine that fails runs nothing.
-- **Resume: nothing is rerun.** A run found interrupted makes its instance "not completed", never relaunched.
+- **Nothing is rerun.** A run found interrupted makes its instance "not completed", never relaunched.
+- The publications, the raw traces and their retention, the limits and the blocking checks: A.14.
 
 ## 4. The claims
 
@@ -463,10 +419,69 @@ At 60 / 39 / 69 (`sizes_v6.py`), binomial at the lot's point rate / its lower 90
   when the latch node rose, and when the inverter feeding the other port fired. Those are the quantities of the
   margin rule (A.2) and of the step 1–3 replays. Internal nodes outside this list cannot be looked up afterwards.
 
+### A.14 Records, publications and traces
+
+The operational rules of sections 2 and 3, unchanged.
+
+- **The record commit, one per machine.** When every stage D job of the machine has a final status, the machine
+  pushes one commit to its own record branch (`evidence/campaign-v6-records-K01` … `K15`; in rehearsal 2,
+  `evidence/campaign-v6-rehearsal2-records-K01` … `K15`), listing **every instance drawn for it**, failed ones
+  included, with:
+  - its status (done, or failed with the cause: for a failed stage D, the simulator's own status line);
+  - its eligibility, room_K3 and designation for N1–N3;
+  - its prediction files themselves, and the SHA-256 of every stage D file, a failed instance's included.
+- **Append-only**: one commit above its base, the draw-result commit (A.12), that only adds files to the base's tree,
+  all under `campaign-v6/records/Knn/`; it deletes or changes none of the base's files. The driver refuses a second
+  push; the analysis checks it. After a crash between the push and its local record, a restart accepts the remote
+  commit only when the branch holds exactly one commit above its base, that commit only adds files, and the files it
+  adds are identical to the local record; any other case is refused.
+- **Stage D files.** Right after its record commit, and before N0, each machine pushes its stage D files to its
+  results branch (`evidence/campaign-v6-Knn`; in rehearsal 2, `evidence/campaign-v6-rehearsal2-Knn`; below). The
+  analysis reads them there (A.12).
+- **The barrier.** No network stage starts on a machine until its record commit is public (fetched by name), its
+  stage D files are pushed, and every file on disk matches its hash in the record commit. The driver checks this at
+  every start, resume or new container.
+- **Order on each machine**: every stage D ends, then the record commit becomes public and the stage D files are
+  pushed, then the network runs may start. Each machine goes at its own pace; U runs at the end (A.10).
+  No per-instance seals, no duplicates.
+- **The launcher compares nothing.** After each network run it keeps the observations the analysis needs (in
+  particular the letters, the available arrivals and the run's status). After each N run (N0–N3, NZ, the D4 audit),
+  once the extract is verified, it deletes the raw trace, except for the runs designated before execution; if the
+  extraction or its verification fails, it keeps the raw trace and reports the incident. U has no extract; its raw
+  trace is always kept, and its SHA-256 is published. The central analysis compares the observations with the sealed
+  predictions and assigns the verdicts. Machines therefore go on at their own pace. The extract: A.13.
+- **The retention list**, fixed by this text and so by the draw: the raw trace of **every XOR3 N0** and of **every U
+  run**, in rehearsal 2 and in the campaign, ineligible instances included. In rehearsal 1 the observed word was
+  enough to see the extra s, but it was the trace that allowed going back to the voltages and arrival times. The D4
+  sample answers another question, the 0.005 bound, and plays no part in it.
+- **Publication.** After each stage, each machine pushes once to its own evidence branch (`evidence/campaign-v6-K01`
+  … `K15`; in rehearsal 2, `evidence/campaign-v6-rehearsal2-K01` … `K15`), with the pushes approved in advance: for
+  each network run, the small run record (letters, first-layer arrival dates, status: `noisy_record.json`, or
+  `untrained_record.json` for U), the SHA-256 of its extract and the SHA-256 of any retained raw trace (U has no
+  extract: for U, the SHA-256 of its retained raw trace); the statuses; the D4 audit's records. The `-records-Knn`
+  branches hold only the predictions published before the network runs; these `-Knn` branches hold the results.
+  Each push only adds files, under `campaign-v6/results/Knn/`, to the tree before it (the draw-result commit's for
+  the first); a file never changes, so a status is a new file per stage.
+- **Extracts and raw traces stay on the machine** until the analysis ends. Only those the analysis designates are
+  published, each checked against its published SHA-256 (A.13). This is enough because every verdict is computed from
+  the run record (A.13). Publishing every extract would be about 15–20 GB for the campaign; GitHub recommends staying
+  under 5 GB per repository, and a refused push mid-campaign would force improvisation.
+- **Limits**: `10 × ceil(2 × expected / 10)`.
+  - Rehearsal 2 runs with the limits of the frozen template.
+  - The campaign's network limits (N, U and the D4 audit) are computed by this rule from rehearsal 2's measured costs.
+    They are written in Appendix B and in `campaign-v6/LIMITS.json`, an unpinned file pushed in the commit that
+    publishes this file. In campaign mode the launcher reads them there, and refuses if the file is absent or
+    malformed.
+  - The D4 audit's limit follows stage D's rule, since it reruns a full stage D with solo scans.
+  - The v5 step's limit is 600 s.
+- **Blocking checks** at every driver start: the environment check, and the chain check, a byte replay of
+  XOR3_88529 case 3 against its frozen reference. A machine that fails runs nothing.
+- **Resume: nothing is rerun.** A run found interrupted makes its instance "not completed", never relaunched.
+
 ## Appendix B. Rehearsal 2 (filled before this file is pushed)
 
 - The draw commit, and the result per group and level, any scientific refutation included.
-- The measured costs, and the campaign's network limits by section 3's rule (N, U, D4, in seconds), written as one
+- The measured costs, and the campaign's network limits by A.14's rule (N, U, D4, in seconds), written as one
   JSON block, identical to `LIMITS.json`'s `time_limits_s`:
 
   ```json

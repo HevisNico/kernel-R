@@ -1,4 +1,4 @@
-"""Campaign v6: what a machine publishes, and the barrier (campaign-v6/PREDICTION.md, §2 and §3). git only, no
+"""Campaign v6: what a machine publishes, and the barrier (campaign-v6/PREDICTION.md, §2, §3 and A.14). git only, no
 simulation; campaign.py calls it, and analysis_v6.py reads what it wrote.
 
 Two branches per machine:
