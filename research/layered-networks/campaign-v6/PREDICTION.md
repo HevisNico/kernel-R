@@ -406,7 +406,7 @@ The operational rules of sections 2 and 3, unchanged.
   pushes one commit to its own record branch (`evidence/campaign-v6-records-K01` … `K15`; in rehearsal 2,
   `evidence/campaign-v6-rehearsal2-records-K01` … `K15`), listing **every instance drawn for it**, failed ones
   included, with:
-  - its status (done, or failed with the cause: for a failed stage D, the simulator's own status line);
+  - its status (done, or failed with the cause: for a failed stage D, the simulator's own status message);
   - its eligibility, room_K3 and designation for N1–N3;
   - its prediction files themselves, and the SHA-256 of every stage D file, a failed instance's included.
 - **Append-only**: one commit above its base, the draw-result commit (A.12), that only adds files to the base's tree,
