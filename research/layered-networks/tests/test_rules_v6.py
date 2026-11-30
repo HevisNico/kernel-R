@@ -229,7 +229,7 @@ class A7(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             g = lambda *a: subprocess.run(["git", "-C", t, *a], capture_output=True, text=True, check=True).stdout.strip()
             g("init", "-q")
-            g("config", "user.email", "test@example.invalid")
+            g("config", "user.email", "none")
             g("config", "user.name", "test")
             p = Path(t) / D.EXCLUDED_PATH["rehearsal2"]
             p.parent.mkdir(parents=True)

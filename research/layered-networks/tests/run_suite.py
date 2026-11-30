@@ -2,7 +2,7 @@
 
   python -B tests/run_suite.py [--all]
 
-Two tests need the tester's environment and are skipped here unless --all is given: test_envcheck3.py (the pinned Lean
+Two tests need the environment with ngspice, Lean and SKY130 and are skipped here unless --all is given: test_envcheck3.py (the pinned Lean
 4.35.0 binary) and test_campaign_run17.py (clean worktrees at the template's kit and noise commits). Exit 0 when every
 test that ran passed.
 """

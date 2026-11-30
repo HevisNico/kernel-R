@@ -56,7 +56,7 @@ class Campaign:
         sealpush.install_hook(self.remote)
         src = self.t / "src"
         g("init", "-q", str(src), cwd=self.t)
-        for k, v in (("user.email", "test@example.invalid"), ("user.name", "test")):
+        for k, v in (("user.email", "none"), ("user.name", "test")):
             g("config", k, v, cwd=src)
         L = src / "research" / "layered-networks"
         (L / "campaign-v6").mkdir(parents=True)
@@ -287,15 +287,15 @@ class Limits(unittest.TestCase):
             (L / "PREDICTION.md").write_text(text)
             (L / "LIMITS.json").write_text(json.dumps(dict(format="campaign-v6-limits/1", time_limits_s=lim)))
             g("add", ".", cwd=src)
-            g("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "x", cwd=src)
+            g("-c", "user.email=none", "-c", "user.name=t", "commit", "-q", "-m", "x", cwd=src)
             c1 = g("rev-parse", "HEAD", cwd=src)
             self.assertEqual(AV.check_limits(src, c1), (True, None))
             (L / "LIMITS.json").write_text(json.dumps(dict(format="campaign-v6-limits/1", time_limits_s=dict(lim, N=99))))
             g("add", ".", cwd=src)
-            g("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "y", cwd=src)
+            g("-c", "user.email=none", "-c", "user.name=t", "commit", "-q", "-m", "y", cwd=src)
             self.assertFalse(AV.check_limits(src, g("rev-parse", "HEAD", cwd=src))[0])
             g("rm", "-q", str(L / "LIMITS.json"), cwd=src)
-            g("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "z", cwd=src)
+            g("-c", "user.email=none", "-c", "user.name=t", "commit", "-q", "-m", "z", cwd=src)
             self.assertFalse(AV.check_limits(src, g("rev-parse", "HEAD", cwd=src))[0])
 
 

@@ -1,6 +1,6 @@
 """Campaign v6: set up the real complete pass before the freeze (the test strategy's step a). It runs nothing itself:
 it builds a local bare remote standing for GitHub, a development "freeze" commit and its draw, the plans of the chosen
-machines and a test template, and prints the commands the tester session runs. Development seeds only: every seed it
+machines and a test template, and prints the commands to run on the environment with ngspice, Lean and SKY130. Development seeds only: every seed it
 draws must join the exclusion list of rehearsal 2.
 
   python -B tests/devpass_v6.py WORK [machines=K01,K06] [u_deadline_s=1800] [extra_excluded=FILE]
@@ -73,7 +73,7 @@ def main(work, *rest):
     (L / "FREEZE_V6.json").write_text(json.dumps(dict(prediction_text_sha256=hashlib.sha256(head).hexdigest(),
                                                       what="development pass stand-in, not the freeze"), indent=1) + "\n")
     (src / D.EXCLUDED_PATH["rehearsal2"]).write_bytes(exb)
-    git = lambda *a: sh("git", "-C", src, "-c", "user.email=devpass@example.invalid", "-c", "user.name=devpass", *a)
+    git = lambda *a: sh("git", "-C", src, "-c", "user.email=none", "-c", "user.name=devpass", *a)
     git("add", ".")
     git("commit", "-q", "-m", "campaign v6 development pass: freeze stand-in")
     freeze = git("rev-parse", "HEAD")

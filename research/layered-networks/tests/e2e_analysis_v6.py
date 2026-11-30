@@ -74,7 +74,7 @@ def main(roots, work, *rest):
     sealpush.install_hook(remote)
     src = work / "base"
     sh("git", "init", "-q", src)
-    sh("git", "-C", src, "-c", "user.email=e2e@example.invalid", "-c", "user.name=e2e", "commit", "-q", "--allow-empty",
+    sh("git", "-C", src, "-c", "user.email=none", "-c", "user.name=e2e", "commit", "-q", "--allow-empty",
        "-m", "base")
     base = sh("git", "-C", src, "rev-parse", "HEAD")
     sh("git", "-C", src, "push", "-q", remote, "HEAD:refs/heads/main")

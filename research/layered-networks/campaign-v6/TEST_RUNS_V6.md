@@ -1,4 +1,4 @@
-# Campaign v6: what the tester session runs before the freeze
+# Campaign v6: the test runs before the freeze
 
 Two runs, on the environment with ngspice 42, Lean 4.35.0 and SKY130 at `1232782c`, from a checkout of
 `research/campaign-v6-dev` (paths below are relative to `research/layered-networks/` unless stated). Nothing here

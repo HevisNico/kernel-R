@@ -26,7 +26,7 @@ class Records(unittest.TestCase):
         g("config", "uploadpack.allowAnySHA1InWant", "true", cwd=self.remote)
         src = self.t / "src"
         g("init", "-q", str(src), cwd=self.t)
-        for k, v in (("user.email", "test@example.invalid"), ("user.name", "test")):
+        for k, v in (("user.email", "none"), ("user.name", "test")):
             g("config", k, v, cwd=src)
         (src / "DRAW.json").write_text("{}\n")
         g("add", ".", cwd=src)
@@ -145,7 +145,7 @@ class Records(unittest.TestCase):
             g("init", "-q", cwd=w)
             g("fetch", "-q", str(self.remote), f"refs/heads/{self.rb}", cwd=w)
             g("checkout", "-q", "FETCH_HEAD", cwd=w)
-            g("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "x", cwd=w)
+            g("-c", "user.email=none", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "x", cwd=w)
             g("push", "-q", str(self.remote), f"HEAD:refs/heads/{self.rb}", cwd=w)
         with self.assertRaises(SystemExit):
             RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)
