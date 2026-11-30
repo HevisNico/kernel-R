@@ -1,0 +1,235 @@
+"""Campaign v6: analysis_v6.py on a synthetic rehearsal 2 published on a local bare remote (12 machines, 44
+instances). Pure Python: the regeneration and compare_d2.compare are stubbed (the end-to-end test on real roots runs
+them), everything else is the real code: the draw check, the text check, the record and results branches, push times
+from the bare remote's hook, the A.12 scopes, the K0/K3 words, U, S, the measures, A.8 and A.11's statuses.
+
+  python -B tests/test_analysis_v6.py
+"""
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HERE))
+import analysis_v6 as AV  # noqa: E402
+import draw_v6 as D  # noqa: E402
+import records_v6 as RV  # noqa: E402
+import rules_v6 as R  # noqa: E402
+import seal as sealmod  # noqa: E402
+import sealpush  # noqa: E402
+
+
+def g(*a, cwd):
+    return subprocess.run(["git", *a], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()
+
+
+TEXT = "# title\n\nrules\n\n## Appendix B. Rehearsal 2\n\nfilled later\n"
+
+
+def pred(tag, seed, eligible, room):
+    return dict(tag=tag, seed=seed, status="done", eligible_K0=eligible, room_K3=room, inverter_gate=dict(source="x"),
+                applies=dict(noiseless=eligible, noisy=room), prediction=dict(words={}, outputs={}, cells={}),
+                code={"stage_d6.py": "x"}, kernel={}, v5=dict(eligibility=dict(eligible=eligible), designated_noisy=eligible))
+
+
+def rec(tag, seed, status="done", verdict="agrees", skew_fire=None, rnd=0):
+    slots = [dict(kind="skew", info=dict(cell="c1_0"), reads=[dict(layer=1, index=0, emission=skew_fire)], T=0)]
+    return dict(tag=tag, seed=seed, status=status, lessons=[], tests=[], skews=[0], slots=slots, words={},
+                round=rnd, noise_seed=None if rnd == 0 else 10 * seed + rnd, noise_scale=0 if rnd == 0 else 1,
+                fake_verdict=verdict)
+
+
+class Campaign:
+    """A synthetic rehearsal 2: the freeze, the draw, and 12 machines' publications."""
+
+    def __init__(self, t, plan_of=None):
+        self.t = Path(t)
+        self.remote = self.t / "remote.git"
+        g("init", "-q", "--bare", str(self.remote), cwd=self.t)
+        g("config", "uploadpack.allowAnySHA1InWant", "true", cwd=self.remote)
+        sealpush.install_hook(self.remote)
+        src = self.t / "src"
+        g("init", "-q", str(src), cwd=self.t)
+        for k, v in (("user.email", "test@example.invalid"), ("user.name", "test")):
+            g("config", k, v, cwd=src)
+        L = src / "research" / "layered-networks"
+        (L / "campaign-v6").mkdir(parents=True)
+        (L / "campaign-v6" / "PREDICTION.md").write_text(TEXT)
+        head = TEXT.split("## Appendix B")[0].encode()
+        (L / "campaign-v6" / "FREEZE_V6.json").write_text(json.dumps(dict(
+            prediction_text_sha256=hashlib.sha256(head).hexdigest())))
+        (L / "FREEZE_PINS.json").write_text(json.dumps(dict(groups=dict(code={"research/layered-networks/campaign.py": "x"}))))
+        ex = D.canon(dict(format=D.EXCLUDED_FORMAT, seeds=[]))
+        (src / D.EXCLUDED_PATH["rehearsal2"]).write_bytes(ex)
+        g("add", ".", cwd=src)
+        g("commit", "-q", "-m", "freeze", cwd=src)
+        self.freeze = g("rev-parse", "HEAD", cwd=src)
+        self.draw = D.draw("rehearsal2", self.freeze, ex)
+        (src / D.DRAW_PATH["rehearsal2"]).write_bytes(D.canon(self.draw))
+        g("add", ".", cwd=src)
+        g("commit", "-q", "-m", "draw", cwd=src)
+        self.draw_commit = g("rev-parse", "HEAD", cwd=src)
+        g("push", "-q", str(self.remote), "HEAD:refs/heads/main", cwd=src)
+        self.plan_of = plan_of or (lambda gname, seed, i: dict(eligible=True, room=i % 4 == 0, verdict="agrees"))
+
+    def publish(self, machines=D.MACHINES, skip_record=(), tamper=()):
+        for k in machines:
+            root = self.t / "roots" / k
+            insts, dirs = [], {}
+            for gname, v in self.draw["machines"][k].items():
+                for s in v["seeds"]:
+                    i = self.draw["groups"][gname].index(s)
+                    c = self.plan_of(gname, s, i)
+                    name = f"{gname}_{s}"
+                    d = root / name
+                    dirs[name] = d
+                    if c.get("stage_d_failed"):
+                        d.mkdir(parents=True)
+                        insts.append(dict(instance=name, group=gname, seed=s, dir=d, stage_d_done=False,
+                                          cause="D failed: exit 1", prediction=None))
+                        continue
+                    p = pred(gname, s, c["eligible"], c["room"])
+                    for sub in ("D", "V5"):
+                        (d / sub).mkdir(parents=True)
+                        (d / sub / "prediction.json").write_bytes(sealmod.canon(p))
+                    (d / "D" / "record.json").write_text("{}\n")
+                    (d / "D" / "overlay_d.json").write_text("{}\n")
+                    sealmod.seal(d / "seal", d / "V5")
+                    insts.append(dict(instance=name, group=gname, seed=s, dir=d, stage_d_done=True, cause=None,
+                                      prediction=p))
+            rb, xb = RV.branches("rehearsal2", k)
+            r = RV.record("rehearsal2", k, self.draw_commit, "p" * 64, insts)
+            if k in skip_record:
+                continue
+            RV.push_record(self.remote, rb, self.draw_commit, r, dirs, root / "record_push.json")
+            RV.push_results(self.remote, xb, self.draw_commit, k, "stage_d",
+                            {f"{x['instance']}/{rel}": dirs[x["instance"]] / rel for x in r["instances"]
+                             for rel in x["files"]}, root / "results_log.json")
+            files = {}
+            for x in insts:
+                if not x["stage_d_done"]:
+                    continue
+                c = self.plan_of(x["group"], x["seed"], self.draw["groups"][x["group"]].index(x["seed"]))
+                d = dirs[x["instance"]]
+                st = dict(env_sha256="e", steps={"N0": dict(status="done", started="2999-01-01T00:00:00Z")})
+                runs = [0] + ([1, 2, 3] if x["prediction"]["v5"]["designated_noisy"] else [])
+                for n in runs:
+                    (d / f"N{n}").mkdir(exist_ok=True)
+                    v = c.get("verdict", "agrees") if n == 0 else c.get(f"verdict{n}", "agrees")
+                    (d / f"N{n}" / "noisy_record.json").write_text(json.dumps(rec(x["group"], x["seed"], verdict=v,
+                                                                                  rnd=n, skew_fire=c.get("skew"))))
+                    files[f"{x['instance']}/N{n}/noisy_record.json"] = d / f"N{n}" / "noisy_record.json"
+                    if x["instance"] in tamper:
+                        st["steps"]["N0"]["started"] = "2000-01-01T00:00:00Z"
+                (d / "status.json").write_text(json.dumps(st))
+                files[f"{x['instance']}/status.json"] = d / "status.json"
+            RV.push_results(self.remote, xb, self.draw_commit, k, "N0", files, root / "results_log.json")
+
+
+def stub_compare(sealdir, spec, f, kind):
+    return dict(verdict=json.loads(Path(f).read_text())["fake_verdict"])
+
+
+def run(c, machines=None):
+    w = Path(tempfile.mkdtemp()) / "work"
+    with mock.patch("compare_d2.compare", stub_compare):
+        return AV.analyse("rehearsal2", c.remote, w, c.freeze, c.draw_commit, c.freeze, times="bare",
+                          kernel_build="/none", machines=machines, regenerate_fn=lambda *a: (True, None))
+
+
+class Analysis(unittest.TestCase):
+    def test_all_held(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = Campaign(t)
+            c.publish()
+            res = run(c)
+        self.assertEqual(res["global_failed"], [])
+        self.assertTrue(all(not m["failed"] for m in res["machines"].values()), res["machines"]["K01"])
+        k0 = res["groups"]["K0"]
+        self.assertEqual((k0["NOT1"]["held"], k0["ANDOR3"]["held"], k0["XOR3"]["held"]), (6, 6, 32))
+        self.assertEqual(k0["XOR3"]["verdict"], "established")
+        self.assertEqual(k0["NOT1"]["verdict"], "held on 6 instances, not established")
+        self.assertEqual(res["groups"]["K3"]["XOR3"]["held"], 8)            # room on every 4th, from index 0
+        self.assertEqual(res["S"]["verdict"], R.HELD)
+        self.assertEqual(res["rehearsal2"]["xor3_counted_K0"], 32)
+        self.assertEqual(res["zero_noise_identity"]["status"], "not run")
+        self.assertEqual(res["rehearsal2"]["outcome"], "not conclusive")    # the identity is unverified
+
+    def test_refutation_and_observed(self):
+        def plan(gname, seed, i):
+            if gname == "XOR3" and i == 3:
+                return dict(eligible=True, room=False, verdict="refuted")
+            if gname == "NOT1" and i == 0:
+                return dict(eligible=False, room=False, verdict="refuted")     # ineligible: observed, no verdict
+            if gname == "ANDOR3" and i == 0:
+                return dict(stage_d_failed=True)
+            if gname == "XOR3" and i == 4:
+                return dict(eligible=True, room=True, verdict="agrees", verdict2="refuted")
+            return dict(eligible=True, room=False, verdict="agrees")
+        with tempfile.TemporaryDirectory() as t:
+            c = Campaign(t, plan)
+            c.publish()
+            res = run(c)
+        n1 = f"NOT1_{c.draw['groups']['NOT1'][0]}"
+        a1 = f"ANDOR3_{c.draw['groups']['ANDOR3'][0]}"
+        x3 = f"XOR3_{c.draw['groups']['XOR3'][3]}"
+        x4 = f"XOR3_{c.draw['groups']['XOR3'][4]}"
+        self.assertEqual(res["instances"][n1]["K0"], R.OBSERVED)
+        self.assertEqual(res["instances"][a1]["K0"], R.NO_PREDICTION)
+        self.assertEqual(res["instances"][x3]["K0"], R.REFUTED)
+        self.assertEqual(res["instances"][x4]["K3"], R.REFUTED)
+        self.assertEqual(res["groups"]["K0"]["XOR3"]["verdict"], "refuted")
+        self.assertEqual(res["groups"]["K0"]["NOT1"]["held"], 5)
+        self.assertEqual(res["groups"]["K0"]["all three groups"], "refuted")
+        self.assertEqual(res["rehearsal2"]["outcome"], "new freeze")
+
+    def test_machine_check_lowers_but_refutation_stays(self):
+        def plan(gname, seed, i):
+            return dict(eligible=True, room=False, verdict="refuted" if (gname, i) == ("XOR3", 0) else "agrees")
+        with tempfile.TemporaryDirectory() as t:
+            c = Campaign(t, plan)
+            first = c.draw["groups"]["XOR3"][0]                            # on K01
+            other = [s for s in c.draw["machines"]["K01"]["XOR3"]["seeds"] if s != first][0]
+            c.publish(tamper={f"XOR3_{other}"})                            # an N0 started before the record commit
+            res = run(c)
+        self.assertIn("order", res["machines"]["K01"]["failed"])
+        self.assertEqual(res["instances"][f"XOR3_{first}"]["K0"], R.REFUTED)          # stays, whatever check failed
+        self.assertNotEqual(res["instances"][f"XOR3_{other}"]["K0"], R.HELD)
+        held_k01 = [n for n, r in res["instances"].items() if r["machine"] == "K01" and r["K0"] == R.HELD]
+        self.assertEqual(held_k01, [])
+
+    def test_missing_machine_fails_its_own_check(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = Campaign(t)
+            c.publish(skip_record=("K05",))
+            res = run(c)
+        self.assertEqual(res["global_failed"], [])
+        self.assertEqual(res["machines"]["K05"]["missing"], "no record branch")
+        k05 = [r for r in res["instances"].values() if r["machine"] == "K05"]
+        self.assertTrue(k05 and all(r["K0"] == R.NO_PREDICTION for r in k05))
+        self.assertEqual(res["groups"]["K0"]["XOR3"]["held"], 32 - len(c.draw["machines"]["K05"]["XOR3"]["seeds"]))
+
+    def test_draw_tampered_refuses(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = Campaign(t)
+            c.publish(machines=("K01",))
+            w = Path(t) / "w"
+            with self.assertRaises(SystemExit):
+                AV.analyse("rehearsal2", c.remote, w, c.draw_commit, c.draw_commit, c.freeze, times="bare",
+                           kernel_build="/none", machines=["K01"], regenerate_fn=lambda *a: (True, None))
+
+    def test_text_check(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = Campaign(t)
+            repo = AV.fetch(c.remote, Path(t) / "w")
+            AV.fetch_commit(repo, c.remote, c.freeze)
+            self.assertTrue(AV.check_text(repo, c.freeze, c.freeze)[0])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)
