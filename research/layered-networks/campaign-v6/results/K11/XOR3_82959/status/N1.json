@@ -1,0 +1,144 @@
+{
+ "env_sha256": "30483c6deea405e8c2d7d6d069fdd33df312e5f2ee9da59a17267ec09238f3d7",
+ "group": "XOR3",
+ "mode": "CAMPAIGN",
+ "seed": 82959,
+ "steps": {
+  "D": {
+   "argv": [
+    "/opt/layered-venv/bin/python",
+    "-B",
+    "/home/user/kernel-R/research/layered-networks/stage_d6.py",
+    "run",
+    "/home/user/kernel-R/research/layered-networks/specs/xor3.json",
+    "/root/v6r2/out_K11/XOR3_82959/D",
+    "82959",
+    "overlay=config_inverter_c5.json",
+    "rule=one-port",
+    "inverters=/root/v6r2/out_K11/XOR3_82959/inv/inverter_gate.json"
+   ],
+   "cores": 1,
+   "cpu_s": 3341.5,
+   "ended": "2026-11-30T18:23:44.505614Z",
+   "outputs": {
+    "D/prediction.json": "c9b0dcb54602607b963dc45934d993615e671e6d2b59087479a5a9ceb6cdfc85",
+    "D/record.json": "0e95b8bbb9f48bed632cea6b49371fbaaea82dec4545b098be357ccaf86df7a9"
+   },
+   "started": "2026-11-30T17:27:33.312189Z",
+   "status": "done",
+   "wall_s": 3371.2
+  },
+  "N0": {
+   "argv": [
+    "/opt/layered-venv/bin/python",
+    "-B",
+    "/home/user/noise/research/layered-networks/controls4.py",
+    "stagen",
+    "/home/user/kernel-R/research/layered-networks/specs/xor3.json",
+    "/root/v6r2/out_K11/XOR3_82959/N0",
+    "82959",
+    "0",
+    "seal_log=eaea897c711642a7053512172ef3465770d77487",
+    "seal_branch=evidence/campaign-v6-rehearsal2-records-K11",
+    "overlay=config_inverter_c5.json"
+   ],
+   "cores": 1,
+   "cpu_s": 2346.7,
+   "ended": "2026-11-30T19:11:22.113532Z",
+   "outputs": {
+    "N0/noisy_record.json": "84184af5de6773f732d0fd1b34c8c497417fc7709b0813ab3977f2829b9148e6",
+    "N0/trace.digest.json": "3b19d817e337881157aa3c8bb5234ae1af5f2c8e09b581dd048115dfa03fea58"
+   },
+   "started": "2026-11-30T18:31:56.070603Z",
+   "status": "done",
+   "wall_s": 2366.0
+  },
+  "deck": {
+   "argv": [
+    "/opt/layered-venv/bin/python",
+    "-B",
+    "/home/user/kernel-R/research/layered-networks/stage_d6.py",
+    "deck",
+    "/home/user/kernel-R/research/layered-networks/specs/xor3.json",
+    "/root/v6r2/out_K11/XOR3_82959/deck.spice",
+    "overlay=config_inverter_c5.json"
+   ],
+   "cores": 1,
+   "cpu_s": 0.1,
+   "ended": "2026-11-30T17:21:29.574562Z",
+   "outputs": {
+    "deck.spice": "28b8df4502b93e7a73ebd3ba6553f1d60e8fb46669029e0a2db58359a7301c9e"
+   },
+   "started": "2026-11-30T17:21:29.469095Z",
+   "status": "done",
+   "wall_s": 0.1
+  },
+  "inverters": {
+   "argv": [
+    "/opt/layered-venv/bin/python",
+    "-B",
+    "/home/user/kernel-R/research/layered-networks/indeck_noise4.py",
+    "/home/user/kit/research/circuit/inverter/instances",
+    "/home/user/noise/research/layered-networks/noise4_budget.json",
+    "/root/v6r2/out_K11/XOR3_82959/inv",
+    "--deck",
+    "/root/v6r2/out_K11/XOR3_82959/deck.spice",
+    "--seed",
+    "82959"
+   ],
+   "cores": 2,
+   "cpu_s": 691.3,
+   "ended": "2026-11-30T17:27:33.310528Z",
+   "outputs": {
+    "inv/K3_BUDGET.json": "2f0541075ee8a5b458026473f0fe4f094c05a59c88ec087f6ffcf8ab96dcf249",
+    "inv/SHA256SUMS": "e024d0d3ef50c11a95a71441d0e314d0f878249592141fb31e0c2b6924b53879",
+    "inv/inverter_gate.json": "63695a673a4d0e41d4977423efbbb338a3925a80ae8dfeb630ef7e57d58e4fa3"
+   },
+   "started": "2026-11-30T17:21:29.575464Z",
+   "status": "done",
+   "wall_s": 363.7
+  },
+  "seal": {
+   "argv": [
+    "/opt/layered-venv/bin/python",
+    "-B",
+    "/home/user/kernel-R/research/layered-networks/stage_d6.py",
+    "seal",
+    "/root/v6r2/out_K11/XOR3_82959/seal",
+    "/root/v6r2/out_K11/XOR3_82959/V5"
+   ],
+   "cores": 1,
+   "cpu_s": 0.1,
+   "ended": "2026-11-30T18:23:44.715314Z",
+   "outputs": {
+    "seal/MANIFEST.json": "a5e4dfe1106a2d70e096b9aa60d97a0f0e30d4968ae60d6ad23f233a29782a79",
+    "seal/SHA256SUMS": "a2e9c31579bce496f088bdc15f60edc3d752e72c254932e67d4e14c74f22cbac"
+   },
+   "started": "2026-11-30T18:23:44.621443Z",
+   "status": "done",
+   "wall_s": 0.1
+  },
+  "v5": {
+   "argv": [
+    "/opt/layered-venv/bin/python",
+    "-B",
+    "/home/user/kernel-R/research/layered-networks/stage_d7.py",
+    "augment",
+    "/home/user/kernel-R/research/layered-networks/specs/xor3.json",
+    "/root/v6r2/out_K11/XOR3_82959/D",
+    "/root/v6r2/out_K11/XOR3_82959/V5",
+    "inverters=/root/v6r2/out_K11/XOR3_82959/inv/inverter_gate.json"
+   ],
+   "cores": 1,
+   "cpu_s": 0.1,
+   "ended": "2026-11-30T18:23:44.620183Z",
+   "outputs": {
+    "V5/prediction.json": "a981e82b61546bd4119d393cb33fdfbc8f8136d90784292410a053791fd5204f"
+   },
+   "started": "2026-11-30T18:23:44.506819Z",
+   "status": "done",
+   "wall_s": 0.1
+  }
+ },
+ "tag": "XOR3"
+}
