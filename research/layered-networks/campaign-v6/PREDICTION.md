@@ -221,6 +221,8 @@ As in the function-family campaign:
   - NOT1: 8/8, L0 0.7473, threshold 30: the rule gives 47; NOT1 is fixed at 60, above it (P(fewer than 30) at 60
     ≈ 1e-5).
   - In all, 60 + 39 + 69 = 168 instances.
+  - "Adopt the rule: at most 5 % risk at the lower bound, that is 60 NOT1, 39 ANDOR3 and 69 XOR3." (decided
+    2026-11-30)
 - K0 thresholds: 30 held for NOT1, 20 for ANDOR3, 20 for XOR3. K3 threshold: 5 held for every group.
 
 ### A.2 XOR3 eligibility
