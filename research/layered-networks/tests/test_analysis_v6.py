@@ -135,9 +135,31 @@ def stub_compare(sealdir, spec, f, kind):
     return dict(verdict=json.loads(Path(f).read_text())["fake_verdict"])
 
 
+OLD_PATHS = {"analysis": ("main", "analyze_root", "layer_seals", "check_draw", "check_rehearsal_seeds",
+                          "layer_duplicates", "layer_counts", "word", "layer_d4", "layer_record_seal_log",
+                          "layer_stage_n_seal_log", "seal_log", "announce_on_github"),
+             "analysis_v5": ("main", "check_draw", "layer_seals", "layer_v5", "expected_plans_v5")}
+
+
+def guarded():
+    """Every old verdict path of analysis.py and analysis_v5.py made to raise: the analysis must never reach one."""
+    import contextlib
+    import analysis
+    import analysis_v5
+    stack = contextlib.ExitStack()
+    for mod, names in (("analysis", OLD_PATHS["analysis"]), ("analysis_v5", OLD_PATHS["analysis_v5"])):
+        m = analysis if mod == "analysis" else analysis_v5
+        for n in names:
+            if hasattr(m, n):
+                def boom(*a, _n=f"{mod}.{n}", **k):
+                    raise AssertionError(f"the old verdict path {_n} was reached")
+                stack.enter_context(mock.patch.object(m, n, boom))
+    return stack
+
+
 def run(c, machines=None):
     w = Path(tempfile.mkdtemp()) / "work"
-    with mock.patch("compare_d2.compare", stub_compare):
+    with mock.patch("compare_d2.compare", stub_compare), guarded():
         return AV.analyse("rehearsal2", c.remote, w, c.freeze, c.draw_commit, c.freeze, times="bare",
                           kernel_build="/none", machines=machines, regenerate_fn=lambda *a: (True, None))
 
@@ -229,6 +251,30 @@ class Analysis(unittest.TestCase):
             repo = AV.fetch(c.remote, Path(t) / "w")
             AV.fetch_commit(repo, c.remote, c.freeze)
             self.assertTrue(AV.check_text(repo, c.freeze, c.freeze)[0])
+
+
+class Limits(unittest.TestCase):
+    def test_limits_check(self):
+        with tempfile.TemporaryDirectory() as t:
+            src = Path(t) / "src"
+            g("init", "-q", str(src), cwd=t)
+            L = src / "research" / "layered-networks" / "campaign-v6"
+            L.mkdir(parents=True)
+            lim = dict(N=100, U=50, D4=8000)
+            text = "# t\n\n## Appendix B. Rehearsal 2\n\n**Network limits**\n\n```json\n" + json.dumps(lim) + "\n```\n"
+            (L / "PREDICTION.md").write_text(text)
+            (L / "LIMITS.json").write_text(json.dumps(dict(format="campaign-v6-limits/1", time_limits_s=lim)))
+            g("add", ".", cwd=src)
+            g("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "x", cwd=src)
+            c1 = g("rev-parse", "HEAD", cwd=src)
+            self.assertEqual(AV.check_limits(src, c1), (True, None))
+            (L / "LIMITS.json").write_text(json.dumps(dict(format="campaign-v6-limits/1", time_limits_s=dict(lim, N=99))))
+            g("add", ".", cwd=src)
+            g("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "y", cwd=src)
+            self.assertFalse(AV.check_limits(src, g("rev-parse", "HEAD", cwd=src))[0])
+            g("rm", "-q", str(L / "LIMITS.json"), cwd=src)
+            g("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "z", cwd=src)
+            self.assertFalse(AV.check_limits(src, g("rev-parse", "HEAD", cwd=src))[0])
 
 
 if __name__ == "__main__":

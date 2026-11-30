@@ -11,7 +11,8 @@ REMOTE: the repository (a URL, or a local bare repository in tests). WORK: an em
 What it reuses, as libraries (§7): compare_d2.compare (the letters, cell bits, outputs and skew slots of a run against
 its seal), arrival_bound.check_record (bound (b), XOR3 only), report_v5 (targeted reads, round reports, the measures),
 v5_rules.k3_instance through rules_v6, d4_regate (the D4 audit's values and the regate), analysis.own_check, the logic
-of analysis.regenerate and analysis_v5.regenerate_v5 (stage_d6.py predict then stage_d7.py augment, byte for byte),
+analysis_v5.regenerate_v5 (byte-identical, imported, only that function called: stage_d6.py predict then
+stage_d7.py augment, byte for byte),
 draw_v6.check, sealpush.times (GitHub's push times), tests/check_noise_identity2.py (A.11's criterion). It calls none
 of analysis.py's verdict paths (main, analyze_root, layer_seals, check_draw, layer_duplicates, layer_counts, word).
 
@@ -29,14 +30,11 @@ import contextlib
 import hashlib
 import io
 import json
-import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tarfile
-import tempfile
 from fractions import Fraction as F
 
 HERE = Path(__file__).resolve().parent
@@ -54,8 +52,6 @@ MODES = ("rehearsal2", "campaign", "test")
 FREEZE_FILE = "research/layered-networks/campaign-v6/FREEZE_V6.json"
 TEXT = "research/layered-networks/campaign-v6/PREDICTION.md"
 PINS_FILE = "research/layered-networks/FREEZE_PINS.json"
-REGEN_ENV = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR")
-V5_CODE_ENTRIES = ("stage_d7.py", "arrival_bound.py", "eligibility_v5.py")
 FROZEN_D4 = F(1, 200)
 
 
@@ -133,6 +129,30 @@ def check_text(repo, text_commit, freeze_commit):
     return got == want, None if got == want else f"the text's SHA-256 {got[:12]} is not the freeze's {want[:12]}"
 
 
+LIMITS = "research/layered-networks/campaign-v6/LIMITS.json"
+
+
+def check_limits(repo, seed_commit):
+    """A.12 limits (campaign): the commit the seeds come from contains LIMITS.json, and its time_limits_s equal the
+    limits written in Appendix B of the preregistration in that commit (the first ```json block of Appendix B)."""
+    try:
+        lim = json.loads(git(repo, "show", f"{seed_commit}:{LIMITS}"))["time_limits_s"]
+    except (Refused, ValueError, KeyError):
+        return False, "the seed commit holds no readable LIMITS.json"
+    text = git(repo, "show", f"{seed_commit}:{TEXT}")
+    if "\n## Appendix B" not in text:
+        return False, "no Appendix B"
+    b = text.split("\n## Appendix B", 1)[1]
+    m = re.search(r"```json\n(.*?)\n\s*```", b, re.S)
+    if not m:
+        return False, "Appendix B writes no limits block"
+    try:
+        written = json.loads(m.group(1))
+    except ValueError:
+        return False, "Appendix B's limits block is not JSON"
+    return (written == lim), None if written == lim else f"LIMITS.json {lim} differs from Appendix B's {written}"
+
+
 def check_pins(repo, publish_commit, freeze_commit):
     """A.12 pins: the commit that publishes this file touches no file of the freeze's FREEZE_PINS.json."""
     pins = json.loads(git(repo, "show", f"{freeze_commit}:{PINS_FILE}"))
@@ -144,57 +164,17 @@ def check_pins(repo, publish_commit, freeze_commit):
 
 # ================================================================================================ 2. per machine
 
-def regenerate(inst_dir, seal_pred_bytes, spec, status, kernel_build):
-    """A.12 regeneration (the logic of analysis.regenerate and analysis_v5.regenerate_v5): stage_d6.py predict on the
-    instance's published D/record.json gives D/prediction.json byte for byte; stage_d7.py augment on it gives the
-    sealed prediction byte for byte; V5/prediction.json is the sealed prediction. Returns (ok, why)."""
-    import stage_d
-    d = Path(inst_dir)
-    pred = json.loads(seal_pred_bytes)
-    if "v5" not in pred:
-        return False, "the sealed prediction has no v5 field"
-    if "stage_d6.py" not in pred.get("code", {}) or "kernel" not in pred:
-        return False, "the sealed prediction does not name stage_d6.py with its kernel field"
-    for f in ("D/record.json", "D/prediction.json", "D/overlay_d.json", "V5/prediction.json"):
-        if not (d / f).is_file():
-            return False, f"no published {f}"
-    dpred = (d / "D" / "prediction.json").read_bytes()
-    base = {k: v for k, v in pred.items() if k != "v5"}
-    base["code"] = {k: v for k, v in pred["code"].items() if k not in V5_CODE_ENTRIES}
-    if stage_d.canon(base) != dpred:
-        return False, "the seal without its v5 fields is not D/prediction.json"
-    if (d / "V5" / "prediction.json").read_bytes() != seal_pred_bytes:
-        return False, "V5/prediction.json is not the sealed prediction"
-    with tempfile.TemporaryDirectory() as t:
-        t = Path(t)
-        for f in ("record.json", "overlay_d.json"):
-            shutil.copyfile(d / "D" / f, t / f)
-        args = [PY, "-B", str(HERE / "stage_d6.py"), "predict", str(spec), str(t),
-                f"rule={pred.get('testError_rule', 'one-port')}"]
-        inv = None
-        if (d / "inv" / "inverter_gate.json").exists():
-            (t / "inv").mkdir()
-            shutil.copyfile(d / "inv" / "inverter_gate.json", t / "inv" / "inverter_gate.json")
-            inv = t / "inv" / "inverter_gate.json"
-            args.append(f"inverters={inv}")
-        env = {k: os.environ[k] for k in REGEN_ENV if k in os.environ}
-        env["LAYERED_KERNEL_BUILD"] = str(kernel_build)
-        if status.get("env_sha256"):
-            env["LAYERED_ENV_SHA256"] = status["env_sha256"]
-        r = subprocess.run(args, cwd=HERE, capture_output=True, text=True, env=env)
-        if r.returncode or not (t / "prediction.json").exists():
-            return False, "regeneration failed: " + r.stderr.strip().replace(str(t), "<scratch>")[-300:]
-        if (t / "prediction.json").read_bytes() != dpred:
-            return False, "stage_d6 regeneration differs from D/prediction.json"
-        args = [PY, "-B", str(HERE / "stage_d7.py"), "augment", str(spec), str(t), str(t / "V5")] + \
-            ([f"inverters={inv}"] if inv else [])
-        r = subprocess.run(args, cwd=HERE, capture_output=True, text=True, env=env)
-        if r.returncode or not (t / "V5" / "prediction.json").exists():
-            return False, "v5 regeneration failed: " + (r.stderr + r.stdout).strip().replace(str(t), "<scratch>")[-300:]
-        again = (t / "V5" / "prediction.json").read_bytes()
-    if again != seal_pred_bytes:
-        return False, "the regenerated v5 prediction differs from the seal"
-    return True, None
+def regenerate(res_dir, name, row, status, kernel_build):
+    """A.12 regeneration: analysis_v5.regenerate_v5 (b68fcccc, byte-identical, imported as a library and only this
+    function called), on an analysis.Root of the machine's results tree whose readable files are exactly the record's
+    stage D files of this instance, anchored at their SHA-256 in the record commit. Returns (ok, why)."""
+    import analysis
+    import analysis_v5
+    R_ = analysis.Root(res_dir)
+    R_.anchored = {f"{name}/{rel}": h for rel, h in row["files"].items()}
+    plan = dict(groups={row["group"]: dict(spec=draw_v6.SPECS[row["group"]])})
+    status = dict(status, group=row["group"])
+    return analysis_v5.regenerate_v5(R_, name, plan, status, kernel_build, f"{name}/seal/{name}.json")
 
 
 def seal_prediction(seal_dir, tag, seed):
@@ -273,8 +253,10 @@ def machine(ctx, k, expected):
         sealb, pred = (seal_prediction(rec_dir / name / "seal", name.split("_")[0], row["seed"])
                        if row["status"] == "done" else (None, None))
         if row["status"] == "done":
-            regen[name] = ctx["regenerate"](d, sealb, HERE / draw_v6.SPECS[row["group"]], st, ctx["kernel_build"]) \
-                if sealb else (False, "no sealed prediction in the record commit")
+            same_seal = sealb is not None and d is not None and (d / "seal" / f"{name}.json").is_file() and \
+                (d / "seal" / f"{name}.json").read_bytes() == sealb
+            regen[name] = ctx["regenerate"](res_dir, name, row, st, ctx["kernel_build"]) if same_seal \
+                else (False, "no sealed prediction in the record commit, or not the one on the results branch")
         out["instances"][name] = dict(row=row, dir=d, seal=rec_dir / name / "seal", pred=pred, status=st)
     out["checks"]["files"] = (not bad_files, None if not bad_files else f"stage D files differ: {bad_files[:5]}")
     bad_regen = sorted(n for n, (ok, _) in regen.items() if not ok)
@@ -425,6 +407,7 @@ def analyse(mode, remote, work, seed, draw_commit, freeze, times="github", kerne
     text_commit = seed if mode == "campaign" else freeze
     g["text"] = check_text(repo, text_commit, freeze)
     g["pins"] = check_pins(repo, seed, freeze) if mode == "campaign" else (True, "not applicable (rehearsal 2)")
+    g["limits"] = check_limits(repo, seed) if mode == "campaign" else (True, "not applicable (rehearsal 2)")
     if not g["draw"][0]:
         refuse(f"the draw check fails: {g['draw'][1]}")               # A.12: the analysis refuses
     draw = json.loads(git(repo, "show", f"{draw_commit}:{draw_v6.DRAW_PATH[dmode]}"))

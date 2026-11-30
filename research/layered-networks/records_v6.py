@@ -136,8 +136,6 @@ def push_record(remote, branch, base, rec, inst_dirs, out):
     out = Path(out)
     if out.exists():
         raise SystemExit(f"refused: {out} exists: the record commit was already pushed")
-    if remote_tip(remote, branch) is not None:
-        raise SystemExit(f"refused: {branch} already exists on the remote: one record commit per machine")
     files = {RECORD: dumps(rec).encode()}
     for r in rec["instances"]:
         if r["status"] != "done":
@@ -146,6 +144,15 @@ def push_record(remote, branch, base, rec, inst_dirs, out):
         for rel in r["files"]:
             if rel.startswith("seal/"):
                 files[f"{r['instance']}/{rel}"] = d / rel
+    tip = remote_tip(remote, branch)
+    if tip is not None:                     # the crash window (§2): the same commit is accepted, nothing else
+        ok, why = same_record(remote, branch, base, files)
+        if not ok:
+            raise SystemExit(f"refused: {branch} already exists on the remote and is not this record ({why}): one "
+                             f"record commit per machine")
+        out.write_text(dumps(dict(commit=tip, branch=branch, base=base, adopted=True, record_sha256=hashlib.sha256(
+            dumps(rec).encode()).hexdigest())))
+        return tip
     w = _work(remote, base)
     try:
         commit = _commit_push(w, remote, branch, f"Campaign v6 record commit of {rec['machine']} ({rec['mode']})",
@@ -155,6 +162,31 @@ def push_record(remote, branch, base, rec, inst_dirs, out):
     out.write_text(dumps(dict(commit=commit, branch=branch, base=base, record_sha256=hashlib.sha256(
         dumps(rec).encode()).hexdigest())))
     return commit
+
+
+def blob(src):
+    b = src if isinstance(src, (bytes, bytearray)) else Path(src).read_bytes()
+    return hashlib.sha1(b"blob %d\0" % len(b) + bytes(b)).hexdigest()
+
+
+def same_record(remote, branch, base, files):
+    """(ok, why): the remote record branch holds exactly one commit above BASE, and that commit's tree is exactly
+    FILES (same paths, same content). Then it is this machine's record commit, pushed before a crash."""
+    with tempfile.TemporaryDirectory() as w:
+        git("init", "-q", "--bare", cwd=w)
+        git("fetch", "-q", "--depth", "3", str(remote), f"refs/heads/{branch}:refs/heads/r", cwd=w)
+        parents = git("rev-list", "--parents", "-n", "1", "refs/heads/r", cwd=w).stdout.split()[1:]
+        if parents != [base]:
+            return False, f"its tip's parents are {parents}, not the base {base}"
+        tree = {}
+        for line in git("ls-tree", "-r", "refs/heads/r", cwd=w).stdout.splitlines():
+            meta, path = line.split("\t", 1)
+            tree[path] = meta.split()[2]
+    want = {k: blob(v) for k, v in files.items()}
+    if tree != want:
+        diff = sorted(set(tree) ^ set(want)) + sorted(k for k in set(tree) & set(want) if tree[k] != want[k])
+        return False, f"its tree differs from the local record in {diff[:5]}"
+    return True, None
 
 
 def push_results(remote, branch, base, machine, kind, files, out):

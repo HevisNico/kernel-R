@@ -89,10 +89,7 @@ class Records(unittest.TestCase):
             g("fetch", "-q", str(self.remote), f"refs/heads/{self.rb}", cwd=w)
             names = g("ls-tree", "-r", "--name-only", "FETCH_HEAD", cwd=w).split()
         self.assertEqual(sorted(names), ["RECORD.json", "XOR3_11111/seal/MANIFEST.json", "XOR3_11111/seal/SHA256SUMS"])
-        # a second push is refused, by the local file and by the remote branch
-        with self.assertRaises(SystemExit):
-            RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)
-        self.rp.unlink()
+        # a second push is refused by the local file
         with self.assertRaises(SystemExit):
             RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)
         # a stage D file changed on disk: the barrier refuses
@@ -121,6 +118,37 @@ class Records(unittest.TestCase):
         self.assertIn("XOR3_11111/N0/noisy_record.json", names)
         self.assertIn("publications/N0.json", names)
         self.assertEqual(first[0], self.base)
+
+    def test_crash_window_same_record_is_accepted(self):
+        commit = RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)
+        self.rp.unlink()                                            # the crash: pushed, the local file never written
+        again = RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)
+        self.assertEqual(again, commit)
+        self.assertTrue(json.loads(self.rp.read_text())["adopted"])
+        self.assertEqual(RV.remote_tip(self.remote, self.rb), commit)   # nothing pushed
+
+    def test_crash_window_different_content_is_refused(self):
+        RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)
+        self.rp.unlink()
+        other = json.loads(json.dumps(self.rec))
+        other["instances"][0]["cause"] = "changed"
+        with self.assertRaises(SystemExit):
+            RV.push_record(self.remote, self.rb, self.base, other, self.inst, self.rp)
+        (self.inst["XOR3_11111"] / "seal" / "MANIFEST.json").write_text("changed seal\n")
+        with self.assertRaises(SystemExit):
+            RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)
+
+    def test_crash_window_two_commits_is_refused(self):
+        RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)
+        self.rp.unlink()
+        with tempfile.TemporaryDirectory() as w:                    # someone pushed a second commit on the branch
+            g("init", "-q", cwd=w)
+            g("fetch", "-q", str(self.remote), f"refs/heads/{self.rb}", cwd=w)
+            g("checkout", "-q", "FETCH_HEAD", cwd=w)
+            g("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "x", cwd=w)
+            g("push", "-q", str(self.remote), f"HEAD:refs/heads/{self.rb}", cwd=w)
+        with self.assertRaises(SystemExit):
+            RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)
 
 
 if __name__ == "__main__":

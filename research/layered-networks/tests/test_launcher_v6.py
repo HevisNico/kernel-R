@@ -313,5 +313,36 @@ class Phases(unittest.TestCase):
         self.assertNotIn("eligible", json.dumps(res["instances"]))
 
 
+class Limits(unittest.TestCase):
+    """§3: in campaign mode the network limits come from LIMITS.json; absent or malformed refuses."""
+
+    def test_limits_file(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = Path(t) / "LIMITS.json"
+            with self.assertRaises(SystemExit):
+                CP.campaign_limits(f)
+            f.write_text(json.dumps(dict(format=CP.LIMITS_FORMAT, time_limits_s=dict(N=100, U=50, D4=8000))))
+            lim, h = CP.campaign_limits(f)
+            self.assertEqual(lim, dict(N=100.0, U=50.0, D4=8000.0))
+            for bad in (dict(format="x", time_limits_s=dict(N=1, U=1, D4=1)),
+                        dict(format=CP.LIMITS_FORMAT, time_limits_s=dict(N=1, U=1)),
+                        dict(format=CP.LIMITS_FORMAT, time_limits_s=dict(N=1, U=1, D4=0)),
+                        dict(format=CP.LIMITS_FORMAT, time_limits_s=dict(N=1, U=1, D4=1, D=5))):
+                f.write_text(json.dumps(bad))
+                with self.assertRaises(SystemExit):
+                    CP.campaign_limits(f)
+            f.write_text("{not json")
+            with self.assertRaises(SystemExit):
+                CP.campaign_limits(f)
+
+    def test_d4_follows_stage_d_in_the_template(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = Path(t) / "t.json"
+            lim = dict(TEMPLATE["time_limits_s"], D4=TEMPLATE["time_limits_s"]["D"] + 1)
+            f.write_text(json.dumps(dict(TEMPLATE, time_limits_s=lim)))
+            with self.assertRaises(SystemExit):
+                CP.load_template("test", f)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

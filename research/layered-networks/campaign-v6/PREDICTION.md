@@ -95,7 +95,9 @@ K0. ANDOR3 is not expected to be established at K3.
   - its eligibility, room_K3 and designation for N1–N3;
   - its prediction files themselves, and the SHA-256 of every stage D file.
 - **Append-only**: one commit above its base, the draw-result commit (A.12). The driver refuses a second push; the
-  analysis checks it.
+  analysis checks it. After a crash between the push and its local record, a restart accepts the remote commit only
+  when the branch holds exactly one commit above its base and that commit's tree is identical to the local record;
+  any other case is refused.
 - **Stage D files.** Right after its record commit, and before N0, each machine pushes its stage D files to its
   results branch (`evidence/campaign-v6-Knn`; in rehearsal 2, `evidence/campaign-v6-rehearsal2-Knn`, §3). The
   analysis reads them there (A.12).
@@ -140,7 +142,14 @@ On each machine, after its barrier, in a fixed sequence whatever the results:
   under 5 GB per repository, and a refused push mid-campaign would force improvisation.
 - **Noise**: the injected model of `321284af` §5a, unchanged; noise off in stage D and N0. Round `n` of seed `S` has
   noise seed `10 S + n`.
-- **Limits**: `10 × ceil(2 × expected / 10)`, from rehearsal 2's measured costs (Appendix B).
+- **Limits**: `10 × ceil(2 × expected / 10)`.
+  - Rehearsal 2 runs with the limits of the frozen template.
+  - The campaign's network limits (N, U and the D4 audit) are computed by this rule from rehearsal 2's measured costs.
+    They are written in Appendix B and in `campaign-v6/LIMITS.json`, an unpinned file pushed in the commit that
+    publishes this file. In campaign mode the launcher reads them there, and refuses if the file is absent or
+    malformed.
+  - The D4 audit's limit follows stage D's rule, since it reruns a full stage D with solo scans.
+  - The v5 step's limit is 600 s. While U waits, a machine re-reads the other record branches every 300 s.
 - **Blocking checks** at every driver start: the environment check, and the chain check, a byte replay of
   XOR3_88529 case 3 against its frozen reference. A machine that fails runs nothing.
 - **Resume: nothing is rerun.** A run found interrupted makes its instance "not completed", never relaunched.
@@ -208,9 +217,9 @@ As in the function-family campaign:
 1. The code, with its tests.
 2. **The freeze commit**, pushed once, with the exclusion list for rehearsal 2 and this text's SHA-256.
 3. The rehearsal 2 draw result, in the next commit; rehearsal 2 runs.
-4. **This file, pushed alone**, with Appendix B and the campaign's exclusion list, only if rehearsal 2 shows no
-   difference on a counted instance at either level, is conclusive on both floors, and has verified the zero-noise
-   identity (A.11).
+4. **This file, pushed alone**, with Appendix B, `LIMITS.json` and the campaign's exclusion list, only if rehearsal 2
+   shows no difference on a counted instance at either level, is conclusive on both floors, and has verified the
+   zero-noise identity (A.11).
 5. The campaign draw result, in the next commit.
 6. On each machine: stage D, the record commit, N0, N1, N2, N3.
 7. The one analysis, then the report.
@@ -413,7 +422,9 @@ three groups together" at K3.
     have the SHA-256 recorded at the freeze;
   - **draw**: the draw recomputed from the commit's public hash and the exclusion list held inside that commit
     equals the published draw; otherwise the analysis refuses;
-  - **instances**: the instances run are exactly the instances drawn, no more and no fewer.
+  - **instances**: the instances run are exactly the instances drawn, no more and no fewer;
+  - **limits** (campaign): the commit the seeds come from contains `LIMITS.json`, equal to the limits written in
+    Appendix B.
 - **A failed check can only lower a verdict.**
   - A per-machine check fails: that machine contributes no held instance.
   - A global check fails: nothing is established.
@@ -441,7 +452,12 @@ three groups together" at K3.
 ## Appendix B. Rehearsal 2 (filled before this file is pushed)
 
 - The draw commit, and the result per group and level, any scientific refutation included.
-- The measured costs, and the network limits by section 3's rule.
+- The measured costs, and the campaign's network limits by section 3's rule (N, U, D4, in seconds), written as one
+  JSON block, identical to `LIMITS.json`'s `time_limits_s`:
+
+  ```json
+  {"N": 0, "U": 0, "D4": 0}
+  ```
 - **Sizes**, measured per group: a run record, an extract, and the stage D files. Estimates from rehearsal 1 for the
   stage D files: about 16 MB per XOR3, 8 MB per NOT1 and 1 MB per ANDOR3, i.e. about 1.4 GB for the campaign and
   0.6 GB for rehearsal 2.

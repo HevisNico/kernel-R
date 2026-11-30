@@ -69,7 +69,6 @@ from pathlib import Path
 import re
 import shutil
 import signal
-import socket
 import subprocess
 import sys
 import threading
@@ -97,8 +96,10 @@ TEMPLATE_KEYS = {"cores", "disk_guard_gb", "disk_launch_gb", "k3_budget_sha256",
                  "overlay", "remote", "rounds", "stage_d_script", "stagen", "testError_rule", "time_limits_s",
                  "u_deadline_s", "u_poll_s", "what"}
 KINDS = ("deck", "inverters", "D", "v5", "seal", "N", "D4", "U")
+LIMITS_FILE = HERE / "campaign-v6" / "LIMITS.json"         # the campaign's network limits (§3), not pinned
+LIMITS_FORMAT = "campaign-v6-limits/1"
+CAMPAIGN_LIMITS = ("N", "U", "D4")
 WAIT_MAX_S = 590
-CHAIN_REF = HERE / "CHAIN_CHECK_REFERENCE.json"
 LEAN_DIR = HERE.parent / "learned-coincidence"
 KERNEL_SOURCES = {
     "Target.lean": "da5db52c5f04caa7599360a1538a8de8d5d396a8fcc91c550702cba7715fc7e5",
@@ -274,8 +275,28 @@ def load_template(mode, path):
         raise Refused("refused: time_limits_s incomplete")
     if t["u_deadline_s"] != rules_v6.U_DEADLINE_S:
         raise Refused(f"refused: u_deadline_s must be {rules_v6.U_DEADLINE_S} (A.10)")
+    if t["time_limits_s"]["D4"] != t["time_limits_s"]["D"]:
+        raise Refused("refused: the D4 audit's limit follows stage D's (§3): time_limits_s D4 must equal D")
     return t, dict(mode="CAMPAIGN" if mode == "campaign" else "TEST", template=str(Path(path).resolve()),
                    template_sha256=h, driver_sha256=sha(__file__))
+
+
+def campaign_limits(path=LIMITS_FILE):
+    """§3: the campaign's network limits, from LIMITS.json (computed from rehearsal 2's measured costs, published with
+    the preregistration). Refused when absent or malformed."""
+    if not Path(path).is_file():
+        raise Refused(f"refused: campaign mode needs {Path(path).name} (the campaign's network limits)")
+    try:
+        x = json.loads(Path(path).read_text())
+        lim = x["time_limits_s"]
+        ok = x.get("format") == LIMITS_FORMAT and set(lim) == set(CAMPAIGN_LIMITS) and all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 for v in lim.values())
+    except (ValueError, KeyError, TypeError, AttributeError):
+        ok = False
+    if not ok:
+        raise Refused(f"refused: {Path(path).name} is malformed: format {LIMITS_FORMAT}, time_limits_s with exactly "
+                      f"{list(CAMPAIGN_LIMITS)}, positive numbers")
+    return {k: float(v) for k, v in lim.items()}, sha(path)
 
 
 def check_plan(plan, t, mode):
@@ -360,7 +381,12 @@ def check(mode, template_path, plan_path):
     trees = resolve_trees(plan)
     tc = dict(campaign, plan_input_sha256=sha_bytes(b), trees=trees, k3_budget_sha256=t["k3_budget_sha256"], pins=pc,
               ok=True)
-    return Plan(dict(plan, **trees), campaign), b, tc
+    p = Plan(dict(plan, **trees), campaign)
+    if p.mode == "campaign":                          # §3: the campaign's network limits come from LIMITS.json
+        lim, h = campaign_limits()
+        p.limits.update(lim)
+        tc.update(limits_file=str(LIMITS_FILE.relative_to(HERE.parent.parent)), limits_sha256=h, limits=lim)
+    return p, b, tc
 
 
 
@@ -840,55 +866,13 @@ def u_phase(m, insts, own_rec, record, last_run_end):
 
 # ================================================================================================ the blocking checks
 
-def raw_without_date(b):
-    """The chain check's raw rule (launch_v5.raw_without_date at b68fcccc): delete the single line that starts with
-    "Date:", from "Date:" through the next newline inclusive; nothing else is touched. Refused unless exactly one."""
-    at, i = ([0] if b.startswith(b"Date:") else []), b.find(b"\nDate:")
-    while i >= 0:
-        at.append(i + 1)
-        i = b.find(b"\nDate:", i + 1)
-    if len(at) != 1:
-        raise Refused(f"refused: the raw has {len(at)} lines starting with 'Date:', not one")
-    end = b.find(b"\n", at[0])
-    if end < 0:
-        raise Refused("refused: the raw's 'Date:' line has no newline after it")
-    return b[:at[0]] + b[end + 1:]
-
-
 def blocking_checks(root, chaincheck, campaign_mode):
-    """At every driver start (launch_v5.blocking_checks at b68fcccc): envcheck_layered4, and the chain check, the byte
-    replay of XOR3_88529 case 3 (dev/rehearsal1/replay/replay.py on CHAINCHECK, the published instance folder)
-    against CHAIN_CHECK_REFERENCE.json, with no search. A failure runs nothing."""
-    out = dict(at=now(), host=socket.gethostname())
-    bad = [k for k, v in E4.checks().items() if not v["ok"]]
-    out["envcheck"] = dict(ok=not bad, failing=bad)
-    if chaincheck:
-        d = Path(root) / "chaincheck" / now().replace(":", "")
-        rc = subprocess.run([PY, "-B", HERE / "dev/rehearsal1/replay/replay.py", HERE.parent.parent, chaincheck, "3", d],
-                            capture_output=True, text=True).returncode
-        ref = json.loads(CHAIN_REF.read_text())
-        got = sha(d / "replay.json") if (d / "replay.json").exists() else None
-        raw = None
-        if (d / "replay.raw").exists():
-            try:
-                b = raw_without_date((d / "replay.raw").read_bytes())
-                raw = [sha_bytes(b), len(b)]
-            except SystemExit as e:
-                raw = str(e)
-        want = [ref["raw_without_date_sha256"], ref["raw_without_date_bytes"]]
-        out["chain_check"] = dict(ok=rc == 0 and got == ref["replay_json_sha256"] and raw == want, rc=rc,
-                                  replay_json_sha256=got, raw_without_date=raw, reference_sha256=sha(CHAIN_REF), dir=str(d))
-    else:
-        out["chain_check"] = dict(ok=not campaign_mode, why="no chaincheck=DIR" + ("" if campaign_mode else " (test mode)"))
-    f = Path(root) / "CHECKS.json"
-    log = json.loads(f.read_text()) if f.exists() else []
-    log.append(out)
-    f.write_text(dumps(log))
-    if not out["envcheck"]["ok"]:
-        raise Refused("refused: envcheck_layered4 fails: " + ", ".join(bad))
-    if not out["chain_check"]["ok"]:
-        raise Refused(f"refused: the chain check XOR3_88529 case 3 fails: {out['chain_check']}")
-    return out
+    """At every driver start: launch_v5.blocking_checks (b68fcccc, byte-identical, imported as a library and only this
+    function called): envcheck_layered4, and the chain check, the byte replay of XOR3_88529 case 3 against
+    CHAIN_CHECK_REFERENCE.json. A failure refuses: nothing runs."""
+    import launch_v5
+    kw = dict(chaincheck=chaincheck) if chaincheck else {}
+    return launch_v5.blocking_checks(root, kw, "campaign" if campaign_mode else "test", campaign_mode)
 
 
 # ================================================================================================ the run
