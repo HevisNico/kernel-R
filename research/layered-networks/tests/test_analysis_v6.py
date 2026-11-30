@@ -16,6 +16,7 @@ from unittest import mock
 
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE / "tests"))
 import analysis_v6 as AV  # noqa: E402
 import draw_v6 as D  # noqa: E402
 import records_v6 as RV  # noqa: E402
@@ -141,26 +142,11 @@ def stub_compare(sealdir, spec, f, kind):
     return dict(verdict=json.loads(Path(f).read_text())["fake_verdict"])
 
 
-OLD_PATHS = {"analysis": ("main", "analyze_root", "layer_seals", "check_draw", "check_rehearsal_seeds",
-                          "layer_duplicates", "layer_counts", "word", "layer_d4", "layer_record_seal_log",
-                          "layer_stage_n_seal_log", "seal_log", "announce_on_github"),
-             "analysis_v5": ("main", "check_draw", "layer_seals", "layer_v5", "expected_plans_v5")}
-
-
 def guarded():
-    """Every old verdict path of analysis.py and analysis_v5.py made to raise: the analysis must never reach one."""
-    import contextlib
-    import analysis
-    import analysis_v5
-    stack = contextlib.ExitStack()
-    for mod, names in (("analysis", OLD_PATHS["analysis"]), ("analysis_v5", OLD_PATHS["analysis_v5"])):
-        m = analysis if mod == "analysis" else analysis_v5
-        for n in names:
-            if hasattr(m, n):
-                def boom(*a, _n=f"{mod}.{n}", **k):
-                    raise AssertionError(f"the old verdict path {_n} was reached")
-                stack.enter_context(mock.patch.object(m, n, boom))
-    return stack
+    """Every function of analysis_v5.py but regenerate_v5 (and its regen_d6), and every analysis.py function but its
+    library helpers, made to raise (tests/old_paths_v6.py): the analysis must never reach one."""
+    import old_paths_v6
+    return old_paths_v6.guard("analysis", "analysis_v5")
 
 
 def run(c, machines=None):

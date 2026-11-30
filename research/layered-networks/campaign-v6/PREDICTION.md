@@ -209,8 +209,11 @@ As in the function-family campaign:
 - **Reused from v5 at `b68fcccc`**, by SHA-256, after a review confirms they apply Appendix A: `eligibility_v5.py`,
   `arrival_bound.py`, `stage_d7.py`, the K3 functions of `v5_rules.py`, the measures of `report_v5.py`, and the logic
   of `analysis_v5.regenerate_v5`. The review checks in particular what the 1 580 ns margin measures and to which reads.
-  A function that already computes the right quantity is not rewritten. `launch_v5.py` and `analysis_v5.py` are not
-  reused as a whole.
+  A function that already computes the right quantity is not rewritten.
+- **`analysis_v5.py` and `launch_v5.py`** are present byte-identical from `b68fcccc` (SHA-256 `4dedf949…` and
+  `78b7063e…`). The only functions called are `analysis_v5.regenerate_v5` and `launch_v5.blocking_checks`, with the
+  helpers they themselves call (`regen_d6`; `container_id`, `uptime_s`, `raw_sha256_without_date`, `raw_without_date`).
+  Every other function in them is never called, and the old-paths guard tests check this.
 
 ## 8. Order
 

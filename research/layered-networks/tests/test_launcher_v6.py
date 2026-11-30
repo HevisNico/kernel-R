@@ -281,7 +281,9 @@ class Phases(unittest.TestCase):
             events.append(("U", None))
             return {}
 
-        with mock.patch.object(CP, "check", lambda *a: (plan, b"{}", {})), \
+        sys.path.insert(0, str(HERE / "tests"))
+        import old_paths_v6
+        with old_paths_v6.guard("launch_v5"), mock.patch.object(CP, "check", lambda *a: (plan, b"{}", {})), \
                 mock.patch.object(CP, "blocking_checks", lambda *a: events.append(("checks", None))), \
                 mock.patch.object(CP, "set_env", lambda *a: "0" * 64), \
                 mock.patch.object(CP, "build_kernel", lambda r: Path("/kb")), \
@@ -375,6 +377,33 @@ class Interrupted(unittest.TestCase):
             self.assertFalse(i.step("N0", ["x"], [], "N", root))
             self.assertFalse(CP.Instance(m, g, seed).step("N0", ["x"], [], "N", root))   # nor after another start
         self.assertEqual(json.loads((d / "status.json").read_text())["steps"]["N0"]["status"], "interrupted")
+
+
+class OldPaths(unittest.TestCase):
+    """§7: of launch_v5.py, only blocking_checks (and the helpers it calls) is ever called."""
+
+    def test_blocking_checks_alone(self):
+        sys.path.insert(0, str(HERE / "tests"))
+        import old_paths_v6
+        root = Path(tempfile.mkdtemp())
+        with old_paths_v6.guard("launch_v5"), \
+                mock.patch.object(CP.E4, "checks", lambda: dict(env=dict(ok=True))):
+            CP.blocking_checks(root, None, False)                  # test mode, no chain-check folder
+        out = json.loads((root / "CHECKS.json").read_text())[-1]
+        self.assertTrue(out["envcheck"]["ok"] and out["chain_check"]["ok"])
+        with old_paths_v6.guard("launch_v5"), \
+                mock.patch.object(CP.E4, "checks", lambda: dict(env=dict(ok=True))):
+            with self.assertRaises(SystemExit):
+                CP.blocking_checks(root, None, True)                 # campaign mode refuses without the chain check
+
+    def test_the_run_never_reaches_another_launch_v5_function(self):
+        sys.path.insert(0, str(HERE / "tests"))
+        import old_paths_v6
+        import launch_v5
+        with old_paths_v6.guard("launch_v5"):
+            for n in ("cmd_run", "Runner", "seal_public", "prepare", "finish"):
+                with self.assertRaises(AssertionError):
+                    getattr(launch_v5, n)()
 
 
 if __name__ == "__main__":
