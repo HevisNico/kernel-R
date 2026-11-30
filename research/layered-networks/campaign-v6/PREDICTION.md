@@ -148,31 +148,8 @@ As in the function-family campaign:
 
 - **The launcher** is `campaign.py` at `5d02acce`, which already ran D then N on 12 machines. It executes the plan
   and records what happened. **One analysis assigns every verdict of Appendix A**, U's included.
-- **Its order on each machine** becomes: every stage D ends, then the record commit becomes public and the stage D
-  files are pushed, then the network runs may start; today each instance goes from its own stage D straight to its
-  N0. Other machines go at their own pace.
-- **Kept as they are**: the instance steps (deck, inverters, stage D, the local seal folder, N runs through
-  `controls4.py`), the K3-budget refusal, nothing rerun, the time limits, the disk guard, the template and pin check.
-- **Removed or replaced**, because they act on a result or follow the old design: noisy rounds only on room_K3;
-  the comparison after each run and the deletion of the raw trace when it "agrees"; verdicts and eligibility copied
-  into each machine's result; U on the first eligible instance of that machine, and U's raw kept only when it fails;
-  the per-instance seal push and its wait; the remote duplicate; stage D with the audited instance's own solo value.
-- **Added**, no code yet: the record commit and the barrier; the seed rule and split; designation from the record;
-  U across machines and its time limit; the two phases on each machine; the retention rule; the per-stage
-  publication; the separate D4 audit measurement; the draw check.
-- **The analysis** reuses, as libraries, `compare_d2.compare`, `analysis.regenerate`, `d4_regate.py` and
-  `layer_d4` adapted to A.9. `check_draw` is not reused: it is built around the old draw (beacon signature, announce
-  branch and its time). A new, short draw check replaces it; the check itself stays mandatory (A.12).
-- **From `draw_seeds.py`**, only the exclusion test (the seed and its noise seeds `10 S + j`, j = 0 to 3) and the
-  formula that turns a hash into a seed (A.7). The all-branch scan and the beacon draw are not reused.
-- **Reused from v5 at `b68fcccc`**, by SHA-256, after a review confirms they apply Appendix A: `eligibility_v5.py`,
-  `arrival_bound.py`, `stage_d7.py`, the K3 functions of `v5_rules.py`, the measures of `report_v5.py`, and the logic
-  of `analysis_v5.regenerate_v5`. The review checks in particular what the 1 580 ns margin measures and to which reads.
-  A function that already computes the right quantity is not rewritten.
-- **`from_v5.py`** holds the only two functions kept from `analysis_v5.py` and `launch_v5.py` of `b68fcccc`, bodies
-  unchanged, with the helpers they call: `regenerate_v5` (with `regen_d6`) and `blocking_checks` (with
-  `container_id`, `uptime_s`, `raw_without_date`, `raw_sha256_without_date`). The two v5 files are not in the tree; a
-  test loads the originals from `b68fcccc` and checks identical outputs on the same inputs.
+- What the launcher keeps, removes and adds, and what the analysis reuses, file by file, with the SHA-256 checks:
+  A.15.
 
 ## 8. Order
 
@@ -479,6 +456,36 @@ The operational rules of sections 2 and 3, unchanged.
 - **Blocking checks** at every driver start: the environment check, and the chain check, a byte replay of
   XOR3_88529 case 3 against its frozen reference. A machine that fails runs nothing.
 - **Resume: nothing is rerun.** A run found interrupted makes its instance "not completed", never relaunched.
+
+### A.15 The code, file by file
+
+The detail of section 7, unchanged.
+
+- **Its order on each machine** becomes: every stage D ends, then the record commit becomes public and the stage D
+  files are pushed, then the network runs may start; today each instance goes from its own stage D straight to its
+  N0. Other machines go at their own pace.
+- **Kept as they are**: the instance steps (deck, inverters, stage D, the local seal folder, N runs through
+  `controls4.py`), the K3-budget refusal, nothing rerun, the time limits, the disk guard, the template and pin check.
+- **Removed or replaced**, because they act on a result or follow the old design: noisy rounds only on room_K3;
+  the comparison after each run and the deletion of the raw trace when it "agrees"; verdicts and eligibility copied
+  into each machine's result; U on the first eligible instance of that machine, and U's raw kept only when it fails;
+  the per-instance seal push and its wait; the remote duplicate; stage D with the audited instance's own solo value.
+- **Added**, no code yet: the record commit and the barrier; the seed rule and split; designation from the record;
+  U across machines and its time limit; the two phases on each machine; the retention rule; the per-stage
+  publication; the separate D4 audit measurement; the draw check.
+- **The analysis** reuses, as libraries, `compare_d2.compare`, `analysis.regenerate`, `d4_regate.py` and
+  `layer_d4` adapted to A.9. `check_draw` is not reused: it is built around the old draw (beacon signature, announce
+  branch and its time). A new, short draw check replaces it; the check itself stays mandatory (A.12).
+- **From `draw_seeds.py`**, only the exclusion test (the seed and its noise seeds `10 S + j`, j = 0 to 3) and the
+  formula that turns a hash into a seed (A.7). The all-branch scan and the beacon draw are not reused.
+- **Reused from v5 at `b68fcccc`**, by SHA-256, after a review confirms they apply Appendix A: `eligibility_v5.py`,
+  `arrival_bound.py`, `stage_d7.py`, the K3 functions of `v5_rules.py`, the measures of `report_v5.py`, and the logic
+  of `analysis_v5.regenerate_v5`. The review checks in particular what the 1 580 ns margin measures and to which reads.
+  A function that already computes the right quantity is not rewritten.
+- **`from_v5.py`** holds the only two functions kept from `analysis_v5.py` and `launch_v5.py` of `b68fcccc`, bodies
+  unchanged, with the helpers they call: `regenerate_v5` (with `regen_d6`) and `blocking_checks` (with
+  `container_id`, `uptime_s`, `raw_without_date`, `raw_sha256_without_date`). The two v5 files are not in the tree; a
+  test loads the originals from `b68fcccc` and checks identical outputs on the same inputs.
 
 ## Appendix B. Rehearsal 2 (filled before this file is pushed)
 
