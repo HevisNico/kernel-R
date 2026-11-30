@@ -21,7 +21,8 @@ Order of the work:
    SHA-256 in the freeze commit's FREEZE_V6.json), the pins (the commit that publishes PREDICTION.md touches no
    pinned file; campaign only);
 2. per machine: the record branch has one commit above the draw commit, which only adds files; its RECORD.json lists exactly the machine's
-   drawn instances; the stage D files on the results branch match the record's SHA-256; every prediction regenerates
+   drawn instances; the results branch, from the draw commit to its tip, only adds files (its files are read under
+   campaign-v6/results/Knn/); the stage D files on it match the record's SHA-256; every prediction regenerates
    byte for byte; every network run started after GitHub's push time of the record commit;
 3. per instance and level: A.3 (K0), A.4 (K3, R1), A.5 (observed N0, U, S, the XOR3 measures), A.9 (D4), A.12
    (failed checks only lower a verdict), the group words and the three groups together, A.8 and A.11 in rehearsal 2.
@@ -240,8 +241,13 @@ def machine(ctx, k, expected):
     out["checks"]["instances"] = (names == sorted(expected), None if names == sorted(expected) else
                                   f"the record lists {names}, the draw gives {sorted(expected)}")
     xtip = fetch_ref(ctx["repo"], ctx["remote"], xb)
-    res_dir = export(ctx["repo"], xtip, ctx["work"] / k / "results") if xtip else None
-    out["results_commit"] = xtip
+    rtop = RV.results_dir(k)
+    has_res = xtip is not None and subprocess.run(["git", "-C", str(ctx["repo"]), "cat-file", "-e",
+                                                   f"{xtip}:{rtop}"], capture_output=True).returncode == 0
+    res_dir = export(ctx["repo"], xtip, ctx["work"] / k / "results", rtop) / rtop if has_res else None
+    out["results_commit"], out["results_dir"] = xtip, res_dir
+    if xtip is not None:               # A.12: every publication only adds files, from the base to the tip
+        out["checks"]["results_append"] = RV.results_appended(ctx["repo"], ctx["draw"], xtip)
     if res_dir and (res_dir / "RESULT.json").exists():
         r = json.loads((res_dir / "RESULT.json").read_text())
         if ctx["mode"] != "test" and (r.get("campaign") or {}).get("mode") == "TEST":
@@ -255,7 +261,7 @@ def machine(ctx, k, expected):
             p = d / rel if d else None
             if p is None or not p.is_file() or sha(p) != h:
                 bad_files.append(f"{name}/{rel}")
-        st = json.loads((d / "status.json").read_text()) if d and (d / "status.json").exists() else {}
+        st = RV.latest_status(d) if d else {}
         sealb, pred = (seal_prediction(rec_dir / name / "seal", name.split("_")[0], row["seed"])
                        if row["status"] == "done" else (None, None))
         if row["status"] == "done":
@@ -468,13 +474,14 @@ def analyse(mode, remote, work, seed, draw_commit, freeze, times="github", kerne
         for k, m in ms.items():
             x = m["instances"]
             for name in x:
-                f = (ctx["work"] / k / "results" / f"U_{name}" / "U" / "untrained_record.json")
-                if x[name]["row"]["group"] == gname and f.exists():
+                rd = m.get("results_dir")
+                f = rd / f"U_{name}" / "U" / "untrained_record.json" if rd else None
+                if x[name]["row"]["group"] == gname and f is not None and f.exists():
                     found = (name, json.loads(f.read_text()))
         st = {}
         for k, m in ms.items():
-            f = ctx["work"] / k / "results" / "U_STATUS.json"
-            if f.exists():
+            f = m["results_dir"] / "U_STATUS.json" if m.get("results_dir") else None
+            if f is not None and f.exists():
                 st[k] = json.loads(f.read_text()).get(gname)
         if found:
             word, fires = R.u_verdict(found[1])

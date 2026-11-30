@@ -134,7 +134,7 @@ class Campaign:
                     if x["instance"] in tamper:
                         st["steps"]["N0"]["started"] = "2000-01-01T00:00:00Z"
                 (d / "status.json").write_text(json.dumps(st))
-                files[f"{x['instance']}/status.json"] = d / "status.json"
+                files[f"{x['instance']}/status/N0.json"] = d / "status.json"
             RV.push_results(self.remote, xb, self.draw_commit, k, "N0", files, root / "results_log.json")
 
 
@@ -246,6 +246,27 @@ class Analysis(unittest.TestCase):
         self.assertIn("does not only add files", str(res["machines"]["K03"]["checks"]["one_record"]))
         self.assertTrue(all(not m["failed"] for k, m in res["machines"].items() if k != "K03"))
         self.assertTrue(all(r["K0"] != R.HELD for r in res["instances"].values() if r["machine"] == "K03"))
+
+    def test_results_branch_that_deletes_a_file_fails_its_machine(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = Campaign(t)
+            c.publish()
+            xb = RV.branches("rehearsal2", "K04")[1]
+            w = Path(t) / "later"
+            g("init", "-q", str(w), cwd=t)
+            g("fetch", "-q", str(c.remote), f"refs/heads/{xb}", cwd=w)
+            g("checkout", "-q", "FETCH_HEAD", cwd=w)
+            g("rm", "-q", D.DRAW_PATH["rehearsal2"], cwd=w)                 # a later commit drops a base file
+            g("-c", "user.email=none", "-c", "user.name=t", "commit", "-q", "-m", "x", cwd=w)
+            g("push", "-q", str(c.remote), f"HEAD:refs/heads/{xb}", cwd=w)
+            res = run(c)
+        self.assertEqual(res["global_failed"], [])
+        self.assertEqual(res["machines"]["K04"]["failed"], ["results_append"])
+        self.assertIn("does not only add files", str(res["machines"]["K04"]["checks"]["results_append"]))
+        self.assertTrue(all(not m["failed"] for k, m in res["machines"].items() if k != "K04"))
+        self.assertTrue(all(r["K0"] != R.HELD for r in res["instances"].values() if r["machine"] == "K04"))
+        # the other machines are read from the new paths: their N0 words are there
+        self.assertEqual(res["groups"]["K0"]["XOR3"]["held"], 32 - len(c.draw["machines"]["K04"]["XOR3"]["seeds"]))
 
     def test_draw_tampered_refuses(self):
         with tempfile.TemporaryDirectory() as t:

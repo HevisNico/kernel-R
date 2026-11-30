@@ -258,11 +258,12 @@ class Phases(unittest.TestCase):
             self_.save()
             return True
 
-        pubs = []
+        pubs, pub_files = [], {}
 
         def push_results(remote, branch, base, machine, kind, files, out):
             events.append(("publish", kind))
             pubs.append(kind)
+            pub_files[kind] = set(files)
             log = json.loads(Path(out).read_text()) if Path(out).exists() else []
             log.append(dict(kind=kind, commit="e" * 40, files=len(files)))
             Path(out).write_text(json.dumps(log))
@@ -310,6 +311,11 @@ class Phases(unittest.TestCase):
         first_n = min(k for k, e in enumerate(events) if e[0] in ("N0", "D4", "NZ", "N1"))
         self.assertLess(kinds.index("barrier"), first_n)
         self.assertEqual(pubs, ["stage_d", "N0", "D4", "N1", "N2", "N3", "U", "result"])
+        every = [f for k in pubs for f in pub_files[k]]
+        self.assertEqual(len(every), len(set(every)))                 # no path published twice: each one only adds
+        self.assertFalse(any(f.endswith("/status.json") or f.endswith("/RUNS.json") for f in every))
+        for k in ("N0", "N1", "N2", "N3"):
+            self.assertTrue(pub_files[k] and all(f"/status/{k}.json" in f for f in pub_files[k] if "/status/" in f))
         self.assertLess(max(k for k, e in enumerate(events) if e[0] == "N3"), kinds.index("U"))
         n0 = {e[1] for e in events if e[0] == "N0"}
         self.assertEqual(n0, set(designated))                       # N0 on every instance whose stage D is done

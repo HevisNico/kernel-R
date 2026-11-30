@@ -122,8 +122,8 @@ class Records(unittest.TestCase):
             g("init", "-q", cwd=w)
             g("fetch", "-q", str(self.remote), f"refs/heads/{self.xb}", cwd=w)
             names = g("ls-tree", "-r", "--name-only", "FETCH_HEAD", cwd=w).split()
-        self.assertIn("NOT1_22222/D/record.json", names)
-        self.assertIn("NOT1_22222/D/fit_d.json", names)
+        self.assertIn(f"{RV.results_dir('K01')}/NOT1_22222/D/record.json", names)
+        self.assertIn(f"{RV.results_dir('K01')}/NOT1_22222/D/fit_d.json", names)
 
     def rewrite_record(self, change):
         """Replace the remote record branch by one commit above the base that also applies CHANGE to the tree."""
@@ -163,16 +163,55 @@ class Records(unittest.TestCase):
                              self.log)
         with self.assertRaises(SystemExit):
             RV.push_results(self.remote, self.xb, self.base, "K01", "N0", {}, self.log)
+        top = RV.results_dir("K01")
         with tempfile.TemporaryDirectory() as w:
             g("init", "-q", cwd=w)
             g("fetch", "-q", str(self.remote), f"refs/heads/{self.xb}", cwd=w)
             names = g("ls-tree", "-r", "--name-only", "FETCH_HEAD", cwd=w).split()
             self.assertEqual(g("rev-parse", "FETCH_HEAD", cwd=w), c2)
             first = g("rev-list", "--reverse", "FETCH_HEAD", cwd=w).split()
-        self.assertIn("XOR3_11111/D/record.json", names)          # the stage D files stay
-        self.assertIn("XOR3_11111/N0/noisy_record.json", names)
-        self.assertIn("publications/N0.json", names)
+            self.assertEqual(RV.results_appended(w, self.base, c2), (True, None))
+            status = g("log", "--format=", "--name-status", f"{self.base}..FETCH_HEAD", cwd=w).split("\n")
+        self.assertTrue(all(x.startswith("A\t") for x in status if x), status)   # every publication only adds
+        self.assertIn("DRAW.json", names)                                         # the base's file stays
+        self.assertIn(f"{top}/XOR3_11111/D/record.json", names)                   # the stage D files stay
+        self.assertIn(f"{top}/XOR3_11111/N0/noisy_record.json", names)
+        self.assertIn(f"{top}/publications/N0.json", names)
         self.assertEqual(first[0], self.base)
+        # a publication that would change a published file is refused: a status is a new file per stage
+        rec_file.write_text(json.dumps(dict(status="changed")) + "\n")
+        with self.assertRaises(SystemExit):
+            RV.push_results(self.remote, self.xb, self.base, "K01", "N1", {"XOR3_11111/N0/noisy_record.json": rec_file},
+                            self.log)
+        self.assertEqual(RV.remote_tip(self.remote, self.xb), c2)                 # nothing pushed
+
+    def test_latest_status(self):
+        d = self.t / "res" / "XOR3_11111"
+        self.assertEqual(RV.latest_status(d), {})
+        (d / "status").mkdir(parents=True)
+        for k in ("N0", "D4", "N1"):
+            (d / "status" / f"{k}.json").write_text(json.dumps(dict(at=k)))
+        self.assertEqual(RV.latest_status(d), dict(at="N1"))
+
+    def test_a_results_branch_that_deletes_or_changes_a_file_is_not_appended(self):
+        RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)
+        self.stage_d_push()
+        top = RV.results_dir("K01")
+        for change in (lambda w: (w / "DRAW.json").unlink(),
+                       lambda w: (w / top / "XOR3_11111" / "D" / "record.json").write_text("changed\n")):
+            with tempfile.TemporaryDirectory() as w:
+                w = Path(w)
+                g("init", "-q", cwd=w)
+                g("fetch", "-q", str(self.remote), f"refs/heads/{self.xb}", cwd=w)
+                g("checkout", "-q", "FETCH_HEAD", cwd=w)
+                change(w)
+                (w / top / "extra.json").write_text("{}\n")
+                g("add", "-A", ".", cwd=w)
+                g("-c", "user.email=none", "-c", "user.name=t", "commit", "-q", "-m", "a later publication", cwd=w)
+                tip = g("rev-parse", "HEAD", cwd=w)
+                ok, why = RV.results_appended(w, self.base, tip)
+            self.assertFalse(ok)
+            self.assertIn("does not only add files", why)
 
     def test_crash_window_same_record_is_accepted(self):
         commit = RV.push_record(self.remote, self.rb, self.base, self.rec, self.inst, self.rp)

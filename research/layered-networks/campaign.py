@@ -928,16 +928,17 @@ def publish(m, kind, files):
     RV.push_results(m.plan.remote, m.plan.results_branch, m.plan.base, m.plan.machine, kind, files, log_f)
 
 
-def stage_files(m, insts, names):
-    """The files a stage publishes: per instance, for each run folder in NAMES, its record and trace digest; the
-    instance's status.json and RUNS.json (run_record); input.spice of the zero-noise case's N0 and NZ."""
+def stage_files(m, insts, kind, names):
+    """The files stage KIND publishes: per instance, for each run folder in NAMES, its record and trace digest; the
+    instance's status and run record (run_record) as of this stage, as new files status/KIND.json and RUNS/KIND.json
+    (a publication only adds files); input.spice of the zero-noise case's N0 and NZ."""
     files = {}
     zc = m.plan.zero_noise_case
     for i in insts:
         runs = run_record(i)
         (i.dir / "RUNS.json").write_text(dumps(runs))
-        files[f"{i.dir.name}/RUNS.json"] = i.dir / "RUNS.json"
-        files[f"{i.dir.name}/status.json"] = i.status_path
+        files[f"{i.dir.name}/RUNS/{kind}.json"] = i.dir / "RUNS.json"
+        files[f"{i.dir.name}/status/{kind}.json"] = i.status_path
         for n in names:
             for f in ("noisy_record.json", "trace.digest.json"):
                 if (i.dir / n / f).exists():
@@ -1018,13 +1019,13 @@ def cmd_run(mode, template_path, plan_path, root, *rest):
     jobs += [(i, i.step_round(1, record, name="NZ", scale=0), False) for i in done_d
              if zc and zc["machine"] == plan.machine and i.group == zc["group"] and i.seed == zc["seed"]]
     all_of(lambda j: j[0].run(j[1], j[2]) if j[2] is not None else j[0].step(*j[1]), jobs, "N0")
-    publish(m, "N0", stage_files(m, insts, ("N0", "NZ")))
+    publish(m, "N0", stage_files(m, insts, "N0", ("N0", "NZ")))
     publish(m, "D4", {f"{i.dir.name}/D4/{p.relative_to(i.dir / 'D4')}": p for i in done_d if i.audited
                       for p in sorted((i.dir / "D4").rglob("*")) if p.is_file() and "lean_build" not in p.parts}
-            | {f"{i.dir.name}/status.json": i.status_path for i in done_d if i.audited})
+            | {f"{i.dir.name}/status/D4.json": i.status_path for i in done_d if i.audited})
     for k in range(1, plan.rounds + 1):
         all_of(lambda i: i.run(i.step_round(k, record), False), [i for i in done_d if i.designated()], f"N{k}")
-        publish(m, f"N{k}", stage_files(m, insts, (f"N{k}",)))
+        publish(m, f"N{k}", stage_files(m, insts, f"N{k}", (f"N{k}",)))
     lf = root / "LAST_RUN_END.json"                   # the U deadline's origin, kept across resumes
     if not lf.exists():
         lf.write_text(dumps(dict(at=now(), t=time.time())))

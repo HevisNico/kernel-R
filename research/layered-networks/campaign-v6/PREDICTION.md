@@ -136,7 +136,8 @@ On each machine, after its barrier, in a fixed sequence whatever the results:
   each network run, the small run record (letters, first-layer arrival dates, status: `noisy_record.json`, or
   `untrained_record.json` for U), the SHA-256 of its extract and the SHA-256 of any retained raw trace; the statuses;
   the D4 audit's records. The `-records-Knn` branches hold only the predictions published before the network runs;
-  these `-Knn` branches hold the results.
+  these `-Knn` branches hold the results. Each push only adds files, under `campaign-v6/results/Knn/`, to the tree
+  before it (the draw-result commit's for the first); a file never changes, so a status is a new file per stage.
 - **Extracts and raw traces stay on the machine** until the analysis ends. Only those the analysis designates are
   published, each checked against its published SHA-256 (A.13). This is enough because every verdict is computed from
   the run record (A.13). Publishing every extract would be about 15–20 GB for the campaign; GitHub recommends staying
@@ -420,7 +421,9 @@ three groups together" at K3.
   - **order**: every published run record is later than the time GitHub records for that commit;
   - **one record**: the record branch holds exactly one commit above its base, the draw-result commit (§1): the
     rehearsal 2 draw result for `-rehearsal2-records-Knn`, the campaign draw result for `-records-Knn`; that commit
-    only adds files to its base's tree, and deletes or changes none.
+    only adds files to its base's tree, and deletes or changes none;
+  - **results append**: from the draw-result commit to its tip, the results branch is a line of commits, each only
+    adding files to the one before it.
 - **Global**:
   - **pins**: the commit that publishes this file touches no pinned file;
   - **text**: this file's bytes, from its start to the line before the heading line that begins `## Appendix B`,

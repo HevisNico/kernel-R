@@ -11,7 +11,10 @@ Two branches per machine:
 - the RESULTS branch (evidence/campaign-v6-Knn; rehearsal 2: evidence/campaign-v6-rehearsal2-Knn), also based on the
   draw-result commit: first the stage D files, right after the record commit and before N0; then one publication per
   stage: the run records, the SHA-256 of each extract and of each retained raw trace, the statuses, the D4 audit's
-  records. Extracts and raw traces stay on the machine.
+  records. Each publication is one commit that only ADDS files, all under research/layered-networks/campaign-v6/
+  results/Knn/, to the tree of the commit before it (the base's tree for the first): a file never changes once
+  published, so a status is a new file per stage (<instance>/status/<stage>.json). Extracts and raw traces stay on
+  the machine.
 
 The barrier: the record commit is public (the branch fetched by name has it as its tip, one commit above the base),
 the stage D files are pushed, and every stage D file on disk matches its SHA-256 in the record commit.
@@ -26,6 +29,8 @@ import tempfile
 
 RECORD = "RECORD.json"
 RECORDS_DIR = "research/layered-networks/campaign-v6/records"     # the record commit's files: RECORDS_DIR/Knn/...
+RESULTS_DIR = "research/layered-networks/campaign-v6/results"     # the results branch's files: RESULTS_DIR/Knn/...
+STAGES = ("N0", "D4", "N1", "N2", "N3")                           # the stages that publish a status, in run order
 FORMAT = "campaign-v6-record/1"
 PUBLICATION = "PUBLICATION.json"
 PUB_FORMAT = "campaign-v6-publication/1"
@@ -60,6 +65,23 @@ def record_dir(machine):
     if not re.fullmatch(r"K\d{2}", machine):
         raise SystemExit(f"refused: machine {machine!r}")
     return f"{RECORDS_DIR}/{machine}"
+
+
+def results_dir(machine):
+    """The folder, in the results branch's tree, under which every publication of the machine adds its files."""
+    if not re.fullmatch(r"K\d{2}", machine):
+        raise SystemExit(f"refused: machine {machine!r}")
+    return f"{RESULTS_DIR}/{machine}"
+
+
+def latest_status(inst_dir):
+    """An instance's last published status in a results tree: <instance>/status/<stage>.json of the latest stage in
+    STAGES that has one, as a dict; {} when none is published."""
+    for stage in reversed(STAGES):
+        f = Path(inst_dir) / "status" / f"{stage}.json"
+        if f.is_file():
+            return json.loads(f.read_text())
+    return {}
 
 
 def stage_d_files(inst_dir):
@@ -211,6 +233,24 @@ def additions(repo, base, tip):
     return True, None, added
 
 
+def results_appended(repo, base, tip):
+    """(ok, why) in REPO holding the results branch: from BASE to TIP it is a line of commits (one parent each, the
+    first one's parent BASE), and each commit only adds files to the one before it."""
+    chain = git("rev-list", "--parents", "--reverse", f"{base}..{tip}", cwd=repo).stdout.split("\n")
+    prev = base
+    for line in filter(None, chain):
+        c, *parents = line.split()
+        if parents != [prev]:
+            return False, f"commit {c[:12]} has parents {parents}, not {prev[:12]}: not a line from the base"
+        ok, why, _ = additions(repo, prev, c)
+        if not ok:
+            return False, f"commit {c[:12]}: {why}"
+        prev = c
+    if prev != tip:
+        return False, f"the branch's tip {tip[:12]} does not descend from the base {base[:12]}"
+    return True, None
+
+
 def same_record(remote, branch, base, files):
     """(ok, why): the remote record branch holds exactly one commit above BASE, that commit only adds files to BASE's
     tree, and the files it adds are exactly FILES (same paths, same content). Then it is this machine's record commit,
@@ -232,9 +272,10 @@ def same_record(remote, branch, base, files):
 
 
 def push_results(remote, branch, base, machine, kind, files, out):
-    """One publication on the results branch: FILES {path in the tree: source}, plus PUBLICATION.json naming KIND
-    (stage_d, or the stage). The first one starts the branch at BASE; every later one is a fast-forward. OUT: the
-    local publication log (appended)."""
+    """One publication on the results branch: FILES {path under results_dir(machine): source}, plus
+    publications/KIND.json (KIND: stage_d, or the stage), ADDED to the tree of the branch's tip (BASE's tree for the
+    first, which starts the branch at BASE); every later one is a fast-forward. A path already in the tree is refused:
+    a publication only adds. OUT: the local publication log (appended)."""
     out = Path(out)
     log = json.loads(out.read_text()) if out.exists() else []
     if any(x["kind"] == kind for x in log):
@@ -244,16 +285,18 @@ def push_results(remote, branch, base, machine, kind, files, out):
         raise SystemExit(f"refused: {branch} is at {tip}, but the local log has {len(log)} publications")
     if log and tip != log[-1]["commit"]:
         raise SystemExit(f"refused: {branch} is at {tip}, not at the last publication {log[-1]['commit']}")
-    w = _work(remote, tip or base)
+    top = results_dir(machine)
+    w = _work(remote, tip or base, keep=True)            # keep the tree: a publication only adds
     try:
-        if tip is not None:                              # keep the branch's files: a publication only adds
-            git("checkout", "-q", "HEAD", "--", ".", cwd=w)
         pubs = [x["kind"] for x in log] + [kind]
         manifest = dict(format=PUB_FORMAT, machine=machine, publications=pubs,
                         files={k: sha(v) if not isinstance(v, (bytes, bytearray)) else hashlib.sha256(v).hexdigest()
                                for k, v in files.items()})
-        allf = dict(files)
-        allf[f"publications/{kind}.json"] = dumps(manifest).encode()
+        allf = {f"{top}/{k}": v for k, v in files.items()}
+        allf[f"{top}/publications/{kind}.json"] = dumps(manifest).encode()
+        there = sorted(k for k in allf if (Path(w) / k).exists())
+        if there:
+            raise SystemExit(f"refused: the {kind} publication would change files already published: {there[:5]}")
         commit = _commit_push(w, remote, branch, f"Campaign v6 {machine}: {kind}", allf, tip)
     finally:
         shutil.rmtree(w, ignore_errors=True)

@@ -103,7 +103,7 @@ def main(roots, work, *rest):
         files = {f"{x['instance']}/{rel}": dirs[x["instance"]] / rel for x in rec["instances"] for rel in x["files"]}
         RV.push_results(remote, xb, base, k, "stage_d", files, root / "results_log.json")
         runs = {f"{n}/{f.relative_to(dirs[n])}": f for n in dirs for f in sorted(dirs[n].rglob("noisy_record.json"))}
-        runs.update({f"{n}/status.json": dirs[n] / "status.json" for n in dirs})
+        runs.update({f"{n}/status/N0.json": dirs[n] / "status.json" for n in dirs})
         RV.push_results(remote, xb, base, k, "N0", runs, root / "results_log.json")
         ctx = dict(mode="test", mode_names="rehearsal2", remote=remote, repo=AV.fetch(remote, work / "analysis"),
                    work=work / "analysis", draw=base, times="bare", kernel_build=kb,
