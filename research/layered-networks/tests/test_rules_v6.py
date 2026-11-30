@@ -191,22 +191,32 @@ class A7(unittest.TestCase):
     def test_sizes_split_audit(self):
         c = "1" * 40
         r = D.draw("campaign", c, self.exb())
-        self.assertEqual({g: len(v) for g, v in r["groups"].items()}, dict(NOT1=60, ANDOR3=32, XOR3=53))
-        self.assertEqual([len(r["machines"][m]["NOT1"]["seeds"]) for m in D.MACHINES], [5] * 12)
+        self.assertEqual(len(D.MACHINES), 15)
+        self.assertEqual({g: len(v) for g, v in r["groups"].items()}, dict(NOT1=60, ANDOR3=39, XOR3=69))
+        self.assertEqual([len(r["machines"][m]["NOT1"]["seeds"]) for m in D.MACHINES], [4] * 15)
         andor = [len(r["machines"][m]["ANDOR3"]["seeds"]) for m in D.MACHINES]
-        self.assertEqual(andor, [3] * 8 + [2] * 4)
+        self.assertEqual(andor, [3] * 9 + [2] * 6)
         xor = [len(r["machines"][m]["XOR3"]["seeds"]) for m in D.MACHINES]
-        self.assertEqual(xor, [5] + [4] * 7 + [5] * 4)
-        self.assertEqual({g: len(v) for g, v in r["d4_audit"].items()}, dict(NOT1=10, ANDOR3=5, XOR3=8))
+        self.assertEqual(xor, [5] * 3 + [4] * 6 + [5] * 6)
+        self.assertEqual({g: len(v) for g, v in r["d4_audit"].items()}, dict(NOT1=10, ANDOR3=6, XOR3=11))
         self.assertEqual(r["d4_audit"]["XOR3"][0], r["groups"]["XOR3"][5])
         self.assertIsNone(r["zero_noise_case"])
+
+    def test_sizes_follow_the_rule(self):
+        import sizes_v6
+        s = sizes_v6.sizes()
+        self.assertEqual({g: v["size"] for g, v in s.items()}, D.SIZES["campaign"])
+        self.assertEqual((s["ANDOR3"]["rule_N"], s["XOR3"]["rule_N"], s["NOT1"]["rule_N"]), (39, 69, 47))
+        self.assertTrue(all(v["p_at_size"] <= 0.05 and (v["fixed_above_rule"] or v["p_at_rule_N_minus_1"] > 0.05)
+                            for v in s.values()))
+        self.assertTrue(sizes_v6.check_old())
 
     def test_rehearsal2(self):
         r = D.draw("rehearsal2", "2" * 40, self.exb())
         self.assertEqual([m for m in D.MACHINES if "NOT1" in r["machines"][m]], list(D.MACHINES[:6]))
-        self.assertEqual([m for m in D.MACHINES if "ANDOR3" in r["machines"][m]], list(D.MACHINES[6:]))
-        self.assertEqual([len(r["machines"][m]["XOR3"]["seeds"]) for m in D.MACHINES], [3] * 8 + [2] * 4)
-        self.assertEqual(r["zero_noise_case"], dict(group="XOR3", seed=r["groups"]["XOR3"][0], machine="K01"))
+        self.assertEqual([m for m in D.MACHINES if "ANDOR3" in r["machines"][m]], list(D.MACHINES[6:12]))
+        self.assertEqual([len(r["machines"][m]["XOR3"]["seeds"]) for m in D.MACHINES], [2] * 12 + [3, 3, 2])
+        self.assertEqual(r["zero_noise_case"], dict(group="XOR3", seed=r["groups"]["XOR3"][0], machine="K13"))
         self.assertEqual({g: len(v) for g, v in r["d4_audit"].items()}, dict(NOT1=1, ANDOR3=1, XOR3=5))
 
     def test_exclusion(self):

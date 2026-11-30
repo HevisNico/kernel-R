@@ -201,7 +201,7 @@ class AfterRun(unittest.TestCase):
 
 class UPhase(unittest.TestCase):
     def setUp(self):
-        self.p, self.d = plan_for("K01")
+        self.p, self.d = plan_for("K13")                          # the first XOR3 seed of rehearsal 2 is on K13
         self.plan = CP.Plan(dict(self.p, kit_tree="/k", noise_tree="/n"), dict(mode="TEST"))
         self.m = CP.Machine.__new__(CP.Machine)
         self.m.plan, self.m.root = self.plan, Path(tempfile.mkdtemp())
@@ -221,7 +221,7 @@ class UPhase(unittest.TestCase):
 
     def test_designated_here(self):
         g = self.p["draw_groups"]
-        first = g["XOR3"][0]                                       # on K01 in rehearsal 2
+        first = g["XOR3"][0]                                       # on K13 in rehearsal 2
         fate = {k: {s: False for s in v} for k, v in g.items()}
         fate["XOR3"][first] = True
         out = self.run_phase([fate], lambda: 0.0)
@@ -232,13 +232,13 @@ class UPhase(unittest.TestCase):
     def test_deadline_names_missing_records(self):
         g = self.p["draw_groups"]
         x = g["XOR3"]
-        mine = [s for s in x if self.plan.holder("XOR3", s) == "K01"]
+        mine = [s for s in x if self.plan.holder("XOR3", s) == "K13"]
         fate = {k: {s: False for s in v} for k, v in g.items()}
         for s in x[:x.index(mine[1])]:
             fate["XOR3"].pop(s, None)                               # earlier seeds: their records not public
         fate["XOR3"][mine[1]] = True
         for s in x[:x.index(mine[1])]:
-            if self.plan.holder("XOR3", s) == "K01":
+            if self.plan.holder("XOR3", s) == "K13":
                 fate["XOR3"][s] = False
         t = iter([0.0, rules_v6.U_DEADLINE_S - 1, rules_v6.U_DEADLINE_S + 1] + [10 ** 9] * 10)
         out = self.run_phase([fate] * 10, lambda: next(t))

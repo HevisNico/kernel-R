@@ -25,7 +25,7 @@ MODE is `campaign` or `test`:
 - **test:** any other template, never the frozen one. Every output then says TEST; analysis_v6 refuses such roots.
 
 THE PLAN. The template's keys, equal to the template's values, plus the per-machine keys: mode (rehearsal2 or
-campaign), machine (K01 .. K12), base (the draw-result commit), draw_sha256, draw_groups (every group's seeds in draw
+campaign), machine (K01 .. K15), base (the draw-result commit), draw_sha256, draw_groups (every group's seeds in draw
 order), groups ({group: spec, seeds, d4_audit}, which must be draw_v6's split and D4 sample of draw_groups), and
 zero_noise_case (rehearsal 2: the first XOR3 seed in draw order, on its machine; otherwise null).
 

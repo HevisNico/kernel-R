@@ -1,4 +1,4 @@
-"""Campaign v6: analysis_v6.py on a synthetic rehearsal 2 published on a local bare remote (12 machines, 44
+"""Campaign v6: analysis_v6.py on a synthetic rehearsal 2 published on a local bare remote (15 machines, 44
 instances). Pure Python: the regeneration and compare_d2.compare are stubbed (the end-to-end test on real roots runs
 them), everything else is the real code: the draw check, the text check, the record and results branches, push times
 from the bare remote's hook, the A.12 scopes, the K0/K3 words, U, S, the measures, A.8 and A.11's statuses.
@@ -46,7 +46,7 @@ def rec(tag, seed, status="done", verdict="agrees", skew_fire=None, rnd=0):
 
 
 class Campaign:
-    """A synthetic rehearsal 2: the freeze, the draw, and 12 machines' publications."""
+    """A synthetic rehearsal 2: the freeze, the draw, and 15 machines' publications."""
 
     def __init__(self, t, plan_of=None):
         self.t = Path(t)

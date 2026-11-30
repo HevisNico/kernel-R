@@ -3,7 +3,7 @@ it builds a local bare remote standing for GitHub, a development "freeze" commit
 machines and a test template, and prints the commands to run on the environment with ngspice, Lean and SKY130. Development seeds only: every seed it
 draws must join the exclusion list of rehearsal 2.
 
-  python -B tests/devpass_v6.py WORK [machines=K01,K06] [u_deadline_s=1800] [extra_excluded=FILE]
+  python -B tests/devpass_v6.py WORK [machines=K06,K12,K13] [u_deadline_s=1800] [extra_excluded=FILE]
 
 - the remote: WORK/remote.git, with sealpush's post-receive hook (the push times the analysis reads, times=bare);
 - the freeze stand-in: one commit holding campaign-v6/PREDICTION.md (this tree's), campaign-v6/FREEZE_V6.json (the
@@ -12,8 +12,9 @@ draws must join the exclusion list of rehearsal 2.
 - the draw-result commit (DRAW_REHEARSAL2.json), the base of every record and results branch;
 - WORK/plans/PLAN_Knn.json, and WORK/template_test.json: campaign_template_v6.json with remote = WORK/remote.git and
   the given u_deadline_s (a test pass may shorten U's 6-hour deadline; campaign mode refuses it).
-K01 holds the zero-noise case and the first XOR3 seed (U); K06 holds the 6th NOT1 and the 6th XOR3 seeds (the D4
-audit), so the two machines together run every kind of step but ANDOR3's.
+Under the 15-machine split (A.7): K13 holds the zero-noise case and the first XOR3 seed; K06 holds the 6th NOT1 and
+the 24th XOR3 seeds (D4); K12 holds the 6th ANDOR3 and the 30th XOR3 seeds (D4). The three machines together run every
+kind of step of every group.
 """
 import hashlib
 import json
@@ -45,7 +46,7 @@ def rehearsal1_seeds():
 
 def main(work, *rest):
     kw = dict(a.split("=", 1) for a in rest)
-    machines = kw.get("machines", "K01,K06").split(",")
+    machines = kw.get("machines", "K06,K12,K13").split(",")
     work = Path(work).resolve()
     if work.exists() and any(work.iterdir()):
         raise SystemExit(f"{work} is not empty")
@@ -98,7 +99,7 @@ def main(work, *rest):
     print("\nRun each machine (the same host is fine, one OUTROOT each), from research/layered-networks:")
     for m in machines:
         print(f"  python -B campaign.py run test {work}/template_test.json {work}/plans/PLAN_{m}.json {work}/out_{m} "
-              f"chaincheck=<the published XOR3_88529 folder of out_K01>")
+              f"chaincheck=<the published XOR3_88529 folder of rehearsal 1>")
     print(f"\nThen the analysis:\n  python -B analysis_v6.py test {remote} {work}/analysis {work}/RESULTS.json "
           f"seed={freeze} draw={base} freeze={freeze} times=bare machines={','.join(machines)}")
     shutil.rmtree(src / ".git" / "hooks", ignore_errors=True)

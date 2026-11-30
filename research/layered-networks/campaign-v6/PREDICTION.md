@@ -34,7 +34,8 @@ groups, one function each, at 27 °C, typical corner, the family design point:
 Every cell is measured alone, the network's answers are **predicted before any network run**, with Lean's kernel as
 the last word on each cell, and the network runs test the prediction.
 
-**The instances.** 145 fresh instances: **60 NOT1, 32 ANDOR3, 53 XOR3**, sized from the yield lot (Appendix A.1).
+**The instances.** 168 fresh instances: **60 NOT1, 39 ANDOR3, 69 XOR3**, sized from the yield lot by a written rule
+(Appendix A.1).
 Seeds from the hash of the commit that publishes this file (section 1); never extended, replaced or rerun.
 
 **What is predicted.**
@@ -73,7 +74,7 @@ K0. ANDOR3 is not expected to be established at K3.
 - **The exclusion list** is a file inside the commit whose hash is used. It is built by hand from the seeds known to
   be used, each with its noise seeds `10 S + n` (Appendix A.7). There is no scan of every branch.
 - **The draw result** (each seed, its group and its machine) is published in the commit that follows.
-- **Twelve machines**, K01 to K12, split by the draw alone (A.7).
+- **Fifteen machines**, K01 to K15, split by the draw alone (A.7).
 - **One freeze commit, pushed once.** If a freeze must be redone, the old one stays public with the reason. Any
   rehearsal seed simulated under it joins the exclusion list.
 - **Never extended, never rerun.** An incomplete run makes its instance "not completed", with its cause.
@@ -88,8 +89,8 @@ K0. ANDOR3 is not expected to be established at K3.
   a sample fixed by the draw checks the bound, after the record commit (A.9).
 - **Fail closed.** When the inverters' K3 budget is not ok, stage D is refused and the instance has no prediction.
 - **The record commit, one per machine.** When every stage D job of the machine has a final status, the machine
-  pushes one commit to its own record branch (`evidence/campaign-v6-records-K01` … `K12`; in rehearsal 2,
-  `evidence/campaign-v6-rehearsal2-records-K01` … `K12`), listing **every instance drawn for it**, failed ones
+  pushes one commit to its own record branch (`evidence/campaign-v6-records-K01` … `K15`; in rehearsal 2,
+  `evidence/campaign-v6-rehearsal2-records-K01` … `K15`), listing **every instance drawn for it**, failed ones
   included, with:
   - its status (done, or failed with the cause: for a failed stage D, the simulator's own status line);
   - its eligibility, room_K3 and designation for N1–N3;
@@ -132,7 +133,7 @@ On each machine, after its barrier, in a fixed sequence whatever the results:
   enough to see the extra s, but it was the trace that allowed going back to the voltages and arrival times. The D4
   sample answers another question, the 0.005 bound, and plays no part in it.
 - **Publication.** After each stage, each machine pushes once to its own evidence branch (`evidence/campaign-v6-K01`
-  … `K12`; in rehearsal 2, `evidence/campaign-v6-rehearsal2-K01` … `K12`), with the pushes approved in advance: for
+  … `K15`; in rehearsal 2, `evidence/campaign-v6-rehearsal2-K01` … `K15`), with the pushes approved in advance: for
   each network run, the small run record (letters, first-layer arrival dates, status: `noisy_record.json`, or
   `untrained_record.json` for U), the SHA-256 of its extract and the SHA-256 of any retained raw trace (U has no
   extract: for U, the SHA-256 of its retained raw trace); the statuses; the D4 audit's records. The `-records-Knn`
@@ -247,7 +248,7 @@ As in the function-family campaign:
 - **D4** rests on an assumed bound; the audit checks it on the 6th, 12th, … instance of each group and assumes no
   other instance of the group is worse than its worst audited one (A.9).
 - **The seeds.** Whoever makes a seed commit could in principle try several. Any code change changes the seeds, and
-  judging a seed set needs stage D on all 145 instances. The exclusion list comes from known used seeds, not a scan.
+  judging a seed set needs stage D on all 168 instances. The exclusion list comes from known used seeds, not a scan.
 
 ---
 
@@ -255,11 +256,16 @@ As in the function-family campaign:
 
 ### A.1 Sizes and thresholds
 
-- Rule: `N = ceil(20 / L0)`, with L0 the lower end of the 90 % Wilson interval (z = 1.6449), on the yield lot's
-  56 development seeds (`YIELD_LOT_RULE_2.md` §4). NOT1 is fixed at 60.
-  - ANDOR3: 19/24 at K0, L0 0.6295, N = 32.
-  - XOR3: 13/24 under the margin rule, L0 0.3788, N = 53. "Confirmed: XOR3 size = 53 for the campaign." (decided)
-  - NOT1: 8/8, L0 0.7473; the rule would give 27; fixed at 60.
+- Rule, fixed before the freeze from the yield lot already known, not after rehearsal 2: for each group, the
+  smallest N such that, with every prediction right, P(fewer eligible instances than the group's K0 threshold)
+  ≤ 5 % at L0, the lower end of the 90 % Wilson interval (z = 1.6449) of the yield lot's eligible rate, on its 56
+  development seeds (`YIELD_LOT_RULE_2.md` §4). Binomial; it assumes no eligible instance is lost to an interruption
+  or an arrival out of range. Computed by `sizes_v6.py`.
+  - ANDOR3: 19/24 at K0, L0 0.6295, threshold 20: N = 39 (P 4.88 %; 38 gives 7.04 %).
+  - XOR3: 13/24 under the v6 eligibility (A.2), L0 0.3788, threshold 20: N = 69 (P 4.76 %; 68 gives 5.67 %).
+  - NOT1: 8/8, L0 0.7473, threshold 30: the rule gives 47; NOT1 is fixed at 60, above it (P(fewer than 30) at 60
+    ≈ 1e-5).
+  - In all, 60 + 39 + 69 = 168 instances.
 - K0 thresholds: 30 held for NOT1, 20 for ANDOR3, 20 for XOR3. K3 threshold: 5 held for every group.
 
 ### A.2 XOR3 eligibility
@@ -327,12 +333,13 @@ The ranges and bound (b) concern XOR3 only.
 
 ### A.6 Known in advance
 
-P(not established at K0 | every prediction right), binomial at the lot's point rate / its lower 90 % bound: NOT1
-≈ 0 / ≈ 0; ANDOR3 ≈ 0.9 % / ≈ 40 %; XOR3 ≈ 0.6 % / ≈ 44 %, ≈ 0.8 % / ≈ 48 % with one eligible XOR3 lost.
+At 60 / 39 / 69 (`sizes_v6.py`), binomial at the lot's point rate / its lower 90 % bound:
 
-At K3, expected candidates: NOT1 37.5 / 20.9, ANDOR3 4.0 / 1.6, XOR3 13.2 / 7.2. P(fewer than 5): NOT1 ≈ 0, ANDOR3
-≈ 63 % / ≈ 98 %, XOR3 ≈ 0.1 % / ≈ 13.9 %. **ANDOR3 is not expected to be established at K3**, so neither is "all
-three groups together" at K3.
+- P(not established at K0 | every prediction right): NOT1 ≈ 0 / ≈ 0.001 %; ANDOR3 ≈ 0.003 % / ≈ 4.9 %; XOR3
+  ≈ 0.001 % / ≈ 4.8 %. With one eligible instance lost: ANDOR3 ≈ 0.006 % / ≈ 7.0 %; XOR3 ≈ 0.001 % / ≈ 5.7 %.
+- At K3, expected candidates: NOT1 37.5 / 20.9, ANDOR3 4.9 / 2.0, XOR3 17.2 / 9.3. P(fewer than 5): NOT1 ≈ 0 / ≈ 0,
+  ANDOR3 ≈ 45 % / ≈ 95 %, XOR3 ≈ 0.003 % / ≈ 3.5 %. **ANDOR3 is not expected to be established at K3** (its
+  expected count is below 5), so neither is "all three groups together" at K3.
 
 ### A.7 Seeds
 
@@ -342,13 +349,14 @@ three groups together" at K3.
   commit and the label in place of the beacon and the round.
 - A candidate is kept if it is not in the exclusion list, not already kept in any group, and none of `10 S + j`,
   j = 0 to 3, is in the list (`draw_seeds.draw`'s test).
-- The first kept seeds of each group are its seeds, in draw order (campaign 60, 32, 53; rehearsal 6, 6, 32).
-- **The split.** Within each group, seeds are dealt in draw order to K01, K02, …, K12, one machine at a time in
+- The first kept seeds of each group are its seeds, in draw order (campaign 60, 39, 69; rehearsal 6, 6, 32).
+- **The split.** Within each group, seeds are dealt in draw order to K01, K02, …, K15, one machine at a time in
   turn. When the group changes, dealing continues from the next machine, not from K01. In the campaign:
-  - NOT1: 5 per machine, the last on K12;
-  - ANDOR3, from K01: 3 on K01–K08, 2 on K09–K12;
-  - XOR3, from K09: 5 on K09–K12 and K01, 4 on K02–K08.
-- In rehearsal 2: NOT1 on K01–K06, ANDOR3 on K07–K12, XOR3 from K01: 3 on K01–K08, 2 on K09–K12.
+  - NOT1: 4 per machine, the last on K15;
+  - ANDOR3, from K01: 3 on K01–K09, 2 on K10–K15;
+  - XOR3, from K10: 5 on K10–K15 and K01–K03, 4 on K04–K09.
+- Rehearsal 2 uses the same 15-machine split: NOT1 on K01–K06, ANDOR3 on K07–K12, XOR3 from K13: 3 on K13–K14,
+  2 on K15 and K01–K12.
 - **The exclusion list** holds every seed and every noise seed already used, with no bound on their size: the
   layered campaign's `EXCLUDED.json` on `main`, rehearsal 1, the yield lot, the XOR study steps 1–3, earlier
   campaigns, and, for the campaign, rehearsal 2 and any rehearsal simulated under a superseded freeze.
@@ -401,8 +409,8 @@ three groups together" at K3.
 ### A.11 The zero-noise identity
 
 - **The case, fixed in advance**: the first XOR3 seed of rehearsal 2 in draw order. It is known from the draw, and by
-  A.7 it goes to K01 (NOT1 fills K01–K06, ANDOR3 K07–K12, so XOR3 starts again at K01). K01 runs the control after
-  its own barrier, without waiting for other machines' record commits.
+  A.7 it goes to K13 (NOT1 fills K01–K06, ANDOR3 K07–K12, so XOR3 starts at K13). K13 runs the control after its
+  own barrier, without waiting for other machines' record commits.
 - If it cannot run (for example, its stage D is not done), it is "not run", with the cause, and the report says the
   zero-noise identity remains unverified. No other seed replaces it.
 - It runs whether the seed is eligible or not: it compares N0 with the noise path at amplitude 0 and needs no

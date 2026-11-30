@@ -13,7 +13,7 @@ The rule (A.7):
 - a candidate is kept if it is not in the exclusion list, not already kept in any group, and none of 10 S + j,
   j = 0 to 3, is in the list (draw_seeds.draw's test);
 - the first kept seeds of each group are its seeds, in draw order.
-The split: within each group, seeds are dealt in draw order to K01 ... K12, one machine at a time in turn; when the
+The split: within each group, seeds are dealt in draw order to K01 ... K15, one machine at a time in turn; when the
 group changes, dealing continues from the next machine. The D4 sample is the 6th, 12th, ... instance of each group in
 draw order (A.9). The retention list is every XOR3 N0 (§3).
 
@@ -29,8 +29,8 @@ import sys
 HERE = Path(__file__).resolve().parent
 LO, SPAN = 10000, 90000                     # draw_seeds.LO, draw_seeds.SPAN
 GROUP_ORDER = ("NOT1", "ANDOR3", "XOR3")    # draw_seeds.GROUP_ORDER
-MACHINES = tuple(f"K{i:02d}" for i in range(1, 13))
-SIZES = dict(rehearsal2=dict(NOT1=6, ANDOR3=6, XOR3=32), campaign=dict(NOT1=60, ANDOR3=32, XOR3=53))
+MACHINES = tuple(f"K{i:02d}" for i in range(1, 16))
+SIZES = dict(rehearsal2=dict(NOT1=6, ANDOR3=6, XOR3=32), campaign=dict(NOT1=60, ANDOR3=39, XOR3=69))   # A.1, sizes_v6.py
 LABELS = dict(rehearsal2="kernel-R campaign v6 rehearsal 2", campaign="kernel-R campaign v6")
 SPECS = dict(NOT1="specs/not1.json", ANDOR3="specs/andor3.json", XOR3="specs/xor3.json")
 D4_EVERY = 6
