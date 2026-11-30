@@ -3,7 +3,6 @@
   python -B tests/test_rules_v6.py
 """
 import hashlib
-import json
 from pathlib import Path
 import subprocess
 import sys

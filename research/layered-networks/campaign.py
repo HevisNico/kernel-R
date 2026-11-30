@@ -1,90 +1,64 @@
-"""The campaign driver: one file, in place of the chain campaign_run.py … campaign_run17.py (the owner's decision,
-relayed 2026-11-26). No new feature. The measuring code is called unchanged, each step a subprocess:
-- stage_d6.py (deck, D, seal);
+"""The campaign v6 driver (campaign-v6/PREDICTION.md): campaign.py of the freeze 5d02acce, which ran rehearsal 1 on 12
+machines, with only the changes the text states (§7). It executes the plan and records what happened; it compares
+nothing and assigns no verdict: one analysis (analysis_v6.py) assigns every verdict of Appendix A. The measuring
+code is called unchanged, each step a subprocess:
+- stage_d6.py (deck, D, seal), stage_d7.py (the v5 fields: eligibility, sealed ranges, announced letters, designation);
 - indeck_noise4.py → the kit's invinst.indeck (the inverter gate);
-- sealpush2.py (the seal push);
 - controls4.py (stage N, U);
-- compare_d2.py (the comparisons).
-trace_extract.py, seal.py, spec.py and the envchecks are imported as libraries. No module attribute is reassigned at
-run time, there is no subclass, and every plan or template value is read once (`Plan`). A missing value is a refusal:
-there is no default.
+- trace_extract.py (the extract of every network run).
+records_v6.py publishes (the record commit, the results branch), draw_v6.py gives the split, rules_v6.py the
+designation of U. No module attribute is reassigned at run time, and every plan or template value is read once
+(`Plan`). A missing value is a refusal: there is no default.
 
-  campaign.py launch MODE TEMPLATE PLAN OUTROOT     the checks, then `run` detached (setsid nohup); returns its pid
+  campaign.py launch MODE TEMPLATE PLAN OUTROOT [chaincheck=DIR]   the checks, then `run` detached (setsid nohup); returns its pid
   campaign.py run    MODE TEMPLATE PLAN OUTROOT     the run itself (what launch and resume start), in the foreground
   campaign.py resume MODE TEMPLATE PLAN OUTROOT     `run` detached on an existing OUTROOT, after a stop
-  campaign.py steps  MODE TEMPLATE PLAN OUTROOT room=yes|no eligible=yes|no
-                                                    no-run mode: every step of every instance as JSON lines (argv,
-                                                    cwd, env additions, expected outputs, time limit, guard, cores)
+  campaign.py steps  MODE TEMPLATE PLAN OUTROOT designated=yes|no
+                                                    no-run mode: every step of every instance as JSON lines
   campaign.py check  MODE TEMPLATE PLAN             the template and plan checks alone, as JSON
   campaign.py wait   OUTROOT [seconds<=590]         exit 0 when the run has ended, 3 while it runs
   campaign.py status OUTROOT
 
 MODE is `campaign` or `test`:
-- **campaign:** TEMPLATE must be campaign_template.json with the frozen sha256 (FROZEN_TEMPLATE_SHA256), every file
-  of FREEZE_PINS.json must match its sha256 (campaign.py, analysis.py and the template among them), and this tree must
-  be clean: no changed tracked file and no untracked .py or .json. Otherwise nothing starts. The pins' check is
-  recorded in TEMPLATE_CHECK.json in both modes.
-- **test:** any other template (a test template), never the frozen one. Every output then says TEST: ENV.json,
-  RESULT.json, every status.json and DONE carry "mode": "TEST". analysis.py refuses such roots.
+- **campaign:** TEMPLATE must be campaign_template_v6.json with the frozen sha256 (FROZEN_TEMPLATE_SHA256), every file
+  of FREEZE_PINS.json must match its sha256, and this tree must be clean. Otherwise nothing starts;
+- **test:** any other template, never the frozen one. Every output then says TEST; analysis_v6 refuses such roots.
 
-ENV.json and RESULT.json record this file's sha256 and the template's.
+THE PLAN. The template's keys, equal to the template's values, plus the per-machine keys: mode (rehearsal2 or
+campaign), machine (K01 .. K12), base (the draw-result commit), draw_sha256, draw_groups (every group's seeds in draw
+order), groups ({group: spec, seeds, d4_audit}, which must be draw_v6's split and D4 sample of draw_groups), and
+zero_noise_case (rehearsal 2: the first XOR3 seed in draw order, on its machine; otherwise null).
 
-THE PLAN. The template's keys, equal to the template's values, plus the per-machine keys of plan_split3.py: what,
-groups, U_groups, remote_duplicates (with home_machine, home_branch, home_instance), controls ({"duplicate": {}}: no
-same-machine duplicate in the campaign), keep_raw, and seal_push.branch. Refused:
-- a missing key, an extra key, or a different value;
-- a malformed per-machine part;
-- a tree that is not a clean worktree of this repository at its commit;
-- a K3 budget whose sha256 differs.
+ON EACH MACHINE, in a fixed sequence whatever the results (§2, §3):
+1. **blocking checks** at every start: envcheck_layered4 and the chain check (XOR3_88529 case 3 against
+   CHAIN_CHECK_REFERENCE.json, by dev/rehearsal1/replay/replay.py, on chaincheck=DIR); a failure runs nothing;
+2. **stage D** of every instance: deck; inverters (front groups; inv/K3_BUDGET.json not ok refuses D: fail closed); D
+   (stage_d6.py run, never with solo scans: every gate uses D4 = 0.005); v5 (stage_d7.py augment D → V5); seal (of V5);
+3. **the record commit** (records_v6.push_record), once every stage D job has a final status, then **the stage D
+   files** on the results branch;
+4. **the barrier** (records_v6.barrier), checked at every start: no network run before it holds;
+5. **stage N0** on every instance whose stage D is done; with it, **the D4 audit** (stage_d6.py run with solo scans
+   into D4/, on the plan's d4_audit seeds, its gate unused) and, on the machine holding it, **the zero-noise case**
+   (rehearsal 2: the noise path at amplitude 0 into NZ/); then **N1, N2, N3** on the instances the record designates
+   (V5 prediction v5.designated_noisy). Each network run is controls4.py with seal_log = the record commit;
+6. **U**: per group, on the group's first eligible seed in draw order, designated from the public record commits
+   (rules_v6.u_designation), with the 6-hour deadline after this machine's last N0-N3 run; only U waits;
+7. **one publication per stage** on the results branch: the run records, the SHA-256 of each extract and of each
+   retained raw trace, the statuses, the D4 audit's records.
 
-THE STEPS of an instance, in OUTROOT/<TAG>_<seed>/:
-- deck      stage_d6.py deck
-- inverters front groups only: indeck_noise4.py (the kit's gate, the noise4 K3 budget); inv/K3_BUDGET.json ok
-- D         stage_d6.py run (solo=1 when the seed is in groups[g].d4_audit); the kernel is the last word on Cell.Valid
-- seal      stage_d6.py seal
-- sealpush  sealpush2.py push (one at a time per machine)
-- N0, C0    controls4.py stagen round 0, then compare_d2.py noiseless
-- N<n>, C<n> for n = 1..rounds, only with room at K3, each round a job of its own
-Before every N<n>:
-- seal_push.json must say pushed true, with a 40-hex commit;
-- the round waits until seal_push_delay_s after the push;
-- N<n>/SEAL_LOG.json is written.
-After an agreeing C<n>:
-- the extract (trace_extract.py) is written first;
-- then the raw is deleted, except N0 of a keep_raw instance.
-
-The raw is kept whenever the comparison is not "agrees", when the extract fails, for U when U fails, and for every
-duplicate.
-
-PER MACHINE:
-- **U**, per group of U_groups: once every instance of the group has ended its chain, U runs on the first instance in
-  seed order that is eligible at K0 (controls4.py untrained).
-- **The remote duplicates**, after the instances, one after the other. Each waits for its home's SEALS.txt line on
-  home_branch, polling every duplicate_wait.interval_s for at most limit_s. It then fetches and checks the seal folder,
-  runs N0, and compares.
-
-THE DISK. launch refuses below disk_launch_gb free. During the run, below disk_guard_gb:
-- no step, U or duplicate starts: it is held, listed in RESULT.json stopped_for_disk, and a later run starts it;
-- the comparisons C<n> are exempt, and only they (each start below the guard is logged in GUARD_EXEMPT.json).
+AFTER EACH NETWORK RUN (§3): the extract is written (trace_extract.py) and verified; the raw trace is then deleted,
+except for the retention list (every XOR3 N0). If the extraction or its verification fails, the raw trace is kept and
+the incident is reported. This holds for every run, U included.
 
 TIME LIMITS: time_limits_s per kind. At the limit the child's process group is killed and the step is "timeout".
 
 THE CHILDREN. `run` and `resume` refuse while an ngspice process runs, the OUTROOT's driver is alive, or any other
-process names the OUTROOT on its command line (campaign.py wait and status excepted). On SIGTERM or
-SIGINT the driver kills every running child's process group (logged in SIGNALS.json) and exits; those steps stay
-"running" and become "interrupted" at the next run. A driver killed by SIGKILL cannot do this: its children are then
-found by the ngspice refusal.
+process names the OUTROOT on its command line. On SIGTERM or SIGINT the driver kills every running child's process
+group (logged in SIGNALS.json) and exits; those steps stay "running" and become "interrupted" at the next run.
 
-THE RESULT. Once every instance's chain, rounds and U have ended, and before any remote duplicate starts waiting:
-RESULT_INSTANCES.json (the instances' part of RESULT.json), SHA256SUMS.instances and INSTANCES_DONE. A machine's
-instance results therefore never depend on another machine's seal. RESULT.json, SHA256SUMS and DONE follow the
-duplicates.
-
-U takes no core of the budget (as in the chain).
-
-THE RESUME RULE. A step found "running" when a run starts (started, never ended: the driver or the machine stopped)
-becomes "interrupted". A step not done (failed, timeout, interrupted, refused) is never started again. Its instance
-ends there: "not completed". `run` on an existing OUTROOT therefore only starts what never started.
+THE RESUME RULE. A step found "running" when a run starts becomes "interrupted". A step not done (failed, timeout,
+interrupted, refused) is never started again. Its instance ends there: "not completed". `run` on an existing OUTROOT
+therefore only starts what never started. A publication already in the results log is not pushed again.
 """
 import concurrent.futures as cf
 import datetime
@@ -95,31 +69,36 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import draw_v6  # noqa: E402
 import envcheck_layered3 as E3  # noqa: E402
 import envcheck_layered4 as E4  # noqa: E402
-import seal as sealmod  # noqa: E402
+import records_v6 as RV  # noqa: E402
+import rules_v6  # noqa: E402
 import spec as specmod  # noqa: E402
 import trace_extract  # noqa: E402
 
 PY = sys.executable
-FROZEN_TEMPLATE = HERE / "campaign_template.json"
-FROZEN_TEMPLATE_SHA256 = "02af33e0c79b3dbdc320d3dd4e0dab26374cbd00a79bc249fcf20631a3cce756"
+FROZEN_TEMPLATE = HERE / "campaign_template_v6.json"
+FROZEN_TEMPLATE_SHA256 = "TO BE FIXED AT THE FREEZE"
 PINS = HERE / "FREEZE_PINS.json"
-MUST_BE_PINNED = ("research/layered-networks/campaign.py", "research/layered-networks/analysis.py",
-                  "research/layered-networks/campaign_template.json")
-PER_MACHINE = ("what", "groups", "U_groups", "remote_duplicates", "controls", "keep_raw")
-BRANCH = re.compile(r"evidence/combined-seals-K\d{2}")
-TEST_BRANCH = re.compile(r"evidence/(combined-seals|devtest-seals|devtest-seals2)-K\d{2}")   # test mode only: the test-phase seal logs
-KINDS = ("deck", "inverters", "D", "seal", "N", "C", "U", "dup")
+MUST_BE_PINNED = ("research/layered-networks/campaign.py", "research/layered-networks/analysis_v6.py",
+                  "research/layered-networks/campaign_template_v6.json", "research/layered-networks/records_v6.py",
+                  "research/layered-networks/draw_v6.py", "research/layered-networks/rules_v6.py")
+PER_MACHINE = ("mode", "machine", "base", "draw_sha256", "draw_groups", "groups", "zero_noise_case")
+TEMPLATE_KEYS = {"cores", "disk_guard_gb", "disk_launch_gb", "k3_budget_sha256", "kit_commit", "noise_commit",
+                 "overlay", "remote", "rounds", "stage_d_script", "stagen", "testError_rule", "time_limits_s",
+                 "u_deadline_s", "u_poll_s", "what"}
+KINDS = ("deck", "inverters", "D", "v5", "seal", "N", "D4", "U")
 WAIT_MAX_S = 590
+CHAIN_REF = HERE / "CHAIN_CHECK_REFERENCE.json"
 LEAN_DIR = HERE.parent / "learned-coincidence"
 KERNEL_SOURCES = {
     "Target.lean": "da5db52c5f04caa7599360a1538a8de8d5d396a8fcc91c550702cba7715fc7e5",
@@ -274,6 +253,7 @@ def run_child(argv, cwd, log, timeout):
     return rc, round(ru.ru_utime + ru.ru_stime, 1), killed.is_set()
 
 
+
 # ================================================================================================ template and plan
 
 def load_template(mode, path):
@@ -286,67 +266,56 @@ def load_template(mode, path):
     if mode == "test" and h == FROZEN_TEMPLATE_SHA256:
         raise Refused("refused: test mode needs a test template, not the frozen one")
     t = json.loads(b)
-    need = {"allow_dry_seal", "cores", "disk_guard_gb", "disk_launch_gb", "duplicate_wait", "k3_budget_sha256",
-            "kit_commit", "noise_commit", "overlay", "rounds", "seal_push", "seal_push_delay_s", "stage_d_script",
-            "stagen", "testError_rule", "time_limits_s", "what"}
-    if set(t) != need:
-        raise Refused(f"refused: template keys {sorted(set(t) ^ need)} missing or extra")
-    if t["stage_d_script"] != "stage_d6.py" or t["stagen"] != "controls4" or t["allow_dry_seal"] is not False:
-        raise Refused("refused: this driver runs stage_d6.py, controls4 and no dry seal only")
-    if set(t["time_limits_s"]) != set(KINDS) or set(t["duplicate_wait"]) != {"interval_s", "limit_s"}:
-        raise Refused("refused: time_limits_s or duplicate_wait incomplete")
-    if set(t["seal_push"]) != {"remote", "dry"} or t["seal_push"]["dry"] is not False:
-        raise Refused("refused: seal_push must be {remote, dry: false}")
+    if set(t) != TEMPLATE_KEYS:
+        raise Refused(f"refused: template keys {sorted(set(t) ^ TEMPLATE_KEYS)} missing or extra")
+    if t["stage_d_script"] != "stage_d6.py" or t["stagen"] != "controls4":
+        raise Refused("refused: this driver runs stage_d6.py and controls4 only")
+    if set(t["time_limits_s"]) != set(KINDS):
+        raise Refused("refused: time_limits_s incomplete")
+    if t["u_deadline_s"] != rules_v6.U_DEADLINE_S:
+        raise Refused(f"refused: u_deadline_s must be {rules_v6.U_DEADLINE_S} (A.10)")
     return t, dict(mode="CAMPAIGN" if mode == "campaign" else "TEST", template=str(Path(path).resolve()),
                    template_sha256=h, driver_sha256=sha(__file__))
 
 
 def check_plan(plan, t, mode):
-    """The plan against the template: a list of reasons (empty: it agrees). Campaign mode accepts only the campaign's
-    seal-log branches, evidence/combined-seals-K<nn>; test mode also evidence/devtest-seals-K<nn>
-    and evidence/devtest-seals2-K<nn> (the second test-phase run: a seal is append-only)."""
+    """The plan against the template and the draw: a list of reasons (empty: the plan is accepted). The machine's groups must be
+    draw_v6's split of draw_groups for this machine, with draw_v6's D4 sample; the zero-noise case is the first XOR3
+    seed in draw order in rehearsal 2, and none in the campaign."""
     bad = []
-    branches = BRANCH if mode == "campaign" else TEST_BRANCH
     for k in sorted(t):
         if k == "what":
             continue
         if k not in plan:
             bad.append(f"missing key {k}")
-        elif k == "seal_push":
-            sp = {x: y for x, y in (plan[k] or {}).items() if x != "branch"}
-            if sp != t[k]:
-                bad.append(f"seal_push {sp} differs from the template's {t[k]}")
         elif plan[k] != t[k]:
             bad.append(f"{k} is {plan[k]!r}, the template's is {t[k]!r}")
     for k in sorted(set(plan) - set(t) - set(PER_MACHINE)):
         bad.append(f"key {k} is not allowed")
-    for k in sorted(set(PER_MACHINE) - {"what"} - set(plan)):
+    for k in sorted(set(PER_MACHINE) - set(plan)):
         bad.append(f"missing per-machine key {k}")
-    branch = (plan.get("seal_push") or {}).get("branch")
-    if not branches.fullmatch(str(branch)):
-        bad.append(f"seal_push.branch {branch!r} is not {branches.pattern}")
-    if plan.get("controls") != {"duplicate": {}}:
-        bad.append("controls must be {\"duplicate\": {}} (no same-machine duplicate)")
-    names = set()
-    for g, v in (plan.get("groups") or {}).items():
-        if set(v) != {"spec", "seeds", "d4_audit"}:
-            bad.append(f"group {g}: keys {sorted(v)} are not spec, seeds, d4_audit")
-            continue
-        tag = specmod.load(HERE / v["spec"])["tag"]
-        names |= {f"{tag}_{s}" for s in v["seeds"]}
-        if set(v["d4_audit"]) - set(v["seeds"]):
-            bad.append(f"{g}: d4_audit seeds not among its seeds")
-    if set(plan.get("keep_raw") or []) - names:
-        bad.append("keep_raw names an instance not in this plan")
-    if set(plan.get("U_groups") or []) - set(plan.get("groups") or {}):
-        bad.append("U_groups names a group not in this plan")
-    for x in plan.get("remote_duplicates") or []:
-        if set(x) != {"group", "spec", "seed", "home_machine", "home_branch", "home_instance"}:
-            bad.append(f"remote duplicate {x.get('seed')}: keys {sorted(x)} (seal_log or seal_dir are not allowed)")
-            continue
-        inst = f"{specmod.load(HERE / x['spec'])['tag']}_{x['seed']}"
-        if not branches.fullmatch(str(x["home_branch"])) or x["home_branch"] == branch or x["home_instance"] != inst:
-            bad.append(f"remote duplicate {inst}: home_branch or home_instance wrong")
+    if bad:
+        return bad
+    if plan["mode"] not in draw_v6.SIZES:
+        return [f"mode {plan['mode']!r} is not rehearsal2 or campaign"]
+    if plan["machine"] not in draw_v6.MACHINES:
+        return [f"machine {plan['machine']!r}"]
+    if not re.fullmatch(r"[0-9a-f]{40}", str(plan["base"])):
+        bad.append(f"base {plan['base']!r} is not a full commit hash (the draw-result commit)")
+    dg = plan["draw_groups"]
+    if {g: len(v) for g, v in dg.items()} != draw_v6.SIZES[plan["mode"]]:
+        bad.append(f"draw_groups sizes are not {draw_v6.SIZES[plan['mode']]}")
+    split, audit = draw_v6.split(dg), draw_v6.d4_audit(dg)
+    want = {g: dict(spec=draw_v6.SPECS[g], seeds=v, d4_audit=[s for s in v if s in audit[g]])
+            for g, v in split[plan["machine"]].items()}
+    if plan["groups"] != want:
+        bad.append("groups are not draw_v6's split and D4 sample of draw_groups for this machine")
+    zc = None
+    if plan["mode"] == "rehearsal2":
+        s0 = dg["XOR3"][0]
+        zc = dict(group="XOR3", seed=s0, machine=draw_v6.machine_of(split, "XOR3", s0))
+    if plan["zero_noise_case"] != zc:
+        bad.append(f"zero_noise_case is {plan['zero_noise_case']!r}, not {zc!r}")
     return bad
 
 
@@ -394,6 +363,7 @@ def check(mode, template_path, plan_path):
     return Plan(dict(plan, **trees), campaign), b, tc
 
 
+
 class Plan:
     """Every value the run reads, read here once."""
 
@@ -403,23 +373,27 @@ class Plan:
         self.cores = int(p["cores"])
         self.guard_gb = float(p["disk_guard_gb"])
         self.launch_gb = float(p["disk_launch_gb"])
-        self.wait_interval_s = int(p["duplicate_wait"]["interval_s"])
-        self.wait_limit_s = int(p["duplicate_wait"]["limit_s"])
         self.overlay = p["overlay"]
         self.rounds = int(p["rounds"])
-        self.remote = p["seal_push"]["remote"]
-        self.branch = p["seal_push"]["branch"]
-        self.delay_s = float(p["seal_push_delay_s"])
+        self.remote = p["remote"]
         self.rule = p["testError_rule"]
         self.limits = {k: float(v) for k, v in p["time_limits_s"].items()}
+        self.u_deadline_s = float(p["u_deadline_s"])
+        self.u_poll_s = float(p["u_poll_s"])
         self.kit_tree, self.noise_tree = Path(p["kit_tree"]), Path(p["noise_tree"])
         self.nz = self.noise_tree / "research" / "layered-networks"
         self.kit = self.kit_tree / "research" / "circuit" / "inverter" / "instances"
         self.budget = self.nz / "noise4_budget.json"
+        self.mode, self.machine, self.base = p["mode"], p["machine"], p["base"]
         self.groups = p["groups"]
-        self.u_groups = set(p["U_groups"])
-        self.keep_raw = set(p["keep_raw"])
-        self.duplicates = [dict(x) for x in p["remote_duplicates"]]
+        self.draw_groups = p["draw_groups"]
+        self.split = draw_v6.split(p["draw_groups"])
+        self.zero_noise_case = p["zero_noise_case"]
+        self.record_branch, self.results_branch = RV.branches(self.mode, self.machine)
+
+    def holder(self, group, seed):
+        """The machine that holds a seed of the draw (draw_v6's split)."""
+        return draw_v6.machine_of(self.split, group, seed)
 
 
 def check_trees(plan_raw):
@@ -531,32 +505,35 @@ class Budget:
             self.cv.notify_all()
 
 
+
 class Machine:
     def __init__(self, plan, root, env_add):
         self.plan, self.root, self.env_add = plan, root, env_add
         self.budget = Budget(plan.cores)
-        self.seal_lock = threading.Lock()
         self.lock = threading.Lock()
         self.held = []
 
     def guard(self, inst, step, kind):
-        """(may start, free GB). Every kind is guarded but C, the comparisons (they delete raws)."""
+        """(may start, free GB). Every kind is guarded."""
         free = round(free_gb(self.root), 2)
         if free >= self.plan.guard_gb:
-            return True, free
-        if kind == "C":
-            with self.lock:
-                f = self.root / "GUARD_EXEMPT.json"
-                log = json.loads(f.read_text()) if f.exists() else []
-                log.append(dict(instance=inst, step=step, free_gb=free, guard_gb=self.plan.guard_gb))
-                f.write_text(dumps(log))
             return True, free
         with self.lock:
             self.held.append(dict(instance=inst, step=step, free_gb=free))
         return False, free
 
+    def incident(self, **kw):
+        with self.lock:
+            f = self.root / "INCIDENTS.json"
+            log = json.loads(f.read_text()) if f.exists() else []
+            log.append(dict(kw, at=now()))
+            f.write_text(dumps(log))
+
 
 # ================================================================================================ an instance
+
+CHAIN = ("deck", "inverters", "D", "v5", "seal")
+
 
 class Instance:
     def __init__(self, machine, group, seed):
@@ -635,7 +612,8 @@ class Instance:
 
     # ---------------------------------------------------------------------------------------- the steps' argv
     def steps_chain(self):
-        """(name, argv, outputs, kind, cwd, cores) of deck .. sealpush."""
+        """(name, argv, outputs, kind, cwd, cores) of deck .. seal. D never runs solo scans (A.9: every gate uses 0.005);
+        v5 adds the v5 fields (stage_d7.py augment D -> V5); the seal seals V5."""
         d, sp, ov, seed, p = self.dir, HERE / self.spec_path, self.plan.overlay, self.seed, self.plan
         sd = HERE / "stage_d6.py"
         out = [("deck", [PY, "-B", sd, "deck", sp, d / "deck.spice", f"overlay={ov}"], ["deck.spice"], "deck", HERE, 1)]
@@ -645,108 +623,84 @@ class Instance:
                         ["inv/inverter_gate.json", "inv/SHA256SUMS", "inv/K3_BUDGET.json"], "inverters", HERE,
                         self.s["m"]))
         inv = [f"inverters={d / 'inv' / 'inverter_gate.json'}"] if self.s["front"] else []
-        solo = ["solo=1"] if self.audited else []
-        out.append(("D", [PY, "-B", sd, "run", sp, d / "D", seed, f"overlay={ov}", f"rule={p.rule}", *inv, *solo],
+        out.append(("D", [PY, "-B", sd, "run", sp, d / "D", seed, f"overlay={ov}", f"rule={p.rule}", *inv],
                     ["D/record.json", "D/prediction.json"], "D", HERE, 1))
-        out.append(("seal", [PY, "-B", sd, "seal", d / "seal", d / "D"], ["seal/SHA256SUMS", "seal/MANIFEST.json"],
+        out.append(("v5", [PY, "-B", HERE / "stage_d7.py", "augment", sp, d / "D", d / "V5", *inv],
+                    ["V5/prediction.json"], "v5", HERE, 1))
+        out.append(("seal", [PY, "-B", sd, "seal", d / "seal", d / "V5"], ["seal/SHA256SUMS", "seal/MANIFEST.json"],
                     "seal", HERE, 1))
-        out.append(("sealpush", [PY, "-B", HERE / "sealpush2.py", "push", p.remote, p.branch, d.name, d / "seal",
-                                 self.m.root / ".seal_log_work", d / "seal_push.json"], ["seal_push.json"], "seal", HERE, 1))
         return out
 
-    def seal_log(self):
-        """(commit, branch) of this instance's pushed seal, or None (a dry seal never counts)."""
-        f = self.dir / "seal_push.json"
-        if not f.exists():
-            return None
-        r = json.loads(f.read_text())
-        ok = r.get("pushed") is True and re.fullmatch(r"[0-9a-f]{40}", r.get("commit") or "") and r.get("branch")
-        return (r["commit"], r["branch"]) if ok else None
-
-    def steps_round(self, n, seal=("", "")):
+    def step_d4(self):
+        """The D4 audit (A.9): a separate stage D run with solo scans into D4/; its gate is not used."""
         d, sp, p = self.dir, HERE / self.spec_path, self.plan
-        out = d / f"N{n}"
-        commit, branch = seal
-        stagen = [PY, "-B", p.nz / "controls4.py", "stagen", sp, out, self.seed, n, f"seal_log={commit}",
-                  f"seal_branch={branch}", f"overlay={p.overlay}"]
-        comp = [PY, "-B", HERE / "compare_d2.py", d / "seal", sp, out / "noisy_record.json",
-                "noiseless" if n == 0 else "noisy", out / "comparison.json"]
-        return [(f"N{n}", stagen, [f"N{n}/noisy_record.json", f"N{n}/trace.digest.json"], "N", p.nz, 1),
-                (f"C{n}", comp, [f"N{n}/comparison.json"], "C", HERE, 1)]
+        inv = [f"inverters={d / 'inv' / 'inverter_gate.json'}"] if self.s["front"] else []
+        return ("D4", [PY, "-B", HERE / "stage_d6.py", "run", sp, d / "D4", self.seed, f"overlay={p.overlay}",
+                       f"rule={p.rule}", *inv, "solo=1"], ["D4/record.json", "D4/prediction.json"], "D4", HERE, 1)
 
-    # ---------------------------------------------------------------------------------------- the chain and the rounds
+    def step_round(self, n, record, name=None, scale=None):
+        """One network run: controls4.py stagen, seal_log = the machine's record commit. NAME/SCALE: the zero-noise
+        case (NZ, the noise path of round 1 at amplitude 0)."""
+        d, sp, p = self.dir, HERE / self.spec_path, self.plan
+        name = name or f"N{n}"
+        argv = [PY, "-B", p.nz / "controls4.py", "stagen", sp, d / name, self.seed, n, f"seal_log={record['commit']}",
+                f"seal_branch={record['branch']}", f"overlay={p.overlay}"] + ([f"scale={scale}"] if scale is not None else [])
+        return (name, argv, [f"{name}/noisy_record.json", f"{name}/trace.digest.json"], "N", p.nz, 1)
+
+    # ---------------------------------------------------------------------------------------- stage D, the runs
     def chain(self):
-        """deck .. C0. Returns room_K3 (the noisy rounds follow), or None when the chain stopped."""
+        """deck .. seal. Returns True when stage D is done, None when the chain stopped."""
         for name, argv, outs, kind, cwd, cores in self.steps_chain():
-            ctx = self.m.seal_lock if name == "sealpush" else _Null()
-            with ctx:
-                if not self.step(name, argv, outs, kind, cwd, cores):
-                    return None
+            if not self.step(name, argv, outs, kind, cwd, cores):
+                return None
             if name == "inverters" and not json.loads((self.dir / "inv" / "K3_BUDGET.json").read_text()).get("ok"):
-                if "D" not in self.status["steps"]:          # no silent stop: the reason is in the status
+                if "D" not in self.status["steps"]:          # fail closed: the reason is in the status
                     self.status["steps"]["D"] = dict(status="refused", ended=now(),
                                                      why="inv/K3_BUDGET.json is not ok (the inverters' K3 budget)")
                     self.save()
                 return None
-        if not self.round(0):
-            return None
-        return json.loads((self.dir / "D" / "prediction.json").read_text())["room_K3"]
+        return True
 
-    def round(self, n):
-        name = f"N{n}"
-        seal = self.seal_log()
-        if not self.done(name) and name not in self.status["steps"]:
-            if seal is None:
-                self.status["steps"][name] = dict(status="refused", why="no pushed seal-log commit (seal_push.json)",
-                                                  ended=now())
-                self.save()
-                return False
-            r = json.loads((self.dir / "seal_push.json").read_text())
-            pushed_at = r.get("pushed_at_machine_utc")
-            if pushed_at:
-                wait = self.plan.delay_s - (parse_utc(now()) - parse_utc(pushed_at)).total_seconds()
-                if wait > 0:
-                    time.sleep(wait)
-            (self.dir / name).mkdir(parents=True, exist_ok=True)
-            (self.dir / name / "SEAL_LOG.json").write_text(dumps(dict(commit=r["commit"], branch=r.get("branch"),
-                                                                      seal_sha256=r.get("seal_sha256"), line=r.get("line"),
-                                                                      pushed=r.get("pushed"))))
-        (nn, na, no, nk, nc, _), (cn, ca, co, ck, cc, _) = self.steps_round(n, seal or ("", ""))
-        ok = self.step(nn, na, no, nk, nc) and self.step(cn, ca, co, ck, cc)
-        if ok:
-            after_comparison(self.dir / name, self.dir.name in self.plan.keep_raw)
+    def stage_d_done(self):
+        return all(self.done(n) for n, *_ in self.steps_chain())
+
+    def stage_d_cause(self):
+        for name, *_ in self.steps_chain():
+            st = self.status["steps"].get(name)
+            if not st:
+                return f"{name} not run"
+            if st["status"] != "done":
+                return f"{name} {st['status']}" + (f": {st['why']}" if st.get("why") else "")
+        return None
+
+    def prediction(self):
+        f = self.dir / "V5" / "prediction.json"
+        return json.loads(f.read_text()) if self.stage_d_done() and f.exists() else None
+
+    def designated(self):
+        p = self.prediction()
+        return bool(p and p["v5"]["designated_noisy"])
+
+    def run(self, step, keep):
+        name, argv, outs, kind, cwd, cores = step
+        ok = self.step(name, argv, outs, kind, cwd, cores)
+        if self.status["steps"].get(name, {}).get("status") in ("done", "failed", "timeout"):
+            after_run(self.m, self.dir.name, self.dir / name, keep)
         return ok
 
     def summary(self):
+        """Statuses and costs only: no eligibility, no comparison, no verdict."""
         d = self.dir
         out = dict(tag=self.s["tag"], seed=self.seed, group=self.group,
                    steps={k: v["status"] for k, v in self.status["steps"].items()})
-        if (d / "D" / "prediction.json").exists():
-            p = json.loads((d / "D" / "prediction.json").read_text())
-            out.update(eligible_K0=p["eligible_K0"], room_K3=p["room_K3"], inverter_gate=p["inverter_gate"]["source"])
-        out["verdicts"] = {f"C{n}": json.loads((d / f"N{n}" / "comparison.json").read_text())["verdict"]
-                           for n in range(0, 4) if (d / f"N{n}" / "comparison.json").exists()}
         out["cpu_s"] = {k: v.get("cpu_s") for k, v in self.status["steps"].items()}
         out["wall_s"] = {k: v.get("wall_s") for k, v in self.status["steps"].items()}
         files = sorted(p for p in d.rglob("*.json") if p.name != "status.json" and "lean_build" not in p.parts)
         (d / "SHA256SUMS").write_text("".join(f"{sha(p)}  {p.relative_to(d)}\n" for p in files))
-        st = self.status["steps"]
-        w = lambda k: (st.get(k) or {}).get("wall_s") or 0
-        chain = sum(w(k) for k in ("deck", "inverters", "D", "seal", "N0", "C0"))
-        rounds = max([w(f"N{n}") + w(f"C{n}") for n in (1, 2, 3)] or [0])
-        out["critical_path"] = dict(chain_s=round(chain, 1), longest_round_s=round(rounds, 1), total_s=round(chain + rounds, 1))
         return out
 
 
-class _Null:
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *a):
-        return False
-
-
-# ================================================================================================ raws
+# ================================================================================================ after each network run
 
 def drop(folder):
     raw, dig = Path(folder) / "trace.raw", Path(folder) / "trace.digest.json"
@@ -754,194 +708,190 @@ def drop(folder):
         raw.unlink()
 
 
-def after_comparison(folder, keep):
-    """After an agreeing or other completed comparison of a round: the extract first, then the raw rule."""
+def verify_extract(folder):
+    """The extract's own SHA256SUMS, every line checked: (ok, why)."""
+    ex = Path(folder) / "extract"
+    sums = ex / "SHA256SUMS"
+    if not (ex / "extract.json").exists() or not sums.exists():
+        return False, "no extract.json or SHA256SUMS"
+    for line in sums.read_text().splitlines():
+        if not line.strip():
+            continue
+        h, n = line.split("  ", 1)
+        if not (ex / n).is_file() or sha(ex / n) != h:
+            return False, f"extract file {n} does not match its SHA256SUMS"
+    return True, None
+
+
+def after_run(m, inst, folder, keep):
+    """§3, after each network run, whatever it gave: the extract first, verified; then the raw trace is deleted, except
+    for the retention list (KEEP). If the extraction or its verification fails, the raw trace is kept and the incident
+    is reported. No comparison is read or made here."""
     folder = Path(folder)
-    if (folder / "trace.raw").exists() and not (folder / "extract" / "extract.json").exists():
+    if not (folder / "trace.raw").exists():
+        return
+    if not (folder / "extract" / "extract.json").exists():
         try:
             trace_extract.extract(folder)
         except (SystemExit, Exception) as e:              # the whole trace is then kept
             (folder / "extract_failed.json").write_text(json.dumps(dict(ok=False, why=str(e)), indent=1) + "\n")
+            m.incident(instance=inst, run=folder.name, what="extraction failed: raw trace kept", why=str(e)[:300])
             return
-    if keep and folder.name == "N0":
-        return                                            # the original of a remote duplicate: its N0 raw is kept
-    comp = folder / "comparison.json"
-    if comp.exists() and json.loads(comp.read_text()).get("verdict") == "agrees":
+    ok, why = verify_extract(folder)
+    if not ok:
+        (folder / "extract_failed.json").write_text(json.dumps(dict(ok=False, why=why), indent=1) + "\n")
+        m.incident(instance=inst, run=folder.name, what="extract verification failed: raw trace kept", why=why)
+        return
+    if not keep:
         drop(folder)
+
+
+def retained(inst, name):
+    """The retention list (§3), fixed by the text: the raw trace of every XOR3 N0."""
+    return inst.s["tag"] == "XOR3" and name == "N0"
 
 
 # ================================================================================================ U
 
-def untrained(m, inst):
+def untrained(m, inst, record):
+    """U on INST (A.10 designated it): controls4.py untrained, seal_log = the record commit. The launcher records the
+    run; the analysis judges U from untrained_record.json."""
     p = m.plan
-    if inst.group not in p.u_groups:
-        return dict(instance=inst.dir.name, ok=None, why="U of this group runs on another machine")
     d = m.root / f"U_{inst.dir.name}"
     res_path = d / "untrained.json"
     if res_path.exists():
         return json.loads(res_path.read_text())
     ok_disk, free = m.guard(d.name, "U", "U")
     if not ok_disk:
-        return dict(instance=inst.dir.name, ok=None, held_for_disk=True,
-                    why=f"held: {free} GB free, below the {p.guard_gb} GB guard")
+        return dict(instance=inst.dir.name, held_for_disk=True, why=f"held: {free} GB free, below the {p.guard_gb} GB guard")
     d.mkdir(exist_ok=True)
-    s = inst.seal_log()
-    commit, branch = s if s else ("", "")
     script = p.nz / "controls4.py"
     rc, cpu, to = run_child([PY, "-B", script, "untrained", HERE / inst.spec_path, d / "U", inst.seed,
-                             f"seal_log={commit}", f"seal_branch={branch}", f"overlay={p.overlay}"], p.nz,
-                            d / "U.log", p.limits["U"])           # as in the chain, U takes no core of the budget
-    res = dict(instance=inst.dir.name, exit=rc, timed_out=to, cpu_s=cpu, seal_log=dict(commit=commit, branch=branch),
-               tool=script.name)
-    rec_path = d / "U" / "untrained_record.json"
-    if rc == 0 and not to and rec_path.exists():
-        rec = json.loads(rec_path.read_text())
-        fired = [dict(slot=i, cell=f"c{r['layer']}_{r['index']}") for i in rec["tests"]
-                 for r in rec["slots"][i]["reads"] if r["emission"] is not None]
-        invf = [dict(slot=i, inverter=j) for i in rec["tests"] for j, v in enumerate(rec["slots"][i].get("inv", []))
-                if v.get("emission") is not None]
-        res.update(patterns=len(rec["tests"]), r_cell_fires=fired, inverter_fires_reported=invf, ok=not fired,
-                   record_seal_log=rec.get("seal_log"))
-    else:
-        res["ok"] = False
-    u_rec = json.loads(rec_path.read_text()) if rec_path.exists() else None
-    holds = u_rec is not None and all(r["emission"] is None for i in u_rec.get("tests", [])
-                                      for r in u_rec["slots"][i]["reads"])
-    if holds:
-        drop(d / "U")                                     # U's raw: dropped when U holds, kept when it fails
+                             f"seal_log={record['commit']}", f"seal_branch={record['branch']}", f"overlay={p.overlay}"],
+                            p.nz, d / "U.log", p.limits["U"])           # as in the chain, U takes no core of the budget
+    res = dict(instance=inst.dir.name, exit=rc, timed_out=to, cpu_s=cpu, tool=script.name,
+               record=(d / "U" / "untrained_record.json").exists())
+    after_run(m, d.name, d / "U", keep=False)
     res_path.write_text(dumps(res))
     return res
 
 
-# ================================================================================================ the remote duplicate
-
-def probe(remote, branch, inst):
-    with tempfile.TemporaryDirectory() as g:
-        run = lambda *a: subprocess.run(["git", "-C", g, *a], capture_output=True, text=True)
-        run("init", "-q", "--bare")
-        if run("fetch", "-q", str(remote), f"refs/heads/{branch}:refs/heads/{branch}").returncode:
-            return None, None
-        tip = run("rev-parse", f"refs/heads/{branch}").stdout.strip()
-        s = run("show", f"{tip}:SEALS.txt")
-        lines = [l for l in s.stdout.splitlines() if l.split() and l.split()[0] == inst] if not s.returncode else []
-        return tip, (lines[-1] if lines else None)
-
-
-def wait_for_seal(m, x, inst, log_path):
-    t0 = time.time()
-    log = dict(remote=str(m.plan.remote), branch=x["home_branch"], instance=inst, interval_s=m.plan.wait_interval_s,
-               limit_s=m.plan.wait_limit_s, attempts=[])
-    while True:
-        tip, line = probe(m.plan.remote, x["home_branch"], inst)
-        log["attempts"].append(dict(utc=now(), tip=tip, found=line is not None))
-        found = line is not None
-        waited = time.time() - t0
-        if found or waited + m.plan.wait_interval_s > m.plan.wait_limit_s:
-            log.update(found=found, commit=tip if found else None, line=line, waited_s=round(waited, 1))
-            Path(log_path).write_text(dumps(log))
-            return tip if found else None
-        Path(log_path).write_text(dumps(log))
-        time.sleep(m.plan.wait_interval_s)
-
-
-def seal_log_line(remote, commit, branch, instance, want_sha):
-    with tempfile.TemporaryDirectory() as g:
-        run = lambda *a: subprocess.run(["git", "-C", g, *a], capture_output=True, text=True)
-        run("init", "-q", "--bare")
-        f = run("fetch", "-q", str(remote), f"refs/heads/{branch}:refs/heads/{branch}")
-        if f.returncode:
-            return False, f"fetch {branch}: {f.stderr.strip()[:200]}"
-        if run("merge-base", "--is-ancestor", commit, f"refs/heads/{branch}").returncode:
-            return False, f"commit {commit} is not on {branch}"
-        s = run("show", f"{commit}:SEALS.txt")
-        if s.returncode:
-            return False, f"no SEALS.txt at {commit}"
-        lines = [l.split() for l in s.stdout.splitlines() if l.split() and l.split()[0] == instance]
-        if not lines:
-            return False, f"no line for {instance} in SEALS.txt at {commit}"
-        if lines[-1][1] != want_sha:
-            return False, f"the log's seal sha256 {lines[-1][1][:12]} is not seal_dir's {want_sha[:12]}"
-        return True, None
-
-
-def fetch_seal(remote, branch, commit, instance, dest):
-    """The seal folder seals/<instance>/ at COMMIT of BRANCH, fetched by name (sealpush2.fetch's rule)."""
-    import sealpush2
-    return sealpush2.fetch(remote, branch, commit, instance, dest)
-
-
-def remote_duplicate(m, x):
-    p = m.plan
-    s = specmod.load(HERE / x["spec"])
-    inst = f"{s['tag']}_{x['seed']}"
-    d = m.root / f"DUPX_{inst}"
-    d.mkdir(parents=True, exist_ok=True)
-    res_path = d / "duplicate_here.json"
-    if res_path.exists():
-        return json.loads(res_path.read_text())
-    commit = wait_for_seal(m, x, inst, d / "seal_wait.json")
-    if commit is None:
-        return dict(instance=inst, group=x["group"], ok=False, not_completed=True,
-                    why=f"not completed: no SEALS.txt line for {inst} on {x['home_branch']} within {p.wait_limit_s} s")
-    ok_disk, free = m.guard(d.name, "N0", "dup")
-    if not ok_disk:
-        return dict(instance=inst, group=x["group"], ok=False, not_completed=True, held_for_disk=True,
-                    why=f"not completed: held, {free} GB free, below the {p.guard_gb} GB guard")
-    branch = x["home_branch"]
-    with tempfile.TemporaryDirectory() as t:
-        sd = Path(t) / "seal"
-        ok_fetch, why = fetch_seal(p.remote, branch, commit, inst, sd)
-        (d / "seal_fetch.json").write_text(dumps(dict(remote=str(p.remote), branch=branch, commit=commit,
-                                                      path=f"seals/{inst}", ok=ok_fetch, why=why)))
-        argv = [PY, "-B", p.nz / "controls4.py", "stagen", HERE / x["spec"], d / "N0", x["seed"], 0,
-                f"seal_log={commit}", f"seal_branch={branch}", f"overlay={p.overlay}"]
-        got = m.budget.acquire(1)
+def fates(m, own_rec):
+    """{group: {seed: True / False / None}} from the record commits that are public: this machine's own record, and
+    every other machine's record branch fetched by name. A seed of a machine whose record is not public is None."""
+    recs = {m.plan.machine: own_rec}
+    for k in draw_v6.MACHINES:
+        if k == m.plan.machine:
+            continue
         try:
-            rc, cpu, to = run_child(argv, p.nz, d / "N0.log", p.limits["dup"])
-        finally:
-            m.budget.release(got)
-        res = dict(instance=inst, group=x["group"], exit=rc, timed_out=to, cpu_s=cpu,
-                   ok=rc == 0 and not to and (d / "N0" / "noisy_record.json").exists())
-        res_path.write_text(dumps(res))
-        chk = dict(instance=inst, seal_dir=str(sd) if ok_fetch else None, seal_log=[commit, branch])
-        if not res["ok"]:
-            chk.update(ok=False, why="the duplicate's N0 did not complete")
-        elif not ok_fetch:
-            chk.update(ok=False, why="no seal_dir or seal_log in PLAN remote_duplicates")
-        else:
+            pub = RV.public_record(m.plan.remote, RV.branches(m.plan.mode, k)[0])
+        except SystemExit:
+            pub = None
+        if pub is not None and pub[2] == [m.plan.base]:
+            recs[k] = pub[1]
+    out = {g: {} for g in m.plan.draw_groups}
+    for k, rec in recs.items():
+        for r in rec["instances"]:
+            out[r["group"]][r["seed"]] = bool(r["status"] == "done" and r["eligible"])
+    return out, sorted(recs)
+
+
+def u_phase(m, insts, own_rec, record, last_run_end):
+    """A.10 on this machine, for every group: run U when this machine holds the designated seed; wait while it may run
+    U (it holds the first recorded-eligible seed, an earlier seed's record not yet public), at most u_deadline_s after
+    its last N0-N3 run; past it, "U not designated", naming the missing record commits. No fallback."""
+    p = m.plan
+    out_f = m.root / "U_STATUS.json"
+    done = json.loads(out_f.read_text()) if out_f.exists() else {}
+    by_seed = {(i.group, i.seed): i for i in insts}
+    pending = [g for g in p.draw_groups if g not in done]
+    while pending:
+        fate, public = fates(m, own_rec)
+        for g in list(pending):
+            seeds = p.draw_groups[g]
+            des = rules_v6.u_designation(seeds, fate[g])
+            first_known = next((s for s in seeds if fate[g].get(s) is True), None)
+            mine = lambda s: p.holder(g, s) == p.machine
+            if des[0] == "designated":
+                if mine(des[1]):
+                    r = untrained(m, by_seed[(g, des[1])], record)
+                    done[g] = dict(state="run", seed=des[1], run=r)
+                else:
+                    done[g] = dict(state="designated elsewhere", seed=des[1], machine=p.holder(g, des[1]))
+            elif des[0] == "no eligible U":
+                done[g] = dict(state="no eligible U")
+            elif first_known is None or not mine(first_known):
+                done[g] = dict(state="not this machine", waiting_for=des[1])
+            else:
+                missing = sorted({RV.branches(p.mode, p.holder(g, s))[0] for s in des[1]})
+                st = rules_v6.u_status(des, mine, last_run_end, time.time(), missing)
+                if isinstance(st, tuple):
+                    done[g] = dict(state="U not designated", candidate=first_known, missing_record_commits=st[1],
+                                   deadline_s=p.u_deadline_s)
+                else:
+                    continue
+            pending.remove(g)
+            out_f.write_text(dumps(done))
+        if pending:
+            time.sleep(p.u_poll_s)
+    out_f.write_text(dumps(done))
+    return done
+
+
+# ================================================================================================ the blocking checks
+
+def raw_without_date(b):
+    """The chain check's raw rule (launch_v5.raw_without_date at b68fcccc): delete the single line that starts with
+    "Date:", from "Date:" through the next newline inclusive; nothing else is touched. Refused unless exactly one."""
+    at, i = ([0] if b.startswith(b"Date:") else []), b.find(b"\nDate:")
+    while i >= 0:
+        at.append(i + 1)
+        i = b.find(b"\nDate:", i + 1)
+    if len(at) != 1:
+        raise Refused(f"refused: the raw has {len(at)} lines starting with 'Date:', not one")
+    end = b.find(b"\n", at[0])
+    if end < 0:
+        raise Refused("refused: the raw's 'Date:' line has no newline after it")
+    return b[:at[0]] + b[end + 1:]
+
+
+def blocking_checks(root, chaincheck, campaign_mode):
+    """At every driver start (launch_v5.blocking_checks at b68fcccc): envcheck_layered4, and the chain check, the byte
+    replay of XOR3_88529 case 3 (dev/rehearsal1/replay/replay.py on CHAINCHECK, the published instance folder)
+    against CHAIN_CHECK_REFERENCE.json, with no search. A failure runs nothing."""
+    out = dict(at=now(), host=socket.gethostname())
+    bad = [k for k, v in E4.checks().items() if not v["ok"]]
+    out["envcheck"] = dict(ok=not bad, failing=bad)
+    if chaincheck:
+        d = Path(root) / "chaincheck" / now().replace(":", "")
+        rc = subprocess.run([PY, "-B", HERE / "dev/rehearsal1/replay/replay.py", HERE.parent.parent, chaincheck, "3", d],
+                            capture_output=True, text=True).returncode
+        ref = json.loads(CHAIN_REF.read_text())
+        got = sha(d / "replay.json") if (d / "replay.json").exists() else None
+        raw = None
+        if (d / "replay.raw").exists():
             try:
-                verified = sd.is_dir() and sealmod.verify(sd, quiet=True)
+                b = raw_without_date((d / "replay.raw").read_bytes())
+                raw = [sha_bytes(b), len(b)]
             except SystemExit as e:
-                verified = False
-                chk["verify_error"] = str(e)
-            want = sha(sd / "SHA256SUMS") if (sd / "SHA256SUMS").exists() else None
-            ok, why2 = (seal_log_line(p.remote, commit, branch, inst, want) if verified and want
-                        else (False, "seal.verify failed or no SHA256SUMS"))
-            chk.update(ok=ok, why=why2, seal_sha256=want)
-            if ok:
-                if (d / "seal").exists():
-                    shutil.rmtree(d / "seal")
-                shutil.copytree(sd, d / "seal", symlinks=False)
-                comp = [PY, "-B", HERE / "compare_d2.py", d / "seal", HERE / x["spec"], d / "N0" / "noisy_record.json",
-                        "noiseless", d / "N0" / "comparison.json"]
-                rc2, cpu2, to2 = run_child(comp, HERE, d / "C0.log", p.limits["C"])
-                done = rc2 == 0 and not to2 and (d / "N0" / "comparison.json").exists()
-                chk.update(compare=dict(exit=rc2, timed_out=to2, cpu_s=cpu2, written=done))
-                if done:
-                    chk["verdict"] = json.loads((d / "N0" / "comparison.json").read_text())["verdict"]
-                chk["ok"] = done
-        (d / "seal_check.json").write_text(dumps(chk))
-    return res
+                raw = str(e)
+        want = [ref["raw_without_date_sha256"], ref["raw_without_date_bytes"]]
+        out["chain_check"] = dict(ok=rc == 0 and got == ref["replay_json_sha256"] and raw == want, rc=rc,
+                                  replay_json_sha256=got, raw_without_date=raw, reference_sha256=sha(CHAIN_REF), dir=str(d))
+    else:
+        out["chain_check"] = dict(ok=not campaign_mode, why="no chaincheck=DIR" + ("" if campaign_mode else " (test mode)"))
+    f = Path(root) / "CHECKS.json"
+    log = json.loads(f.read_text()) if f.exists() else []
+    log.append(out)
+    f.write_text(dumps(log))
+    if not out["envcheck"]["ok"]:
+        raise Refused("refused: envcheck_layered4 fails: " + ", ".join(bad))
+    if not out["chain_check"]["ok"]:
+        raise Refused(f"refused: the chain check XOR3_88529 case 3 fails: {out['chain_check']}")
+    return out
 
 
 # ================================================================================================ the run
-
-def top_files(root):
-    files = sorted(p for p in root.glob("*/SHA256SUMS")) + [root / "RESULT.json", root / "PLAN.json", root / "trees.json",
-                                                            root / "RESULT_INSTANCES.json", root / "SHA256SUMS.instances"]
-    files += sorted(root.glob("U_*/untrained.json")) + sorted(root.glob("DUPX_*/duplicate_here.json"))
-    return [p for p in files if p.exists()]
-
 
 def write_once(p, b):
     if p.exists():
@@ -951,12 +901,55 @@ def write_once(p, b):
         p.write_bytes(b)
 
 
-def cmd_run(mode, template_path, plan_path, root):
+def run_record(i):
+    """What a network run publishes (§3): its record, and the SHA-256 of its extract and of its retained raw trace."""
+    out = {}
+    for name in sorted(p.name for p in i.dir.iterdir() if p.is_dir() and re.fullmatch(r"N\d|NZ", p.name)):
+        f = i.dir / name
+        sums = f / "extract" / "SHA256SUMS"
+        out[name] = dict(record=sha(f / "noisy_record.json") if (f / "noisy_record.json").exists() else None,
+                         extract_sha256sums=sums.read_text() if sums.exists() else None,
+                         raw_retained_sha256=sha(f / "trace.raw") if (f / "trace.raw").exists() else None,
+                         extract_failed=json.loads((f / "extract_failed.json").read_text())
+                         if (f / "extract_failed.json").exists() else None)
+    return out
+
+
+def publish(m, kind, files):
+    """One publication on the results branch (records_v6.push_results), skipped when the results log has it."""
+    log_f = m.root / "results_log.json"
+    log = json.loads(log_f.read_text()) if log_f.exists() else []
+    if any(x["kind"] == kind for x in log):
+        return
+    RV.push_results(m.plan.remote, m.plan.results_branch, m.plan.base, m.plan.machine, kind, files, log_f)
+
+
+def stage_files(m, insts, names):
+    """The files a stage publishes: per instance, for each run folder in NAMES, its record and trace digest; the
+    instance's status.json and RUNS.json (run_record); input.spice of the zero-noise case's N0 and NZ."""
+    files = {}
+    zc = m.plan.zero_noise_case
+    for i in insts:
+        runs = run_record(i)
+        (i.dir / "RUNS.json").write_text(dumps(runs))
+        files[f"{i.dir.name}/RUNS.json"] = i.dir / "RUNS.json"
+        files[f"{i.dir.name}/status.json"] = i.status_path
+        for n in names:
+            for f in ("noisy_record.json", "trace.digest.json"):
+                if (i.dir / n / f).exists():
+                    files[f"{i.dir.name}/{n}/{f}"] = i.dir / n / f
+            if zc and i.group == zc["group"] and i.seed == zc["seed"] and (i.dir / n / "input.spice").exists():
+                files[f"{i.dir.name}/{n}/input.spice"] = i.dir / n / "input.spice"
+    return files
+
+
+def cmd_run(mode, template_path, plan_path, root, *rest):
+    kw = dict(a.split("=", 1) for a in rest)
     plan, b, tc = check(mode, template_path, plan_path)
     root = Path(root).resolve()
     n = ngspice_running()
     if n:
-        raise Refused(f"refused: {n} ngspice process(es) running (a child of a stopped driver?)")
+        raise Refused(f"refused: {n} ngspice process(es) running")
     left = processes_on(root)
     if left:
         raise Refused(f"refused: processes still run on {root}: {left[:3]}")
@@ -970,8 +963,8 @@ def cmd_run(mode, template_path, plan_path, root):
         signal.signal(sig, on_signal(root))
     write_once(root / "PLAN_INPUT.json", b)
     write_once(root / "TEMPLATE_CHECK.json", dumps(tc).encode())
-    write_once(root / "PLAN_RESOLVED.json", dumps(plan.raw).encode())
     write_once(root / "PLAN.json", dumps(plan.raw).encode())
+    blocking_checks(root, kw.get("chaincheck"), mode == "campaign")       # 1. at every start
     env_sha = set_env(plan.raw, root, plan.campaign)
     build = build_kernel(root)
     env_add = dict(LAYERED_ENV_SHA256=env_sha, LAYERED_KERNEL_BUILD=str(build))
@@ -980,69 +973,90 @@ def cmd_run(mode, template_path, plan_path, root):
     (root / "trees.json").write_text(dumps(trees))
     m = Machine(plan, root, env_add)
     insts = [Instance(m, g, seed) for g, gp in plan.groups.items() for seed in gp["seeds"]]
-    controls, chain_done, errors = dict(U=[], duplicate=[]), set(), []
-    with cf.ThreadPoolExecutor(max_workers=64) as ex:  # room for every job: the core budget is the limit
-        live = {ex.submit(i.chain): ("chain", i) for i in insts}
-        while live:
-            done, _ = cf.wait(live, return_when=cf.FIRST_COMPLETED)
-            for f in done:
-                kind, i = live.pop(f)
+    errors = []
+
+    def all_of(fn, items, what):
+        with cf.ThreadPoolExecutor(max_workers=64) as ex:       # room for every job: the core budget is the limit
+            futs = {ex.submit(fn, x): x for x in items}
+            for f in cf.as_completed(futs):
                 try:
-                    r = f.result()
-                except BaseException as e:             # reported, never retried; the other jobs go on
-                    errors.append(dict(job=kind, instance=i.dir.name, error=repr(e)))
-                    continue
-                if kind == "chain":
-                    chain_done.add(i.dir.name)
-                    if r:
-                        for n in range(1, plan.rounds + 1):
-                            live[ex.submit(i.round, n)] = ("round", i)
-                    group = [x for x in insts if x.group == i.group]
-                    if all(x.dir.name in chain_done for x in group):
-                        el = sorted((x for x in group if (x.dir / "D" / "prediction.json").exists() and
-                                     json.loads((x.dir / "D" / "prediction.json").read_text())["eligible_K0"]),
-                                    key=lambda x: x.seed)
-                        if el:
-                            live[ex.submit(untrained, m, el[0])] = ("U", el[0])
-                elif kind == "U":
-                    controls["U"].append(r)
+                    f.result()
+                except BaseException as e:                       # reported, never retried; the other jobs go on
+                    x = futs[f]
+                    errors.append(dict(job=what, instance=getattr(x, "dir", Path(str(x))).name, error=repr(e)))
+
+    # 2. stage D of every instance
+    all_of(lambda i: i.chain(), insts, "stage D")
+    # 3. the record commit, once, then the stage D files
+    rec_f, push_f = root / "RECORD.json", root / "record_push.json"
+    if not rec_f.exists():
+        rec = RV.record(plan.mode, plan.machine, plan.base, sha_bytes(b), [
+            dict(instance=i.dir.name, group=i.group, seed=i.seed, dir=i.dir, stage_d_done=i.stage_d_done(),
+                 cause=i.stage_d_cause(), prediction=i.prediction()) for i in insts])
+        rec_f.write_text(dumps(rec))
+    rec = json.loads(rec_f.read_text())
+    dirs = {i.dir.name: i.dir for i in insts}
+    if not push_f.exists():
+        RV.push_record(plan.remote, plan.record_branch, plan.base, rec, dirs, push_f)
+    publish(m, "stage_d", {f"{r['instance']}/{rel}": dirs[r["instance"]] / rel for r in rec["instances"]
+                           for rel in r["files"]})
+    # 4. the barrier, checked at every start
+    ok, why = RV.barrier(plan.remote, plan.record_branch, push_f, rec, dirs, root / "results_log.json")
+    (root / "BARRIER.json").write_text(dumps(dict(ok=ok, why=why, at=now())))
+    if not ok:
+        raise Refused(f"refused: the barrier does not hold: {why}")
+    record = dict(commit=json.loads(push_f.read_text())["commit"], branch=plan.record_branch)
+    done_d = [i for i in insts if i.stage_d_done()]
+    # 5. N0 on every instance whose stage D is done, with the D4 audit and the zero-noise case; then N1, N2, N3
+    zc = plan.zero_noise_case
+    jobs = [(i, i.step_round(0, record), retained(i, "N0")) for i in done_d]
+    jobs += [(i, i.step_d4(), None) for i in done_d if i.audited]
+    jobs += [(i, i.step_round(1, record, name="NZ", scale=0), False) for i in done_d
+             if zc and zc["machine"] == plan.machine and i.group == zc["group"] and i.seed == zc["seed"]]
+    all_of(lambda j: j[0].run(j[1], j[2]) if j[2] is not None else j[0].step(*j[1]), jobs, "N0")
+    publish(m, "N0", stage_files(m, insts, ("N0", "NZ")))
+    publish(m, "D4", {f"{i.dir.name}/D4/{p.relative_to(i.dir / 'D4')}": p for i in done_d if i.audited
+                      for p in sorted((i.dir / "D4").rglob("*")) if p.is_file() and "lean_build" not in p.parts}
+            | {f"{i.dir.name}/status.json": i.status_path for i in done_d if i.audited})
+    for k in range(1, plan.rounds + 1):
+        all_of(lambda i: i.run(i.step_round(k, record), False), [i for i in done_d if i.designated()], f"N{k}")
+        publish(m, f"N{k}", stage_files(m, insts, (f"N{k}",)))
+    lf = root / "LAST_RUN_END.json"                   # the U deadline's origin, kept across resumes
+    if not lf.exists():
+        lf.write_text(dumps(dict(at=now(), t=time.time())))
+    last_run_end = json.loads(lf.read_text())["t"]
+    # 6. U, with its designation and deadline (only U waits)
+    u = u_phase(m, insts, rec, record, last_run_end)
+    ufiles = {"U_STATUS.json": root / "U_STATUS.json"}
+    for d in sorted(root.glob("U_*")):
+        if d.is_dir():
+            for f in ("untrained.json", "U/untrained_record.json", "U/trace.digest.json"):
+                if (d / f).exists():
+                    ufiles[f"{d.name}/{f}"] = d / f
+            sums = d / "U" / "extract" / "SHA256SUMS"
+            if sums.exists():
+                ufiles[f"{d.name}/U/extract/SHA256SUMS"] = sums
+    publish(m, "U", ufiles)
+    # the machine's result: statuses only
     summ = [i.summary() for i in insts]
-    groups = {}
-    for s_ in summ:
-        g = groups.setdefault(s_["group"], dict(instances=0, longest_instance_s=0))
-        g["instances"] += 1
-        g["longest_instance_s"] = max(g["longest_instance_s"], s_["critical_path"]["total_s"])
-    controls["U"].sort(key=lambda x: x["instance"])
-    # The instances' part of the result, written and hashed before any remote duplicate waits: it never depends on
-    # another machine. RESULT.json repeats it at the end.
-    part = dict(trees=trees, instances=summ, controls=controls, critical_path_per_group=groups, job_errors=errors,
-                stopped_for_disk=list(m.held), campaign=plan.campaign)
-    (root / "RESULT_INSTANCES.json").write_text(dumps(part))
-    inst_files = sorted(p for p in root.glob("*/SHA256SUMS") if not p.parent.name.startswith("DUPX_"))
-    inst_files += sorted(root.glob("U_*/untrained.json")) + [root / "RESULT_INSTANCES.json", root / "PLAN.json",
-                                                              root / "trees.json"]
-    (root / "SHA256SUMS.instances").write_text("".join(f"{sha(p)}  {p.relative_to(root)}\n" for p in inst_files))
-    (root / "INSTANCES_DONE").write_text(f"{now()} {plan.campaign['mode']}\n")
-    dups = [remote_duplicate(m, x) for x in plan.duplicates]
-    for d in sorted(root.glob("DUPX_*")):
-        files = sorted(p for p in d.rglob("*.json"))
-        files += [p for p in (d / "N0" / "input.spice", d / "seal" / "SHA256SUMS") if p.exists()]
-        (d / "SHA256SUMS").write_text("".join(f"{sha(p)}  {p.relative_to(d)}\n" for p in sorted(set(files))))
-    result = dict(trees=trees, instances=summ, controls=controls, critical_path_per_group=groups, job_errors=errors,
-                  core_budget=dict(cores=m.budget.cores, peak_in_use=m.budget.peak, written="after every job"),
-                  end_held_until_every_job=True, remote_duplicates=dups, stopped_for_disk=m.held,
-                  campaign=plan.campaign)
+    result = dict(trees=trees, instances=summ, U=u, job_errors=errors, stopped_for_disk=m.held,
+                  core_budget=dict(cores=m.budget.cores, peak_in_use=m.budget.peak), campaign=plan.campaign,
+                  record=record, incidents=json.loads((root / "INCIDENTS.json").read_text())
+                  if (root / "INCIDENTS.json").exists() else [])
     (root / "RESULT.json").write_text(dumps(result))
-    (root / "SHA256SUMS").write_text("".join(f"{sha(p)}  {p.relative_to(root)}\n" for p in top_files(root)))
+    files = sorted(p for p in root.glob("*/SHA256SUMS")) + [root / f for f in ("RESULT.json", "PLAN.json", "trees.json",
+                                                                               "RECORD.json", "U_STATUS.json")]
+    (root / "SHA256SUMS").write_text("".join(f"{sha(p)}  {p.relative_to(root)}\n" for p in files if p.exists()))
+    publish(m, "result", {"RESULT.json": root / "RESULT.json", "SHA256SUMS": root / "SHA256SUMS"})
     (root / "INVENTORY_END").write_text(inventory())
     (root / "DONE").write_text(f"{now()} {plan.campaign['mode']}\n")
     return True
 
 
-def detach(mode, template_path, plan_path, root, logname):
+def detach(mode, template_path, plan_path, root, logname, rest=()):
     log = (root / logname).open("w")
     p = subprocess.Popen(["nohup", PY, "-B", str(HERE / "campaign.py"), "run", mode, str(Path(template_path).resolve()),
-                          str(Path(plan_path).resolve()), str(root)], stdout=log, stderr=subprocess.STDOUT,
+                          str(Path(plan_path).resolve()), str(root), *rest], stdout=log, stderr=subprocess.STDOUT,
                          stdin=subprocess.DEVNULL, start_new_session=True, cwd=HERE)
     (root / "DRIVER_PID").write_text(f"{p.pid}\n")
     with (root / "DRIVER_PIDS.log").open("a") as fh:
@@ -1051,7 +1065,7 @@ def detach(mode, template_path, plan_path, root, logname):
     return True
 
 
-def cmd_launch(mode, template_path, plan_path, root):
+def cmd_launch(mode, template_path, plan_path, root, *rest):
     plan, b, tc = check(mode, template_path, plan_path)      # refused before anything is written
     have = free_gb(root)
     if have < plan.launch_gb:
@@ -1068,10 +1082,10 @@ def cmd_launch(mode, template_path, plan_path, root):
     root.mkdir(parents=True, exist_ok=True)
     (root / "INVENTORY_START").write_text(inventory(json.loads(b)))
     (root / "DISK_AT_LAUNCH.json").write_text(json.dumps(dict(free_gb=round(have, 2), required_gb=plan.launch_gb)) + "\n")
-    return detach(mode, template_path, plan_path, root, "driver.log")
+    return detach(mode, template_path, plan_path, root, "driver.log", rest)
 
 
-def cmd_resume(mode, template_path, plan_path, root):
+def cmd_resume(mode, template_path, plan_path, root, *rest):
     """A detached `run` on an existing OUTROOT, after a stop. Same refusals as `run` (another driver alive, ngspice
     running); a DONE of the earlier run is moved aside so that `wait` waits for this one."""
     check(mode, template_path, plan_path)
@@ -1090,24 +1104,26 @@ def cmd_resume(mode, template_path, plan_path, root):
     k = len(list(root.glob("driver_resume_*.log"))) + 1
     if (root / "DONE").exists():
         os.replace(root / "DONE", root / f"DONE.before_resume_{k}")
-    return detach(mode, template_path, plan_path, root, f"driver_resume_{k}.log")
+    return detach(mode, template_path, plan_path, root, f"driver_resume_{k}.log", rest)
 
 
 def cmd_steps(mode, template_path, plan_path, root, *rest):
-    """No-run mode: every step of every instance, as the run would start it, without running anything. The room and
-    eligibility that stage D would decide are given (room=yes|no, eligible=yes|no)."""
+    """No-run mode: every step of every instance, as the run would start it, without running anything. The designation
+    stage D would decide is given (designated=yes|no)."""
     kw = dict(a.split("=", 1) for a in rest)
-    room, eligible = kw["room"] == "yes", kw["eligible"] == "yes"
+    designated = kw["designated"] == "yes"
     plan, b, tc = check(mode, template_path, plan_path)
     root = Path(root).resolve()
     env_add = ["LAYERED_ENV_SHA256", "LAYERED_KERNEL_BUILD"]
     m = Machine.__new__(Machine)
     m.plan, m.root = plan, root
+    record = dict(commit="<record commit>", branch=plan.record_branch)
     rows = []
 
     def row(inst, name, argv, outs, kind, cwd, cores):
         rows.append(dict(instance=inst, step=name, argv=[str(a) for a in argv], cwd=str(cwd), env_added=env_add,
-                         outputs=outs, time_limit_s=plan.limits[kind], guarded=kind != "C", cores=cores))
+                         outputs=outs, time_limit_s=plan.limits[kind], cores=cores))
+    zc = plan.zero_noise_case
     for g, gp in plan.groups.items():
         spec = specmod.load(HERE / gp["spec"])
         for seed in gp["seeds"]:
@@ -1117,29 +1133,13 @@ def cmd_steps(mode, template_path, plan_path, root, *rest):
             i.dir = root / f"{spec['tag']}_{seed}"
             for st in i.steps_chain():
                 row(i.dir.name, *st)
-            for n in [0] + (list(range(1, plan.rounds + 1)) if room else []):
-                for st in i.steps_round(n, ("<seal commit>", plan.branch)):
-                    row(i.dir.name, *st)
-        if g in plan.u_groups and eligible:
-            seed = sorted(gp["seeds"])[0]
-            d = root / f"U_{spec['tag']}_{seed}"
-            rows.append(dict(instance=d.name, step="U", argv=[str(a) for a in [
-                PY, "-B", plan.nz / "controls4.py", "untrained", HERE / gp["spec"], d / "U", seed,
-                f"seal_log=<seal commit>", f"seal_branch={plan.branch}", f"overlay={plan.overlay}"]],
-                cwd=str(plan.nz), env_added=env_add, outputs=["U/untrained_record.json"],
-                time_limit_s=plan.limits["U"], guarded=True, cores=0))
-    for x in plan.duplicates:
-        s = specmod.load(HERE / x["spec"])
-        d = root / f"DUPX_{s['tag']}_{x['seed']}"
-        rows.append(dict(instance=d.name, step="N0", argv=[str(a) for a in [
-            PY, "-B", plan.nz / "controls4.py", "stagen", HERE / x["spec"], d / "N0", x["seed"], 0,
-            "seal_log=<home seal commit>", f"seal_branch={x['home_branch']}", f"overlay={plan.overlay}"]],
-            cwd=str(plan.nz), env_added=env_add, outputs=["N0/noisy_record.json"], time_limit_s=plan.limits["dup"],
-            guarded=True, cores=1))
-        rows.append(dict(instance=d.name, step="C0", argv=[str(a) for a in [
-            PY, "-B", HERE / "compare_d2.py", d / "seal", HERE / x["spec"], d / "N0" / "noisy_record.json", "noiseless",
-            d / "N0" / "comparison.json"]], cwd=str(HERE), env_added=env_add, outputs=["N0/comparison.json"],
-            time_limit_s=plan.limits["C"], guarded=False, cores=0))
+            row(i.dir.name, *i.step_round(0, record))
+            if i.audited:
+                row(i.dir.name, *i.step_d4())
+            if zc and zc["machine"] == plan.machine and g == zc["group"] and int(seed) == zc["seed"]:
+                row(i.dir.name, *i.step_round(1, record, name="NZ", scale=0))
+            for n in (range(1, plan.rounds + 1) if designated else []):
+                row(i.dir.name, *i.step_round(n, record))
     for r in rows:
         print(json.dumps(r, sort_keys=True))
     return True
@@ -1185,11 +1185,11 @@ def cmd_wait(root, seconds=str(WAIT_MAX_S)):
 
 if __name__ == "__main__":
     c, *a = sys.argv[1:] or ["help"]
-    if c == "run" and len(a) == 4:
+    if c == "run" and len(a) >= 4:
         sys.exit(0 if cmd_run(*a) else 1)
-    elif c == "launch" and len(a) == 4:
+    elif c == "launch" and len(a) >= 4:
         sys.exit(0 if cmd_launch(*a) else 1)
-    elif c == "resume" and len(a) == 4:
+    elif c == "resume" and len(a) >= 4:
         sys.exit(0 if cmd_resume(*a) else 1)
     elif c == "steps" and len(a) >= 4:
         sys.exit(0 if cmd_steps(*a) else 1)

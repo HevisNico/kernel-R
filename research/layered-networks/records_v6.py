@@ -16,7 +16,6 @@ the stage D files are pushed, and every stage D file on disk matches its SHA-256
 """
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import shutil
