@@ -1,14 +1,15 @@
 import MarginWindow
 import MarginBridge
+import MarginCellTrim
 
-/-! Axiom audit of the margin-trim study. Every constant declared in the two
+/-! Axiom audit of the margin-trim study. Every constant declared in the
 study modules may use only `propext`, `Classical.choice` and `Quot.sound`. -/
 
 open Lean Elab Command in
 run_cmd do
   let env ← getEnv
   let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
-  let modules := #[`MarginWindow, `MarginBridge]
+  let modules := #[`MarginWindow, `MarginBridge, `MarginCellTrim]
   for (name, info) in env.constants.toList do
     if let some idx := env.getModuleIdxFor? name then
       unless modules.contains env.header.moduleNames[idx.toNat]! do continue
@@ -37,3 +38,23 @@ open LearnedCoincidence.MarginTrim
 #print axioms cell_valid_copy_iff
 #print axioms cell_valid_both_iff
 #print axioms cell_valid_either_iff
+#print axioms trim_spec
+#print axioms trim_target_needed
+#print axioms firstReach_shift
+#print axioms split_exists_iff
+#print axioms exists_phase_iff
+#print axioms centre_anchor_iff
+#print axioms trim_groupScore
+#print axioms cell_stop_of_firstReach
+#print axioms cell_group_iff
+#print axioms trimmed_copy_valid_iff
+#print axioms copy_centred_valid_iff
+#print axioms copy_centred_valid
+#print axioms trimmed_either_valid_iff
+#print axioms either_centred_valid_iff
+#print axioms trimmed_both_valid_iff
+#print axioms both_split_iff
+#print axioms both_silent_split_iff
+#print axioms both_centred_silent_split_iff
+#print axioms both_centred_valid
+#print axioms node_valid_trim

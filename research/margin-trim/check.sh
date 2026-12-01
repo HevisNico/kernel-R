@@ -8,7 +8,7 @@ for module in Target TwoLayerTarget MonotoneTarget MonotoneSupport MonotoneOneSi
   LayeredMonotoneTarget; do
   (cd ../learned-coincidence && lean -DwarningAsError=true -o "$build/$module.olean" "$module.lean")
 done
-for module in MarginWindow MarginBridge; do
+for module in MarginWindow MarginBridge MarginCellTrim; do
   lean -DwarningAsError=true -o "$build/$module.olean" "$module.lean"
 done
 lean -DwarningAsError=true MarginAudit.lean

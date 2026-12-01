@@ -3,8 +3,9 @@
 Lean 4.35.0, core library only (no Mathlib), built like
 `research/learned-coincidence`. Run `./check.sh` from a clean checkout: it
 builds the six learned-coincidence modules this study imports, then
-`MarginWindow.lean` and `MarginBridge.lean` with warnings as errors, then
-`MarginAudit.lean`, which fails if any constant of the two study modules uses
+`MarginWindow.lean`, `MarginBridge.lean` and `MarginCellTrim.lean` with
+warnings as errors, then `MarginAudit.lean`, which fails if any constant of
+the three study modules uses
 an axiom other than `propext`, `Classical.choice`, `Quot.sound`, and prints
 `#print axioms` for the main theorems. The output of the last run is in
 `check-output.txt`. No `sorry`, no `admit`, no new axiom.
@@ -75,20 +76,82 @@ numbers). The stop `n` is the least `k` with `threshold ≤ s0 + D * k`
       (single-port masks; the empty mask follows);
     - either: `help + testError < threshold` (empty mask).
 
+`MarginCellTrim.lean` (the trim at `Cell` level)
+- The trim is `trimCell p τ`: `initialGain a` becomes `initialGain a + τ a`;
+  nothing else changes. Raising `help` instead would raise every silent
+  score, the empty mask included, so the trim acts on initial gains:
+  - copy: port 0 only (`copyTrim t`); the unused-port silent clause is then
+    unchanged;
+  - either: port `g` by its own trim `t g`, one per group; the empty-mask
+    silent clause is unchanged;
+  - both: the group reads both ports, so a total trim is split as `t0 + t1`
+    (`bothTrim t0 t1`); the single-port silent clauses depend on the split.
+- Explicit trim, `trim_spec`: `trimShift = (thr - s0 - target) % D` and new
+  stop `trimStop = (thr - s0 - target) / D + 1`; the phase is then exactly
+  `target`, and the score at the new stop is `thr - target + D`. The
+  precondition is `s0 + target ≤ thr`, weaker than the earlier
+  `s0 + D ≤ thr`, and it is needed: `trim_target_needed` shows any trim
+  `t ≥ 0` giving a positive phase `target` has `s0 + t + target ≤ thr`.
+- The stop can change: `firstReach_shift` shows a trim `t < D` lowers the
+  least reaching stop by at most one (`n ≤ m ≤ n + 1`).
+  `cell_stop_of_firstReach`: on the cell, `stop ≤ maxWrites ↔ n ≤ maxWrites`,
+  and then `stop = n` and the cell phase is the target.
+- Exact validity after a trim, for any trim reaching phase `φ` at stop `n`:
+  - `trimmed_copy_valid_iff`: valid iff `n ≤ maxWrites`,
+    `Window dose trainError φ`, `φ + testError ≤ dose`, the rail at the new
+    stop (`initialGain 0 + t + dose·n < rail` and `initialGain 1 < rail`),
+    and `help + initialGain 1 + testError < threshold`.
+  - `trimmed_either_valid_iff`: for each group `n g ≤ maxWrites`, window and
+    anchor half-window for `φ g`; rail `initialGain a + t a + dose·n a < rail`
+    for each port; `help + testError < threshold`.
+  - `trimmed_both_valid_iff`: `n ≤ maxWrites`, `Window (2·dose) trainError φ`,
+    `φ + testError ≤ 2·dose`, for each port the rail
+    `initialGain a + t_a + dose·n < rail` and the silent clause
+    `help + initialGain a + t_a + dose·n + testError < threshold`.
+- Centred trim (target `⌈step/2⌉`): the window and anchor conditions become
+  exactly `2·trainError < step` and `2·testError ≤ step`
+  (`copy_centred_valid_iff`, `either_centred_valid_iff`,
+  `both_centred_silent_split_iff`; for both, `⌈2·dose/2⌉ = dose`).
+  Sufficient corollaries `copy_centred_valid`, `both_centred_valid` (and
+  `either_centred_valid_iff`, right to left): `2·max(trainError, testError)
+  < step` plus the side conditions after the trim (new stop ≤ maxWrites,
+  rail, silent clauses) give `Cell.Valid`.
+- The centre is not always the best target: `exists_phase_iff` shows some
+  phase meets the window with the training error and the anchor half-window
+  with the test error iff `trainError + max(trainError, testError) < step`,
+  with phase `trainError + 1`. When `testError ≤ trainError` this is the
+  centred condition; when `testError > trainError` it is weaker.
+- Splitting the trim of a both cell:
+  - `both_split_iff`: a split keeping the rail and both silent clauses
+    exists iff each port's cap (`bothCap`, the smaller of its silent slack
+    and its rail slack at the new stop) is positive and
+    `t + 2 ≤ cap 0 + cap 1`.
+  - `both_silent_split_iff` (silent clauses only) gives the exact
+    obstruction: a split exists iff each single-port clause holds with no
+    trim on its port and `help + 2·dose + 2·testError + 2 ≤ threshold + φ`.
+    The second condition does not depend on the gains or on the split: the
+    two single-port scores always add up to `help + threshold - φ + 2·dose`.
+    So a split cannot always be found. With the centred target `φ = dose`
+    the condition is `help + dose + 2·testError + 2 ≤ threshold`
+    (`both_centred_silent_split_iff`).
+- `node_valid_trim`: a trim changes no gate, source, delay or stimulus, so a
+  valid node whose trimmed cell is valid is still a valid node
+  (`Node.Valid`, the per-node part of `Cascade.Valid`). This study does not
+  re-check the training or read calibration premises of the layered
+  recognition theorem for trimmed cells.
+
 ## Assumed, not proved
 
 - Nothing about how phases are distributed. The counting theorems count
   phases; the reading "uniformly spread phases give the fraction
   `∏ (D_i - 2E_i) / D_i`" assumes the uniform, independent spread measured
   post hoc on campaign v6. It is not proved here.
-- The trim is proved for the abstract affine group (raise `s0` by `t`). It is
-  not restated as a change of a `Cell` field. In a `Cell`, raising
-  `initialGain` or `help` also changes other clauses: the rail clause, and
-  silent masks (for `both`, raising `initialGain a` raises the single-port
-  score of port `a`; raising `help` raises every silent score). Those
-  effects are not analysed.
-- The trim needs `s0 + D ≤ threshold` (at least one full step below the
-  threshold before trimming); without it the trimmed group may start at or
-  above the threshold (stop `0`), which `Cell.Valid` rejects.
+- The trim of `MarginWindow.lean` needs `s0 + D ≤ threshold`; the explicit
+  trim of `MarginCellTrim.lean` needs only `s0 + target ≤ threshold`, which
+  is necessary.
+- The trim is exact. Imprecise trims are covered only at the window level
+  (`Near`), not at `Cell` level.
+- Whether a trimmed cell's training trace and read calibration hold is not
+  addressed: the trim is a change of the `Cell` record, not of a circuit.
 - Nothing is claimed about circuits, noise or campaigns beyond the
   statements above. `trainError` and `testError` are taken as given numbers.
