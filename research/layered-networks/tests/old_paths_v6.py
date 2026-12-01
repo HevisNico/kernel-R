@@ -1,0 +1,30 @@
+"""Campaign v6: the old-paths guard. analysis.py is the freeze's; analysis_v6 uses only its library helpers named in
+ALLOWED (§7). guard() makes every other function of it raise, so that a test passing under it proves its verdict paths
+are never reached."""
+import contextlib
+import inspect
+import sys
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HERE))
+
+ALLOWED = {
+    # analysis.py: the library parts analysis_v6 uses (Root and own_check); its verdict paths raise
+    "analysis": {"own_check", "canon", "rt", "sha", "refuse", "strip", "parse_utc", "safe"},
+}
+
+
+def guard(*names):
+    import importlib
+    stack = contextlib.ExitStack()
+    for name in names:
+        m = importlib.import_module(name)
+        for n, o in list(vars(m).items()):
+            own = getattr(o, "__module__", None) == name
+            if own and inspect.isfunction(o) and n not in ALLOWED[name]:
+                def boom(*a, _n=f"{name}.{n}", **k):
+                    raise AssertionError(f"the old path {_n} was reached")
+                stack.enter_context(mock.patch.object(m, n, boom))
+    return stack
