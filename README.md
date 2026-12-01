@@ -46,6 +46,7 @@ noise and under noise; nothing refuted** ([below](#campaign-v6-negation-and-dept
 
 | Result | Evidence |
 |---|---|
+| Negation and depth: `not x`, `(x0 and x1) or x2`, `x0 xor x1`, established without noise and under noise (campaign v6) | simulation, preregistered |
 | A cell stops learning by itself, each silent read adding one fixed dose | Lean |
 | In a network where every read has room: finitely many writes, no saturation, a final memory independent of pulse order, and a freeze even under endless pulses | Lean |
 | For three classes of rings and every N ≥ 2, the native model follows the guarded model exactly | Lean |
@@ -53,7 +54,6 @@ noise and under noise; nothing refuted** ([below](#campaign-v6-negation-and-dept
 | Final memory of every port predicted from per-cell measures: 52 of 52 ports exact, three campaigns | simulation, preregistered |
 | A learned function, `(A and B) or (C and D)`: 4 of 4 eligible instances, all 16 answers as predicted (campaign 6) | simulation, preregistered |
 | Five monotone functions: 15 of 15 instances without noise, all 8 with room under noise (family campaign) | simulation, preregistered |
-| Negation and depth: `not x`, `(x0 and x1) or x2`, `x0 xor x1`, established without noise and under noise (campaign v6) | simulation, preregistered |
 
 ## Campaign v6: negation and depth
 
@@ -213,7 +213,7 @@ out in SKY130 with open tools ([conclusion](research/sky130-layout/CONCLUSION.md
 Lean 4.35.0 and Mathlib v4.35.0, from the repository root:
 
 ```sh
-cd proof/lean && lake exe cache get && lake build && lake build Audit
+(cd proof/lean && lake exe cache get && lake build && lake build Audit)
 bash research/network-stability/check.sh
 bash research/native-multitoken/check.sh
 bash research/learned-coincidence/check.sh
