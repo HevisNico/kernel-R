@@ -283,10 +283,39 @@ theorem cascadeTrim_predict (c : Cascade M L N) :
     simp only [cascadeTrim, Cascade.predict, ih plan.1]
     rfl
 
-/-- **Cascade carry-over.** A valid cascade whose trimmed cells are all valid
-stays valid after the trim. -/
+/-- Structural validity of a cascade: everything in `Cascade.Valid` except
+the validity of the cells themselves (lower layers, slot timings, routing
+of every node). -/
+def StructValid : Cascade M L N → Prop
+  | .input => True
+  | .layer lower timing nodes =>
+    StructValid lower ∧ timing.Valid ∧ ∀ i, NodeStructValid (nodes i) lower.predict
+
+/-- Every cell of the cascade is valid. -/
+def CellsValid : Cascade M L N → Prop
+  | .input => True
+  | .layer lower _ nodes => CellsValid lower ∧ ∀ i, (nodes i).cell.Valid
+
+/-- `Cascade.Valid` splits into structural validity and valid cells. -/
+theorem cascade_valid_iff (c : Cascade M L N) : c.Valid ↔ StructValid c ∧ CellsValid c := by
+  induction c with
+  | input => exact ⟨fun _ => ⟨trivial, trivial⟩, fun _ => trivial⟩
+  | layer lower timing nodes ih =>
+    show (lower.Valid ∧ timing.Valid ∧ ∀ i, (nodes i).Valid lower.predict) ↔
+      (StructValid lower ∧ timing.Valid ∧ ∀ i, NodeStructValid (nodes i) lower.predict) ∧
+      (CellsValid lower ∧ ∀ i, (nodes i).cell.Valid)
+    rw [ih]
+    constructor
+    · intro ⟨⟨hs, hc⟩, ht, hn⟩
+      exact ⟨⟨hs, ht, fun i => (hn i).2⟩, ⟨hc, fun i => (hn i).1⟩⟩
+    · intro ⟨⟨hs, ht, hn⟩, ⟨hc, hcell⟩⟩
+      exact ⟨⟨hs, hc⟩, ht, fun i => ⟨hcell i, hn i⟩⟩
+
+/-- **Cascade carry-over.** A structurally valid cascade whose trimmed cells
+are all valid is valid after the trim. The untrimmed cells need not be
+valid. -/
 theorem cascadeTrim_valid (c : Cascade M L N) :
-    ∀ plan : TrimPlan c, c.Valid → TrimValid c plan → (cascadeTrim c plan).Valid := by
+    ∀ plan : TrimPlan c, StructValid c → TrimValid c plan → (cascadeTrim c plan).Valid := by
   induction c with
   | input => intro _ _ _; trivial
   | layer lower timing nodes ih =>
@@ -296,13 +325,19 @@ theorem cascadeTrim_valid (c : Cascade M L N) :
     rw [cascadeTrim_predict lower plan.1]
     exact node_valid_trim (nodes i) lower.predict (plan.2 i) (hnodes i) (ht.2 i)
 
-/-- **End to end.** For a valid cascade and a plan of valid trimmed cells,
-any run records of the trimmed cascade that satisfy the record premises of
+/-- The earlier form, from a valid cascade. -/
+theorem cascadeTrim_valid_of_valid (c : Cascade M L N) (plan : TrimPlan c) (hv : c.Valid)
+    (ht : TrimValid c plan) : (cascadeTrim c plan).Valid :=
+  cascadeTrim_valid c plan ((cascade_valid_iff c).1 hv).1 ht
+
+/-- **End to end.** For a structurally valid cascade and a plan of valid
+trimmed cells (the untrimmed cells need not be valid), any run records of the
+trimmed cascade that satisfy the record premises of
 `layered_monotone_recognition_one_sided` (training separation, training
 calibration, read calibration) give its conclusion: the trimmed cascade is
 trained, and every test read equals the prediction of the original
 cascade. -/
-theorem trimmed_recognition (c : Cascade M L N) (plan : TrimPlan c) (hv : c.Valid)
+theorem trimmed_recognition (c : Cascade M L N) (plan : TrimPlan c) (hv : StructValid c)
     (ht : TrimValid c plan) (train : TrainingTrace (cascadeTrim c plan))
     (test : Pattern M → ReadTrace (cascadeTrim c plan))
     (hsep : TrainingSeparation (cascadeTrim c plan) train test)
@@ -313,5 +348,72 @@ theorem trimmed_recognition (c : Cascade M L N) (plan : TrimPlan c) (hv : c.Vali
     (cascadeTrim_valid c plan hv ht) train test hsep htrain hread
   rw [cascadeTrim_predict c plan] at h
   exact h
+
+/-! ## A cell rescued by the trim -/
+
+/-- A copy cell that is not valid: its phase `9` leaves no room above for
+the error `2` with dose `10`. -/
+def exCell : Cell :=
+  { gate := .copy, initialGain := fun a => if a = 0 then 1 else 0, help := 0,
+    threshold := 100, trainError := 2, testError := 2, dose := 10, maxWrites := 20,
+    rail := 1000 }
+
+def exNode : Node 1 1 :=
+  { cell := exCell, source := fun a => if a = 0 then some 0 else none,
+    delay := fun _ => 0, stimulus := fun _ _ => true }
+
+def exTiming : TwoLayer.SlotTiming := ⟨0, 1, 2⟩
+
+/-- One layer with the cell `exCell` reading the single input line. -/
+def exCascade : Cascade 1 1 1 := .layer .input exTiming (fun _ => exNode)
+
+/-- Trim port 0 by `4`: phase `5`, the centre of the dose `10`. -/
+def exPlan : TrimPlan exCascade := ((), fun _ => copyTrim 4)
+
+theorem exCell_not_valid : ¬ exCell.Valid := by
+  rw [cell_valid_copy_iff exCell rfl]
+  have hs : exCell.stop 0 = 10 := by decide
+  have hp : cellPhase exCell 0 = 9 := by unfold cellPhase; rw [hs]; decide
+  rw [hp]
+  intro ⟨_, _, ⟨_, h⟩, _⟩
+  exact absurd h (by decide)
+
+theorem exTrim_valid : (trimCell exCell (copyTrim 4)).Valid := by
+  rw [trimmed_copy_valid_iff exCell rfl (by decide) 4 10 5 (by decide)
+    (by unfold IsFirstReach; decide) (by decide)]
+  unfold Window
+  decide
+
+/-- **Rescue example.** The cascade `exCascade` is not valid (its cell is
+not), but it is structurally valid and its trimmed cell is valid, so
+`trimmed_recognition` applies to it. -/
+theorem rescue_example : ¬ exCascade.Valid ∧ StructValid exCascade ∧ TrimValid exCascade exPlan := by
+  refine ⟨fun h => exCell_not_valid (h.2.2 0).1, ⟨trivial, ?_, fun _ => ⟨?_, ?_⟩⟩,
+    ⟨trivial, fun _ => exTrim_valid⟩⟩
+  · show TwoLayer.SlotTiming.Valid ⟨0, 1, 2⟩
+    unfold TwoLayer.SlotTiming.Valid
+    decide
+  · intro a
+    rcases a with ⟨_ | _ | _, h⟩
+    · exact ⟨rfl, show (0 : Rat) ≤ 0 by decide⟩
+    · exact ⟨rfl, show (0 : Rat) ≤ 0 by decide⟩
+    · omega
+  · intro g _
+    funext a
+    rcases a with ⟨_ | _ | _, h⟩
+    · rfl
+    · rfl
+    · omega
+
+/-- `trimmed_recognition` instantiated on the rescue example. -/
+theorem rescue_recognition (train : TrainingTrace (cascadeTrim exCascade exPlan))
+    (test : Pattern 1 → ReadTrace (cascadeTrim exCascade exPlan))
+    (hsep : TrainingSeparation (cascadeTrim exCascade exPlan) train test)
+    (htrain : TrainingCalibration (cascadeTrim exCascade exPlan) train)
+    (hread : ∀ x, ReadCalibration (cascadeTrim exCascade exPlan) train x (test x)) :
+    (cascadeTrim exCascade exPlan).Trained train ∧
+      ∀ x, observed (cascadeTrim exCascade exPlan) (test x) = exCascade.predict x :=
+  trimmed_recognition exCascade exPlan rescue_example.2.1 rescue_example.2.2 train test hsep
+    htrain hread
 
 end LearnedCoincidence.MarginTrim

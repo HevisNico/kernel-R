@@ -85,3 +85,11 @@ open LearnedCoincidence.MarginTrim
 #print axioms cascadeTrim_predict
 #print axioms cascadeTrim_valid
 #print axioms trimmed_recognition
+#print axioms node_valid_iff
+#print axioms node_valid_trim_of_valid
+#print axioms cascade_valid_iff
+#print axioms cascadeTrim_valid_of_valid
+#print axioms exCell_not_valid
+#print axioms exTrim_valid
+#print axioms rescue_example
+#print axioms rescue_recognition

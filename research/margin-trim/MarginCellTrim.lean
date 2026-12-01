@@ -534,12 +534,30 @@ theorem both_centred_valid (p : Cell) (hgate : p.gate = .both) (hd : 0 < p.dose)
 
 /-! ## Per-node premise of the layered recognition theorem -/
 
+/-- The structural part of `Node.Valid`: everything except the validity of
+the node's own cell (sources match the gate's used ports, delays are
+nonnegative, and each training stimulus presents the group mask). -/
+def NodeStructValid {M N : Nat} (d : Node M N) (predict : Pattern M → Pattern N) : Prop :=
+  (∀ a, (d.source a).isSome = d.cell.gate.uses a ∧ 0 ≤ d.delay a) ∧
+  ∀ g : Fin 2, g.val < d.cell.gate.groups →
+    d.inputs (predict (d.stimulus g)) = d.cell.gate.groupMask g
+
+theorem node_valid_iff {M N : Nat} (d : Node M N) (predict : Pattern M → Pattern N) :
+    d.Valid predict ↔ d.cell.Valid ∧ NodeStructValid d predict := Iff.rfl
+
 /-- A trim changes only the cell's initial gains; gate, sources, delays and
-stimuli are unchanged. So a valid node whose trimmed cell is valid is still a
-valid node (`Node.Valid`, the per-node part of `Cascade.Valid`). -/
+stimuli are unchanged. So a node whose structural part is valid and whose
+trimmed cell is valid is a valid node (`Node.Valid`, the per-node part of
+`Cascade.Valid`). The untrimmed cell need not be valid. -/
 theorem node_valid_trim {M N : Nat} (d : Node M N) (predict : Pattern M → Pattern N)
+    (τ : Fin 2 → Nat) (hd : NodeStructValid d predict) (hq : (trimCell d.cell τ).Valid) :
+    ({ d with cell := trimCell d.cell τ } : Node M N).Valid predict :=
+  ⟨hq, hd⟩
+
+/-- The earlier form, from a valid node. -/
+theorem node_valid_trim_of_valid {M N : Nat} (d : Node M N) (predict : Pattern M → Pattern N)
     (τ : Fin 2 → Nat) (hd : d.Valid predict) (hq : (trimCell d.cell τ).Valid) :
     ({ d with cell := trimCell d.cell τ } : Node M N).Valid predict :=
-  ⟨hq, hd.2⟩
+  node_valid_trim d predict τ hd.2 hq
 
 end LearnedCoincidence.MarginTrim

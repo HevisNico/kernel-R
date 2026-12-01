@@ -61,8 +61,9 @@ numbers). The stop `n` is the least `k` with `threshold ≤ s0 + D * k`
   window iff `2E < D`, so no target does better.
 - Imprecise trim, `|φ - D/2| ≤ δ`, written `2φ ≤ D + 2δ ∧ D ≤ 2φ + 2δ`
   (`Near`). `window_of_near`: `2(E + δ) < D` is sufficient.
-  `window_all_near_iff`: when the band is non-empty (`D` even or `δ > 0`),
-  every phase in the band has a window iff `2(E + δ) < D`, so that bound is
+  `window_all_near_iff`: over the phases `1, …, D`, when the band is
+  non-empty (`D` even or `δ > 0`) and inside `[1, D]` (`2δ < D`), every
+  phase in the band has a window iff `2(E + δ) < D`, so that bound is
   exact.
 - Sanity check: `windowCount 8292 1360 = 5572`, and
   `0.671 < 5572 / 8292 < 0.673` (cross-multiplied); `#eval` prints `5572` and
@@ -154,8 +155,10 @@ numbers). The stop `n` is the least `k` with `threshold ≤ s0 + D * k`
     the condition is `help + dose + 2·testError + 2 ≤ threshold`
     (`both_centred_silent_split_iff`).
 - `node_valid_trim`: a trim changes no gate, source, delay or stimulus, so a
-  valid node whose trimmed cell is valid is still a valid node
-  (`Node.Valid`, the per-node part of `Cascade.Valid`). This study does not
+  node whose structural part is valid (`NodeStructValid`: everything in
+  `Node.Valid` except the validity of its own cell) and whose trimmed cell is
+  valid is a valid node. The untrimmed cell need not be valid.
+  `node_valid_iff`: `Node.Valid` is cell validity plus `NodeStructValid`. This study does not
   re-check the training or read calibration premises of the layered
   recognition theorem for trimmed cells.
 
@@ -205,16 +208,26 @@ numbers). The stop `n` is the least `k` with `threshold ≤ s0 + D * k`
   with the greedy split.
 - Whole cascade: `cascadeTrim c plan` replaces every cell by
   `trimCell cell τ` and keeps gates, sources, delays, stimuli and timings.
-  `cascadeTrim_predict`: same prediction. `cascadeTrim_valid`: if `c` is
-  `Cascade.Valid` and every trimmed cell is `Cell.Valid` (`TrimValid`), the
-  trimmed cascade is `Cascade.Valid`.
+  `cascadeTrim_predict`: same prediction. `cascade_valid_iff`:
+  `Cascade.Valid` is structural validity (`StructValid`: lower layers, slot
+  timings and routing of every node) plus validity of every cell
+  (`CellsValid`). `cascadeTrim_valid`: if `c` is structurally valid and
+  every trimmed cell is `Cell.Valid` (`TrimValid`), the trimmed cascade is
+  `Cascade.Valid`. The original cells need not be valid: this is the case a
+  trim is for. `cascadeTrim_valid_of_valid` keeps the earlier form.
 - `trimmed_recognition` applies `layered_monotone_recognition_one_sided` to
   the trimmed cascade. Its premises split as follows.
-  - Cell and structure premises (`Cascade.Valid`): `Cell.Valid` of each
-    trimmed cell is re-proved per cell (the `trimmed_*_valid_iff` and
-    `*_near_valid_iff` theorems give exact conditions). Routing (sources,
+  - Cell and structure premises (`Cascade.Valid` of the trimmed cascade):
+    `Cell.Valid` of each trimmed cell is proved per cell (the
+    `trimmed_*_valid_iff` and `*_near_valid_iff` theorems give exact
+    conditions); the original cells need not be valid. Routing (sources,
     delays, stimuli and the inputs each group sees) and slot timings are
-    unchanged, so they are kept from the original cascade.
+    unchanged, so `StructValid` of the original cascade is enough.
+  - `rescue_example`: a one-layer cascade whose copy cell (gains `(1, 0)`,
+    threshold `100`, dose `10`, errors `2`) is not valid (phase `9`), so the
+    cascade is not `Cascade.Valid`; it is structurally valid and its cell
+    trimmed by `4` (phase `5`) is valid, so `trimmed_recognition` applies
+    (`rescue_recognition`).
   - Run-record premises: `TrainingSeparation`, `TrainingCalibration` and
     `ReadCalibration`, stated for the run records of the trimmed cascade.
     They are not touched here and must be checked on each run. They

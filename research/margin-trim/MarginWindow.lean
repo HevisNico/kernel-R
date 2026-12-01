@@ -243,18 +243,18 @@ theorem window_of_near (D E δ φ : Nat) (hn : Near D δ φ) (h : 2 * (E + δ) <
     Window D E φ := by
   unfold Near at hn; unfold Window; omega
 
-/-- **Item 3, imprecise trim, exact bound.** When the band of integer phases
-within `δ` of `D/2` is non-empty (`D` even or `δ > 0`), every phase in that
-band has a window iff `2(E + δ) < D`. (For odd `D` and `δ = 0` the band is
-empty.) -/
-theorem window_all_near_iff (D E δ : Nat) (hband : D % 2 = 0 ∨ 0 < δ) :
-    (∀ φ, Near D δ φ → Window D E φ) ↔ 2 * (E + δ) < D := by
+/-- **Item 3, imprecise trim, exact bound.** Over the phases `1, …, D`, when
+the band of phases within `δ` of `D/2` is non-empty (`D` even or `δ > 0`) and
+inside `[1, D]` (`2δ < D`), every phase in that band has a window iff
+`2(E + δ) < D`. (For odd `D` and `δ = 0` the band is empty.) -/
+theorem window_all_near_iff (D E δ : Nat) (hband : D % 2 = 0 ∨ 0 < δ) (h2δ : 2 * δ < D) :
+    (∀ φ, 1 ≤ φ → φ ≤ D → Near D δ φ → Window D E φ) ↔ 2 * (E + δ) < D := by
   constructor
   · intro h
-    have := h ((D + 1 - 2 * δ) / 2) (by unfold Near; omega)
+    have := h ((D + 1 - 2 * δ) / 2) (by omega) (by omega) (by unfold Near; omega)
     unfold Window at this
     omega
-  · intro h φ hn
+  · intro h φ _ _ hn
     exact window_of_near D E δ φ hn h
 
 /-! ## Item 5, sanity check with campaign v6 numbers -/
