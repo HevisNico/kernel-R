@@ -81,9 +81,14 @@ end assigned every verdict.
 | **Under noise** (K3, three rounds, each judged alone) | **41** (threshold 5) | **7** (threshold 5) | **6** (threshold 5) |
 | Verdict | **established** | **established** | **established** |
 
-- **Nothing refuted**: 166 of 166 noisy rounds held; on XOR3, 383 of 383
-  predicted letters were right, the rule abstaining on the others (coverage
-  423 of 710). ANDOR3 under noise was not expected to be established; it was.
+- **Nothing refuted**: on the instances with room, 166 of 166 noisy rounds
+  held; on XOR3, 383 of 383 predicted letters were right, the rule abstaining
+  on the others (coverage 423 of 710). ANDOR3 under noise was not expected to
+  be established; it was.
+- **Under noise, the claim covers the instances with room only.** On the 76
+  eligible instances without room, where no prediction under noise was made,
+  26 of 226 noisy rounds differed from the word predicted without noise, 5 of
+  them in an output.
 - **Controls** held (untrained networks fire no output; inputs arriving out
   of step leave the first layer silent). The analysis gave the same result file,
   byte for byte, in three runs on two machines, and all 168 predictions
