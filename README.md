@@ -42,18 +42,21 @@ noise and under noise; nothing refuted** ([below](#campaign-v6-negation-and-dept
 | **guarded**, **native model** | the discrete model of a network (doses, read outcomes), and the continuous model of the analog cell |
 | **Lean** | a proof assistant: a Lean result is a theorem checked by a machine |
 
-## Main results
+## What is proved, what is simulated, what is not done
 
-| Result | Evidence |
-|---|---|
-| Negation and depth: `not x`, `(x0 and x1) or x2`, `x0 xor x1`, established without noise and under noise (campaign v6) | simulation, preregistered |
-| A cell stops learning by itself, each silent read adding one fixed dose | Lean |
-| In a network where every read has room: finitely many writes, no saturation, a final memory independent of pulse order, and a freeze even under endless pulses | Lean |
-| For three classes of rings and every N ≥ 2, the native model follows the guarded model exactly | Lean |
-| Two-layer and layered networks express exactly the monotone Boolean functions; with complements, from outside or from inverter cells, every Boolean function | Lean |
-| Final memory of every port predicted from per-cell measures: 52 of 52 ports exact, three campaigns | simulation, preregistered |
-| A learned function, `(A and B) or (C and D)`: 4 of 4 eligible instances, all 16 answers as predicted (campaign 6) | simulation, preregistered |
-| Five monotone functions: 15 of 15 instances without noise, all 8 with room under noise (family campaign) | simulation, preregistered |
+| Claim | Proved in Lean | Simulated, preregistered | Not done |
+|---|---|---|---|
+| A cell stops learning by itself | native (continuous) cell model | campaigns 1 to 3 | silicon |
+| Network memory: finitely many writes, independent of pulse order, frozen even under endless pulses | guarded model, every N | 52 of 52 ports exact (campaigns 1 to 3) | silicon |
+| The analog cell model follows the network model | three classes of rings, every N ≥ 2 | | layered networks; from transistors to the cell model |
+| Networks learn monotone functions | guarded model, any depth; premises decided by proved checkers | `(A and B) or (C and D)` (campaign 6); five functions (family) | larger networks |
+| Every Boolean function, with inverter cells | guarded model; a bridge from each measured inverter's gate | `not x`, `(x0 and x1) or x2`, `x0 xor x1`, up to three layers, nothing refuted (campaign v6) | more inputs and layers |
+| Under noise | a bounded error per read, into which the noise allowance is put | injected noise model, constants fixed in advance (campaigns 2, 3, 6, family, v6) | transistor noise ([study committed](research/network-noise-study/COMMITMENT.md)) |
+| A physical cell | | one cell laid out in SKY130 with open tools | a network layout; a chip |
+
+The theorems hold under premises. The simulations do not prove those
+premises in general: each run checks them on its own records. The proved
+bridge from the analog cell model covers the rings only.
 
 ## Campaign v6: negation and depth
 
