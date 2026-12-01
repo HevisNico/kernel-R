@@ -1,0 +1,155 @@
+{
+ "K0": true,
+ "K3": true,
+ "config_sha256": "8fd92a1a09c4b71a3c187fd5ad166583bb931d2b6eccf888be5470c23305a5e7",
+ "deck": "/root/v6c/out_K06/NOT1_67166/deck.spice",
+ "deck_sha256": "519a6ce2db19bb6cf7b454f7b9fc6d86b0bf2ad8a4fdb8c6cfd09587272a4c02",
+ "inverters": {
+  "n0": {
+   "K0": true,
+   "K3": true,
+   "files": {
+    "gate": "n0/gates/GATE_67166.json",
+    "lean": "n0/gates/Inverter_67166.lean",
+    "measure": "n0/runs/67166/MEASURE.json"
+   },
+   "fingerprint": {
+    "names": [
+     "v(xn0.ibm)",
+     "@m.xn0.xcmpm.xm1.msky130_fd_pr__pfet_01v8_lvt[vth]",
+     "@m.xn0.xcmpm.xm2.msky130_fd_pr__pfet_01v8_lvt[vth]",
+     "@m.xn0.xmh1.msky130_fd_pr__nfet_01v8[vth]",
+     "@m.xn0.xmj1.msky130_fd_pr__pfet_01v8[vth]"
+    ],
+    "network": [
+     0.507298,
+     0.452748,
+     0.454332,
+     0.529044,
+     1.03633
+    ],
+    "runs": {
+     "R1_absent": [
+      0.507298,
+      0.452748,
+      0.454332,
+      0.529044,
+      1.03633
+     ],
+     "R2_present": [
+      0.507298,
+      0.452748,
+      0.454332,
+      0.529044,
+      1.03633
+     ],
+     "R3_leak_above": [
+      0.507298,
+      0.452748,
+      0.454332,
+      0.529044,
+      1.03633
+     ],
+     "R4_leak_below": [
+      0.507298,
+      0.452748,
+      0.454332,
+      0.529044,
+      1.03633
+     ],
+     "R5_static": [
+      0.507298,
+      0.452748,
+      0.454332,
+      0.529044,
+      1.03633
+     ]
+    }
+   },
+   "first_failing_K0": null,
+   "first_failing_K3": null,
+   "gate_eligible_K0": true,
+   "gate_room_K3": true,
+   "gate_sha256": "75f8f057e60b7aeb4c36cb133c46d552a398ede066910151f1885a7e0a0f76f0",
+   "kernel": {
+    "K0": true,
+    "K3": true
+   },
+   "lean_sha256": "97892ae6538c75dc076506b349f6f03a3015fb1e914840d64aa74d630babe375",
+   "machine_s": 111.7391586303711,
+   "margins": {
+    "K0": {
+     "firing_margin": 0.28243617163500956,
+     "leak_term": 0.00558225,
+     "silence_margin": 0.1707916934710077
+    },
+    "K3": {
+     "firing_margin": 0.27733317163500953,
+     "leak_term": 0.00558225,
+     "silence_margin": 0.16409577461022393
+    }
+   },
+   "measure_sha256": "734ac91ce26bb11b93cfc1c9dfc1507c425b1bda3a1a24956782c9501f9e8b2f",
+   "measures": {
+    "K0": {
+     "Q": "475587/500000",
+     "aHi": "12219/25000",
+     "aLo": "48049/100000",
+     "aRef": "3877/8000",
+     "alpha": "827/200000",
+     "delta": "759/100000",
+     "early": "24/125",
+     "emit": "513753/1000000",
+     "eps0": "71/500000",
+     "etaH": "1241/31250",
+     "etaJ": "20989/1000000",
+     "etaM": "3151/1000000",
+     "latchHi": "253/250000",
+     "latchLo": "1011/1000000"
+    },
+    "K3": {
+     "Q": "475587/500000",
+     "aHi": "12219/25000",
+     "aLo": "48049/100000",
+     "aRef": "3877/8000",
+     "alpha": "827/200000",
+     "delta": "759/100000",
+     "early": "19/100",
+     "emit": "513753/1000000",
+     "eps0": "71/500000",
+     "etaH": "1241/31250",
+     "etaJ": "20989/1000000",
+     "etaM": "3151/1000000",
+     "latchHi": "253/250000",
+     "latchLo": "1011/1000000"
+    }
+   },
+   "same_sample": true,
+   "state_bound": {
+    "absent_on_whole_slot": 1.219808215587,
+    "limit": "27/20",
+    "verdict": true,
+    "xAbsent": "609719/500000",
+    "xPresent": "435923/500000"
+   },
+   "status": "ok",
+   "why": []
+  }
+ },
+ "job_wall_s": {
+  "n0": 113.22660636901855
+ },
+ "kit_commit": "d599300d51fcf3a1a4c33d103b89827f8ac4da41",
+ "network_op_s": 13.346290826797485,
+ "open_premises": [
+  "[I] the leak along the trajectory: gate_silence and gate_firing (research/circuit/lean/CircuitInverterGateProof.lean, proof/inverter-bridge 13aba3a, built and audited here) take a time-varying leak with gap |leak u - a'| <= alpha and stateBound |actual u| <= X as hypotheses. The gate checks that both measured side rates lie in [a' - alpha, a' + alpha] and that the measured max |x| <= H0 hl (StateBound). That the cell's leak at every time is one of the two fitted side rates is a modelling step, not a measurement of leak(t).",
+  "the measured real hypotheses of gate_silence and gate_firing (actualLaw, integrability, initialError, helpError on every prefix, inhibitorySign and wrongSign split, wrongCharge, charge, offCharge, thresholdError, actualCont) are claims of the simulation, supplied as the outward-rounded numbers; they are not derived in Lean.",
+  "the latch: the contact-to-latch delay is a measured constant, not a proved bound."
+ ],
+ "package_tree_clean": true,
+ "rule": "instance eligible at K0 iff every inverter's K0 holds; room at K3 iff every K3 holds",
+ "schema": "inverter-indeck/1",
+ "seed": 67166,
+ "verdict_status": "conditional on open_premises",
+ "wall_minutes": 2.24795245329539
+}
