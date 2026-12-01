@@ -1,0 +1,624 @@
+{
+ "cells": [
+  {
+   "cell": "c1_0",
+   "gate": "both",
+   "measured": true,
+   "why_not_measured": [],
+   "anchors": {
+    "d": 7790,
+    "g": {
+     "1": 37683,
+     "2": 37683
+    },
+    "H": 15
+   },
+   "D_mV": {
+    "1": "189552286191375/70368744177664",
+    "2": "6105980374788875/2251799813685248"
+   },
+   "need": {
+    "0": 2
+   },
+   "maxWrites": 3,
+   "settled_writes": {
+    "1": 2,
+    "2": 2
+   },
+   "guarded": {
+    "help": 0,
+    "gain": {
+     "1": 37683,
+     "2": 37683
+    },
+    "dose": 7790
+   },
+   "epsilon": 0,
+   "sensitivity": {
+    "1": "109634503428800512/37910457238275",
+    "2": "3508304109721616384/1221196074957775"
+   },
+   "drift_V": {
+    "1": "450359963/4503599627370496",
+    "2": "450359963/4503599627370496"
+   },
+   "budgets": {
+    "K0": {
+     "train_base": 173,
+     "test_base": 173,
+     "H": 15,
+     "H_drift": 1,
+     "D1": 0,
+     "D2": 0,
+     "H_D4": 78,
+     "D4_stage": "1/200",
+     "D4_source": "calibration.json d4_stage",
+     "trainError": 267,
+     "testError": 267
+    },
+    "K3": {
+     "train_base": 2526,
+     "test_base": 2526,
+     "H": 15,
+     "H_drift": 1,
+     "D1": 0,
+     "D2": 0,
+     "H_D4": 78,
+     "D4_stage": "1/200",
+     "D4_source": "calibration.json d4_stage",
+     "trainError": 2620,
+     "testError": 2620
+    }
+   },
+   "verdicts": {
+    "K0": {
+     "valid": true,
+     "trained_word_matches_model": true,
+     "training_calibration": true,
+     "read_calibration": true,
+     "failing": [],
+     "min_slack": {
+      "dose > 0": 7790,
+      "g0: 0 < stop \u2264 maxWrites (stop 2, maxWrites 3)": 1,
+      "g0: early silence k=0": 24367,
+      "g0: early silence k=1": 8787,
+      "g0: stop margin": 6260,
+      "rail port 1": 946737,
+      "rail port 2": 946737,
+      "silent mask ()": 99733,
+      "silent mask (1,)": 46470,
+      "silent mask (2,)": 46470,
+      "anchor (1, 2)": 6260
+     },
+     "training_residual_min_slack": 266,
+     "decoder_exact_training": true,
+     "test_residual_min_slack": 265,
+     "decoder_exact_reads": true,
+     "anchor_min_slack": 262,
+     "ok": true
+    },
+    "K3": {
+     "valid": true,
+     "trained_word_matches_model": true,
+     "training_calibration": true,
+     "read_calibration": true,
+     "failing": [],
+     "min_slack": {
+      "dose > 0": 7790,
+      "g0: 0 < stop \u2264 maxWrites (stop 2, maxWrites 3)": 1,
+      "g0: early silence k=0": 22014,
+      "g0: early silence k=1": 6434,
+      "g0: stop margin": 3907,
+      "rail port 1": 946737,
+      "rail port 2": 946737,
+      "silent mask ()": 97380,
+      "silent mask (1,)": 44117,
+      "silent mask (2,)": 44117,
+      "anchor (1, 2)": 3907
+     },
+     "training_residual_min_slack": 2619,
+     "decoder_exact_training": true,
+     "test_residual_min_slack": 2618,
+     "decoder_exact_reads": true,
+     "anchor_min_slack": 2615,
+     "ok": true
+    }
+   },
+   "lean_cell": {
+    "K0": {
+     "gate": "both",
+     "help": 0,
+     "gain": {
+      "1": 37683,
+      "2": 37683
+     },
+     "dose": 7790,
+     "threshold": 100000,
+     "maxWrites": 3,
+     "rail": 1000000,
+     "trainError": 267,
+     "testError": 267
+    },
+    "K3": {
+     "gate": "both",
+     "help": 0,
+     "gain": {
+      "1": 37683,
+      "2": 37683
+     },
+     "dose": 7790,
+     "threshold": 100000,
+     "maxWrites": 3,
+     "rail": 1000000,
+     "trainError": 2620,
+     "testError": 2620
+    }
+   }
+  },
+  {
+   "cell": "c1_1",
+   "gate": "copy",
+   "measured": true,
+   "why_not_measured": [],
+   "anchors": {
+    "d": 7562,
+    "g": {
+     "1": 89507,
+     "2": 0
+    },
+    "H": 16
+   },
+   "D_mV": {
+    "1": "12178408932353875/4503599627370496"
+   },
+   "need": {
+    "0": 2
+   },
+   "maxWrites": 3,
+   "settled_writes": {
+    "1": 2,
+    "2": 0
+   },
+   "guarded": {
+    "help": 0,
+    "gain": {
+     "1": 89507,
+     "2": 0
+    },
+    "dose": 7562
+   },
+   "epsilon": 0,
+   "sensitivity": {
+    "1": "34056220382175690752/12178408932353875"
+   },
+   "drift_V": {
+    "1": "1801439851/18014398509481984"
+   },
+   "budgets": {
+    "K0": {
+     "train_base": 84,
+     "test_base": 84,
+     "H": 16,
+     "H_drift": 1,
+     "D1": 0,
+     "D2": 0,
+     "H_D4": 38,
+     "D4_stage": "1/200",
+     "D4_source": "calibration.json d4_stage",
+     "trainError": 139,
+     "testError": 139
+    },
+    "K3": {
+     "train_base": 1225,
+     "test_base": 1225,
+     "H": 16,
+     "H_drift": 1,
+     "D1": 0,
+     "D2": 0,
+     "H_D4": 38,
+     "D4_stage": "1/200",
+     "D4_source": "calibration.json d4_stage",
+     "trainError": 1280,
+     "testError": 1280
+    }
+   },
+   "verdicts": {
+    "K0": {
+     "valid": true,
+     "trained_word_matches_model": true,
+     "training_calibration": true,
+     "read_calibration": true,
+     "failing": [],
+     "min_slack": {
+      "dose > 0": 7562,
+      "g0: 0 < stop \u2264 maxWrites (stop 2, maxWrites 3)": 1,
+      "g0: early silence k=0": 10354,
+      "g0: early silence k=1": 2792,
+      "g0: stop margin": 4493,
+      "rail port 1": 895369,
+      "rail port 2": 1000000,
+      "silent mask ()": 99861,
+      "silent mask (2,)": 99861,
+      "anchor (1,)": 4493
+     },
+     "training_residual_min_slack": 139,
+     "decoder_exact_training": true,
+     "test_residual_min_slack": null,
+     "decoder_exact_reads": true,
+     "anchor_min_slack": 137,
+     "ok": true
+    },
+    "K3": {
+     "valid": true,
+     "trained_word_matches_model": true,
+     "training_calibration": true,
+     "read_calibration": true,
+     "failing": [],
+     "min_slack": {
+      "dose > 0": 7562,
+      "g0: 0 < stop \u2264 maxWrites (stop 2, maxWrites 3)": 1,
+      "g0: early silence k=0": 9213,
+      "g0: early silence k=1": 1651,
+      "g0: stop margin": 3352,
+      "rail port 1": 895369,
+      "rail port 2": 1000000,
+      "silent mask ()": 98720,
+      "silent mask (2,)": 98720,
+      "anchor (1,)": 3352
+     },
+     "training_residual_min_slack": 1280,
+     "decoder_exact_training": true,
+     "test_residual_min_slack": null,
+     "decoder_exact_reads": true,
+     "anchor_min_slack": 1278,
+     "ok": true
+    }
+   },
+   "lean_cell": {
+    "K0": {
+     "gate": "copy",
+     "help": 0,
+     "gain": {
+      "1": 89507,
+      "2": 0
+     },
+     "dose": 7562,
+     "threshold": 100000,
+     "maxWrites": 3,
+     "rail": 1000000,
+     "trainError": 139,
+     "testError": 139
+    },
+    "K3": {
+     "gate": "copy",
+     "help": 0,
+     "gain": {
+      "1": 89507,
+      "2": 0
+     },
+     "dose": 7562,
+     "threshold": 100000,
+     "maxWrites": 3,
+     "rail": 1000000,
+     "trainError": 1280,
+     "testError": 1280
+    }
+   }
+  },
+  {
+   "cell": "c2_0",
+   "gate": "either",
+   "measured": true,
+   "why_not_measured": [],
+   "anchors": {
+    "d": 31594,
+    "g": {
+     "1": 55633,
+     "2": 44368
+    },
+    "H": 68
+   },
+   "D_mV": {
+    "1": "12195747790919375/4503599627370496",
+    "2": "3050344322613375/1125899906842624"
+   },
+   "need": {
+    "0": 2,
+    "1": 2
+   },
+   "maxWrites": 3,
+   "settled_writes": {
+    "1": 2,
+    "2": 2
+   },
+   "guarded": {
+    "help": 0,
+    "gain": {
+     "1": 55632,
+     "2": 44368
+    },
+    "dose": 31593
+   },
+   "epsilon": 3,
+   "sensitivity": {
+    "1": "142282223027516080128/12195747790919375",
+    "2": "11856851918959673344/1016781440871125"
+   },
+   "drift_V": {
+    "1": "450359963/4503599627370496",
+    "2": "450359963/4503599627370496"
+   },
+   "budgets": {
+    "K0": {
+     "train_base": 353,
+     "test_base": 353,
+     "H": 68,
+     "H_drift": 3,
+     "D1": 0,
+     "D2": 0,
+     "H_D4": 158,
+     "D4_stage": "1/200",
+     "D4_source": "calibration.json d4_stage",
+     "trainError": 582,
+     "testError": 582
+    },
+    "K3": {
+     "train_base": 5114,
+     "test_base": 5114,
+     "H": 68,
+     "H_drift": 3,
+     "D1": 0,
+     "D2": 0,
+     "H_D4": 158,
+     "D4_stage": "1/200",
+     "D4_source": "calibration.json d4_stage",
+     "trainError": 5343,
+     "testError": 5343
+    }
+   },
+   "verdicts": {
+    "K0": {
+     "valid": true,
+     "trained_word_matches_model": true,
+     "training_calibration": true,
+     "read_calibration": true,
+     "failing": [],
+     "min_slack": {
+      "dose > 0": 31593,
+      "g0: 0 < stop \u2264 maxWrites (stop 2, maxWrites 3)": 1,
+      "g0: early silence k=0": 43786,
+      "g0: early silence k=1": 12193,
+      "g0: stop margin": 18237,
+      "g1: 0 < stop \u2264 maxWrites (stop 2, maxWrites 3)": 1,
+      "g1: early silence k=0": 55050,
+      "g1: early silence k=1": 23457,
+      "g1: stop margin": 6973,
+      "rail port 1": 881182,
+      "rail port 2": 892446,
+      "silent mask ()": 99418,
+      "anchor (1,)": 18237,
+      "anchor (2,)": 6973
+     },
+     "training_residual_min_slack": 579,
+     "decoder_exact_training": true,
+     "test_residual_min_slack": null,
+     "decoder_exact_reads": true,
+     "anchor_min_slack": 576,
+     "ok": true
+    },
+    "K3": {
+     "valid": true,
+     "trained_word_matches_model": true,
+     "training_calibration": true,
+     "read_calibration": true,
+     "failing": [],
+     "min_slack": {
+      "dose > 0": 31593,
+      "g0: 0 < stop \u2264 maxWrites (stop 2, maxWrites 3)": 1,
+      "g0: early silence k=0": 39025,
+      "g0: early silence k=1": 7432,
+      "g0: stop margin": 13476,
+      "g1: 0 < stop \u2264 maxWrites (stop 2, maxWrites 3)": 1,
+      "g1: early silence k=0": 50289,
+      "g1: early silence k=1": 18696,
+      "g1: stop margin": 2212,
+      "rail port 1": 881182,
+      "rail port 2": 892446,
+      "silent mask ()": 94657,
+      "anchor (1,)": 13476,
+      "anchor (2,)": 2212
+     },
+     "training_residual_min_slack": 5340,
+     "decoder_exact_training": true,
+     "test_residual_min_slack": null,
+     "decoder_exact_reads": true,
+     "anchor_min_slack": 5337,
+     "ok": true
+    }
+   },
+   "lean_cell": {
+    "K0": {
+     "gate": "either",
+     "help": 0,
+     "gain": {
+      "1": 55632,
+      "2": 44368
+     },
+     "dose": 31593,
+     "threshold": 100000,
+     "maxWrites": 3,
+     "rail": 1000000,
+     "trainError": 582,
+     "testError": 582
+    },
+    "K3": {
+     "gate": "either",
+     "help": 0,
+     "gain": {
+      "1": 55632,
+      "2": 44368
+     },
+     "dose": 31593,
+     "threshold": 100000,
+     "maxWrites": 3,
+     "rail": 1000000,
+     "trainError": 5343,
+     "testError": 5343
+    }
+   },
+   "testError_rule": "one-port"
+  },
+  {
+   "cell": "c3_0",
+   "gate": "copy",
+   "measured": true,
+   "why_not_measured": [],
+   "anchors": {
+    "d": 8896,
+    "g": {
+     "1": 78833,
+     "2": 0
+    },
+    "H": 19
+   },
+   "D_mV": {
+    "1": "781152357767173375/288230376151711744"
+   },
+   "need": {
+    "0": 3
+   },
+   "maxWrites": 4,
+   "settled_writes": {
+    "1": 3,
+    "2": 0
+   },
+   "guarded": {
+    "help": 0,
+    "gain": {
+     "1": 78833,
+     "2": 0
+    },
+    "dose": 8896
+   },
+   "epsilon": 0,
+   "sensitivity": {
+    "1": "2564097426245627674624/781152357767173375"
+   },
+   "drift_V": {
+    "1": "3602879703/18014398509481984"
+   },
+   "budgets": {
+    "K0": {
+     "train_base": 99,
+     "test_base": 99,
+     "H": 19,
+     "H_drift": 1,
+     "D1": 0,
+     "D2": 0,
+     "H_D4": 45,
+     "D4_stage": "1/200",
+     "D4_source": "calibration.json d4_stage",
+     "trainError": 164,
+     "testError": 164
+    },
+    "K3": {
+     "train_base": 1441,
+     "test_base": 1441,
+     "H": 19,
+     "H_drift": 1,
+     "D1": 0,
+     "D2": 0,
+     "H_D4": 45,
+     "D4_stage": "1/200",
+     "D4_source": "calibration.json d4_stage",
+     "trainError": 1506,
+     "testError": 1506
+    }
+   },
+   "verdicts": {
+    "K0": {
+     "valid": true,
+     "trained_word_matches_model": true,
+     "training_calibration": true,
+     "read_calibration": true,
+     "failing": [],
+     "min_slack": {
+      "dose > 0": 8896,
+      "g0: 0 < stop \u2264 maxWrites (stop 3, maxWrites 4)": 1,
+      "g0: early silence k=0": 21003,
+      "g0: early silence k=1": 12107,
+      "g0: early silence k=2": 3211,
+      "g0: stop margin": 5358,
+      "rail port 1": 894479,
+      "rail port 2": 1000000,
+      "silent mask ()": 99836,
+      "silent mask (2,)": 99836,
+      "anchor (1,)": 5358
+     },
+     "training_residual_min_slack": 164,
+     "decoder_exact_training": true,
+     "test_residual_min_slack": null,
+     "decoder_exact_reads": true,
+     "anchor_min_slack": 162,
+     "ok": true
+    },
+    "K3": {
+     "valid": true,
+     "trained_word_matches_model": true,
+     "training_calibration": true,
+     "read_calibration": true,
+     "failing": [],
+     "min_slack": {
+      "dose > 0": 8896,
+      "g0: 0 < stop \u2264 maxWrites (stop 3, maxWrites 4)": 1,
+      "g0: early silence k=0": 19661,
+      "g0: early silence k=1": 10765,
+      "g0: early silence k=2": 1869,
+      "g0: stop margin": 4016,
+      "rail port 1": 894479,
+      "rail port 2": 1000000,
+      "silent mask ()": 98494,
+      "silent mask (2,)": 98494,
+      "anchor (1,)": 4016
+     },
+     "training_residual_min_slack": 1506,
+     "decoder_exact_training": true,
+     "test_residual_min_slack": null,
+     "decoder_exact_reads": true,
+     "anchor_min_slack": 1504,
+     "ok": true
+    }
+   },
+   "lean_cell": {
+    "K0": {
+     "gate": "copy",
+     "help": 0,
+     "gain": {
+      "1": 78833,
+      "2": 0
+     },
+     "dose": 8896,
+     "threshold": 100000,
+     "maxWrites": 4,
+     "rail": 1000000,
+     "trainError": 164,
+     "testError": 164
+    },
+    "K3": {
+     "gate": "copy",
+     "help": 0,
+     "gain": {
+      "1": 78833,
+      "2": 0
+     },
+     "dose": 8896,
+     "threshold": 100000,
+     "maxWrites": 4,
+     "rail": 1000000,
+     "trainError": 1506,
+     "testError": 1506
+    }
+   }
+  }
+ ]
+}
