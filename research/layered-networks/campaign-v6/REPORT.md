@@ -71,6 +71,15 @@ Source: `RESULTS.json`, `instances`.
 The 4 XOR3 not completed at K0 had no room at K3. Observed instances, at either level, are those whose stage D made
 them ineligible (A.2, A.3): they are run and reported, not counted.
 
+**Noisy rounds without room.** Source: the noisy run records (`N1` to `N3`, `noisy_record.json`) on the results
+branches, compared with each instance's sealed prediction without noise; these figures are not in `RESULTS.json`. On
+the 76 eligible instances without room at K3 (15 NOT1, 26 ANDOR3, 35 XOR3), rounds N1 to N3 ran 226 times (the two
+ANDOR3 N1 interrupted on K07 excepted). 26 differ from the word sealed without noise (1 NOT1, 15 ANDOR3, 10 XOR3),
+5 of them in an output: ANDOR3_99597 N1 (K05), ANDOR3_73070 N2 (K07), XOR3_32449 N1 (K03), XOR3_41747 N3 (K05) and
+XOR3_45523 N2 (K15). A.4 makes no prediction under noise on these instances, so none is a refutation. On the instances
+with room, every completed noisy round held: 166 of 166 (54 instances held at K3, three rounds each, and rounds N2
+and N3 of NOT1_31865 and NOT1_79245).
+
 ## 3. The XOR3 measures (A.5)
 
 Source: `RESULTS.json`, `measures`, over the 69 XOR3 instances; 41 networks carry a prediction, the other 28 are
