@@ -489,20 +489,113 @@ The detail of section 7, unchanged.
 
 ## Appendix B. Rehearsal 2 (filled before this file is pushed)
 
-- The draw commit, and the result per group and level, any scientific refutation included.
-- The measured costs, and the campaign's network limits by A.14's rule (N, U, D4, in seconds), written as one
-  JSON block, identical to `LIMITS.json`'s `time_limits_s`:
+Rehearsal 2 ran from the freeze `08a14148` and its draw-result commit `9a42fb37` (6 NOT1, 6 ANDOR3 and 32 XOR3 on
+K01 to K15), with the limits of the frozen template. The one analysis, run twice, gave byte-identical results
+(`RESULTS.json` SHA-256 `acb0e78e94844eaf06b9867ccf79aca7e37249662617daf077ec3092c0dee370`).
+
+### B.1 Result
+
+- **A.8: conclusive.** 23 XOR3 counted at K0 (floor 8) and 7 XOR3 K3 candidates (floor 3). No letter, cell bit or
+  output differs on any counted instance (F letters only: 138 of 138; eligible only: 236 of 236). No refutation in
+  any group, so no new freeze.
+- **Per group and level:**
+  - NOT1: K0 held on 6 of 6, "held on 6 instances, not established" (threshold 30); K3 held on 6, "established".
+  - ANDOR3: K0 held on 5, observed on 1 (18786), not established (threshold 20); K3 held on 1 (49537), no room on 4.
+  - XOR3: K0 held on 23, observed on 9, "established"; K3 held on 7 (12870, 39594, 42795, 81201, 91388, 91591,
+    98814), no room on 16.
+- **Zero-noise identity (A.11)**: verified on XOR3_62112 (K13).
+- **U**: held in all three groups (NOT1_95629, ANDOR3_99620, XOR3_62112), run on K08. **S**: held, 217 slots.
+- **D4 (A.9)**: no exceedance in any group; every audit has a value.
+- **A.12**: every check ok, global and per machine.
+- **Instances lost by interruption**: 0 on every machine.
+- **Not completed**: XOR3_88592 (K04), N1 to N3, a simulator failure ("Too many iterations without convergence"),
+  not an interruption. It is held at K0 and has no room at K3, so no verdict depends on it.
+
+### B.2 Measured costs
+
+Wall time in seconds, from the 15 results branches' status files (maximum / mean):
+
+| Kind | NOT1 | ANDOR3 | XOR3 |
+|---|---|---|---|
+| Stage D | 227.0 / 205.2 | 2 995.6 / 2 794.6 | 3 737.0 / 3 206.8 |
+| Inverters | | | 374.3 (max) |
+| D4 audit | 225.5 | 4 422.9 | 6 374.4 / 5 394.4 (5 audits) |
+| N0 | | | 2 703.3 / 2 360.1 |
+| N1 | | | 3 454.1 / 3 106.5 |
+| N2 | | | 3 470.4 / 3 112.6 |
+| N3 | | | 3 373.2 / 3 052.3 |
+| N, any round | 146.2 (max) | 2 572.3 (max) | 3 470.4 (max, XOR3 N2 on K07) |
+| U (K08) | 25.8 | 121.8 | 177.7 |
+
+The zero-noise run NZ took 2 650.4 s. Rehearsal 2 used 138.4 core-hours in all: per instance NOT1 0.22, ANDOR3 2.79,
+XOR3 3.46; per D4 audit NOT1 0.06, ANDOR3 1.21, XOR3 1.49; NZ 0.73. The slowest machine, K09, ran 5 h 53 min 54 s
+(17:11:35Z to 23:05:29Z).
+
+### B.3 The campaign's network limits
+
+By A.14's rule, `10 × ceil(2 × expected / 10)`, applied to each kind:
+
+- **expected** = the largest wall time of the kind measured in rehearsal 2: N 3 470.4 s, U 177.7 s, D4 6 374.4 s.
+- N: 10 × ceil(694.08) = 6 950; U: 10 × ceil(35.54) = 360; D4: 10 × ceil(1 274.88) = 12 750. The D4 audit's limit
+  follows stage D's rule (A.14): the same rule, on the audit's own measured time.
 
   ```json
-  {"N": 0, "U": 0, "D4": 0}
+  {"N": 6950, "U": 360, "D4": 12750}
   ```
-- **Sizes**, measured per group: a run record, an extract, and the stage D files. Estimates from rehearsal 1 for the
-  stage D files: about 16 MB per XOR3, 8 MB per NOT1 and 1 MB per ANDOR3, i.e. about 1.4 GB for the campaign and
-  0.6 GB for rehearsal 2.
-- **Disk**: the peak simultaneous occupation per machine measured in rehearsal 2, with the retained XOR3 N0 raws
-  coexisting with the runs in progress; it sizes the campaign. About 20 GB more per machine from N0 on ineligible
-  instances, and about 10 GB per machine of retained raws, are estimates only.
-- **The budget and duration**, estimated from rehearsal 2's measured core-hours and the elapsed time on its slowest
-  machine. Until then, 280 core-hours is only a historical reference.
-- **A compute limit**, if there is a real one, stated here, before the draw, so that no cut is improvised during
-  the campaign. If none is stated, there is none.
+
+The same values are in `campaign-v6/LIMITS.json`. Every other limit is the frozen template's; stage D's stays at
+7 200 s (largest measured 3 737.0 s).
+
+### B.4 Sizes
+
+Measured on the 15 results branches (mean / maximum per instance or per run):
+
+- **Stage D files** (the files of each instance's record): NOT1 5.46 / 5.48 MB, ANDOR3 1.18 / 1.22 MB, XOR3 13.23 /
+  13.35 MB. For the campaign: 60 × 5.46 + 39 × 1.18 + 69 × 13.23 = 1.29 GB.
+- **A run record** (`noisy_record.json`): about 0.01 MB per NOT1 run, 0.03 MB per ANDOR3 run, 0.04 MB per XOR3 run.
+- **The extract** stays on the machine (A.14); only its SHA-256 is published, so its size is not measured here.
+- **The raw trace**, from each run's digest: NOT1 N0 0.02 / 0.03 GB, N1 to N3 0.04 / 0.05 GB; ANDOR3 N0 0.94 /
+  1.02 GB, N1 to N3 1.46 / 1.60 GB; XOR3 N0 1.61 / 1.85 GB, N1 to N3 2.25 / 2.69 GB.
+- **A D4 audit's published files**: NOT1 0.19 MB, ANDOR3 1.64 MB, XOR3 1.92 / 2.18 MB.
+- The 15 results branches hold 482 MB in all (28 to 41 MB each).
+
+### B.5 Disk
+
+- **Measured**: 56 to 59 GB free at launch and 50 to 52 GB at the lowest on every machine, so a peak occupation of at
+  most 9 GB per machine. The OUTROOT held 3.5 to 6.1 GB at the end, retained raws included.
+- **For the campaign**, an estimate: up to 5 retained XOR3 N0 raws per machine, 5 × 1.85 = 9.3 GB, beside up to 4
+  runs in progress, at most 4 × 2.69 = 10.8 GB, so about 20 GB at the peak, plus a few GB of other files. The launch
+  needs 40 GB free (`disk_launch_gb`), and a step starts only while 20 GB are free (`disk_guard_gb`).
+
+### B.6 Budget and duration
+
+From rehearsal 2's core-hours per instance and per audit, for 60 NOT1, 39 ANDOR3 and 69 XOR3 with 10, 6 and 11 D4
+audits:
+
+- instances: 60 × 0.22 + 39 × 2.79 + 69 × 3.46 = 13.2 + 108.8 + 238.7 = 360.8 core-hours;
+- D4 audits: 10 × 0.06 + 6 × 1.21 + 11 × 1.49 = 0.6 + 7.3 + 16.4 = 24.3 core-hours;
+- **about 385 core-hours in all**, U and NZ aside (rehearsal 2's U took under 6 minutes; the campaign has no NZ).
+  The same rates give 138.2 core-hours for rehearsal 2, against 138.4 measured.
+
+Per machine, the busiest by this count is K03 (4 NOT1, 3 ANDOR3, 5 XOR3, and 2, 1 and 2 audits): 30.9 core-hours,
+against 11.2 on rehearsal 2's K09. The duration per machine, all machines in parallel, is about 8 to 9 h. K03's 30.9
+core-hours on its 4 cores, fully used, take 7.7 h. To that comes the end of its last chains, when fewer than 4 runs
+remain: up to about one N round, 1 h. Rehearsal 2's elapsed times do not scale to the campaign: no rehearsal-2 machine
+had more than 3 instances, so its 4 cores were not kept busy.
+
+The longest single chain is about 5.8 h: stage D 3 737 s, inverters 374 s, the D4 audit 6 374 s (beside N0), then
+N1 to N3 at 3 470 s each. U follows on one machine, once every record commit is public.
+
+### B.7 Compute limit
+
+None.
+
+### B.8 The campaign's exclusion list
+
+`campaign-v6/EXCLUDED_CAMPAIGN.json`: every number of the rehearsal-2 list (`EXCLUDED_REHEARSAL2.json`, 16 299), and
+the 44 rehearsal-2 seeds with 10 S + 0..3 (220 numbers, none already listed): 16 519 numbers.
+
+- No seed outside this list was simulated since the rehearsal-2 list was built. The only other runs, the test
+  suite's (NOT1 6212, 6213 and 6217 to 6220, yield-lot seeds), are already in it.
+- No rehearsal ran under a superseded campaign-v6 freeze. Rehearsal 1 ran under the withdrawn campaign's freeze
+  `5d02acce`, and its seeds are already in the list.
