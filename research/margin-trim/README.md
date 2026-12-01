@@ -2,10 +2,11 @@
 
 Lean 4.35.0, core library only (no Mathlib), built like
 `research/learned-coincidence`. Run `./check.sh` from a clean checkout: it
-builds the six learned-coincidence modules this study imports, then
-`MarginWindow.lean`, `MarginBridge.lean` and `MarginCellTrim.lean` with
-warnings as errors, then `MarginAudit.lean`, which fails if any constant of
-the three study modules uses
+builds the seven learned-coincidence modules this study imports, then
+`MarginWindow.lean`, `MarginBridge.lean`, `MarginCellTrim.lean`,
+`MarginUniform.lean` and `MarginStrong.lean` with warnings as errors, then
+`MarginAudit.lean`, which fails if any constant of the five study modules
+uses
 an axiom other than `propext`, `Classical.choice`, `Quot.sound`, and prints
 `#print axioms` for the main theorems. The output of the last run is in
 `check-output.txt`. No `sorry`, no `admit`, no new axiom.
@@ -140,18 +141,83 @@ numbers). The stop `n` is the least `k` with `threshold ≤ s0 + D * k`
   re-check the training or read calibration premises of the layered
   recognition theorem for trimmed cells.
 
+`MarginUniform.lean` (phase uniformity as a counting theorem)
+- `phaseOf s0 D thr = (thr - s0 - 1) % D + 1` is the phase at the least
+  reaching stop of any start `s0 < thr` (`phaseOf_spec`,
+  `phaseAt_eq_phaseOf`).
+- `phaseStarts_period`: over any `D` consecutive starts below the threshold,
+  each phase `1, …, D` occurs exactly once.
+- `phaseStarts_bounds`: over `L` consecutive starts below the threshold, each
+  phase occurs `⌊L/D⌋` or `⌈L/D⌉` times (upper bound written
+  `L / D + min (L % D) 1`).
+- `roomStarts_bounds`: with `L = D·q + s` and `w = D - 2E`, the number of
+  starts with room lies in `[q·w + (s + w - D), q·w + min s w]` (truncated
+  subtraction); whether they are tight is not proved. `roomStarts_periods`: exactly `q·w` when `D`
+  divides `L`. `roomStarts_near_fraction`: `|D·count - L·w| ≤ D·w`, that is
+  the count is within `w = D - 2E` of `(L/D)·(D - 2E)`.
+- `roomAll_count`: for groups with independent starts over a product of
+  intervals, the number of start vectors with room for every group is the
+  product of the per-group counts; `roomAll_periods`: if every interval
+  length is a multiple of its step, it is `∏ (L_i / D_i)·(D_i - 2E_i)` out of
+  `∏ L_i` vectors (`startVectors_length`); `roomAll_bounds` gives the
+  general product bounds. All intervals must lie below their thresholds.
+  So "room fraction ≈ ∏ (1 - 2E_i/D_i)" is a theorem about counts of start
+  scores when the start scores sweep at least whole steps. It says nothing
+  about which start scores a real circuit has.
+
+`MarginStrong.lean`
+- Imprecise trim, `near_window_all_iff`: every phase in `[1, D]` within `δ`
+  of `D/2` has the window with the training error and the anchor
+  half-window with the test error iff `2(trainError + δ) < D` and
+  `2(testError + δ) ≤ D + D % 2` (band non-empty: `D` even or `δ > 0`; and
+  `2δ < D`).
+  - `copy_near_valid_iff`, `either_near_valid_iff`, `both_near_valid_iff`:
+    the cell trimmed (by the explicit trim, with the greedy split for both)
+    to every phase of the band is valid iff these two error conditions hold
+    and the side conditions (`copySide`, `eitherSide`, `bothSide`: new stop
+    `≤ maxWrites`, rail, silent clauses or caps criterion) hold on the band.
+    Precondition: initial score plus one step at most the threshold.
+  - `copy_near_valid`: sufficient form for any trim landing in the band.
+- Computable split for both: `bothGreedy` fills port 0 up to just below its
+  cap and puts the rest on port 1. `bothGreedy_ok_iff`: it keeps the rail
+  and both silent clauses iff the criterion of `both_split_iff` holds;
+  `bothGreedy_iff_exists`: some split works iff the greedy split works.
+  `bothSilentGreedy_iff_exists`: the same for the silent clauses alone.
+  `bothTrimmed_valid_iff`: exact validity of the cell trimmed to a phase
+  with the greedy split.
+- Whole cascade: `cascadeTrim c plan` replaces every cell by
+  `trimCell cell τ` and keeps gates, sources, delays, stimuli and timings.
+  `cascadeTrim_predict`: same prediction. `cascadeTrim_valid`: if `c` is
+  `Cascade.Valid` and every trimmed cell is `Cell.Valid` (`TrimValid`), the
+  trimmed cascade is `Cascade.Valid`.
+- `trimmed_recognition` applies `layered_monotone_recognition_one_sided` to
+  the trimmed cascade. Its premises split as follows.
+  - Cell and structure premises (`Cascade.Valid`): `Cell.Valid` of each
+    trimmed cell is re-proved per cell (the `trimmed_*_valid_iff` and
+    `*_near_valid_iff` theorems give exact conditions). Routing (sources,
+    delays, stimuli and the inputs each group sees) and slot timings are
+    unchanged, so they are kept from the original cascade.
+  - Run-record premises: `TrainingSeparation`, `TrainingCalibration` and
+    `ReadCalibration`, stated for the run records of the trimmed cascade.
+    They are not touched here and must be checked on each run. They
+    mention cell values (scores with the trimmed gains, thresholds, write
+    counts), so records checked against the untrimmed cells do not carry
+    over.
+  - Conclusion: the trimmed cascade is trained and every test read equals
+    the prediction of the original cascade.
+
 ## Assumed, not proved
 
-- Nothing about how phases are distributed. The counting theorems count
-  phases; the reading "uniformly spread phases give the fraction
-  `∏ (D_i - 2E_i) / D_i`" assumes the uniform, independent spread measured
-  post hoc on campaign v6. It is not proved here.
+- Which start scores real cells have. `MarginUniform.lean` proves that start
+  scores sweeping whole steps give the room fraction exactly (and close to
+  it otherwise); that the mismatch of a real circuit sweeps start scores
+  this way, independently across groups, is the post hoc campaign-v6
+  observation and is not proved.
 - The trim of `MarginWindow.lean` needs `s0 + D ≤ threshold`; the explicit
   trim of `MarginCellTrim.lean` needs only `s0 + target ≤ threshold`, which
   is necessary.
-- The trim is exact. Imprecise trims are covered only at the window level
-  (`Near`), not at `Cell` level.
-- Whether a trimmed cell's training trace and read calibration hold is not
-  addressed: the trim is a change of the `Cell` record, not of a circuit.
+- The run-record premises of the recognition theorem (training separation,
+  training and read calibration) for a trimmed cascade are not addressed:
+  the trim is a change of the `Cell` record, not of a circuit.
 - Nothing is claimed about circuits, noise or campaigns beyond the
   statements above. `trainError` and `testError` are taken as given numbers.
