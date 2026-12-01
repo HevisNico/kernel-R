@@ -11,6 +11,24 @@ an axiom other than `propext`, `Classical.choice`, `Quot.sound`, and prints
 `#print axioms` for the main theorems. The output of the last run is in
 `check-output.txt`. No `sorry`, no `admit`, no new axiom.
 
+## Two models
+
+- **Guarded `Cell`** (`MarginWindow`, `MarginBridge`, `MarginCellTrim`,
+  `MarginUniform`, `MarginStrong`): natural-number scores of
+  `Layered.Cell` in `research/learned-coincidence`. Core Lean, `check.sh`.
+- **Physical kernel R** (`MarginNative`): the native real-valued cell of
+  `research/recursive-learning/native` on top of `proof/lean/KernelR`
+  (charge `q`, stored log-gain `z`, rest charge `1/10`, canonical pulses
+  `readyPulse`, dose `8·(upper - lower)` set by the ERROR and READY
+  thresholds). Mathlib, `check-native.sh` (output in
+  `check-native-output.txt`).
+
+No existing theorem links the native cell to `Layered.Cell` (only fitted
+development instances import `Layered`). The two parts are therefore
+separate. The guarded window is the integer case of the native one
+(`isFirstReach_cast`, `phaseAt_cast`), but no theorem derives a guarded
+`Cell` from a native cell.
+
 ## Model
 
 One training group: after `k` writes its score is `s0 + D * k` (natural
@@ -206,7 +224,71 @@ numbers). The stop `n` is the least `k` with `threshold ≤ s0 + D * k`
   - Conclusion: the trimmed cascade is trained and every test read equals
     the prediction of the original cascade.
 
+`MarginNative.lean` (physical kernel R)
+- Existing results used, unchanged:
+  - `readyPulse_from`, `response_strictMono_pulse`, `response_one_pos`,
+    `response_one_lower` and `pulseFires_of_peak`: the pulse, its response
+    and the firing test;
+  - `needIs_of_peaks` and `Trained.counts` (`Search/SelfCalibratedProbe.lean`):
+    the need and the training count;
+  - `firingLogGain` and `needCentre` (`Search/NeedTolerance.lean`);
+  - `silent_room` (`Training/TrainingLoop.lean`);
+  - `PhysicalBox` and the `RestState` cap clause.
+- `pulseFires_rest_iff`: from the exact rest charge `1/10`, a pulse reaches
+  `level > 1/10` iff `z ≥ firingLogGain level`. So the native training
+  ladder `z₀ + k·d` is affine in the stored log-gain, and the stop is the
+  least reaching write (`native_stop_iff`). It exists for every start below
+  the firing log-gain (`rfirstReach_exists`, via `⌈·⌉`), and the phase
+  `φ = firingLogGain level - z_{m-1}` lies in `(0, d]`.
+- Window, exactly, in log-gain units:
+  - `native_clauses_iff`: `z_k + E < F` for every silent write and
+    `F + E ≤ z_m` iff `E < φ ∧ φ + E ≤ d`;
+  - `native_window_iff`: every start within `E` keeps the same stop iff
+    `E < φ ∧ φ + E ≤ d`.
+- `restPeak_margins`: the last silent read peaks at
+  `level - A·(1 - e^{-φ})` and the first firing read at
+  `level + A·(e^{d-φ} - 1)`, with `A = level - 1/10`.
+- Whole rest-charge band and training count:
+  - `native_window_needIs`: with `1/8000 + E < φ` and `φ + E ≤ d`, every
+    start within `E` satisfies `NeedIs` with need `m`. The `1/8000` covers
+    rest charges up to `1/10 + 10⁻⁴` (`firingLogGain_band_gap`).
+  - `native_window_trained`: then any `Trained` record of `n` pulses writes
+    exactly `min n m` doses, and the other pulses fire.
+- Trim as a shift of the stored log-gain by `t ∈ [0, d)`:
+  - `native_trim_shift`: the stop becomes the old stop or the old stop
+    minus one.
+  - `native_trim_exists`: an explicit `t` gives any target phase in
+    `(0, d]` when `z₀ + target ≤ F`. That precondition is needed
+    (`native_trim_needed`).
+  - `native_centre_iff`: at `d/2`, the window holds iff `2E < d`.
+  - `needCentre_phase`: the start gain `needCentre` used by the existing
+    native search has phase exactly `d/2`. That search already places
+    every probe at the centred phase.
+- Physical domain:
+  - `cap_lower`: every cap of a cell in `PhysicalBox` is at least `18/5`.
+  - `trimmed_start_below_cap`: a trimmed start below the firing log-gain
+    satisfies the `RestState` cap clause `z ≤ log cap` (for FIRE levels in
+    `[19/20, 21/20]`).
+  - `trained_below_cap`: the log-gain at the stop is strictly below
+    `log cap` (dose thresholds as in `stop_training_exists`), so the
+    saturation `min(log C, ·)` of the memory law never clips.
+  - Other `RestState` clauses (charge, sensors, recovery, energy) do not
+    involve `z` and are unchanged by the trim. `stop_training_exists` and
+    the other run theorems are not re-run on trimmed states here.
+
 ## Assumed, not proved
+
+- No bridge from the native cell to `Layered.Cell` exists or is built here:
+  the guarded results are about `Layered.Cell`, the native ones about the
+  native cell; `isFirstReach_cast` and `phaseAt_cast` only say that the
+  guarded window is the integer instance of the native window.
+- Native: the exact window is at the exact rest charge `1/10`; over the
+  rest-charge band only the sufficient form with the `1/8000` allowance is
+  proved, since existing lemmas bracket firing within `1/8000` in log-gain
+  there. The trim is a change of the start log-gain; how a circuit would
+  apply it (a bias pulse train, a preset) is not modelled, and the run
+  theorems (`stop_training_exists` and the execution constructors) are not
+  re-instantiated for trimmed states.
 
 - Which start scores real cells have. `MarginUniform.lean` proves that start
   scores sweeping whole steps give the room fraction exactly (and close to
