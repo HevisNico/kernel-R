@@ -3,7 +3,7 @@
 [![Lean proof checks](https://github.com/HevisNico/kernel-R/actions/workflows/lean.yml/badge.svg)](https://github.com/HevisNico/kernel-R/actions/workflows/lean.yml)
 [![Network stability proofs](https://github.com/HevisNico/kernel-R/actions/workflows/network-stability.yml/badge.svg)](https://github.com/HevisNico/kernel-R/actions/workflows/network-stability.yml)
 
-**Current release** [v1.1.0](https://github.com/HevisNico/kernel-R/releases/tag/v1.1.0) · **Zenodo archive (all versions)** [10.5281/zenodo.23884521](https://doi.org/10.5281/zenodo.23884521)
+**Current release** [v1.2.0](https://github.com/HevisNico/kernel-R/releases/tag/v1.2.0) · **Zenodo archive (all versions)** [10.5281/zenodo.23884521](https://doi.org/10.5281/zenodo.23884521)
 
 > In an analog network that learns in closed loop, learning stops by itself:
 > while every read has room for its error budget, every memory settles after
@@ -52,6 +52,7 @@ noise and under noise; nothing refuted** ([below](#campaign-v6-negation-and-dept
 | Networks learn monotone functions | guarded model, any depth; premises decided by proved checkers | `(A and B) or (C and D)` (campaign 6); five functions (family) | larger networks |
 | Every Boolean function, with inverter cells | guarded model, as an existence statement whose premises are shown satisfiable on NOT, AND-OR and XOR; a bridge from each measured inverter's gate | `not x`, `(x0 and x1) or x2`, `x0 xor x1`, up to three layers, nothing refuted (campaign v6) | more inputs and layers |
 | Under noise | a bounded error per read, into which the noise allowance is put | injected noise model, constants fixed in advance (campaigns 2, 3, 6, family, v6) | transistor noise ([study committed](research/network-noise-study/COMMITMENT.md)) |
+| Margin of a cell restored by a trim of its initial gain | window, counting, trimmed cells and cascades; native kernel window ([margin trim](research/margin-trim/README.md)) | ideal trim, 19 of 19 instances given room, 26 of 26 v6-differing rounds agree (development, not preregistered) ([report](research/margin-trim-sim/step2/REPORT.md)) | a trim circuit; a preregistered test |
 | A physical cell | | one cell laid out in SKY130 with open tools | a network layout; a chip |
 
 The theorems hold under premises. The simulations do not prove those
@@ -274,6 +275,7 @@ predictions. [Validation ledger](docs/VALIDATION_LEDGER.md) · [reviewer's path]
 | [v0.1.0](https://github.com/HevisNico/kernel-R/releases/tag/v0.1.0) – [v0.5.0](docs/RELEASE_V0_5_0.md) | cells, chains, training that stops by itself, a circuit certified port by port, a supervisor |
 | [v1.0.0](https://github.com/HevisNico/kernel-R/releases/tag/v1.0.0) | closed-loop networks proved for every N; their memory predicted in three preregistered campaigns |
 | [v1.1.0](https://github.com/HevisNico/kernel-R/releases/tag/v1.1.0) | networks that compute any monotone Boolean function; campaign 6 |
+| [v1.2.0](https://github.com/HevisNico/kernel-R/releases/tag/v1.2.0) | every Boolean function with inverter cells, tested preregistered (campaign v6, family campaign); the margin of a cell and its trim, proved and simulated |
 
 All versions: [releases](docs/RELEASES.md). Folders: [`research/`](research/README.md),
 [`proof/lean/`](proof/lean/README.md), [`model/`](model/README.md), [`docs/`](docs/RELEASES.md).
