@@ -50,7 +50,7 @@ noise and under noise; nothing refuted** ([below](#campaign-v6-negation-and-dept
 | Network memory: finitely many writes, independent of pulse order, frozen even under endless pulses | guarded model, every N | 52 of 52 ports exact (campaigns 1 to 3) | silicon |
 | The analog cell model follows the network model | three classes of rings, every N ≥ 2 | | layered networks; from transistors to the cell model |
 | Networks learn monotone functions | guarded model, any depth; premises decided by proved checkers | `(A and B) or (C and D)` (campaign 6); five functions (family) | larger networks |
-| Every Boolean function, with inverter cells | guarded model; a bridge from each measured inverter's gate | `not x`, `(x0 and x1) or x2`, `x0 xor x1`, up to three layers, nothing refuted (campaign v6) | more inputs and layers |
+| Every Boolean function, with inverter cells | guarded model, as an existence statement whose premises are shown satisfiable on NOT, AND-OR and XOR; a bridge from each measured inverter's gate | `not x`, `(x0 and x1) or x2`, `x0 xor x1`, up to three layers, nothing refuted (campaign v6) | more inputs and layers |
 | Under noise | a bounded error per read, into which the noise allowance is put | injected noise model, constants fixed in advance (campaigns 2, 3, 6, family, v6) | transistor noise ([study committed](research/network-noise-study/COMMITMENT.md)) |
 | A physical cell | | one cell laid out in SKY130 with open tools | a network layout; a chip |
 
@@ -132,10 +132,13 @@ state. Each condition is rejected by a checked counterexample.
 **Networks that compute a function.** A Boolean function is monotone when
 switching an input on never turns its answer from true to false.
 
-- A two-layer network whose run satisfies three premises, each decided on
-  finite records by a checker proved sound and complete, has trained as
+- A two-layer network whose parameters are valid and whose records show
+  training slots separated in time and calibrated reads has trained as
   predicted and answers every input pattern as predicted; these networks
-  express exactly the monotone functions. The same holds at any depth.
+  express exactly the monotone functions. The same holds at any depth. The
+  premises are decided by checkers proved sound and complete; the validity
+  checker only evaluates the validity predicate itself, so the checkers
+  that do real work are those of the records.
   [`two_layer_monotone_recognition_one_sided`](research/learned-coincidence/MonotoneOneSidedRecognition.lean) ·
   [`monotone_characterization`](research/learned-coincidence/MonotoneCharacterization.lean) ·
   [soundness](research/learned-coincidence/MonotonePremiseSoundness.lean) ·
@@ -156,7 +159,14 @@ switching an input on never turns its answer from true to false.
   [XOR3 report](research/layered-networks/XOR3_REPORT.md)
 
 These theorems are about records that satisfy their premises; whether a
-simulated cell satisfies them is what the experiments test.
+simulated cell satisfies them is what the experiments test. The "every
+function" theorems state that a network exists, chosen by classical choice;
+that its premises can all hold together is shown only on hand-built
+networks for NOT, AND-OR and XOR
+([witness](research/learned-coincidence/InverterWitness.lean),
+[NOT](research/learned-coincidence/LayeredWitnessNot.lean),
+[AND-OR](research/learned-coincidence/LayeredWitnessAndOr.lean),
+[XOR](research/learned-coincidence/LayeredWitnessXor.lean)).
 
 ## 3. Earlier preregistered campaigns
 
@@ -217,15 +227,25 @@ out in SKY130 with open tools ([conclusion](research/sky130-layout/CONCLUSION.md
   three layers.
 - **Selected instances.** Every claim is about eligible instances, selected
   before any network run. In campaign v6, 28 of 69 XOR3 instances were
-  ineligible (18 by the per-cell check, 10 by a timing rule for XOR3); on 7
-  of those 10, the noiseless run differed from the word computed before the
-  run.
+  ineligible (18 by the per-cell check, 10 by a timing rule for XOR3). That
+  rule is a fitted law, validated in networks on six rehearsal networks
+  only. On 7 of those 10, the noiseless run differed from the word computed
+  before the run, in the training word of one first-layer cell; every
+  output was right.
 - **Campaign v6.** The predictions assumed a bound of 0.005 on one error
-  term of each cell's budget (D4); an audit measured up to 0.0058 on XOR3. Rechecked at that value, every counted
+  term of each cell's budget (D4); an audit of 11 XOR3 instances (10 with
+  a value, 5 of them among the 37 counted) measured up to 0.0058. Rechecked at that value, every counted
   instance kept its margin, assuming none is worse than the worst audited
   one. A platform restart stopped three machines once; nothing was rerun,
   so 4 XOR3 instances are "not completed" without noise and 2 NOT1 under
   noise; every threshold was still met.
+- **Small numbers and the draw.** Under noise, campaign v6's verdicts rest
+  on 41 NOT1, 7 ANDOR3 and 6 XOR3 instances, against a threshold of 5 fixed
+  in advance; campaigns 6 and family require at least 2 instances to
+  establish a claim. The
+  seeds come from the hash of a commit, and whoever makes that commit could
+  in principle try several; the v6 preregistration states this
+  ([section 9](research/layered-networks/campaign-v6/PREDICTION.md)).
 
 ## How to check it
 
@@ -236,7 +256,11 @@ Lean 4.35.0 and Mathlib v4.35.0, from the repository root:
 bash research/network-stability/check.sh
 bash research/native-multitoken/check.sh
 bash research/learned-coincidence/check.sh
+for s in check_layered_composition check_inverters check_inverter_training check_inverter_schedule check_inverter_lag; do python3 -B research/learned-coincidence/$s.py; done
 ```
+
+The last line builds the inverter theorems with their audits and negative
+controls.
 
 Every audit allows only `propext`, `Classical.choice` and `Quot.sound` and
 fails on admitted proofs. Each campaign folder holds its `PREDICTION.md`,
