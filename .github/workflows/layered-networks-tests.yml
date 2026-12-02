@@ -27,6 +27,12 @@ jobs:
   offline:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # some tests commit in temporary repositories and need an identity
+      GIT_AUTHOR_NAME: ci
+      GIT_AUTHOR_EMAIL: ci@example.invalid
+      GIT_COMMITTER_NAME: ci
+      GIT_COMMITTER_EMAIL: ci@example.invalid
     defaults:
       run:
         working-directory: research/layered-networks
