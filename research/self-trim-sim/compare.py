@@ -49,7 +49,9 @@ def main(self_p, ideal_p, v6_p, writes_p, out):
     w = json.loads(Path(writes_p).read_text())["writes"]
     res = dict(self_trim=view(load(self_p)), ideal_trim=view(load(ideal_p)), v6=view(load(v6_p)),
                writes=[dict(port=x["port"], k=x["k"], want_mV=x["slice_V"] * 1e3, moved_mV=x["moved_V"] * 1e3,
-                            error_uV=x["error_V"] * 1e6, others_max_uV=x["others_max_change_V"] * 1e6) for x in w])
+                            error_uV=x["error_V"] * 1e6, others_max_uV=x["others_max_change_V"] * 1e6) if "port" in x
+                       else dict(ports=x["ports"], k=x["k"], moved_mV={p: v * 1e3 for p, v in x["moved_V"].items()},
+                                 others_max_uV=x["others_max_change_V"] * 1e6) for x in w])
     Path(out).write_text(json.dumps(res, indent=1, sort_keys=True, default=str) + "\n")
     for k in ("v6", "ideal_trim", "self_trim"):
         v = res[k]

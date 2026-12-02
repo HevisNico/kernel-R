@@ -124,9 +124,9 @@ def levels(text):
     return vhi, vlo
 
 
-def write_slot(net, ports, k, vhi0, vlo0):
-    """One write slot on PORTS (single-port pulses, only those gates open) at levels vlo + k (vhi - vlo). Not appended
-    to net.slots. Returns u before and after (V)."""
+def write_slot(net, ports, k, vhi0, vlo0, amp=None):
+    """One write slot on PORTS (only those gates open, a pulse on each at AMP, else the gate's amplitude) at levels
+    vlo + k (vhi - vlo). Not appended to net.slots. Returns u before and after (V)."""
     cal = net.cfg["calendar"]
     T = net.next_T
     net.next_T = net.snap(T + net.slot_ns)
@@ -137,7 +137,7 @@ def write_slot(net, ports, k, vhi0, vlo0):
     net.gate_ports(set(ports))
     date = net.snap(T + net.delta)
     for c, p in ports:
-        net.pulse(c, p, date, net.cfg["stimulus"]["amp"][net.gate_of(c)])
+        net.pulse(c, p, date, amp if amp is not None else net.cfg["stimulus"]["amp"][net.gate_of(c)])
     net.ses.run((net.next_T - net.ns(cal["gate_lead_tu"]) - net.tu_ns) * 1e-9)
     net.ses.alter_dc("vhi", vhi0)
     net.ses.alter_dc("vlo", vlo0)
@@ -151,6 +151,13 @@ def apply_writes(net, plan, out):
     vhi0, vlo0 = levels(net.text)
     done = []
     for w in plan["writes"]:
+        if "ports" in w:                                   # a group write (terminal plan): several ports, one k
+            ports = [(x.split("/")[0], int(x.split("/")[1])) for x in w["ports"]]
+            u0, u1 = write_slot(net, ports, w["k"], vhi0, vlo0, amp=w.get("amp"))
+            done.append(dict(w, moved_V={f"{c}/{p}": u0[c][p - 1] - u1[c][p - 1] for c, p in ports},
+                             others_max_change_V=max(abs(u0[x][i] - u1[x][i]) for x in u0 for i in (0, 1)
+                                                     if (x, i + 1) not in ports)))
+            continue
         c, p = w["port"].split("/")
         u0, u1 = write_slot(net, [(c, int(p))], w["k"], vhi0, vlo0)
         moved = u0[c][int(p) - 1] - u1[c][int(p) - 1]
