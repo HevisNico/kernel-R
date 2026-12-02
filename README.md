@@ -196,10 +196,11 @@ out in SKY130 with open tools ([conclusion](research/sky130-layout/CONCLUSION.md
   ([`noise.py`](research/circuit/noise.py)), with constants fixed in
   advance; in campaign 3 the noise measured in the runs was larger than
   those constants. At the nominal cell's operating point, the injected
-  noise is about four times the in-band rms, and 1.9 times the drift of a
-  read, of the transistors' noise models from the simulator's noise
-  analysis; nearly all of that factor is high-frequency noise folded into
-  the band ([decomposition](research/network-noise-study/factor/REPORT.md)).
+  noise is about four times the in-band rms, and 1.7 to 1.9 times the
+  drift of a read, of the noise computed from the transistors' own noise
+  models; nearly all of the rms factor is high-frequency noise folded into
+  the band, and the drift factor comes mostly from the flicker amplitude
+  ([decomposition](research/network-noise-study/factor/REPORT.md)).
   **Still open:** the model built from the transistors did not pass its
   [validation](research/network-noise-study/validation/REPORT_A2.md), so
   the injected model stays the reference; the noise above 1.25 MHz is
