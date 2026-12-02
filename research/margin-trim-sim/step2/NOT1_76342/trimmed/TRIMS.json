@@ -1,0 +1,116 @@
+{
+ "G_assumed": 1,
+ "cells": {
+  "c1_0": {
+   "anchor_d": 8287,
+   "gate": "copy",
+   "groups": [
+    {
+     "group": 0,
+     "new_stop": 2,
+     "phi_before": 8011,
+     "ports": [
+      1
+     ],
+     "s0": 83702,
+     "step": 8287,
+     "t": 3867,
+     "target": 4144,
+     "target_rule": "centre"
+    }
+   ],
+   "lean_prediction": {
+    "K0": {
+     "failing": [],
+     "phases": {
+      "0": {
+       "phi": 4144,
+       "step": 8287,
+       "stop": 2,
+       "window": {
+        "testError": 153,
+        "trainError": 153
+       }
+      }
+     },
+     "valid": true
+    },
+    "K3": {
+     "failing": [],
+     "phases": {
+      "0": {
+       "phi": 4144,
+       "step": 8287,
+       "stop": 2,
+       "window": {
+        "testError": 1408,
+        "trainError": 1408
+       }
+      }
+     },
+     "valid": true
+    }
+   },
+   "ports": {
+    "1": {
+     "D_V": "26929500000000273/10000000000000000000",
+     "du0_V": -0.0012566233437914934,
+     "dw": "3867/8287",
+     "tau": 3867
+    }
+   },
+   "tau": {
+    "1": 3867,
+    "2": 0
+   },
+   "trimmed_gain_model": {
+    "1": 87569,
+    "2": 0
+   }
+  }
+ },
+ "format": "margin-trim-sim-trims/1",
+ "probe": {
+  "base_u0_V": {
+   "c1_0": [
+    -0.021327099999999932,
+    -0.009728999999999988
+   ]
+  },
+  "base_u0_equals_record": true,
+  "corrected": false,
+  "rounds": [
+   {
+    "G": {
+     "c1_0/1": 1.0003793150994116
+    },
+    "du0_achieved_V": {
+     "c1_0/1": -0.0012571000000000665
+    },
+    "du0_wanted_V": {
+     "c1_0/1": -0.0012566233437914934
+    },
+    "rel_error": {
+     "c1_0/1": 0.0003793150994114844
+    },
+    "untrimmed_ports_moved_V": {
+     "c1_0/2": 0.0
+    },
+    "vinit_offset_V": {
+     "c1_0/1": -0.0012566233437914934
+    }
+   }
+  ]
+ },
+ "rule": "research/margin-trim: target ceil(step/2) (testError <= trainError) else trainError + 1; t = (threshold - s0 - target) mod step; both: equal split if both caps hold, else bothGreedy",
+ "seed": 76342,
+ "source": {
+  "prediction_sha256": "af534f91d878a504cb9c349bd2e0b6e00e06d4f57d5f917a78bf41052c6f1ac4",
+  "record_sha256": "1abecef9bf89dcfe48f36826bad8e10dc2897d60fac99e89d14dc663637cb171"
+ },
+ "tag": "NOT1",
+ "trimsim_sha256": "58b0fb80bba2c86cf7c16e1ff4cbb8ee69a9dbdf0de79a1424c06f5d4010f7a4",
+ "vinit_offset_V": {
+  "c1_0/1": -0.0012566233437914934
+ }
+}
