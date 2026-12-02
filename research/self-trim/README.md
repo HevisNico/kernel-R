@@ -15,15 +15,15 @@ measurement and applies it with its own write path, in three steps:
 
 There are two parts, built like the margin-trim study:
 
-- **Guarded part** (`SelfTrim.lean`, `SelfTrimCell.lean`): core Lean 4.35.0,
+- **Guarded part** (`SelfTrim.lean`, `SelfTrimCell.lean`, `SelfTrimRound.lean`): core Lean 4.35.0,
   no Mathlib. `./check.sh` builds the learned-coincidence and margin-trim
-  modules it imports, then the two study modules with warnings as errors,
+  modules it imports, then the three study modules with warnings as errors,
   then `SelfTrimAudit.lean`. The output is in `check-output.txt`.
-- **Native part** (`SelfTrimNative.lean`): Mathlib, through the native
+- **Native part** (`SelfTrimNative.lean`, `SelfTrimNativeRound.lean`): Mathlib, through the native
   package of `research/recursive-learning/native`. `./check-native.sh` gets
   the Mathlib cache, builds `Search.NeedTolerance` and
-  `Search.SuccessiveSearch`, then `MarginWindow`, `MarginNative`, the study
-  module and `SelfTrimNativeAudit.lean`. The output is in
+  `Search.SuccessiveSearch`, then `MarginWindow`, `MarginNative`, the two
+  study modules and `SelfTrimNativeAudit.lean`. The output is in
   `check-native-output.txt`.
 
 Each audit fails if any constant of the study modules uses an axiom other
@@ -232,6 +232,91 @@ Notation:
 
 The carry-over of `RestState` between the two parameter sets was not
 blocked, so the write is proved at execution level, not assumed.
+
+## Minimum write: rounding rules for tiny trims
+
+The circuit has a minimum usable fractional dose `τ` (for example
+`τ = k_min · D`, natively `τ = k_min · d`). The computed shift `t` is replaced
+by a write `w` that is `0` or at least `τ`:
+
+- **skip**: no write when `t < τ`;
+- **raise**: write `τ` when `0 < t < τ` (equivalently, the target moves down
+  by `τ - t`);
+- **nearest**: below `τ`, write `0` if `2t ≤ τ` and `τ` otherwise.
+
+### Guarded (`SelfTrimRound.lean`)
+
+- **Phase after a different write.** `phaseOf_write_le` and
+  `phaseOf_write_ge`: a write `w` instead of `t` moves the phase by exactly
+  `t - w`, as long as it stays in `[1, D]`.
+- **Any rule.**
+  - `rule_phase`: if `w` is at most `α` below or `β` above `t`, the phase
+    lies in `[T - ε - β, T + ε + α]`.
+  - `rule_room`: window and anchor hold when `trainError + ε + β < T` and
+    `T + ε + α + max(trainError, testError) ≤ D`.
+- **The three rules.**
+  - `rules_no_tiny`: each rule writes `0` or at least `τ`.
+  - `skip_phase`: the phase lies in `[T - ε, T + ε + (τ - 1)]`, so
+    `δ = ε + τ - 1`, upward only.
+  - `raise_phase`: the phase lies in `[T - ε - (τ - 1), T + ε]`, downward
+    only.
+  - `near_phase`: the phase is within `ε + ⌊τ/2⌋` of `T`.
+- **Skip rule, exact room requirement.**
+  - `skip_room_iff`: assume `1 ≤ τ`, `T + ε + (τ - 1) ≤ D` and
+    `2D ≤ thr`. Over every start at least one step below the threshold and
+    every measurement within `ε`, window and anchor hold iff
+    `trainError + ε < T` and
+    `T + ε + (τ - 1) + max(trainError, testError) ≤ D`.
+  - Both ends of the band are realised (`skip_top`, `skip_bottom`), so the
+    bound is exact.
+  - With equal errors `E` and the target `E + 1 + ε`, the requirement is
+    `2(E + ε) + τ ≤ D`. This is sharper than `2(E + ε + τ) < D`. The
+    nearest rule needs `2(E + ε + ⌊τ/2⌋) < D` (sufficient).
+- `skip_copy_valid`: sufficient validity of the copy cell trimmed by the
+  skip rule, with side conditions at the actual stop.
+- `skip_roomAll_count`: under `2E + 2ε + τ ≤ D` (with `1 ≤ τ`) and the
+  other hypotheses of `self_roomAll_count`, every start vector has room
+  after the skip rule. The count is `∏ L_i`.
+- **Target under `maxWrites`, `target_maxWrites_iff`.** A higher target
+  lowers the stop. Some target in the window keeps
+  `selfStop ≤ maxWrites` for every measurement within `ε` iff:
+  - the window is non-empty: `trainError + max(trainError, testError) + 2ε < D`;
+  - the highest target `D - ε - max(trainError, testError)` keeps the stop
+    of the worst measurement `ĉ = c + ε` within `maxWrites`:
+    `(c + ε - (D - ε - max)) / D + 1 ≤ maxWrites`.
+
+### Native (`SelfTrimNativeRound.lean`)
+
+- **Phase after a different write.** `native_write_shift`: a write `w`
+  instead of `t` keeps the stop and moves the phase by exactly `t - w`, as
+  long as it stays in `(0, d]`.
+- **Any rule** with `t - α ≤ w ≤ t + β`:
+  - `native_rule_phase`: the phase lies in `[T - ε - β, T + ε + α]`.
+  - `native_rule_window` (exact rest charge): `E + ε + β < T` and
+    `T + ε + α + E ≤ d` give the window.
+  - `native_rule_needIs` (rest-charge band): the same with `1/8000` added on
+    the low side gives `NeedIs`.
+- `rules_realisable`: with `0 < τ < d`, every rule writes `0` or a dose in
+  `[τ, d)`, which one pulse at levels `(upper, upper - w/8)` realises.
+- **Skip rule.**
+  - `native_skip_needIs`: the phase lies in `[T - ε, T + ε + τ]`, so
+    `δ = ε + τ`, upward.
+  - `native_skip_needIs_bound`: with `T = (d - τ)/2`, the explicit bound is
+    **`ε + τ/2 < d/2 - E - 1/8000`** (without the `1/8000` at the exact rest
+    charge, by `native_rule_window`).
+- `native_raise_needIs`: the phase lies in `[T - ε - τ, T + ε]`.
+- `native_near_needIs`: centred at `d/2`, the same bound
+  `ε + τ/2 < d/2 - E - 1/8000`.
+- With `τ = k_min · d` and `k_min = 1/16`, the bound is
+  `ε < (15/32)·d - E - 1/8000`.
+
+Not proved for rounding:
+
+- The exactness (necessity) of the rounded bounds is proved only for the
+  skip rule in the guarded model. The other rule bounds are sufficient.
+- No native `maxWrites` variant is built: the native model has no write
+  limit.
+- `k_min` itself is a measured circuit quantity, taken as given.
 
 ## Not proved, assumed, out of scope
 

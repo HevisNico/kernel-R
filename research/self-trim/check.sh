@@ -12,7 +12,7 @@ done
 for module in MarginWindow MarginBridge MarginCellTrim MarginUniform MarginStrong; do
   (cd ../margin-trim && lean -DwarningAsError=true -o "$build/$module.olean" "$module.lean")
 done
-for module in SelfTrim SelfTrimCell; do
+for module in SelfTrim SelfTrimCell SelfTrimRound; do
   lean -DwarningAsError=true -o "$build/$module.olean" "$module.lean"
 done
 lean -DwarningAsError=true SelfTrimAudit.lean

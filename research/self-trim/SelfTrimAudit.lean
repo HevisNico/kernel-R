@@ -1,5 +1,6 @@
 import SelfTrim
 import SelfTrimCell
+import SelfTrimRound
 
 /-! Axiom audit of the guarded self-trim study. Every constant declared in the
 study modules may use only `propext`, `Classical.choice` and `Quot.sound`. -/
@@ -8,7 +9,7 @@ open Lean Elab Command in
 run_cmd do
   let env ← getEnv
   let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
-  let modules := #[`SelfTrim, `SelfTrimCell]
+  let modules := #[`SelfTrim, `SelfTrimCell, `SelfTrimRound]
   for (name, info) in env.constants.toList do
     if let some idx := env.getModuleIdxFor? name then
       unless modules.contains env.header.moduleNames[idx.toNat]! do continue
@@ -47,3 +48,18 @@ open LearnedCoincidence.SelfTrim
 #print axioms self_both_group_window
 #print axioms self_group_room
 #print axioms self_roomAll_count
+#print axioms phaseOf_write_le
+#print axioms phaseOf_write_ge
+#print axioms selfPhaseOf
+#print axioms rule_phase
+#print axioms rule_room
+#print axioms rules_no_tiny
+#print axioms skip_phase
+#print axioms raise_phase
+#print axioms near_phase
+#print axioms skip_top
+#print axioms skip_bottom
+#print axioms skip_room_iff
+#print axioms skip_copy_valid
+#print axioms skip_roomAll_count
+#print axioms target_maxWrites_iff

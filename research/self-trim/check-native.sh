@@ -12,4 +12,5 @@ for module in MarginWindow MarginNative; do
   (cd ../margin-trim && lean -DwarningAsError=true -o "$build/$module.olean" "$module.lean")
 done
 lean -DwarningAsError=true -o "$build/SelfTrimNative.olean" SelfTrimNative.lean
+lean -DwarningAsError=true -o "$build/SelfTrimNativeRound.olean" SelfTrimNativeRound.lean
 lean -DwarningAsError=true SelfTrimNativeAudit.lean
