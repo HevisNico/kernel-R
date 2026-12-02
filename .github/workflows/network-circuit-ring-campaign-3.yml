@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/python"
-          "$RUNNER_TEMP/python/bin/python" -m pip install numpy==2.3.5
+          "$RUNNER_TEMP/python/bin/python" -m pip install -r research/network-circuit-ring-campaign-3/requirements.txt
       - name: Plan against PREDICTION.md and the launch kit, prediction step, analysis, rehearsal
         run: cd research/network-circuit-ring-campaign-3 && "$RUNNER_TEMP/python/bin/python" -B -m unittest -v test_campaign
       - name: Tests of the ring, of the bench and of the launch kit that the campaign freezes
