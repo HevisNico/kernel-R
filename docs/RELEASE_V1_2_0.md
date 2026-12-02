@@ -16,8 +16,9 @@ drawn after the preregistration was published, run on fifteen machines and analy
 | Under noise (three rounds, each judged alone): instances held | **41** (threshold 5) | **7** (threshold 5) | **6** (threshold 5) |
 | Verdict | **established** | **established** | **established** |
 
-Nothing refuted: 166 of 166 noisy rounds held on the instances with room; on XOR3, 383 of 383 predicted letters were
-right. The analysis gave the same result file, byte for byte, in three runs on two machines.
+Nothing refuted: 166 of 166 noisy rounds held on the instances with room; on XOR3, 383 of the 423 predicted letters
+were checked, all right; the other 40 are on the 4 networks whose N0 was interrupted. The analysis gave the same
+result file, byte for byte, in three runs on two machines.
 [Report](../research/layered-networks/campaign-v6/REPORT.md) ·
 [preregistration](../research/layered-networks/campaign-v6/PREDICTION.md)
 
