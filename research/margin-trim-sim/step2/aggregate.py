@@ -7,7 +7,8 @@ descends from the amended plan commit 547eb5b0; it adds exactly two commits (C1,
 547eb5b0; C1's trimmed seals equal C2's. Every round is recomputed here from the committed files: XOR3 dates first
 (arrival_bound against the trimmed seal's sealed ranges), then the stop by the run's own check, then compare_d2 against
 the trimmed seal (official verdict, and the differences from the trimmed sealed word). The workers' own round_N*.json
-are compared with the recomputation. The v6 side comes from RECOUNT.json. WORKDIR receives the files read (scratch).
+are compared with the recomputation. The v6 side comes from RECOUNT.json. The trimmed prediction is compared with
+the published v6 one: training words (same, one write shorter, longer, other) and predicted outputs. WORKDIR receives the files read (scratch).
 """
 import json
 from pathlib import Path
@@ -155,8 +156,19 @@ def main(work, out):
             cost_u = jshow(c2, f"{base}/untrimmed/D/cost_d.json")["cost"]
             cost_t = jshow(c2, f"{base}/trimmed/D/cost_d.json")["cost"]
             wall = lambda c: round(sum(c[k] for k in ("wall_setup_s", "wall_train_s", "wall_test_s", "wall_scan_s")), 1)  # noqa: E731
+            wv, wt = v6pred["prediction"]["words"], pred["prediction"]["words"]
+            kinds = {}
+            for k in sorted(set(wv) | set(wt)):
+                a, b = wv.get(k), wt.get(k)
+                kinds[k] = ("same" if a == b else
+                            "one write shorter" if a and b and len(b) == len(a) - 1 and a.startswith("s") and b == a[1:]
+                            else "longer" if a and b and len(b) > len(a) else "other change")
+            prediction_change = dict(
+                words=len(kinds), one_write_shorter=sorted(k for k, v in kinds.items() if v == "one write shorter"),
+                other=sorted(f"{k}: {v}" for k, v in kinds.items() if v not in ("same", "one write shorter")),
+                outputs_equal=v6pred["prediction"]["outputs"] == pred["prediction"]["outputs"])
             inst_rows[name] = dict(
-                worker=w, v6_machine=rc[name]["machine"],
+                worker=w, v6_machine=rc[name]["machine"], prediction_change=prediction_change,
                 reproduction=dict(ok=repro["ok"], seal_byte_for_byte=repro["seal_byte_for_byte"],
                                   record_core_sha256_equal=repro["record_core_sha256_equal"]),
                 seal_c1_equals_c2=seal_c1 == seal_c2,
@@ -213,6 +225,12 @@ def main(work, out):
         d=dict(denominator=len(inst_rows), agree=sum(1 for i in inst_rows if R[(i, "N0")]["outcome"] == "agrees"),
                with_v6_baseline=sum(1 for i in inst_rows if (rc[i]["rounds"].get("N0") or {}).get("record")),
                by_outcome=cat([(i, "N0") for i in inst_rows])),
+        prediction_change=dict(
+            training_words=sum(r["prediction_change"]["words"] for r in inst_rows.values()),
+            one_write_shorter=sum(len(r["prediction_change"]["one_write_shorter"]) for r in inst_rows.values()),
+            instances_with_a_shorter_word=sum(1 for r in inst_rows.values() if r["prediction_change"]["one_write_shorter"]),
+            other_changes=sum(len(r["prediction_change"]["other"]) for r in inst_rows.values()),
+            outputs_unchanged=sum(1 for r in inst_rows.values() if r["prediction_change"]["outputs_equal"])),
         v6_interrupted_rounds={f"{i} {n}": R[(i, n)]["outcome"] for i, n in interrupted},
         official_verdicts={v: sum(1 for r in R.values() if r["official_verdict"] == v)
                            for v in sorted({r["official_verdict"] for r in R.values()})},

@@ -3,7 +3,8 @@
 The 19 instances are those on which v6 found no room at K3 and a noisy round that differed from the sealed word.
 After an ideal trim of each cell's initial gain, all 19 have room at K3, and every replayed round agrees with the
 trimmed seal. That includes the 26 rounds that differed in v6, among them the five with a wrong network output. No
-round that agreed in v6 stopped agreeing. Every number below is recomputed by `step2/aggregate.py` from the ten
+round that agreed in v6 stopped agreeing. The trim changes the prediction: 43 of the 91 training words are one write
+shorter (18 of the 19 instances); the predicted outputs are unchanged. Every number below is recomputed by `step2/aggregate.py` from the ten
 worker branches and is in `step2/SUMMARY.json`.
 
 ## Results
@@ -19,6 +20,8 @@ worker branches and is in `step2/SUMMARY.json`.
 | the 2 noisy rounds interrupted in v6 (ANDOR3_30894 N1, ANDOR3_73070 N1) | **2 / 2** agree |
 | control (ii): zero-trim replays equal to the published record, except cost | **3 / 3** |
 
+- **"Agrees"** means agrees with the trimmed prediction (the trimmed seal), not a return to the v6 word. No word
+  changed other than the 43 that are one write shorter.
 - **Wrong-output rounds:** ANDOR3_73070 N2, ANDOR3_99597 N1 (a cell bit and the output, no word), XOR3_32449 N1,
   XOR3_41747 N3 and XOR3_45523 N2.
 - **All 76 trimmed rounds:** finished, none out of its sealed range, none stopped by its own check. compare_d2's
@@ -71,6 +74,8 @@ Per instance. The v6 column gives N1 N2 N3: a = agrees, d = differs, i = interru
      run's own check, then compare_d2.
 - **The plan.** `step2/PLAN.md` was pushed before any step-2 run. `step2/AMENDMENT_1.md`, also before any network run,
   added a redaction step for three side files that held local paths; it changes no measurement or seal.
+- **Pilot extract parts.** The 8 raw extract parts of the pilot (XOR3_42193 N0–N3) that were committed by mistake
+  are kept off this tip. Their SHA256SUMS and PARTS.txt remain, and the branch history keeps the parts.
 - **Machines.** Each worker branch descends from the plan commit 547eb5b0 by exactly two commits (C1 trimmed seals,
   C2 runs), with the procedure files unchanged. Each C1 seal equals the one in C2.
 
