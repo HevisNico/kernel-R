@@ -12,6 +12,9 @@ instrument.deck_text that changes the DC value of chosen per-port preset sources
                                                               controls4.py stagen, in process, on the trimmed deck
   trimsim.py after   RUN_DIR                                   extract, verify, then drop the raw trace (campaign rule)
   trimsim.py phases  PRED.json [OUT.json]                      per cell and group: stop, phase phi, step, errors
+  trimsim.py ndeck   NOISE_TREE SPEC ROUND TRIMS.json|zero OUT.spice
+                                                              controls4's deck text for ROUND, no session (its sha256)
+  trimsim.py step2   prepare|stage_d|gate|runs|control|summary ...   step 2's worker procedure (step2/worker.py)
 
 THE TRIM (research/margin-trim, Lean, MarginCellTrim / MarginStrong). Per used group of every cell, from its sealed K3
 lean_cell: step = dose (copy, either) or 2 dose (both); s0 = help + the group's initial gains; target = ceil(step / 2)
@@ -292,6 +295,35 @@ def cmd_stagen(noise_tree, spec_path, out, seed, rnd, trims_path, *flags):
         instrument.deck_text = orig
 
 
+def cmd_ndeck(noise_tree, spec_path, rnd, trims_path, out):
+    """The deck text controls4.stagen writes to input.spice for ROUND (0: noiseless; else noise2's R-cell noise and
+    noise3's inverter noise at scale 1), with the trim, without a session. Prints its sha256 (last line)."""
+    nz = Path(noise_tree).resolve() / "research" / "layered-networks"
+    spec_path, out = str(Path(spec_path).resolve()), Path(out).resolve()
+    offs = offsets_of(trims_path)
+    os.chdir(nz)
+    sys.path.insert(0, str(nz))
+    import instrument
+    assert Path(instrument.__file__).resolve().parent == nz, instrument.__file__
+    import noise2
+    import noise3
+    import spec as specmod
+    s, cfg = specmod.load(spec_path), noise3._cfg("config_inverter_c5.json")
+    cells, invs = instrument.deckmod.names(s)
+    text = apply_offsets(instrument.deck_text(s, cfg), offs)
+    if int(rnd) > 0:
+        text = noise3.inverter_lines(noise2.noisy_text(text, cells, 1.0), invs, 1.0)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text)
+    print(hashlib.sha256(text.encode()).hexdigest())
+
+
+def cmd_step2(*a):
+    sys.path.insert(0, str(HERE / "step2"))
+    import worker
+    return worker.main(list(a))
+
+
 def cmd_after(run_dir):
     """campaign.after_run's rule: extract, verify, then drop the raw trace; a failure keeps the raw trace."""
     ln_path()
@@ -322,8 +354,8 @@ def cmd_phases(pred_path, out=None):
 if __name__ == "__main__":
     cmd, *a = sys.argv[1:] or ["help"]
     fn = {"trims": cmd_trims, "probe": cmd_probe, "deck": cmd_deck, "stage_d": cmd_stage_d, "stagen": cmd_stagen,
-          "after": cmd_after, "phases": cmd_phases}.get(cmd)
+          "after": cmd_after, "phases": cmd_phases, "ndeck": cmd_ndeck, "step2": cmd_step2}.get(cmd)
     if fn is None:
         sys.exit(__doc__)
     r = fn(*a)
-    sys.exit(0 if r in (None, True, 0) else 1)
+    sys.exit(0 if r is None or r is True or (type(r) is int and r == 0) else 1)
