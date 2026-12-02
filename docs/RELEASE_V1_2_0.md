@@ -53,10 +53,12 @@ the predicted outputs are unchanged. [report](../research/margin-trim-sim/step2/
 
 ## Limits
 
-Simulation only, no silicon. Claims under noise hold for the injected noise model, with constants fixed in advance.
-Every claim is about eligible instances, selected by per-cell measures before any network run. The trim in simulation
-is ideal (a preset offset, not a trim circuit) and its replay was selected after v6. Up to four learning cells and two
-inverter cells per network.
+Under noise, the claim covers the instances with room only: on the 76 eligible instances without room, where no
+prediction under noise was made, 26 of 226 noisy rounds differed from the word predicted without noise, 5 of them in
+an output. Simulation only, no silicon. Claims under noise hold for the injected noise model, with constants fixed in
+advance. Every claim is about eligible instances, selected by per-cell measures before any network run. The trim in
+simulation is ideal (a preset offset, not a trim circuit) and its replay was selected after v6. Up to four learning
+cells and two inverter cells per network.
 
 ## How to check
 
