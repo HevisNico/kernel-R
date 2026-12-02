@@ -30,7 +30,7 @@ jobs:
           sudo apt-get install -y python3.12 python3.12-venv
           test "$(/usr/bin/python3.12 -c 'import platform; print(platform.python_version())')" = '3.12.3'
           /usr/bin/python3.12 -m venv "$RUNNER_TEMP/python"
-          "$RUNNER_TEMP/python/bin/python" -m pip install numpy==2.3.5
+          "$RUNNER_TEMP/python/bin/python" -m pip install -r research/sky130-supervisor-campaign/requirements.txt
       - name: The preregistration is the file that was pushed alone
         run: |
           git diff --exit-code 77ffe5e84eb45edbc23f3581f4de8419ba61a331 -- research/sky130-supervisor-campaign/PREDICTION.md

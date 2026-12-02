@@ -29,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/python"
-          "$RUNNER_TEMP/python/bin/python" -m pip install numpy==2.3.5
+          "$RUNNER_TEMP/python/bin/python" -m pip install -r research/network-circuit/requirements.txt
       - name: Model, calendars, guard, and committed results against their scripts
         run: cd research/network-circuit/phase1 && "$RUNNER_TEMP/python/bin/python" -B -m unittest -v test_phase1
       - name: Install the pinned Lean distribution
