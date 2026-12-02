@@ -1,0 +1,18 @@
+# symbolic links (they point to local absolute paths), build products, raw traces and extracts
+pdk
+lean_build/
+trace.raw
+# extracts: anywhere below this folder, only the small files are kept (a pattern with a slash before its end
+# is anchored to this folder, so every extract pattern starts with **/)
+**/extract/*
+!**/extract/SHA256SUMS
+!**/extract/PARTS.txt
+!**/extract/extract.json
+!**/extract/noisy_record.json
+**/trace.raw*
+trace.txt
+# files holding a local absolute path: a redacted copy and the original's sha256 are committed instead
+inverter_gate.json
+ENV.json
+# the published inverter gate copied for the reproduction check (public on evidence/campaign-v6-K02)
+**/untrimmed/inv/
