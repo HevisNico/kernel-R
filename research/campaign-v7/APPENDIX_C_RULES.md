@@ -7,22 +7,21 @@ Part of the campaign-v7 draft preregistration (`PREDICTION.md`). Where a rule sa
 
 An arm holds on a seed iff all of the following:
 1. the arm has a seal at K0 and at K3 (eligible and with room at K3, by the v6 gates, Lean kernel as the last word,
-   applied to the trimmed cells in the self-trim arm and to the untrimmed cells in the control arm);
+   applied to the trimmed cells in the self-trim arm and to the untrimmed cells in the control arm; the K3 budget
+   includes the trim write's noise term, D.4);
 2. N0 completed, and every training word, cell bit and output equals the seal, and every arrival at every layer
    boundary lies in its sealed window (B.3);
 3. each of N1, N2, N3 completed and conforms in the same way (R1: each round judged alone, v6 A.4);
 4. no blocking check of the analysis failed for that arm (C.10).
 
-Anything else is a failure of the arm.
+Anything else is a failure of the arm. "Completed" is judged after the mandatory rerun of C.8, where it applies.
 
 ## C.2 Failure categories
 
 Every failure is named with exactly one category, the first that applies:
-`not eligible` · `no room at K3` · `trim not applicable` (A.5) · `stage D failed` · `interrupted` · `timeout` ·
-`stopped by its own check` · `arrival out of window` (with the boundary and round) · `differs` (with the first
-differing letter, bit or output, and the round) · `check failed`.
-Interruptions are failures in the primary count unless a restart rule (C.8) allows a deterministic rerun
-[OPEN D-5].
+`not eligible` · `no room at K3` · `trim not applicable` (A.6) · `stage D failed` · `interrupted twice` (C.8) ·
+`simulator failure` · `timeout` · `stopped by its own check` · `arrival out of window` (with the boundary and round) ·
+`differs` (with the first differing letter, bit or output, and the round) · `check failed`.
 
 ## C.3 Primary outcome and test
 
@@ -32,15 +31,26 @@ Interruptions are failures in the primary count unless a restart rule (C.8) allo
 - **Exact one-sided McNemar test**, H0: P(trim only) = P(control only); H1: P(trim only) > P(control only). With
   b = trim only and c = control only, p = Σ_{k=b}^{b+c} C(b+c, k) / 2^(b+c). Significant at α = 0.05. With c = 0, the
   smallest significant b is 5 (p = 0.031). With b + c = 0 the test is "not defined" and so reported.
+- **Reading**: the control arm fails partly by construction (no room at K3 means no K3 seal, a failure), so this test
+  mostly reflects "the trim gives room" (`PREDICTION.md` §5). It is reported with that sentence next to it.
 - **Bound**: with f self-trim failures in 60, the exact one-sided 95 % (Clopper–Pearson) upper bound on the failure
   rate is reported; for f = 0 it is 1 − 0.05^(1/60) ≈ 4.87 %. It assumes independent, representative seeds.
 
-## C.4 Secondary outcome
+## C.4 Secondary outcomes
 
-- Restricted to the seeds sealed in both arms at the level concerned: the paired table, and per-round agreement
-  (per round N0–N3: the share of rounds that conform, per arm).
-- It is preregistered and descriptive: selecting on "sealed in both arms" conditions on an effect of the trim, so it
-  carries no verdict.
+**C.4.1 Conformity to the noiseless seal** (preregistered secondary, with a test).
+- For each arm and each of the 60 seeds: **conforms** iff the arm has a K0 seal, and N0, N1, N2 and N3 all completed,
+  and in each of the four runs every training word, cell bit and output equals the **K0 seal**, and every arrival lies
+  in its sealed window. Room at K3 is not required. No K0 seal means "does not conform".
+- The paired table (both conform / trim only / control only / neither) over all 60 seeds, and the **exact one-sided
+  McNemar test** of C.3 on its discordant cells, α = 0.05.
+- It is not selected on a post-treatment variable: every seed is in the denominator in both arms. It is the measure
+  behind v6's 26 of 226 noisy rounds without room that differed from the word sealed without noise.
+- Reported beside it: per run (N0 to N3), the share of seeds conforming, per arm.
+
+**C.4.2 Restricted comparison** (descriptive, no test). Restricted to the seeds sealed in both arms at the level
+concerned: the paired table, and per-round agreement. Selecting on "sealed in both arms" conditions on an effect of
+the trim, so it carries no verdict.
 
 ## C.5 Naive predictors
 
@@ -57,16 +67,18 @@ Outputs from the truth table are not scored as a baseline: every seal predicts t
 pattern by construction, so a truth-table predictor is right whenever the network is right and cannot separate
 predictors; it is reported only as the network's output accuracy.
 
-## C.6 Seals, records and barrier
+## C.6 Seals, records, barrier and noise seeds
 
 As in v6 A.12–A.14, adapted:
 - one record commit per machine, append-only, listing every seed and arm drawn for it, with status, eligibility,
-  room_K3, the controller's sealed commands (A.6) and the SHA-256 of every stage D file;
+  room_K3, the controller's sealed commands (A.7) and the SHA-256 of every stage D file;
 - **the barrier**: no network run of a seed starts until its record commit is public and its files match their hashes;
 - both arms of a seed are sealed in the same record commit, before either arm's first network run;
 - the launcher compares nothing; one analysis assigns every verdict;
-- noise: the v6 injected model, unchanged; round n of seed S has noise seed 10 S + n, identical in both arms
-  [OPEN D-7 for the noise seed of the calibration and trim sessions].
+- **noise**: the v6 injected model, unchanged. Noise seeds of seed S, identical in both arms:
+  - 10 S + n for round Nn, n = 1, 2, 3 (v6); stage D and N0 are noiseless (10 S + 0 stays reserved, as in v6);
+  - **10 S + 4 for the calibration and trim sessions**;
+  - the exclusion test covers 10 S + j for **j = 0 to 4** (E.2).
 
 ## C.7 D4
 
@@ -76,27 +88,41 @@ exceedance rechecks margins, never refutes).
 
 ## C.8 Restart rules
 
-- **A freeze redone**: the old one stays public with the reason; every seed simulated under it joins the exclusion
-  list; the drand round is chosen again, later than the new OSF timestamp.
-- **The round passes before the timestamp**: the draw is void; a new round is fixed by an amendment, timestamped
-  before it.
+- **Platform interruption: one deterministic rerun, automatic and mandatory.**
+  - *Definition, mechanical*: at a driver resume, a step whose status is "running" and which has no completed record.
+    Nothing else is a platform interruption: not a timeout, not a simulator failure, not a stop by the run's own check.
+  - The driver reruns the step **once**, automatically, from the same sealed inputs and the same noise seed; it is
+    never optional and never skipped.
+  - Both attempts are published (the first with its partial files and status). The rerun's record is the one judged.
+  - A second platform interruption of the same step is a failure (`interrupted twice`); there is no third attempt.
+  - **A simulator failure is never rerun.** A timeout is never rerun.
+- **A difference in the rehearsal that requires a code change**: a new freeze and a new rehearsal. The old freeze
+  stays public with the reason; every seed simulated under it joins the exclusion list.
+- **The round passes before the OSF timestamp, or the announce rule is broken**: the draw is void; a new announce
+  commit is pushed after the timestamp.
 - **A wrong rule found after the timestamp**: corrected by an amendment, timestamped and pushed alone before what it
   concerns; nothing in the frozen text changes.
-- **Interrupted runs** [OPEN D-5]: (a) as in v6, never rerun, the arm fails; or (b) a run interrupted by the platform
-  (not by the simulator) is rerun once, from the same sealed inputs and noise seed, and both attempts are published;
-  a simulator failure is never rerun.
 - **Never extended, never replaced**: no seed is added or substituted.
 
 ## C.9 Rehearsal
 
-- Seeds ⟨P-12: number and source; drawn like the campaign but from an earlier round or the freeze commit's hash⟩,
-  all added to the campaign's exclusion list.
-- It measures ε and τ_min (Appendix D), the costs and the limits, and runs the zero-noise identity on the new deck.
-- Criteria ⟨P-13⟩: a difference on a sealed arm leads to a new freeze; too few sealed seeds is "not conclusive".
+- **On the frozen code** (`PREDICTION.md` §9, step 3), with no code change; a needed change means a new freeze and a
+  new rehearsal (C.8).
+- **Seeds**: ⟨P-12: number, and the source named in the freeze commit: a drand round fixed by the announce-commit rule,
+  or the freeze commit's hash with the v6 rule⟩; all of them, with 10 S + 0..4, join the campaign's exclusion list.
+- **It measures**: ε and its components, τ_min, the trim write's noise term in the K3 budget (D.4), the
+  measurability of single-port crossings in both cells (A.3), E per gate type if option (b) of D-4 is adopted, the
+  self-trim arm's per-seed success rate (⟨P-23⟩, `PREDICTION.md` §5a), the costs and the limits. It runs the
+  zero-noise identity (v6 A.11) on the new deck.
+- **Criteria** ⟨P-13⟩: a difference on a sealed arm that traces to the code means a new freeze; too few sealed seeds
+  is "not conclusive".
 
 ## C.10 The analysis
 
 As in v6 §6 and A.12: one analysis, frozen with the code, run after the last stage; the per-machine and global checks
-(regeneration of every seal to the byte, order, one record, draw, pins, text hash, limits), plus the boundary audit of
-A.7. A failed check can only lower a verdict; an observed difference stays a failure. The analysis is rerunnable from
-a fresh clone (E.4).
+(regeneration of every seal to the byte, order, one record, draw, pins, limits), plus the boundary audit of A.8, and:
+- **text**: the completed text differs from the text frozen at the freeze (by SHA-256) only inside the placeholders
+  `⟨P-n⟩` and the decision switches set from the rehearsal; any other difference is a failed global check;
+- **reruns**: every rerun matches the definition of C.8, and both attempts are published.
+A failed check can only lower a verdict; an observed difference stays a failure. The analysis is rerunnable from a
+fresh clone (E.4).

@@ -6,37 +6,54 @@ builds on `research/margin-trim`.
 
 ## D.1 The measured quantities
 
-Measured in the rehearsal, under the injected noise, fixed before the draw, each with its source (file and commit):
+Measured in the rehearsal on the frozen code, under the injected noise, written into the completed text with their
+sources (file and commit). Units: steps (one nominal dose = 1), unless stated.
 
 | Quantity | Meaning | Value | Source |
 |---|---|---|---|
-| ε_probe | bisection resolution of the crossing (ln units) | ⟨P-1a⟩ | |
-| ε_write | difference between the commanded and the obtained fractional dose, from internal voltages | ⟨P-1b⟩ | |
-| ε_dose | error of the dose estimate d̂, propagated into t | ⟨P-1c⟩ | |
+| ε_probe | bisection resolution of the crossing in log amplitude, converted to steps | ⟨P-1a⟩ | |
+| ε_interp | error of the interpolated fractional stop s* (A.3) | ⟨P-1b⟩ | |
+| ε_write | difference between the commanded and the obtained fractional dose (dose(k) law), from internal voltages | ⟨P-1c⟩ | |
 | ε_reset | reproducibility of reset and preset after the calibration session | ⟨P-1d⟩ | |
-| ε_noise | spread of the crossing under the injected noise | ⟨P-1e⟩ | |
+| ε_noise | spread of the crossing under the calibration noise | ⟨P-1e⟩ | |
 | **ε** | the total, by a rule fixed before the measurement ⟨P-1f: sum or other⟩ | ⟨P-1⟩ | |
 | **τ_min** | the smallest fractional dose the write path realises within ε_write | ⟨P-2⟩ | |
+| η_K3 | error of the replayed trim write under one round's noise (D.4) | ⟨P-26⟩ | |
 
-Each is reported per gate type (copy, both, either) and per layer [OPEN D-8: what "per group" means here].
+**Granularity**: each quantity is measured **per read group of each cell**, and summarised (maximum, and
+distribution) **per gate type** (copy, both, either) and **per layer**.
 
 ## D.2 The conditions checked
 
-On the measured values, for every cell of every drawn network, in both arms (the control arm's values say what the
-trim would have needed), and reported:
-- **Guarded** (skip rule, exact; `skip_room_iff`): `2(E + ε) + τ ≤ D` with equal errors E, target `E + 1 + ε`; in
-  general `trainError + ε < T` and `T + ε + (τ − 1) + max(trainError, testError) ≤ D`. For a both cell trimmed by one
-  group write, the rounding adds one unit (`self_both_group_window`) [OPEN D-9].
-- **Native** (skip rule, rest-charge band; `native_skip_needIs_bound`): `ε + τ/2 < d/2 − E − 1/8000`, target
-  `(d − τ)/2`.
-- Units: E and D in the guarded integer scale of each cell's sealed Lean record; d, ε, τ in ln units. The conversion
-  is ⟨P-14⟩.
+At the target T = (step − τ_min)/2 (A.5), on the measured values, for every read group of every cell of every drawn
+network, in both arms (the control arm's values say what the trim would have needed), and reported:
+- **Guarded** (skip rule; `rule_room` with the skip rule's under-write α = τ − 1): window and anchor hold when
+  `trainError + ε < T` and `T + ε + (τ − 1) + max(trainError, testError) ≤ D`; with equal errors E and this target,
+  `2(E + ε) + τ < D`. (`skip_room_iff` gives the exact `2(E + ε) + τ ≤ D` at the target E + 1 + ε; the chosen
+  centred target costs at most one unit.)
+- **Both cells, one group write** (`self_both_group_window`): the rounding adds one unit, so
+  `T + ε + (τ − 1) + 1 + max(trainError, testError) ≤ D` with D = 2·dose; with equal errors, `2(E + ε) + τ + 1 < D`.
+- **Native** (skip rule, rest-charge band; `native_skip_needIs_bound`): `ε + τ/2 < d/2 − E − 1/8000`, at exactly the
+  chosen target `(d − τ)/2`.
+- Units: E and D in the guarded integer scale of each cell's sealed Lean record; ε and τ converted from steps by
+  ⟨P-14⟩; d, E in ln units for the native form.
 
 ## D.3 What the budget does and does not decide
 
 - It is **reported**, not a gate: a network run counts whether or not its cells meet the conditions. A held trajectory
   on a cell outside its condition, or a failure on a cell inside it, is listed.
-- The theorems assume an exact dose step D, a read that writes nothing, a measurement within ε of the crossing, and
-  the precondition that the start is at least one step below the threshold; the rehearsal checks each on the deck.
+- The theorems assume an exact dose step, a read that writes nothing, a measurement within ε of the crossing, and the
+  precondition that the start is at least one step below the threshold; the rehearsal checks each on the deck.
 - The run-record premises of the layered recognition theorem for trimmed cascades are out of scope of the theorems;
   they are checked on each run, as in v6.
+
+## D.4 The trim write under noise
+
+The sealed trim commands are replayed in every run (A.7); in N1–N3 the trim write sees that round's noise, which
+the calibration did not see.
+- **First option**: the sealed K3 error budget of each trimmed cell includes an explicit term η_K3 for this write
+  error, measured in the rehearsal (D.1), added to the K3 allowance in the gate that decides room_K3.
+- **Fallback**: the rehearsal shows the term negligible by a criterion fixed now ⟨P-27: criterion, e.g. η_K3 below a
+  stated fraction of the smallest K3 slack observed⟩, and no term is added.
+- Which applies is decided from the rehearsal and written in the completed text before its OSF timestamp. The frozen
+  code holds the term as a parameter (zero under the fallback).

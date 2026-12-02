@@ -27,18 +27,17 @@ schedule and every slot timing are fixed in the deck before the freeze; this app
   one.
 - **The windows.** Either a timing condition derived and proved before the freeze, which then fixes each boundary's
   window per instance from stage D; or, failing that, **one admitted window per boundary**, like v6's A.2–A.3 (a
-  margin rule and sealed ranges with a guard), fixed before the draw ⟨P-10: windows or the derived condition⟩.
+  margin rule and sealed ranges with a guard), fixed before the freeze ⟨P-10: windows or the derived condition⟩.
 - An arrival outside its window makes the run **not hold** for that arm (C.1). Unlike v6, it is not "premise violated,
   not counted": it is a failure, named with its boundary.
 
 ## B.4 Design-point validation (prerequisite, not done)
 
 Before the freeze: the deck at the family design point, its inverter gate, its noiseless run on development seeds,
-the margin and arrival checks at each boundary, the zero-noise identity (v6 A.11) on this deck, and the cost per run.
-None of this is done yet.
+the margin and arrival checks at each boundary, and the cost per run. The zero-noise identity (v6 A.11) on this deck
+runs in the rehearsal. None of this is done yet.
 
-## B.5 Reference group
+## B.5 No reference group
 
-[OPEN D-1]: whether XOR3 alone, with the same controller and two arms, is kept as a reference group (it would
-separate a failure of the trim from a failure of the composition, at the cost of compute and of a second claim to
-state).
+XOR3 alone is not run as a reference group (decided). A failure is located by the arrival dates at every layer
+boundary and by the per-cell records, not by a separate group.

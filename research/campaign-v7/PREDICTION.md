@@ -1,11 +1,11 @@
 # Campaign v7: self-trimmed cells in a five-layer network, predictions (DRAFT)
 
-**Status: draft, not frozen, not timestamped.** Nothing here is in force until the freeze (Appendix E, E.1). Every
-value written `⟨P-n⟩` is a placeholder; every `[OPEN D-n]` is a decision not yet taken. Both are listed, with their
-owners' questions, in `OPEN_ITEMS.md`. The appendices are `APPENDIX_A_CALIBRATION.md` (the controller and its
-procedure), `APPENDIX_B_NETWORK.md` (the network and its timing), `APPENDIX_C_RULES.md` (outcomes, verdicts,
-analysis, restart rules), `APPENDIX_D_BUDGET.md` (the proof budget) and `APPENDIX_E_DRAW.md` (the draw, the
-integrity measures and the exclusion list).
+**Status: draft, not frozen, not timestamped.** Nothing here is in force until the freeze (section 9). Every value
+written `⟨P-n⟩` is a placeholder; every `[OPEN D-n]` is a decision not yet taken. Both are listed in
+`OPEN_ITEMS.md`. The appendices are `APPENDIX_A_CALIBRATION.md` (the controller and its procedure),
+`APPENDIX_B_NETWORK.md` (the network and its timing), `APPENDIX_C_RULES.md` (outcomes, verdicts, analysis, restart
+rules), `APPENDIX_D_BUDGET.md` (the proof budget) and `APPENDIX_E_DRAW.md` (the draw, the integrity measures and the
+exclusion list).
 
 **Words.** As in campaign v6 (`research/layered-networks/campaign-v6/PREDICTION.md`): **K0** is the noiseless level,
 **K3** the level with the injected noise allowance; **F / s** a cell's letter in a read (fires / stays silent); a
@@ -20,13 +20,14 @@ word, every cell bit, every output, and every arrival window).
 
 v7 tests one sentence. If, and only if, the results give it (section 5), the report states it in these words:
 
-> "On each of the N fresh networks drawn, the cells acquired their margin through their own reads and writes; the
-> trajectory announced before the first network run was then realised, up to the tested depth."
+> "On each of the N fresh networks drawn, the cells acquired their margin through their own reads and writes, driven
+> by an external controller; the trajectory announced before the first network run was then realised, up to the
+> tested depth."
 
 Here N = 60, "fresh" means drawn from a public random beacon after the plan is dated and outside an exclusion list
 built by construction (section 6), "their own reads and writes" means the cells' own latch outputs and their own
-write paths (the computation is done by an external controller, section 2), and "the tested depth" is the depth of
-the fixed network of section 3.
+write paths, the computation being done by the external controller (section 2), and "the tested depth" is the depth
+of the fixed network of section 3.
 
 What is new is not the mechanism. Foreground calibration of analog cells from their own measured response is old
 (auto-zero and offset correction, factory trim) and so is local adaptation of stored charge (floating-gate synapses
@@ -49,35 +50,42 @@ under a strict boundary (Appendix A, A.1):
   This requires test access to each cell's inputs, gates, reset and preset during calibration (an ideal router in
   simulation; a limit, section 7).
 
-**Procedure** (from the feasibility study; detailed in A.2–A.5):
-1. *Calibration session.* The crossing is the probe amplitude at which the cell fires, found by bisection; the dose
-   is the shift of ln(crossing) per nominal write. Then a reset.
-2. *Trim session*, at the preset, before training: one fractional write per port, with the two dose levels switched
-   for that write only and the write gate open on that port only. A both cell is trimmed by one group write that
-   splits the shift equally. A computed write below the minimum usable dose τ_min is skipped (the skip rule of the
-   self-trim study). The target phase is the centre of the window, or trainError + 1 by the rule of the theorems
-   [OPEN D-3 for the exact target, D-4 for the maxWrites variant].
-3. *Training* then proceeds with the nominal levels.
+**Procedure**, as validated terminal-only in the feasibility study (detailed in A.2–A.6):
+1. *Calibration session*, under its own noise seed (C.6). The crossing is the probe amplitude at which the latch
+   fires, found by bisection in log amplitude. Nominal writes at half the current crossing (sub-threshold) are
+   repeated until the crossing falls below the training amplitude; the fractional stop is found by local
+   interpolation between the last silent and the first firing state, which does not multiply the dose error by the
+   number of steps. One write at k = 1/4 calibrates the fractional dose. Then reset and preset.
+2. *Trim session*, at the preset, before training: one fractional write per port, at half the initial crossing,
+   with the two dose levels switched for that write only and the write gate open on that port only. A both cell is
+   trimmed by one group write that splits the shift equally. A computed write below the minimum usable dose τ_min is
+   skipped (the skip rule). The target phase is **(step − τ_min)/2** (A.5) [OPEN D-4: the maxWrites variant].
+3. The controller's commands are **sealed**, and replayed at the preset at the start of every network run, N0 and
+   N1–N3; the controller is never run again (A.7). *Training* then proceeds with the nominal levels.
 
-The algorithm, its constants and its code are frozen before the draw.
+The algorithm, its constants and its code are frozen before the rehearsal (section 9).
 
 ## 3. The network
 
 y = ((a ⊕ b) ∧ c) ∨ d, with the imposed topology **XOR3 → AND → OR**. XOR3 is the v6 three-layer XOR block with its
 inverter front end; c and d are delayed by copy cells to the layers where they enter. All 16 input patterns are
 tested exhaustively. The exact simulated schematic, its depth and the admitted arrival window at every layer
-boundary are fixed before the draw (Appendix B). Arrival dates are recorded at every layer boundary, so that a wrong
-word can be told from a late one. Whether XOR3 alone is kept as a reference group is [OPEN D-1].
+boundary are fixed before the freeze (Appendix B). Arrival dates are recorded at every layer boundary, so that a
+wrong word can be told from a late one. There is no XOR3-alone reference group.
 
 ## 4. The design
 
-- **60 fresh seeds**, each run in **two arms on the same mismatch draw and the same noise draws**:
+- **60 fresh seeds**, each run in **two arms on the same mismatch draw and the same noise draws** (the calibration
+  session's included):
   - **self-trim arm**: calibration session, reset, trim session with the write gates open as computed;
   - **control arm**: the same probes, sessions and slots, with every write gate of the trim session **closed**
     (a sham trim). The two arms differ only by the fractional writes.
 - **Levels** as in v6: **K0** (one noiseless run) and **K3** (three noisy rounds, each judged alone, rule R1).
 - Each arm of each seed has its own stage D and its own seal, committed and public before any network run of that
   seed (the barrier, C.6).
+- **The trim write under noise.** The sealed trim write, replayed in each noisy round, sees that round's noise. The
+  sealed K3 budget includes this write error as an explicit term, measured in the rehearsal; as a fallback, the
+  rehearsal shows it negligible by a criterion fixed in advance. Which applies is decided before the freeze (D.4).
 - **Prerequisite budget**: estimated 1 000–1 500 core-hours, to be confirmed in the rehearsal (section 8).
 
 ## 5. Outcomes, fixed in advance
@@ -86,7 +94,7 @@ word can be told from a late one. Whether XOR3 alone is kept as a reference grou
 three K3 rounds: every training word, cell bit and output, and every arrival inside its sealed window. A seed for
 which an arm has no seal at a level (not eligible, no room, a failed stage D) is **unpredictable** in that arm and
 counts as a **failure** of that arm, never as an exclusion. Interruptions and abstentions are counted as failures
-and named one by one (C.2, and restart rules C.8).
+and named one by one, after the one mandatory rerun of a platform interruption (C.8).
 
 **Primary outcome.** The four-cell paired table over **all 60 seeds**, every drawn seed in the denominator:
 
@@ -101,10 +109,19 @@ and named one by one (C.2, and restart rules C.8).
   the N"; the report then gives the table and the failure, nothing softer.
 - **The paired comparison**: an exact one-sided McNemar test on the discordant cells (trim only against control
   only), α = 0.05 (C.3).
+- **What the primary McNemar test shows, and what it does not.** The control arm fails partly by construction:
+  wherever its untrimmed cells have no room at K3, it has no K3 seal, and "unpredictable" counts as a failure. In
+  v6, only 6 of 69 XOR3 networks had room at K3, and a five-layer network has more cells. So the primary test mostly
+  reflects **"the trim gives room"**. The informative comparisons are the secondary ones below.
 
-**Secondary outcome** (preregistered, descriptive): the comparison restricted to the seeds predictable in both arms,
-with per-round agreement there. It conditions on a quantity the trim itself changes; it is reported, never a verdict
-(C.4).
+**Secondary outcomes**, preregistered:
+1. **Conformity to the noiseless seal** (with a test; not selected on a post-treatment variable). For each arm,
+   over all 60 seeds: is the observed trajectory of all four runs, N0 to N3, the one the arm's **K0 seal** predicts,
+   room or not? An arm with no K0 seal counts as not conforming. Paired table and exact one-sided McNemar test,
+   α = 0.05 (C.4). This is the measure behind v6's 26 of 226 noisy rounds without room that differed from the word
+   sealed without noise.
+2. **Restricted comparison** (descriptive, no test): the primary comparison restricted to the seeds sealed in both
+   arms, with per-round agreement there. It conditions on a quantity the trim itself changes (C.4).
 
 **Naive predictors**, fixed in advance and scored per letter and per cell bit on the same runs: the nominal-write
 prediction, "always F", and the untrimmed seal used as a predictor of the trimmed arm. Outputs taken from the truth
@@ -112,12 +129,23 @@ table are not a useful baseline: by construction every sealed trajectory, trimme
 output on every pattern, so outputs cannot separate a good predictor from a bad one; the information is in the
 training words, the cell bits and the arrival dates (C.5).
 
+## 5a. Known in advance
+
+- **The criterion is all or nothing.** If each seed succeeds independently with probability p, P(60 / 60) = p^60:
+  p = 0.99 gives 55 %, p = 0.98 gives 30 %, p = 0.95 gives 5 %. The self-trim arm's per-seed success rate on the
+  five-layer network, estimated in the rehearsal, is ⟨P-23⟩, giving P(60 / 60) ≈ ⟨P-23⟩^60.
+- **The known risk** is eligibility, not the trim. In v6, 28 of 69 XOR3 instances were ineligible: 18 by the
+  kernel's K0 gate and 10 by the XOR3 timing rule. The trim acts on the training window; it does not by itself
+  repair a cell that fails another clause of the kernel gate (a silent clause, the rail) or a timing rule. Every such
+  seed is a failure of the self-trim arm.
+- **The criterion stays 60 / 60** whatever the rehearsal estimate.
+
 ## 6. Integrity, each measure with the guarantee it gives
 
 | Measure | Guarantee |
 |---|---|
-| Seeds from a public drand quicknet round, fixed in the plan, later than the dated plan (E.2) | **unpredictable draw**: nobody could know the seeds when the plan was written |
-| The plan timestamped by a third party (OSF) before that round (E.1) | **dated plan**: the text existed, unchanged, before the draw |
+| Seeds from a public drand quicknet round fixed by the announce-commit rule, after the dated plan (E.2) | **unpredictable draw**: nobody could know the seeds when the plan was written |
+| The completed plan timestamped by a third party (OSF) before the announce commit (E.1) | **dated plan**: the text existed, unchanged, before the draw |
 | The frozen analysis rerunnable from a fresh clone, and an invitation to an outside person to rerun it (E.4) | **independent rerun**: the verdicts follow from published data and frozen code |
 | Exclusion list by construction (E.5): every seed used before, and every instance used to shape or test the self-trim rule | **fresh instances**: no seed seen during development can be drawn |
 
@@ -135,20 +163,26 @@ counts.
 | Prerequisite | Status |
 |---|---|
 | The five-layer network deck and its design-point validation | **not built** |
-| The terminal-only controller code | **being validated** |
+| The terminal-only controller code | **validated in the feasibility study** (branch to be named) — to be frozen |
 | ε and τ_min measured under the injected noise, with sources (Appendix D) | **not measured** — ⟨P-1⟩, ⟨P-2⟩ |
 | Compute budget | **estimated** 1 000–1 500 core-hours, to confirm in the rehearsal — ⟨P-3⟩ |
-| The rehearsal (seeds, composition, criteria: C.9) | **not run** |
-| The freeze (code, this text's hash, the beacon round, the exclusion list) | **not done** |
-| The OSF timestamp | **not done** |
+| The freeze of the code | **not done** |
+| The rehearsal, on the frozen code (C.9) | **not run** |
+| The completed text and its OSF timestamp | **not done** |
 
 ## 9. Order
 
+As in v6:
 1. The deck, the controller and the analysis, with their tests.
-2. The rehearsal (C.9): ε, τ_min, costs, limits; it fills Appendix D and the placeholders.
-3. **The freeze**: code, this text's SHA-256, the exclusion list, the chosen drand round, `LIMITS.json`.
-4. **The OSF timestamp** of the frozen text, before the round's time.
-5. The round is published by drand; the draw is computed and published in the next commit.
+2. **The freeze**: the code, this text with its placeholders unfilled (SHA-256), the rehearsal's exclusion list and
+   seed source.
+3. **The rehearsal, on the frozen code** (C.9). It measures ε, τ_min, the trim write's noise term, the costs and the
+   limits. **A difference in the rehearsal that requires a code change means a new freeze and a new rehearsal**; the
+   old freeze stays public with the reason, and its seeds join the exclusion list.
+4. **The completed text**: the placeholders filled with the measured values only (C.10 checks that nothing else
+   changed), with `LIMITS.json` and the campaign's exclusion list; **timestamped on OSF**.
+5. **The announce commit** is pushed; the drand round is the first at least 600 s after its push (E.2); the draw is
+   computed and published in the next commit.
 6. Per seed and arm: calibration, trim (or sham), stage D, the seal commit, then the network runs (N0, N1–N3).
 7. The one analysis, then the report.
 
@@ -158,5 +192,5 @@ Before any summary, the report follows **one seed end to end**, the first in dra
 comparator responses of the calibration session (each probe and its fire / no-fire answer), the computed and chosen
 trim, the dose obtained (verified from internal voltages), both arms' sealed predictions, and the observed
 trajectories at K0 and in each K3 round, with the arrival dates at every layer boundary. Then the four-cell table
-over the 60, the McNemar test, the secondary outcome, the naive predictors, the proof budget against its conditions,
-the calibration cost, and every failure by name.
+over the 60, the McNemar tests, the secondary outcomes, the naive predictors, the proof budget against its
+conditions, the calibration cost, and every failure by name.
