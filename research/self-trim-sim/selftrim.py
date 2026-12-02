@@ -303,9 +303,41 @@ def cmd_stagen(noise_tree, spec_path, out, seed, rnd, plan_path, *flags):
         noise3.Net3 = base
 
 
+def cmd_trimonly(spec_path, seed, plan_path, out, *opts):
+    """A preset and the trim writes only (no stage D): the writes' moves (u, verification). opts: noise_seed=N
+    build=DIR (the injected noise model)."""
+    ln_path()
+    import spec as specmod
+    import stage_d
+    kw = dict(o.split("=", 1) for o in opts)
+    s = specmod.load(spec_path)
+    cfg, _ = stage_d.config("config_inverter_c5.json")
+    plan = json.loads(Path(plan_path).read_text())
+    restore = None
+    if "noise_seed" in kw:
+        sys.path.insert(0, str(HERE))
+        import noiseenv
+        restore = noiseenv.install(s, int(kw["noise_seed"]), kw["build"])
+    try:
+        net = stage_d.StageDNetwork(s, cfg, Path(out), int(seed))
+    finally:
+        if restore:
+            restore()
+    u_preset = None
+    cal = net.cfg["calendar"]
+    net.ses.run((net.next_T - net.ns(cal["gate_lead_tu"])) * 1e-9)
+    u_preset = net.measure_u()
+    apply_writes(net, plan, out)
+    net.ses.close()
+    w = json.loads((Path(out) / "selftrim_writes.json").read_text())
+    w["u_preset"] = u_preset
+    w["noise_seed"] = int(kw["noise_seed"]) if "noise_seed" in kw else None
+    (Path(out) / "selftrim_writes.json").write_text(dump(w))
+
+
 if __name__ == "__main__":
     cmd, *a = sys.argv[1:] or ["help"]
-    fn = dict(calib=cmd_calib, trims=cmd_trims, stage_d=cmd_stage_d, stagen=cmd_stagen).get(cmd)
+    fn = dict(calib=cmd_calib, trims=cmd_trims, stage_d=cmd_stage_d, stagen=cmd_stagen, trimonly=cmd_trimonly).get(cmd)
     if fn is None:
         sys.exit(__doc__)
     r = fn(*a)

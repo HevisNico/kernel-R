@@ -55,17 +55,28 @@ def groups_of(s):
     return out
 
 
-def cmd_calib(spec_path, seed, outdir):
+def cmd_calib(spec_path, seed, outdir, *opts):
+    """opts: phases=0 (only the first phase of groups), noise_seed=N build=DIR (the injected noise model)."""
     import spec as specmod
     import stage_d
+    kw = dict(o.split("=", 1) for o in opts)
     s = specmod.load(spec_path)
     cfg, _ = stage_d.config("config_inverter_c5.json")
-    net = stage_d.StageDNetwork(s, cfg, Path(outdir) / "session", int(seed))
+    restore = None
+    if "noise_seed" in kw:
+        import noiseenv
+        restore = noiseenv.install(s, int(kw["noise_seed"]), kw["build"])
+    try:
+        net = stage_d.StageDNetwork(s, cfg, Path(outdir) / "session", int(seed))
+    finally:
+        if restore:
+            restore()
+    phases = [int(x) for x in kw.get("phases", "0,1").split(",")]
     vhi0 = float(re.search(r"(?m)^\.param .*\bvhi=(\S+)", net.text).group(1))
     vlo0 = float(re.search(r"(?m)^\.param .*\bvlo=(\S+)", net.text).group(1))
     lv = (vhi0, vlo0)
     res, slots = {}, 0
-    for phase in (0, 1):
+    for phase in phases:
         G = {c: (g, ports) for ph, c, g, ports in groups_of(s) if ph == phase}
         if not G:
             continue
@@ -103,14 +114,23 @@ def cmd_calib(spec_path, seed, outdir):
     u_end = net.measure_u()
     net.ses.close()
     out = dict(format="term-trim-calib/1", spec=s["tag"], seed=int(seed), levels=dict(vhi=vhi0, vlo=vlo0),
+               noise_seed=int(kw["noise_seed"]) if "noise_seed" in kw else None, phases=phases,
                bisection=dict(lo=TP.LO, hi=TP.HI, steps=TP.STEPS), slots=slots, groups=res, u_end=u_end,
                note="u fields are verification only")
     (Path(outdir) / "CALIB_TERMINAL.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps(dict(slots=slots), indent=1))
 
 
-def cmd_plan(spec_path, calib_path, out):
-    """The trim writes from the terminal measures only (no u read)."""
+HOLD = 2                                                   # config.json calendar.hold (FIREs in a row that end a group)
+
+
+def cmd_plan(spec_path, calib_path, out, *opts):
+    """The trim writes from the terminal measures only (no u read).
+    opts: variant=maxwrites  TUNING ON DEVELOPMENT INSTANCES, a rule change (not the pilot rule): when a cell's trimmed
+    stops differ by more than HOLD - 1 (maxWrites = the smallest group's rounds - 1 = min stop + HOLD - 1), the group
+    with the larger stop takes one more whole write (ds + 1: one nominal write plus the fraction), so its stop drops
+    by one at the same centred phase."""
+    kw = dict(o.split("=", 1) for o in opts)
     cal = json.loads(Path(calib_path).read_text())
     writes, rows = [], {}
     for key, r in cal["groups"].items():
@@ -143,8 +163,25 @@ def cmd_plan(spec_path, calib_path, out):
             continue
         writes.append(dict(ports=[f"{r['cell']}/{p}" for p in r["ports"]], k=k, amp=0.5 * r["X"][0]["lo"], group=key,
                            ds=ds))
+    if kw.get("variant") == "maxwrites":
+        stops = {}
+        for key, row in rows.items():
+            if "ds" in row:
+                row["new_stop"] = math.ceil(row["s_star"] - row["ds"] - 1e-12)
+                stops.setdefault(key.split("/")[0], {})[key] = row["new_stop"]
+        for cell, st in stops.items():
+            if len(st) > 1 and max(st.values()) - min(st.values()) > HOLD - 1:
+                key = max(st, key=st.get)
+                row = rows[key]
+                r = cal["groups"][key]
+                row.update(variant="maxwrites: one more whole write", new_stop=row["new_stop"] - 1)
+                writes.insert(0, dict(ports=[f"{r['cell']}/{p}" for p in r["ports"]], k=1.0, amp=0.5 * r["X"][0]["lo"],
+                                      group=key, ds=1.0, variant="maxwrites"))
+                if "skipped" in row:                       # the fraction itself was below k_min: now kept as skipped
+                    row["skipped"] += " (the whole write is still made)"
     plan = dict(format="term-trim-plan/1", spec=cal["spec"], seed=cal["seed"], decision="terminal only", groups=rows,
-                writes=writes, k_min=K_MIN)
+                writes=writes, k_min=K_MIN, variant=kw.get("variant", "pilot rule (centre)"),
+                variant_status="TUNING on development instances, a rule change" if kw.get("variant") else None)
     Path(out).write_text(json.dumps(plan, indent=1, sort_keys=True) + "\n")
     print(json.dumps({k: {x: (round(v, 4) if isinstance(v, float) else v) for x, v in r.items() if x != "crossings"}
                       for k, r in rows.items()}, indent=1))
