@@ -8,6 +8,7 @@
                                     trimmed seals), each extracted, verified, raw dropped, compared
   trimsim.py step2 control W        (the worker holding them) the zero-trim replays of control (ii)
   trimsim.py step2 summary W        OUTCOME.json per instance
+  trimsim.py step2 redact W         the pilot redaction of side files holding a local path (AMENDMENT_1.md)
 
 ASSIGN.json (next to this file) fixes each worker's instances and controls. Development only, not preregistered.
 Nothing here changes a frozen file: the frozen modules are called unchanged (subprocesses), the trim is trimsim.py's
@@ -39,7 +40,7 @@ NOISE_COMMIT = "458bc7a6d763127ff2fe0214e2cb79a1a6549f9b"
 PDK_COMMIT = "1232782c1b9fab3aacda74d67ce7c92bf7da8105"
 GATE_MAX_BYTES = 1_000_000
 PROCEDURE = [f"research/margin-trim-sim/{f}" for f in ("trimsim.py", "repro.py", "step2/worker.py", "step2/ASSIGN.json",
-                                                           "step2/RECOUNT.json", "step2/PLAN.md")]
+                                                           "step2/RECOUNT.json", "step2/PLAN.md", "step2/AMENDMENT_1.md")]
 
 
 def assign():
@@ -355,6 +356,71 @@ def cmd_gate():
     return not bad
 
 
+# ------------------------------------------------------------------------------------------------ redaction (amendment 1)
+
+LOCAL = "|".join("/" + d + "/" for d in ("home", "root", "tmp", "Users"))
+SEALED = ("V5/prediction.json", "D/prediction.json", "D/record.json", "TRIMS.json", "REPRO.json")
+
+
+def redact_tree(top):
+    """AMENDMENT_1.md: every file under TOP (not ignored by git) that holds a local absolute path gets the pilot rule:
+    a copy <stem>.redacted<suffix> with each local path replaced by "<redacted local path>", the original's sha256 in
+    <name>.sha256, the original's exact name in TOP's .gitignore and out of the index. A sealed or measured file
+    (SEALED) holding a local path is not redacted: the command refuses."""
+    import hashlib
+    import re
+    top = Path(top)
+    pat = re.compile(r"(?:" + LOCAL + r")[^\s\"']*")
+    done, refused = [], []
+    ign = top / ".gitignore"
+    names = set(ign.read_text().splitlines()) if ign.exists() else set()
+    for f in sorted(p for p in top.rglob("*") if p.is_file() and not p.is_symlink()):
+        rel = f.relative_to(top).as_posix()
+        if ".redacted." in f.name or f.name.endswith(".sha256") or f.name == ".gitignore":
+            continue
+        if rel in names:
+            continue
+        if subprocess.run(["git", "-C", str(ROOT), "check-ignore", "-q", str(f)]).returncode == 0:
+            continue
+        b = f.read_bytes()
+        try:
+            txt = b.decode()
+        except UnicodeDecodeError:
+            continue
+        if not pat.search(txt):
+            continue
+        if "seal" in rel.split("/")[:-1] or any(rel == s or rel.endswith("/" + s) for s in SEALED):
+            refused.append(rel)
+            continue
+        f.with_name(f.stem + ".redacted" + f.suffix).write_text(pat.sub("<redacted local path>", txt))
+        f.with_name(f.name + ".sha256").write_text(
+            f"{hashlib.sha256(b).hexdigest()}  {f.name} (not committed: it holds local absolute paths, replaced in "
+            f"{f.stem}.redacted{f.suffix}; AMENDMENT_1.md)\n")
+        names.add(rel)
+        subprocess.run(["git", "-C", str(ROOT), "rm", "-q", "--cached", "--ignore-unmatch", str(f)], check=True)
+        done.append(rel)
+    if done:
+        ign.write_text("".join(f"{n}\n" for n in sorted(names)))
+    return done, refused
+
+
+def cmd_redact(w):
+    a = assign()[w]
+    tops = [HERE / n for n in a["instances"]] + ([HERE / "controls"] if a.get("controls") else [])
+    out = {}
+    for t in tops:
+        if t.exists():
+            d, r = redact_tree(t)
+            out[t.name] = dict(redacted=d, refused=r)
+    pf = HERE / f"PREPARE_{w}.json"
+    if pf.exists():
+        import re
+        if re.search(LOCAL, pf.read_text()):
+            out[pf.name] = dict(redacted=[], refused=[pf.name])
+    print(dump(out))
+    return not any(v["refused"] for v in out.values())
+
+
 # ------------------------------------------------------------------------------------------------ the runs
 
 def cmd_runs(w, commit):
@@ -509,7 +575,7 @@ def cmd_summary(w):
 def main(argv):
     cmd, *a = argv or ["help"]
     fn = dict(prepare=cmd_prepare, stage_d=cmd_stage_d, gate=cmd_gate, runs=cmd_runs, control=cmd_control,
-              summary=cmd_summary).get(cmd)
+              summary=cmd_summary, redact=cmd_redact).get(cmd)
     if fn is None:
         raise SystemExit(__doc__)
     return fn(*a)
