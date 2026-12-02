@@ -1,0 +1,118 @@
+stage D lesson c1_1 group 0: sFF
+stage D lesson c1_0 group 0: ssFF
+stage D lesson c2_0 group 0: ssFF
+stage D lesson c3_0 group 0: ssFF
+stage D lesson c2_0 group 1: sFF
+stage D mask reads: c1_0[1]=s, c1_1[1]=F, c2_0[1]=F, c3_0[1]=F
+stage D mask reads: c1_0[2]=s, c2_0[2]=F
+stage D mask reads: c1_0[1, 2]=F, c2_0[1, 2]=F
+scan c1_0 group 0: s* 1.50062 +- 0.00195 in 49 slots
+scan c1_1 group 0: s* 0.50068 +- 0.00199 in 49 slots
+scan c2_0 group 0: s* 1.50064 +- 0.00197 in 49 slots
+scan c2_0 group 1: s* 0.50011 +- 0.00194 in 49 slots
+scan c3_0 group 0: s* 1.50056 +- 0.00198 in 49 slots
+{
+ "status": "done",
+ "cost": {
+  "wall_setup_s": 13.372698307037354,
+  "wall_train_s": 576.6777212619781,
+  "wall_test_s": 143.21217799186707,
+  "wall_scan_s": 2165.67827296257,
+  "cpu_setup_s": 13.13,
+  "cpu_train_s": 582.4,
+  "cpu_test_s": 723.64,
+  "cpu_end_s": 2891.29,
+  "simulated_s": 0.04498020549121647,
+  "lesson_slots": 7,
+  "test_slots": 3,
+  "scan_slots": 92,
+  "solo_scan_slots": null
+ },
+ "words": {
+  "1/1/0": "sFF",
+  "1/0/0": "ssFF",
+  "2/0/0": "ssFF",
+  "3/0/0": "ssFF",
+  "2/0/1": "sFF"
+ }
+}
+{
+ "eligible_K0": true,
+ "room_K3": true,
+ "prediction": {
+  "words": {
+   "1/1/0": "sFF",
+   "1/0/0": "ssFF",
+   "2/0/0": "ssFF",
+   "3/0/0": "ssFF",
+   "2/0/1": "sFF"
+  },
+  "outputs": {
+   "0": false,
+   "1": false,
+   "2": false,
+   "3": true,
+   "4": true,
+   "5": true,
+   "6": true,
+   "7": true
+  },
+  "cells": {
+   "0": {
+    "c1_0": false,
+    "c1_1": false,
+    "c2_0": false,
+    "c3_0": false
+   },
+   "1": {
+    "c1_0": false,
+    "c1_1": false,
+    "c2_0": false,
+    "c3_0": false
+   },
+   "2": {
+    "c1_0": false,
+    "c1_1": false,
+    "c2_0": false,
+    "c3_0": false
+   },
+   "3": {
+    "c1_0": true,
+    "c1_1": false,
+    "c2_0": true,
+    "c3_0": true
+   },
+   "4": {
+    "c1_0": false,
+    "c1_1": true,
+    "c2_0": true,
+    "c3_0": true
+   },
+   "5": {
+    "c1_0": false,
+    "c1_1": true,
+    "c2_0": true,
+    "c3_0": true
+   },
+   "6": {
+    "c1_0": false,
+    "c1_1": true,
+    "c2_0": true,
+    "c3_0": true
+   },
+   "7": {
+    "c1_0": true,
+    "c1_1": true,
+    "c2_0": true,
+    "c3_0": true
+   }
+  },
+  "skew_silent": [
+   "c1_0"
+  ],
+  "output_equals_function": true
+ }
+}
+{"label": "prediction", "seconds": 1.14, "theorems": 104, "kernel_agrees_everywhere": true, "sealed_failing_equals_mirror": true}
+{"kernel_agrees": true, "theorems": 104, "disagreements": []}
+{"testError_rule": "one-port", "eligible_K0": true, "room_K3": true}
