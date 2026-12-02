@@ -195,14 +195,18 @@ out in SKY130 with open tools ([conclusion](research/sky130-layout/CONCLUSION.md
 - **Noise.** Claims under noise hold for the injected noise model
   ([`noise.py`](research/circuit/noise.py)), with constants fixed in
   advance; in campaign 3 the noise measured in the runs was larger than
-  those constants. The injected noise is stronger than the transistors'
-  noise models predict: about four times the rms on the stored voltage at
-  the nominal cell's operating point
-  ([phase 0](research/network-noise-study/phase0/FEASIBILITY.md) of the
-  noise study), and two to twenty times their spectrum in its
-  [validation](research/network-noise-study/validation/REPORT_A2.md). The
-  model built from the transistors did not pass that validation, and
-  neither model has been compared with silicon.
+  those constants. At the nominal cell's operating point, the injected
+  noise is about four times the in-band rms, and 1.7 to 1.9 times the
+  drift of a read, of the noise computed from the transistors' own noise
+  models; nearly all of the rms factor is high-frequency noise folded into
+  the band, and the drift factor comes mostly from the flicker amplitude
+  ([decomposition](research/network-noise-study/factor/REPORT.md)).
+  **Still open:** the model built from the transistors did not pass its
+  [validation](research/network-noise-study/validation/REPORT_A2.md), so
+  the injected model stays the reference; the noise above 1.25 MHz is
+  carried by neither model; the inverter cells are not covered; no campaign
+  has run under transistor noise; and neither model has been compared with
+  silicon. [Noise study](research/network-noise-study/README.md)
 - **Two objects.** The refinement from the analog cell model is proved for
   the native ring classes, not for the transistor networks. In campaigns 6
   and family, the measured runs do not satisfy the Lean proof's calibration
