@@ -30,6 +30,12 @@ def xor3_deck():
     return p.stdout
 
 
+def has_commit(commit):
+    return subprocess.run(["git", "-C", str(REPO), "cat-file", "-e", commit + "^{commit}"],
+                          capture_output=True).returncode == 0
+
+
+@unittest.skipUnless(has_commit(COMMIT), f"needs commit {COMMIT}, absent from this clone")
 class InDeck(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
