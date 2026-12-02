@@ -2,6 +2,10 @@
 
 The test files themselves are not changed: their SHA-256 are recorded in the campaigns' metadata and validation files,
 and each folder's `source_hashes()` covers every .py file next to them, so this file sits one level up.
+
+With `lake` on PATH, build the Lean package these tests call first, or they fail with a "bridge failed ... readiness" error:
+`lake build` in research/self-certifying-learning (the refresh experiments and refresh-contract-rupture), in
+research/refusal-recovery (refusal-recovery and recovery-v4) and in research/fixed-boundary-v5.
 """
 from pathlib import Path
 import shutil

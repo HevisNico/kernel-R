@@ -83,9 +83,10 @@ end assigned every verdict.
 | Verdict | **established** | **established** | **established** |
 
 - **Nothing refuted**: on the instances with room, 166 of 166 noisy rounds
-  held; on XOR3, 383 of 383 predicted letters were right, the rule abstaining
-  on the others (coverage 423 of 710). ANDOR3 under noise was not expected to
-  be established; it was.
+  held. On XOR3 the rule predicted 423 of the 710 letters and abstained on the
+  others; 383 of the 423 were checked, all right, and the other 40 are on the 4
+  networks whose N0 was interrupted. ANDOR3 under noise was not expected to be
+  established; it was.
 - **Under noise, the claim covers the instances with room only.** On the 76
   eligible instances without room, where no prediction under noise was made,
   26 of 226 noisy rounds differed from the word predicted without noise, 5 of
@@ -183,8 +184,11 @@ one analysis at the end. Instances are new in each campaign.
 | [6](research/learned-dnf-circuit-campaign-6/REPORT.md) | three cells learning `(A and B) or (C and D)` | 4 of 5 | **4 of 4**, all 16 answers | per training port established; per output not established, as anticipated |
 | [family](research/function-family-campaign/REPORT.md) | five monotone functions, two or three cells | 15 of 15 | **15 of 15** | established pooled (8 with room); per function, for `A` and `A and B` |
 
-- A predictor that ignores the measures would have been wrong on 11 of 16,
-  8 of 8 and 25 of 28 ports in campaigns 1 to 3. Outside the timing
+- A predictor that ignores the measures, giving every port the nominal 4
+  writes, would have been wrong on the number of writes of 11 of 16, 3 of 8
+  and 19 of 28 ports in campaigns 1 to 3, and on the training word of 11 of
+  16, 8 of 8 and 25 of 28 (in a ring, a port's word also depends on the ports
+  before it). Outside the timing
   condition the prediction fails, as predicted, in campaigns 1 and 3.
 - In campaigns 6 and family, a Lean proof checked before any network run
   that each prediction implies its function; no run was lost or repeated.
