@@ -3,7 +3,7 @@
 [![Lean proof checks](https://github.com/HevisNico/kernel-R/actions/workflows/lean.yml/badge.svg)](https://github.com/HevisNico/kernel-R/actions/workflows/lean.yml)
 [![Network stability proofs](https://github.com/HevisNico/kernel-R/actions/workflows/network-stability.yml/badge.svg)](https://github.com/HevisNico/kernel-R/actions/workflows/network-stability.yml)
 
-**Current release** [v1.2.0](https://github.com/HevisNico/kernel-R/releases/tag/v1.2.0) · **Zenodo archive (all versions)** [10.5281/zenodo.23884521](https://doi.org/10.5281/zenodo.23884521)
+**Current release** [v1.2.1](https://github.com/HevisNico/kernel-R/releases/tag/v1.2.1) · **Zenodo archive (all versions)** [10.5281/zenodo.23884521](https://doi.org/10.5281/zenodo.23884521)
 
 > In an analog network that learns in closed loop, learning stops by itself:
 > while every read has room for its error budget, every memory settles after
@@ -280,6 +280,7 @@ predictions. [Validation ledger](docs/VALIDATION_LEDGER.md) · [reviewer's path]
 | [v1.0.0](https://github.com/HevisNico/kernel-R/releases/tag/v1.0.0) | closed-loop networks proved for every N; their memory predicted in three preregistered campaigns |
 | [v1.1.0](https://github.com/HevisNico/kernel-R/releases/tag/v1.1.0) | networks that compute any monotone Boolean function; campaign 6 |
 | [v1.2.0](https://github.com/HevisNico/kernel-R/releases/tag/v1.2.0) | every Boolean function with inverter cells, tested preregistered (campaign v6, family campaign); the margin of a cell and its trim, proved and simulated |
+| [v1.2.1](https://github.com/HevisNico/kernel-R/releases/tag/v1.2.1) | the content of v1.2.0, with citation metadata that Zenodo can archive |
 
 All versions: [releases](docs/RELEASES.md). Folders: [`research/`](research/README.md),
 [`proof/lean/`](proof/lean/README.md), [`model/`](model/README.md), [`docs/`](docs/RELEASES.md).
