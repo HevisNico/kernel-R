@@ -229,15 +229,16 @@ out in SKY130 with open tools ([conclusion](research/sky130-layout/CONCLUSION.md
   before the run, in the training word of one first-layer cell; every
   output was right.
 - **Campaign v6.** The predictions assumed a bound of 0.005 on one error
-  term of each cell's budget (D4); an audit of 10 of the 69 XOR3
-  instances measured up to 0.0058. Rechecked at that value, every counted
+  term of each cell's budget (D4); an audit of 11 XOR3 instances (10 with
+  a value, 5 of them among the 37 counted) measured up to 0.0058. Rechecked at that value, every counted
   instance kept its margin, assuming none is worse than the worst audited
   one. A platform restart stopped three machines once; nothing was rerun,
   so 4 XOR3 instances are "not completed" without noise and 2 NOT1 under
   noise; every threshold was still met.
 - **Small numbers and the draw.** Under noise, campaign v6's verdicts rest
   on 41 NOT1, 7 ANDOR3 and 6 XOR3 instances, against a threshold of 5 fixed
-  in advance; campaigns 6 and family establish a claim from 2 instances. The
+  in advance; campaigns 6 and family require at least 2 instances to
+  establish a claim. The
   seeds come from the hash of a commit, and whoever makes that commit could
   in principle try several; the v6 preregistration states this
   ([section 9](research/layered-networks/campaign-v6/PREDICTION.md)).
