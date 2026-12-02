@@ -29,7 +29,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install analysis dependency
-        run: python -m pip install numpy==2.3.5
+        run: python -m pip install -r research/sky130-supervisor-map/requirements.txt
       - name: Check saved summaries, source identities and negative controls
         run: python3 -B research/sky130-supervisor-map/verify.py
       - name: Confirm historical evidence remains unchanged

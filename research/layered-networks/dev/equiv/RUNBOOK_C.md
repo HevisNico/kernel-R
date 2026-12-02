@@ -25,8 +25,8 @@ on devtest-run3.
 **Pushes allowed, and only this one:** your record folder to the new branch evidence/devtest-run4-K<nn> at the end (step 5),
 plainly, never forced, with the owner identity and a subject-only message with no trailer.
 
-Acknowledge in one line before acting. Report to the stage-D worker (session_01TzF7ZYVsvGaQ6EzEjxCJLM), with the
-coordinator (session_01TzF7ZYZVxJcErqniRxMQ4F) in copy, at each step marked REPORT.
+Acknowledge in one line before acting. Report to the stage-D worker, with the coordinator in copy, at each step marked
+REPORT. [Session identifiers removed on 2026-12-02; the original is in this file at commit 8bac22cc.]
 
 ## 1. A fresh clone, fetched by name, at the exact commit
 

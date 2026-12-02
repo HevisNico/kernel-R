@@ -16,6 +16,7 @@ describe some of the earlier packages in more detail.
 | [`recursive-learning/`](recursive-learning/README.md) | training that stops by itself, in the native cell model |
 | [`reset-window/`](reset-window/README.md) | terminal saturation under reduced coupling, the Reset Operator's rule |
 | [`rest-tolerance/`](rest-tolerance/README.md) | two-sided rest tolerance, phase 1 |
+| [`margin-trim/`](margin-trim/README.md) | the margin window of a training group, and the trim of the initial gain that recentres it |
 
 **Circuit simulation and preregistered campaigns**
 
@@ -32,6 +33,7 @@ describe some of the earlier packages in more detail.
 | [`function-family/`](function-family/README.md) | development work for the family campaign |
 | [`function-family-campaign/`](function-family-campaign/REPORT.md) | the family campaign: five monotone functions |
 | [`layered-networks/`](layered-networks/README.md) | layered networks with inverter cells, and [campaign v6](layered-networks/campaign-v6/REPORT.md) |
+| [`margin-trim-sim/`](margin-trim-sim/step2/REPORT.md) | the margin trim in simulation: v6 instances replayed after an ideal trim |
 | [`network-noise-study/`](network-noise-study/README.md) | the dedicated noise study |
 | [`sky130-layout/`](sky130-layout/README.md) | the layout of one cell in SKY130 |
 

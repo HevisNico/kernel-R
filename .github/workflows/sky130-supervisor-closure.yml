@@ -33,7 +33,7 @@ jobs:
           sudo apt-get install -y python3.12 python3.12-venv
           test "$(/usr/bin/python3.12 -c 'import platform; print(platform.python_version())')" = '3.12.3'
           /usr/bin/python3.12 -m venv "$RUNNER_TEMP/python"
-          "$RUNNER_TEMP/python/bin/python" -m pip install numpy==2.3.5
+          "$RUNNER_TEMP/python/bin/python" -m pip install -r research/sky130-supervisor-closure/requirements.txt
           dpkg-query -W python3.12-minimal
           sha256sum /usr/bin/python3.12
       - name: Kernel against the proved properties
