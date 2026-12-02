@@ -5,6 +5,7 @@ on:
     paths:
       - 'research/network-stability/**'
       - 'research/learned-coincidence/**'
+      - 'research/margin-trim/**'
       - 'research/self-certifying-learning/SelfCertifyingLearning/Budget.lean'
       - 'research/self-certifying-learning/SelfCertifyingLearning/Composition.lean'
       - 'proof/lean/**'
@@ -15,6 +16,7 @@ on:
     paths:
       - 'research/network-stability/**'
       - 'research/learned-coincidence/**'
+      - 'research/margin-trim/**'
       - 'research/self-certifying-learning/SelfCertifyingLearning/Budget.lean'
       - 'research/self-certifying-learning/SelfCertifyingLearning/Composition.lean'
       - 'proof/lean/**'
@@ -38,5 +40,9 @@ jobs:
           package-directory: proof/lean
       - name: Compile and audit learned coincidence
         run: bash research/learned-coincidence/check.sh
+      - name: Compile and audit margin trim
+        run: bash research/margin-trim/check.sh
+      - name: Compile and audit margin trim native bridge
+        run: bash research/margin-trim/check-native.sh
       - name: Compile network proofs, audit axioms, and check mutations
         run: bash research/network-stability/check.sh
