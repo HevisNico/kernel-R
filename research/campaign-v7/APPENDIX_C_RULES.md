@@ -19,7 +19,7 @@ Anything else is a failure of the arm. "Completed" is judged after the mandatory
 ## C.2 Failure categories
 
 Every failure is named with exactly one category, the first that applies:
-`not eligible` · `no room at K3` · `trim not applicable` (A.6) · `stage D failed` · `interrupted twice` (C.8) ·
+`not eligible` · `no room at K3` · `trim not applicable` (A.6, including a stop above maxWrites) · `stage D failed` · `interrupted twice` (C.8) ·
 `simulator failure` · `timeout` · `stopped by its own check` · `arrival out of window` (with the boundary and round) ·
 `differs` (with the first differing letter, bit or output, and the round) · `check failed`.
 
@@ -111,8 +111,9 @@ exceedance rechecks margins, never refutes).
 - **Seeds**: ⟨P-12: number, and the source named in the freeze commit: a drand round fixed by the announce-commit rule,
   or the freeze commit's hash with the v6 rule⟩; all of them, with 10 S + 0..4, join the campaign's exclusion list.
 - **It measures**: ε and its components, τ_min, the trim write's noise term in the K3 budget (D.4), the
-  measurability of single-port crossings in both cells (A.3), E per gate type if option (b) of D-4 is adopted, the
-  self-trim arm's per-seed success rate (⟨P-23⟩, `PREDICTION.md` §5a), the costs and the limits. It runs the
+  measurability of single-port crossings in both cells (A.3), the share of cells whose stop exceeds maxWrites at the
+  centred target (⟨P-29⟩), the self-trim arm's per-seed success rate with its uncertainty (⟨P-23⟩,
+  `PREDICTION.md` §5a), the costs and the limits. It runs the
   zero-noise identity (v6 A.11) on the new deck.
 - **Criteria** ⟨P-13⟩: a difference on a sealed arm that traces to the code means a new freeze; too few sealed seeds
   is "not conclusive".

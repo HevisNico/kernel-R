@@ -4,22 +4,28 @@ Part of the campaign-v7 draft preregistration (`PREDICTION.md`).
 
 ## B.1 Function and topology
 
-y = ((a ⊕ b) ∧ c) ∨ d, imposed topology **XOR3 → AND → OR**:
-- **XOR3**: the v6 three-layer XOR block with its inverter front end, on inputs a and b, unchanged from campaign v6
-  except where B.2 says;
-- **AND**: a both cell taking XOR3's output and c;
-- **OR**: an either cell taking AND's output and d;
-- **delay cells**: copy cells carrying c to the AND layer and d to the OR layer, so that every input of a layer
-  arrives in that layer's slot.
+y = ((((a ⊕ b) ∧ c) ∨ d) ∧ e) ∨ f, imposed topology **XOR3 → AND → OR → AND → OR**, six inputs, **seven R-cell
+layers**:
+- **XOR3** (layers 1–3): the v6 three-layer XOR block with its inverter front end, on inputs a and b, unchanged from
+  campaign v6 except where B.2 says;
+- **AND** (layer 4): a both cell taking XOR3's output and c;
+- **OR** (layer 5): an either cell taking the previous output and d;
+- **AND** (layer 6): a both cell taking the previous output and e;
+- **OR** (layer 7): an either cell taking the previous output and f;
+- **copy chains**: the later inputs c, d, e and f reach their layers through chains of copy cells, so that every input of a layer arrives in that layer's slot. Every signal passes through real cells; the
+  router injects no signal directly into a deep layer. Every copy cell is a trainable cell, calibrated, trimmed and
+  predicted like the others.
 
-The depth is ⟨P-6: number of R-cell layers, expected 5⟩. The exact schematic, cell count by gate type, the router's
-schedule and every slot timing are fixed in the deck before the freeze; this appendix will carry the deck's SHA-256
-⟨P-7⟩. Every trainable cell, delay cells included, is calibrated and trimmed (Appendix A).
+**Cell count** ⟨P-28: expected 26 R cells — 4 both, 3 either, 19 copy — from the deep-network design study⟩.
+**Inverters**: only those of a and b (the XOR3 front end) count for eligibility; any other inverter present in the
+deck is reported separately and not counted. The depth is seven R-cell layers ⟨P-6: confirmed by the design study⟩.
+The exact schematic, the router's schedule and every slot timing are fixed in the deck before the freeze; this
+appendix will carry the deck's SHA-256 ⟨P-7⟩.
 
 ## B.2 Training and test
 
-- Training as in v6 (lessons per layer, fixed schedule) ⟨P-8: lesson schedule of the five-layer network⟩.
-- **Tests: all 16 input patterns** (a, b, c, d) ∈ {0,1}⁴, exhaustively, in a fixed order ⟨P-9⟩.
+- Training as in v6 (lessons per layer, fixed schedule) ⟨P-8: lesson schedule of the seven-layer network⟩.
+- **Tests: all 64 input patterns** (a, b, c, d, e, f) ∈ {0,1}⁶, exhaustively, in a fixed order ⟨P-9⟩.
 
 ## B.3 Arrival windows
 

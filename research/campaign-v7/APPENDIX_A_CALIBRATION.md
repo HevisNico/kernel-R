@@ -24,8 +24,8 @@ dose or a gate.
 
 **One algorithm.** The same frozen code, with the same constants, calibrates every cell of every network in both
 arms. It holds no per-cell, per-group or per-seed constant other than what it measures through its inputs. Its only
-cell-type input is the gate type (copy, both, either), which is part of the declared schematic, and, under option (b)
-of D-4, the per-gate-type constant E (A.5).
+cell-type inputs are the gate type (copy, both, either) and the declared schedule, both part of the declared
+schematic. It holds no other constant: nothing that is not measured at the cell's terminals.
 
 **Bench criterion.** A cell on a bench with the same declared signals (input amplitudes, levels, gates, reset,
 preset, latch output) could be calibrated by the same code. In a network this requires **test access** to each
@@ -81,11 +81,9 @@ From the preset, before training, once per cell:
 
 - **The target is T = (step − τ_min)/2**, for every cell (in steps: (1 − τ_min)/2). With the skip rule the phase lies
   in [T − ε, T + ε + τ_min]; this target centres that band in the step (`native_skip_needIs_bound`).
-- **maxWrites variant** [OPEN D-4], exactly two options, one rule for all cells in either case:
-  - **(a)** drop the maxWrites variant;
-  - **(b)** keep it, with E frozen as an algorithm constant, per gate type, from the rehearsal: its target,
-    step − ε − max(trainError, testError) (`target_maxWrites_iff`), depends on E. E and ε then enter the frozen
-    code as values of a parameter file, filled from the rehearsal in the completed text (section 9, step 4).
+- **No maxWrites variant** (decided). Its target, step − ε − max(trainError, testError) (`target_maxWrites_iff`),
+  would need the error budget as an algorithm constant. A cell whose centred target leaves its stop above maxWrites
+  is a failure of the self-trim arm (A.6; `PREDICTION.md` §5a).
 
 ## A.6 When the trim cannot apply
 
@@ -94,7 +92,8 @@ Stated in advance, all counted as failures of the arm if they leave it unpredict
 - a crossing outside the probe range;
 - a both cell for which the equal split breaks a single-port silent clause or the rail (no greedy split with one
   group write);
-- a fraction k outside the level box.
+- a fraction k outside the level box;
+- a stop above maxWrites at the centred target.
 
 The controller does not adapt to any of these; it records them.
 

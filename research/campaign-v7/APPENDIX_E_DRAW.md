@@ -50,7 +50,7 @@ It holds every seed S and its noise seeds 10 S + j (j = 0 to 4 for v7 seeds; as 
     30894, 42002, 43479, 50458, 66884, 67258, 71509, 73070, 89486, 99597; NOT1 76342;
   - XOR3_32449 (also in step 2), ANDOR3_99597 (also in step 2), XOR3_36892, XOR3_34461;
   - every instance of the feasibility study, and any instance listed later, before the announce commit ⟨P-22⟩;
-- every v7 rehearsal and development seed, on the five-layer deck or any other, under any freeze.
+- every v7 rehearsal and development seed, on the seven-layer deck or any other, under any freeze.
 
 A seed number is excluded whatever group it was used in. **Guarantee**: no instance seen during development can be
 drawn.

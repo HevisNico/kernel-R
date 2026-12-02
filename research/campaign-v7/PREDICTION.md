@@ -1,4 +1,4 @@
-# Campaign v7: self-trimmed cells in a five-layer network, predictions (DRAFT)
+# Campaign v7: self-trimmed cells in a seven-layer network, predictions (DRAFT)
 
 **Status: draft, not frozen, not timestamped.** Nothing here is in force until the freeze (section 9). Every value
 written `⟨P-n⟩` is a placeholder; every `[OPEN D-n]` is a decision not yet taken. Both are listed in
@@ -33,7 +33,7 @@ What is new is not the mechanism. Foreground calibration of analog cells from th
 (auto-zero and offset correction, factory trim) and so is local adaptation of stored charge (floating-gate synapses
 whose update rates are equalised on chip, already cited in `docs/RELATED_WORK.md`). The claimed novelty is (i) the
 window theorem that says how much measurement error a one-write trim tolerates, (ii) its composition through a
-five-layer network, and (iii) a network-level prediction preregistered and tested on fresh, publicly drawn
+seven-layer network, and (iii) a network-level prediction preregistered and tested on fresh, publicly drawn
 instances, with a paired control. We call the mechanism **automatic calibration from local measurements**.
 
 ## 2. The mechanism: automatic calibration from local measurements
@@ -59,17 +59,21 @@ under a strict boundary (Appendix A, A.1):
 2. *Trim session*, at the preset, before training: one fractional write per port, at half the initial crossing,
    with the two dose levels switched for that write only and the write gate open on that port only. A both cell is
    trimmed by one group write that splits the shift equally. A computed write below the minimum usable dose τ_min is
-   skipped (the skip rule). The target phase is **(step − τ_min)/2** (A.5) [OPEN D-4: the maxWrites variant].
+   skipped (the skip rule). The target phase is **(step − τ_min)/2** (A.5); there is no maxWrites variant.
 3. The controller's commands are **sealed**, and replayed at the preset at the start of every network run, N0 and
    N1–N3; the controller is never run again (A.7). *Training* then proceeds with the nominal levels.
 
-The algorithm, its constants and its code are frozen before the rehearsal (section 9).
+The algorithm, its constants and its code are frozen before the rehearsal (section 9). The algorithm holds no
+constant other than what it measures at the cell's terminals, plus the gate type and the declared schedule.
 
 ## 3. The network
 
-y = ((a ⊕ b) ∧ c) ∨ d, with the imposed topology **XOR3 → AND → OR**. XOR3 is the v6 three-layer XOR block with its
-inverter front end; c and d are delayed by copy cells to the layers where they enter. All 16 input patterns are
-tested exhaustively. The exact simulated schematic, its depth and the admitted arrival window at every layer
+y = ((((a ⊕ b) ∧ c) ∨ d) ∧ e) ∨ f, with the imposed topology **XOR3 → AND → OR → AND → OR**: **seven R-cell
+layers**, six inputs. XOR3 is the v6 three-layer XOR block with its inverter front end. The later inputs c, d, e and
+f reach their layers through chains of **copy cells**: every signal passes through real cells, none is injected
+directly by the router, and every copy cell is a trainable cell, calibrated, trimmed and predicted like the others.
+The cell count is ⟨P-28: expected 26 R cells, 4 both, 3 either, 19 copy, from the deep-network design study⟩. All
+**64 input patterns** are tested exhaustively. The exact simulated schematic, its depth and the admitted arrival window at every layer
 boundary are fixed before the freeze (Appendix B). Arrival dates are recorded at every layer boundary, so that a
 wrong word can be told from a late one. There is no XOR3-alone reference group.
 
@@ -86,7 +90,8 @@ wrong word can be told from a late one. There is no XOR3-alone reference group.
 - **The trim write under noise.** The sealed trim write, replayed in each noisy round, sees that round's noise. The
   sealed K3 budget includes this write error as an explicit term, measured in the rehearsal; as a fallback, the
   rehearsal shows it negligible by a criterion fixed in advance. Which applies is decided before the freeze (D.4).
-- **Prerequisite budget**: estimated 1 000–1 500 core-hours, to be confirmed in the rehearsal (section 8).
+- **Prerequisite budget**: ⟨P-3⟩, expected well above the earlier five-layer estimate (1 000–1 500 core-hours),
+  fixed from the design study and the rehearsal (section 8).
 
 ## 5. Outcomes, fixed in advance
 
@@ -111,7 +116,7 @@ and named one by one, after the one mandatory rerun of a platform interruption (
   only), α = 0.05 (C.3).
 - **What the primary McNemar test shows, and what it does not.** The control arm fails partly by construction:
   wherever its untrimmed cells have no room at K3, it has no K3 seal, and "unpredictable" counts as a failure. In
-  v6, only 6 of 69 XOR3 networks had room at K3, and a five-layer network has more cells. So the primary test mostly
+  v6, only 6 of 69 XOR3 networks had room at K3, and the seven-layer network has about 26 cells. So the primary test mostly
   reflects **"the trim gives room"**. The informative comparisons are the secondary ones below.
 
 **Secondary outcomes**, preregistered:
@@ -133,11 +138,15 @@ training words, the cell bits and the arrival dates (C.5).
 
 - **The criterion is all or nothing.** If each seed succeeds independently with probability p, P(60 / 60) = p^60:
   p = 0.99 gives 55 %, p = 0.98 gives 30 %, p = 0.95 gives 5 %. The self-trim arm's per-seed success rate on the
-  five-layer network, estimated in the rehearsal, is ⟨P-23⟩, giving P(60 / 60) ≈ ⟨P-23⟩^60.
+  seven-layer network, estimated in the rehearsal, is ⟨P-23⟩ (printed with its uncertainty), giving
+  P(60 / 60) ≈ ⟨P-23⟩^60.
 - **The known risk** is eligibility, not the trim. In v6, 28 of 69 XOR3 instances were ineligible: 18 by the
   kernel's K0 gate and 10 by the XOR3 timing rule. The trim acts on the training window; it does not by itself
   repair a cell that fails another clause of the kernel gate (a silent clause, the rail) or a timing rule. Every such
   seed is a failure of the self-trim arm.
+- **maxWrites.** There is no maxWrites variant: a cell whose centred target (step − τ_min)/2 leaves its stop above
+  maxWrites fails the self-trim arm. In v6, 3 of 69 XOR3 blocks had a stop above maxWrites untrimmed, and 1 of 69
+  after the centred trim in the model. The rehearsal's estimate on the seven-layer network is ⟨P-29⟩.
 - **The criterion stays 60 / 60** whatever the rehearsal estimate.
 
 ## 6. Integrity, each measure with the guarantee it gives
@@ -162,10 +171,11 @@ counts.
 
 | Prerequisite | Status |
 |---|---|
-| The five-layer network deck and its design-point validation | **not built** |
+| The deep-network design study (cell count, schedule, timing) | **in progress** — ⟨P-28⟩ |
+| The seven-layer network deck and its design-point validation | **not built** |
 | The terminal-only controller code | **validated in the feasibility study** (branch to be named) — to be frozen |
 | ε and τ_min measured under the injected noise, with sources (Appendix D) | **not measured** — ⟨P-1⟩, ⟨P-2⟩ |
-| Compute budget | **estimated** 1 000–1 500 core-hours, to confirm in the rehearsal — ⟨P-3⟩ |
+| Compute budget | **to be fixed** from the design study and the rehearsal; expected well above the five-layer estimate of 1 000–1 500 core-hours — ⟨P-3⟩ |
 | The freeze of the code | **not done** |
 | The rehearsal, on the frozen code (C.9) | **not run** |
 | The completed text and its OSF timestamp | **not done** |
