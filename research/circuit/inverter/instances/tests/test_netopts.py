@@ -33,6 +33,12 @@ def network_decks():
     return json.loads(p.stdout)
 
 
+def has_commit(commit):
+    return subprocess.run(["git", "-C", str(REPO), "cat-file", "-e", commit + "^{commit}"],
+                          capture_output=True).returncode == 0
+
+
+@unittest.skipUnless(has_commit(COMMIT), f"needs commit {COMMIT}, absent from this clone")
 class NetOpts(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
