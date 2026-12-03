@@ -37,7 +37,8 @@ Each is frozen with the rest before the rehearsal (§9).
 5. **The controller-boundary check** (A.8).
 6. **The public-beacon draw**: the announce-commit rule, the drand quicknet verification and the seed formula with
    j = 0 to 4 (E.2), reusing `beacon_chain.py` and `beacon_verify.py`.
-7. **The driver changes** for the mandatory rerun (C.8) and the calibration noise seed (C.6).
+7. **The driver changes** for the blocking preflight and the mandatory rerun (C.8), and the calibration noise seed
+   (C.6).
 
 ## Values to fill (about 20)
 

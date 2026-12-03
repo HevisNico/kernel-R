@@ -132,6 +132,16 @@ exceedance rechecks margins, never refutes).
 
 ## C.8 Restart rules
 
+- **Preflight, blocking, before any seed.** The driver's first step on each machine, before any seed's first step, is
+  a preflight check: the environment check, and the completeness of the pinned kit and noise trees (model links, deck
+  and model files with their pinned SHA-256, simulator version, dependencies, disk).
+  - A machine that fails it runs nothing and publishes nothing; it is fixed and relaunched. This is neither a rerun
+    nor a result.
+  - The passed preflight record is part of the machine's record commit (C.6).
+  - After a passed preflight, every failure is a result, as written below; the only rerun is the one of a platform
+    interruption.
+  - Reason: in the end-to-end test, a setup fault (a missing model link) would otherwise have been sealed as the
+    seed's failure.
 - **Platform interruption: one deterministic rerun, automatic and mandatory.**
   - *Definition, mechanical*: at a driver resume, a step whose status is "running" and which has no completed record.
     Nothing else is a platform interruption: not a timeout, not a simulator failure, not a stop by the run's own check.
