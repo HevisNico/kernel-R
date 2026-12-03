@@ -1,0 +1,101 @@
+# Learned re-keying, extension: plan (development, not preregistered)
+
+Written before any counted run of the extension. It extends the first 25 runs of this folder
+([REPORT](../REPORT.md)) in two phases, run on 16 four-core cloud sessions (workers) with one coordinator.
+Nothing here is a preregistered campaign: the 17 instances already have v6 calibrations, and the quantity a key
+would need (entropy per cell in the population, independence, reliability over supply and ageing) is not yet a
+claim to test on fresh draws.
+
+## 1. Instances
+
+The 17 XOR3 instances held at K0 in campaign v6 for which a mask is predicted, from the v6 calibration, to flip a
+bit (`predict.py`): 14328, 15273, 15785, 32449, 36320, 37912, 39913, 42193, 44147, 57347, 58940, 63563, 68226, 77665,
+80993, 87342, 94875. No new seed is drawn. None is one of the seeds reserved for campaign v7 (56047, 84439, 91132).
+Of the 17, only XOR3_63563 had room at K3 in campaign v6. XOR3_42193 was also used by an earlier, closed crypto track
+(preset phase and temperature); that track's noise seeds are not used here.
+
+## 2. Phase 1: noise seeds at 27 °C, corner tt
+
+17 instances × 4 variants (`mask_or_g1`, `mask_out`, `rr`, `xnor`) × (one noiseless run + 3 noisy runs) = 272 runs.
+
+- **Noise seeds.** Noisy round j = 1, 2, 3 of instance S uses FAKEPID = 100·S + 49 + j (`variant_run.py ns=`).
+  - Same FAKEPID, same record, bit for bit; another FAKEPID, other noise (checked on NOT1_18167 before this plan:
+    two runs at 1816750 identical, one at 1816751 different by up to 81 µV).
+  - This range is disjoint from v6 (10·S + 1..3), from the self-trim EPSILON study (10·S + 4..8 and 9-digit trim
+    seeds) and from the first 25 runs of this folder (10·S + 4).
+- **Predictions:** [`PREDICTIONS_P1.json`](PREDICTIONS_P1.json), from the v6 calibration only, written and hashed
+  before any run (`PREDICTIONS_P1.sha256`, `PREDICTIONS_P1.written_at`). 18 flips predicted; 22 of the 272
+  cell-variants have a predicted |final gap| ≤ 0.5 mV.
+- **Verdicts** ([`compare_ext.py`](compare_ext.py)):
+  - mismatch: a noiseless run's first-slot memories equal v6's N0 bit for bit; a noisy run's differ by < 1 mV.
+  - without noise: every word and every final sign is judged, held or refuted.
+  - with noise, on instances with room at K3 (XOR3_63563 only): every sign is judged where the predicted
+    |final gap| > 0.5 mV, otherwise the prediction abstains.
+  - with noise, on the other 16 instances: as in v6, nothing is judged. The noisy runs are reported, with every
+    word or sign that differs, and the cells whose predicted |final gap| > 3.2 mV (one dose plus 0.5 mV, which one
+    write more or less cannot flip) are counted apart.
+
+## 3. Phase 2: temperature and process corner, no noise
+
+17 instances × 10 conditions:
+- corner tt at −40, 0, 60 and 85 °C;
+- 27 °C at corners ss, ff, sf and fs;
+- ss at −40 °C and ff at 85 °C.
+
+Per (instance, condition), one group of jobs on one worker:
+1. **stage D at the condition** ([`condchain.py`](condchain.py)): the v6 steps from the frozen trees, through
+   [`condwrap.py`](condwrap.py) for temperature and corner. Every deck simulated is checked to carry one
+   `.option temp=` line and one `.lib … <corner>_mm` line (`COND_CHECK.json`).
+2. **predictions from that stage D only** ([`predict_cond.py`](predict_cond.py)). Their sha256 is recorded in the
+   worker's `STATUS.json` before any run of the group starts.
+3. **runs `ref`, `mask_or_g1` and `mask_out` at the condition** (`condwrap.py` around `variant_run.py`).
+
+- **Same chip in every condition.** The mismatch draw does not depend on temperature (temperature study,
+  `mmcheck.py`). It does not depend on the corner either, as checked before this plan ([`cornercheck.py`](cornercheck.py),
+  XOR3_10738, 6 transistors): vth0 mismatch is additive and toxe mismatch proportional to the corner value, and both
+  are equal in the five corners to the printed precision.
+- **Verdicts:**
+  - each run's first-slot memories equal the condition's stage-D u0 bit for bit;
+  - every word and final sign is judged against the condition's prediction;
+  - for the key, the sign of the gap before writing and of the end gap (`ref`) at each condition is compared with
+    the same sign at 27 °C, tt (v6 calibration).
+- **Known risks** (temperature study, PR #208): the simulator often fails to converge at −40, −20, 70 and 85 °C,
+  in stage D, in the inverter gate or later. A group whose chain fails is "not completed" at that condition, with its
+  log. It is never rerun with changed options, and no condition is dropped. 125 °C is left out: there the leak of
+  the floating node (about 440 mV/s on NOT1_47121) moves the memory by a sizeable fraction of a dose within one run.
+
+## 4. Running
+
+- **Jobs:** [`jobs.py`](jobs.py) writes [`JOBS.json`](JOBS.json): 272 phase-1 jobs and 170 phase-2 groups, split
+  longest-first over W01 to W16 by estimated core-hours.
+- **Runner** ([`runner.py`](runner.py)):
+  - runs a worker's jobs, 4 cores at a time, and returns before 6300 s (the platform stops background commands at
+    7200 s); the worker calls it again until all have ended;
+  - deletes each run's 1.6 GB `trace.raw` after the run (its sha256 stays in `trace.digest.json`).
+- **Interruptions.** A job found running after a container restart is recorded "interrupted", its folder kept, and
+  it is run once more from scratch. The simulation is deterministic given its seeds, so a second attempt cannot
+  select an outcome. A second interruption leaves it "not completed". A failed job is never retried.
+- **No commit by workers.**
+  - Each worker packs its finished jobs ([`bundle.py`](bundle.py): records, logs, manifest of sha256) and hands
+    them to the coordinator.
+  - The coordinator checks and unpacks them ([`ingest.py`](ingest.py)) and is the only one to commit.
+  - Two channels are prepared: assets of a draft release of the repository (visible to its collaborators only), or,
+    if none is used, compact summaries by message, with the full records kept on the workers.
+- **Set-up:** [`setup_worker.sh`](setup_worker.sh) (about 1.5 min and 7.3 GB on a fresh clone), as an environment
+  set-up script or run by the worker.
+- **Roles:** one coordinator (protocol owner), 16 workers ([`WORKER_BRIEF.md`](WORKER_BRIEF.md)), and an
+  independent audit at the end by a fresh session given the code and the data.
+
+## 5. Estimates
+
+- **Measured.** One run at 27 °C: 0.56 to 0.70 h without noise, 0.71 to 0.90 h with noise. Pilot at 60 °C and at
+  corner ss: the inverter gate takes 6 min on 2 cores.
+- **Phase 1:** 204 core-hours, 3.2 h per worker.
+- **Phase 2:** at most 681 core-hours, 11 h per worker, counting every chain on 2 cores for its whole duration (to be
+  revised with the pilot's stage D time).
+- **Not included:** set-up, restarts and the slower convergence at extreme temperatures.
+
+## 6. Not tested
+
+Silicon; supply voltage; ageing; transistor noise (the injected model only); temperatures above 85 °C; a network
+trained at one temperature and read at another (the temperature study's arm B); the security of a key.

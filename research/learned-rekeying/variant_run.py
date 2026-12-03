@@ -3,7 +3,7 @@
 Exploratory, not preregistered in the repository's sense. The repository's code is imported, never edited:
 the only change is noise2.train_and_test, replaced for this process by a variant built here.
 
-  python3 -B variant_run.py VARIANT INSTANCE OUT [ROUND]
+  python3 -B variant_run.py VARIANT INSTANCE OUT [ROUND] [ns=FAKEPID]
 
 VARIANT
   ref         the campaign's calendar (a replay of N0 when ROUND is 0)
@@ -14,6 +14,8 @@ VARIANT
   xnor        the same deck (same cells, same mismatch draw), trained for x0 xnor x1 (specs/xnor3.json)
 INSTANCE   XOR3_<seed>
 ROUND      0 = no noise (default); n > 0 = noise2/noise3 noise with noise seed 10*seed + n
+ns=N       with ROUND > 0: the noise seed (FAKEPID) is N instead of 10*seed + ROUND (noise2.noise_seed replaced in
+           this process); the record's noise_seed field carries N
 
 A training unit is (layer, group, stimulus, cells), as noise2.train_and_test forms them with run.Net.partitions; a
 unit's rounds stop as in the campaign (fired twice in a row, at most max_rounds). Tests are the campaign's.
@@ -89,18 +91,24 @@ def make_train(variant):
 
 
 def main(argv):
-    if len(argv) not in (3, 4) or argv[0] not in VARIANTS:
+    kw = dict(a.split("=", 1) for a in argv if "=" in a)
+    argv = [a for a in argv if "=" not in a]
+    if len(argv) not in (3, 4) or argv[0] not in VARIANTS or set(kw) - {"ns"}:
         print(__doc__)
         return 2
     variant, inst, out = argv[0], argv[1], Path(argv[2])
     rnd = int(argv[3]) if len(argv) == 4 else 0
+    if "ns" in kw:
+        assert rnd > 0, "ns= needs ROUND > 0"
+        ns = int(kw["ns"])
+        noise2.noise_seed = lambda s, r: ns
     tag, seed = inst.split("_")
     assert tag == "XOR3", "the variants are written for the XOR3 topology"
     spec = HERE / "specs" / "xnor3.json" if variant == "xnor" else REPO / "specs" / "xor3.json"
     noise2.train_and_test = make_train(variant)
     out.mkdir(parents=True, exist_ok=True)
     rec = controls4.stagen(str(spec), out, int(seed), rnd, overlay=OVERLAY,
-                           extra=dict(experiment=dict(variant=variant, instance=inst, round=rnd,
+                           extra=dict(experiment=dict(variant=variant, instance=inst, round=rnd, ns=kw.get("ns"),
                                                      spec=str(spec.relative_to(HERE.parents[1])))))
     print(json.dumps(dict(status=rec["status"], words=rec["words"], cost=rec["cost"])))
     return 0 if rec["status"] == "done" else 1
