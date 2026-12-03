@@ -121,6 +121,23 @@ class Replay(unittest.TestCase):
             f.write_text(json.dumps(p))
             self.assertEqual(arms.load_plan(f)["sha256"], p["sha256"])
 
+    def test_sealed_calibration_replays(self):
+        # the documents arms.cmd_calib writes, labels included, pass the boundary check (plan sha256 to the bit)
+        net = FakeNet(X0)
+        cal = C.calibrate(net, CELLS, A_TRAIN)
+        docs = json.loads(json.dumps(arms.seal_calib(net, cal, 1 / 64, spec="XOR3", seed=36892, noise_seed=368924)))
+        self.assertEqual({k: docs["CALIB_ACTIONS.json"][k] for k in ("spec", "seed", "noise_seed")},
+                         dict(spec="XOR3", seed=36892, noise_seed=368924))
+        self.assertNotIn("seed", docs["CALIB.json"])
+        ok, bad, det = B.check(CELLS, A_TRAIN, docs["CALIB_ACTIONS.json"], docs["PLAN.json"])
+        self.assertTrue(ok, bad)
+        self.assertEqual(det["replayed_plan_sha256"], docs["PLAN.json"]["sha256"])
+        # a label inside the hashed calibration (the e2e bug) breaks the plan's sha256
+        lab = dict(cal, seed=36892)
+        ok, bad, _ = B.check(CELLS, A_TRAIN, docs["CALIB_ACTIONS.json"], C.plan(lab, tau_min=1 / 64))
+        self.assertFalse(ok)
+        self.assertIn("plan: the plan of the replayed calibration is not the sealed plan", bad)
+
     def test_unknown_arm_refused(self):
         p, _ = sealed_plan()
         with tempfile.TemporaryDirectory() as t, self.assertRaises(ValueError):

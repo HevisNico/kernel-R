@@ -75,6 +75,16 @@ def log_doc(session, arm, term, plan=None, **kw):
 
 # ================================================================================================ the calibration
 
+def seal_calib(term, cal, tau_min, **labels):
+    """The calibration session's sealed documents. CALIB.json is the controller's calibration exactly, unlabelled, so
+    that the boundary check's replay reproduces it and the plan's calib_sha256 to the bit; the labels (spec, seed,
+    noise seed) go to the action log."""
+    return {"CALIB_ACTIONS.json": log_doc("calib", "calib", term, **labels),
+            "CALIB_VERIFY.json": dict(note="verification only: never read by the controller",
+                                      records=getattr(term, "verification", [])),
+            "CALIB.json": cal, "PLAN.json": C.plan(cal, tau_min=tau_min)}
+
+
 def cmd_calib(spec_path, seed, outdir, *rest):
     sys.path.insert(0, str(LN))
     import deck as deckmod
@@ -116,13 +126,11 @@ def cmd_calib(spec_path, seed, outdir, *rest):
                           single_port=kw["single_port"] == "1")
     finally:
         term.close()
-    cal.update(spec=s["tag"], seed=int(seed), noise_seed=ns)
-    p = C.plan(cal, tau_min=float(Fraction(kw["tau_min"])))
+    docs = seal_calib(term, cal, float(Fraction(kw["tau_min"])), spec=s["tag"], seed=int(seed), noise_seed=ns)
+    p = docs["PLAN.json"]
     write(out / "CELLS.json", cj)
-    write(out / "CALIB_ACTIONS.json", log_doc("calib", "calib", term, noise_seed=ns))
-    write(out / "CALIB_VERIFY.json", dict(note="verification only: never read by the controller", records=term.verification))
-    write(out / "CALIB.json", cal)
-    write(out / "PLAN.json", p)
+    for name, doc in docs.items():
+        write(out / name, doc)
     print(json.dumps(dict(plan_sha256=p["sha256"], writes=len(p["writes"]),
                           refused={k: r["refused"] for k, r in p["groups"].items() if "refused" in r}), indent=1))
     return 0
