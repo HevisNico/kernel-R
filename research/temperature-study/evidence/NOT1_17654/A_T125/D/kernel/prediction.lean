@@ -1,0 +1,7 @@
+import LayeredMonotoneCheckerProofs
+
+namespace LearnedCoincidence.Layered.Kc_prediction
+
+set_option maxRecDepth 100000
+
+end LearnedCoincidence.Layered.Kc_prediction
