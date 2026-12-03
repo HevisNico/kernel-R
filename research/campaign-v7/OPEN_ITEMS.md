@@ -64,7 +64,7 @@ Each is frozen with the rest before the rehearsal (§9).
 | P-28 | §5a, B.1 | v6 XOR3 deck SHA-256 and cell count by gate type (5 trainable cells expected) |
 | P-29 | §5a, C.9 | share of cells with a stop above maxWrites at the centred target, from the rehearsal |
 | P-34 | E.5 | ordering of the v7 and crypto/PUF draws and exclusion lists |
-| P-35 | §5a, §8 | result of the timing-family test on XOR3_60616 and XOR3_29811 |
+| P-35 | §5a, §8 | result of the timing-family test on XOR3_60616, XOR3_29811 and XOR3_33202 |
 
 Retired: P-6 to P-10 (the network is v6's; no new deck, schedule, patterns or windows), P-17, P-18, P-30 to P-33
 (five-layer timing variant and costs).
