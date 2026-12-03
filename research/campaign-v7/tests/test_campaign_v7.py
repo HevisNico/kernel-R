@@ -1,0 +1,159 @@
+"""Campaign v7: unit tests of the runner (campaign_v7.py): the pair graph, the D-5 rerun, the D-13 option, the plan
+checks. No simulation: v6's child launcher is replaced, in this test only, by a fake that writes the step's outputs.
+
+  python -B tests/test_campaign_v7.py
+"""
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import campaign_v7 as R  # noqa: E402
+
+LIMITS = {k: 60 for k in R.KINDS}
+
+
+def plan(**kw):
+    p = dict(mode="test", machine="K01", seeds=[11111, 22222], draw_sha256="0" * 64, overlay="config_inverter_c5.json",
+             testError_rule="one-port", kit_tree="/kit", noise_tree="/noise", kit_commit="k", noise_commit="n",
+             threads=1, cores=4, disk_guard_gb=0, time_limits_s=dict(LIMITS))
+    p.update(kw)
+    return p
+
+
+class FakeChildren:
+    """Writes every output of the step (V6.Instance.step checks they exist); FAIL: names that exit 1."""
+
+    def __init__(self, fail=()):
+        self.calls, self.fail = [], set(fail)
+
+    def __call__(self, argv, cwd, log, timeout):
+        name = Path(log).stem
+        self.calls.append(name)
+        if name in self.fail:
+            return 1, 0.0, False
+        pair = Path(log).parent
+        for o in self.outputs[(pair.name, name)]:
+            (pair / o).parent.mkdir(parents=True, exist_ok=True)
+            (pair / o).write_text(f"{name}\n")
+        return 0, 0.0, False
+
+
+def run(tmp, p, fake):
+    pl = R.Plan(p, "test")
+    root = Path(tmp)
+    m = R.Machine(pl, root, dict(LAYERED_ENV_SHA256="e"))
+    fake.outputs = {}
+    for s in pl.seeds:
+        pr = R.Pair(m, s)
+        for st in pr.steps_chain() + [pr.step_round(a, n, dict(commit="c", branch="b")) for n in (0, 1, 2, 3)
+                                      for a in R.ARMS]:
+            fake.outputs[(pr.dir.name, st[0])] = st[2]
+    saved = R.V6.run_child
+    R.V6.run_child = fake
+    try:
+        return R.run_pairs(pl, root, dict(LAYERED_ENV_SHA256="e"), R.LocalPublisher(root))
+    finally:
+        R.V6.run_child = saved
+
+
+class Graph(unittest.TestCase):
+    def test_steps(self):
+        with tempfile.TemporaryDirectory() as t:
+            pl = R.Plan(plan(), "test")
+            pr = R.Pair(R.Machine(pl, Path(t), dict(LAYERED_ENV_SHA256="e")), 11111)
+            names = [s[0] for s in pr.steps_chain()]
+            self.assertEqual(names, ["deck", "inverters", "calib", "D_selftrim", "v5_selftrim", "seal_selftrim",
+                                     "D_sham", "v5_sham", "seal_sham"])
+            d = dict((s[0], s) for s in pr.steps_chain())
+            self.assertIn("calib", [str(x) for x in d["calib"][1]])
+            self.assertIn("sham", [str(x) for x in d["D_sham"][1]])
+            n = pr.step_round("sham", 2, dict(commit="c", branch="b"))
+            self.assertEqual(n[0], "N2_sham")
+            self.assertTrue(str(n[1][n[1].index("stagen") + 2]).endswith("calib/PLAN.json"))
+            self.assertIn("sham/N2/TRIM_ACTIONS.json", n[2])
+
+    def test_threads_option(self):
+        with tempfile.TemporaryDirectory() as t:
+            pl = R.Plan(plan(threads="2x2"), "test")
+            pr = R.Pair(R.Machine(pl, Path(t), dict(LAYERED_ENV_SHA256="e")), 11111)
+            st = pr.step_round("selftrim", 0, dict(commit="c", branch="b"))
+            self.assertEqual(st[1][:2], ["env", "OMP_NUM_THREADS=2"])
+            self.assertEqual(st[5], 2)
+            pl1 = R.Plan(plan(), "test")
+            st1 = R.Pair(R.Machine(pl1, Path(t) / "x", dict(LAYERED_ENV_SHA256="e")), 11111).step_round("selftrim", 0, {
+                "commit": "c", "branch": "b"})
+            self.assertNotEqual(st1[1][0], "env")
+            self.assertEqual(st1[5], 1)
+
+
+class Plans(unittest.TestCase):
+    def test_refusals(self):
+        with self.assertRaises(SystemExit):
+            R.Plan(plan(), "campaign")
+        with self.assertRaises(SystemExit):
+            R.Plan(plan(threads=2), "test")
+        with self.assertRaises(SystemExit):
+            R.Plan(plan(threads="2x2", cores=8), "test")
+        with self.assertRaises(SystemExit):
+            R.Plan(dict(plan(), extra=1), "test")
+        with self.assertRaises(SystemExit):
+            R.Plan(plan(time_limits_s={"N": 1}), "test")
+
+    def test_placeholders_listed(self):
+        self.assertIn("epsilon", R.placeholders_missing())
+
+
+class Runs(unittest.TestCase):
+    def test_full_pair_graph(self):
+        with tempfile.TemporaryDirectory() as t:
+            fake = FakeChildren()
+            res = run(t, plan(), fake)
+            self.assertEqual(res["job_errors"], [])
+            for p in res["pairs"]:
+                self.assertTrue(all(v == "done" for v in p["steps"].values()), p["steps"])
+                self.assertEqual(len(p["steps"]), 9 + 8)
+            for k in ("record", "N0", "N1", "N2", "N3", "result"):
+                self.assertTrue((Path(t) / "PUBLISHED" / k).is_dir(), k)
+            self.assertTrue((Path(t) / "PUBLISHED" / "record" / "XOR3_11111" / "calib" / "PLAN.json").is_file())
+
+    def test_failed_arm_skips_only_that_arm(self):
+        with tempfile.TemporaryDirectory() as t:
+            res = run(t, plan(seeds=[11111]), FakeChildren(fail={"D_sham"}))
+            st = res["pairs"][0]["steps"]
+            self.assertEqual(st["D_sham"], "failed")
+            self.assertNotIn("v5_sham", st)
+            self.assertNotIn("N0_sham", st)
+            self.assertEqual(st["N3_selftrim"], "done")
+
+    def test_d5_one_rerun(self):
+        with tempfile.TemporaryDirectory() as t:
+            run(t, plan(seeds=[11111]), FakeChildren(fail={"N1_selftrim", "N2_selftrim", "N3_selftrim"}))
+            sp = Path(t) / "XOR3_11111" / "status.json"
+            st = json.loads(sp.read_text())
+            st["steps"]["N1_selftrim"]["status"] = "running"            # as if the machine stopped mid-run
+            st["steps"]["N2_selftrim"]["status"] = "failed"
+            sp.write_text(json.dumps(st))
+            (Path(t) / "XOR3_11111" / "selftrim" / "N1").mkdir(parents=True)        # its partial output
+            fake = FakeChildren()
+            res = run(t, plan(seeds=[11111]), fake)
+            steps = res["pairs"][0]["steps"]
+            self.assertEqual(steps["N1_selftrim"], "done")               # rerun once
+            self.assertEqual(steps["N2_selftrim"], "failed")             # a failure is final
+            self.assertEqual(fake.calls, ["N1_selftrim"])
+            st = json.loads(sp.read_text())
+            self.assertEqual(st["reruns"]["N1_selftrim"]["first_attempt"]["status"], "interrupted")
+            self.assertTrue((Path(t) / "XOR3_11111" / "selftrim" / "N1.interrupted1").is_dir())
+            # a second interruption is final
+            st["steps"]["N1_selftrim"]["status"] = "running"
+            sp.write_text(json.dumps(st))
+            fake = FakeChildren()
+            res = run(t, plan(seeds=[11111]), fake)
+            self.assertEqual(res["pairs"][0]["steps"]["N1_selftrim"], "interrupted")
+            self.assertEqual(fake.calls, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

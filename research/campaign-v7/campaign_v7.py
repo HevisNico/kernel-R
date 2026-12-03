@@ -1,0 +1,333 @@
+"""Campaign v7: the runner. v6's driver (research/layered-networks/campaign.py) is imported unchanged; its step
+machinery (statuses, the resume rule, time limits, the core budget, the extract after each run) is reused by
+subclassing its Instance, with the v7 pair graph and the two v7 rules below. It executes the plan and records what
+happened; it compares nothing (analysis_v7.py does).
+
+  campaign_v7.py steps MODE PLAN.json OUTROOT      every step of every pair, as JSON lines (no run)
+  campaign_v7.py run   MODE PLAN.json OUTROOT      the run, in the foreground
+
+MODE is campaign or test. Campaign mode refuses while PLACEHOLDERS.json holds a null, and until the record commit and
+barrier of v7 (records_v7, after the draft) exist; test mode publishes into OUTROOT/PUBLISHED only.
+
+ONE PAIR (one seed S; XOR3): deck and inverters (v6 steps, shared by the arms); the calibration (arms.py calib, noise
+seed 10 S + 4) and the sealed plan; then, for each arm (selftrim, sham), stage D of the arm's network (arms.py stage_d:
+the trim session's writes, then stage_d6 unchanged), v5 (stage_d7 augment) and the seal: the arm's K0 seal. After the
+barrier: N0 of both arms, then N1, N2, N3 of both arms (arms.py stagen, the sealed commands replayed, D-2). Every pair
+runs its four rounds in both arms, whatever stage D gave, as long as the arm's seal is done.
+
+D-5, ONE AUTOMATIC RERUN: a step found "interrupted" (it was running when the driver or the machine stopped: the
+mechanical definition of v6's resume rule) is rerun once, automatically; its first attempt is kept in the status
+(`reruns`, written before the rerun starts) and its output folder renamed <folder>.interrupted1. A second
+interruption, a failure or a timeout is final.
+
+D-13, THREADS: plan key `threads` = 1 (one job per core) or "2x2" (two jobs of 2 OpenMP threads each on a 4-core
+machine: each network or stage D job takes 2 cores and runs with OMP_NUM_THREADS=2). "2x2" is used only once the
+rehearsal has shown it byte-identical.
+"""
+import concurrent.futures as cf
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+
+HERE = Path(__file__).resolve().parent
+LN = HERE.parent / "layered-networks"
+sys.path.insert(0, str(LN))
+sys.path.insert(0, str(HERE))
+import campaign as V6  # noqa: E402
+import draw_v7  # noqa: E402
+
+PY = sys.executable
+ARMS = ("selftrim", "sham")
+ROUNDS = (1, 2, 3)
+PLACEHOLDERS = HERE / "PLACEHOLDERS.json"
+PLAN_KEYS = {"mode", "machine", "seeds", "draw_sha256", "overlay", "testError_rule", "kit_tree", "noise_tree",
+             "kit_commit", "noise_commit", "threads", "cores", "disk_guard_gb", "time_limits_s"}
+KINDS = ("deck", "inverters", "calib", "D", "v5", "seal", "N")
+
+
+class Refused(SystemExit):
+    pass
+
+
+def nulls(x, path=""):
+    if x is None:
+        return [path]
+    if isinstance(x, dict):
+        return [p for k, v in x.items() for p in nulls(v, f"{path}.{k}" if path else k)]
+    return []
+
+
+def placeholders_missing(path=PLACEHOLDERS):
+    return nulls(json.loads(Path(path).read_text())["values"])
+
+
+# ================================================================================================ the plan
+
+class Plan:
+    def __init__(self, p, mode):
+        missing = sorted(PLAN_KEYS - set(p))
+        extra = sorted(set(p) - PLAN_KEYS)
+        if missing or extra:
+            raise Refused(f"refused: plan keys missing {missing}, not allowed {extra}")
+        if p["threads"] not in (1, "2x2"):
+            raise Refused(f"refused: threads {p['threads']!r} is not 1 or \"2x2\"")
+        if p["threads"] == "2x2" and int(p["cores"]) != 4:
+            raise Refused("refused: 2x2 scheduling is for 4-core machines")
+        if sorted(KINDS) != sorted(p["time_limits_s"]):
+            raise Refused(f"refused: time limits for {sorted(p['time_limits_s'])}, not {sorted(KINDS)}")
+        if mode == "campaign":
+            miss = placeholders_missing()
+            if miss:
+                raise Refused(f"refused: placeholders not set: {miss}")
+            raise Refused("refused: campaign mode needs the v7 record commit and barrier (records_v7), not written yet")
+        self.raw, self.mode = p, mode
+        self.campaign = dict(mode=p["mode"])
+        self.cores = int(p["cores"])
+        self.guard_gb = float(p["disk_guard_gb"])
+        self.overlay, self.rule = p["overlay"], p["testError_rule"]
+        self.limits = {k: float(v) for k, v in p["time_limits_s"].items()}
+        self.kit_tree, self.noise_tree = Path(p["kit_tree"]), Path(p["noise_tree"])
+        self.nz = self.noise_tree / "research" / "layered-networks"
+        self.kit = self.kit_tree / "research" / "circuit" / "inverter" / "instances"
+        self.budget = self.nz / "noise4_budget.json"
+        self.threads = p["threads"]
+        self.seeds = [int(s) for s in p["seeds"]]
+
+
+class Machine(V6.Machine):
+    def __init__(self, plan, root, env_add):
+        super().__init__(plan, root, env_add)
+
+
+# ================================================================================================ one pair
+
+class Pair(V6.Instance):
+    """One seed, two arms. V6.Instance's step() is used as it is; __init__ and the step graph are v7's."""
+
+    def __init__(self, machine, seed):                                # V6.Instance.__init__ is not called: no D4, no group plan
+        import threading
+        import spec as specmod
+        self.m, self.plan = machine, machine.plan
+        self.group, self.seed = "XOR3", int(seed)
+        self.spec_path = Path(draw_v7.SPEC)
+        self.s = specmod.load(LN / self.spec_path)
+        self.audited = False
+        self.dir = machine.root / f"{self.s['tag']}_{self.seed}"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.status_path = self.dir / "status.json"
+        self.lock = threading.Lock()
+        self.status = json.loads(self.status_path.read_text()) if self.status_path.exists() else dict(
+            tag=self.s["tag"], seed=self.seed, group=self.group, steps={})
+        for st in self.status["steps"].values():
+            if st["status"] == "running":
+                st.update(status="interrupted", why="found running at a resume (the driver or the machine stopped)",
+                          found_at=V6.now())
+        sha_env = machine.env_add["LAYERED_ENV_SHA256"]
+        have = self.status.get("env_sha256")
+        if have and have != sha_env:
+            raise Refused(f"refused: {self.dir.name} was run under ENV {have[:12]}, not {sha_env[:12]}")
+        self.status["env_sha256"] = sha_env
+        self.status["mode"] = self.plan.campaign["mode"]
+        (self.dir / "pair.json").write_text(V6.dumps(dict(seed=self.seed, arms=list(ARMS))))
+        self.save()
+
+    # ---------------------------------------------------------------------------------------- D-5
+    def step(self, name, argv, outputs, kind, cwd, cores=1):
+        st = self.status["steps"].get(name)
+        reruns = self.status.setdefault("reruns", {})
+        if st and st["status"] == "interrupted" and name not in reruns:
+            moved = []
+            for rel in sorted({str(Path(o).parent) if str(Path(o).parent) != "." else o for o in outputs}):
+                src = self.dir / rel
+                if src.exists():
+                    dst = src.with_name(src.name + ".interrupted1")
+                    if dst.exists():
+                        raise Refused(f"refused: {dst} exists: a second rerun of {name}")
+                    src.rename(dst)
+                    moved.append(str(dst.relative_to(self.dir)))
+            reruns[name] = dict(first_attempt=st, moved_to=moved, rerun_at=V6.now())    # saved BEFORE the rerun starts
+            del self.status["steps"][name]
+            self.save()
+        return super().step(name, argv, outputs, kind, cwd, cores)
+
+    # ---------------------------------------------------------------------------------------- the step graph
+    def cores_of(self):
+        return 2 if self.plan.threads == "2x2" else 1
+
+    def threaded(self, argv):
+        return ["env", "OMP_NUM_THREADS=2", *argv] if self.plan.threads == "2x2" else argv
+
+    def steps_chain(self):
+        d, sp, p, seed = self.dir, LN / self.spec_path, self.plan, self.seed
+        sd = LN / "stage_d6.py"
+        inv = [f"inverters={d / 'inv' / 'inverter_gate.json'}"] if self.s["front"] else []
+        out = [("deck", [PY, "-B", sd, "deck", sp, d / "deck.spice", f"overlay={p.overlay}"], ["deck.spice"], "deck",
+                LN, 1)]
+        if self.s["front"]:
+            out.append(("inverters", [PY, "-B", LN / "indeck_noise4.py", p.kit, p.budget, d / "inv", "--deck",
+                                      d / "deck.spice", "--seed", seed],
+                        ["inv/inverter_gate.json", "inv/SHA256SUMS", "inv/K3_BUDGET.json"], "inverters", LN, self.s["m"]))
+        out.append(("calib", self.threaded([PY, "-B", HERE / "arms.py", "calib", sp, seed, d / "calib",
+                                            f"overlay={p.overlay}"]),
+                    ["calib/PLAN.json", "calib/CALIB.json", "calib/CALIB_ACTIONS.json", "calib/CELLS.json"], "calib",
+                    LN, self.cores_of()))
+        for arm in ARMS:
+            a = d / arm
+            out.append((f"D_{arm}", self.threaded([PY, "-B", HERE / "arms.py", "stage_d", arm, d / "calib" / "PLAN.json",
+                                                   sp, a / "D", seed, f"overlay={p.overlay}", f"rule={p.rule}", *inv]),
+                        [f"{arm}/D/record.json", f"{arm}/D/prediction.json", f"{arm}/D/TRIM_ACTIONS.json"], "D", LN,
+                        self.cores_of()))
+            out.append((f"v5_{arm}", [PY, "-B", LN / "stage_d7.py", "augment", sp, a / "D", a / "V5", *inv],
+                        [f"{arm}/V5/prediction.json"], "v5", LN, 1))
+            out.append((f"seal_{arm}", [PY, "-B", sd, "seal", a / "seal", a / "V5"],
+                        [f"{arm}/seal/SHA256SUMS", f"{arm}/seal/MANIFEST.json"], "seal", LN, 1))
+        return out
+
+    def step_round(self, arm, n, record):
+        d, sp, p = self.dir, LN / self.spec_path, self.plan
+        name = f"N{n}_{arm}"
+        argv = self.threaded([PY, "-B", HERE / "arms.py", "stagen", arm, d / "calib" / "PLAN.json", p.noise_tree, sp,
+                              d / arm / f"N{n}", self.seed, n, f"seal_log={record['commit']}",
+                              f"seal_branch={record['branch']}", f"overlay={p.overlay}"])
+        return (name, argv, [f"{arm}/N{n}/noisy_record.json", f"{arm}/N{n}/trace.digest.json",
+                             f"{arm}/N{n}/TRIM_ACTIONS.json"], "N", p.nz, self.cores_of())
+
+    def arm_sealed(self, arm):
+        return all(self.done(n) for n, *_ in self.steps_chain() if n in ("deck", "inverters", "calib")
+                   or n.endswith(f"_{arm}"))
+
+    def run(self, step, keep):
+        """V6's run, the extract taken in the arm's run folder."""
+        name, argv, outs, kind, cwd, cores = step
+        ok = self.step(name, argv, outs, kind, cwd, cores)
+        if self.status["steps"].get(name, {}).get("status") in ("done", "failed", "timeout"):
+            V6.after_run(self.m, self.dir.name, self.dir / Path(outs[0]).parent, keep)
+        return ok
+
+
+def retained(arm, n):
+    """The raw traces kept: every N0, both arms (v6 kept every XOR3 N0)."""
+    return n == 0
+
+
+# ================================================================================================ the run
+
+class LocalPublisher:
+    """Test mode only: the record and every stage's files copied into OUTROOT/PUBLISHED/<kind>/; the barrier is the
+    record file's presence."""
+
+    def __init__(self, root):
+        self.top = Path(root) / "PUBLISHED"
+
+    def publish(self, kind, files):
+        d = self.top / kind
+        if d.exists():
+            return
+        for rel, src in files.items():
+            (d / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, d / rel)
+
+    def record(self, pairs):
+        files = {f"{p.dir.name}/{arm}/seal/{f.name}": f for p in pairs for arm in ARMS
+                 for f in sorted((p.dir / arm / "seal").glob("*")) if f.is_file()}
+        files |= {f"{p.dir.name}/calib/PLAN.json": p.dir / "calib" / "PLAN.json" for p in pairs
+                  if (p.dir / "calib" / "PLAN.json").is_file()}
+        self.publish("record", files)
+        return dict(commit="0" * 40, branch="TEST")
+
+    def barrier(self):
+        return (self.top / "record").is_dir(), None
+
+
+def all_of(fn, items, errors, what):
+    with cf.ThreadPoolExecutor(max_workers=64) as ex:
+        futs = {ex.submit(fn, x): x for x in items}
+        for f in cf.as_completed(futs):
+            try:
+                f.result()
+            except BaseException as e:
+                errors.append(dict(job=what, item=repr(futs[f])[:80], error=repr(e)))
+
+
+def stage_files(pairs, name):
+    files = {}
+    for p in pairs:
+        files[f"{p.dir.name}/status/{name}.json"] = p.status_path
+        for arm in ARMS:
+            for f in ("noisy_record.json", "trace.digest.json", "TRIM_ACTIONS.json"):
+                src = p.dir / arm / name / f
+                if src.is_file():
+                    files[f"{p.dir.name}/{arm}/{name}/{f}"] = src
+    return files
+
+
+def run_pairs(plan, root, env_add, publisher):
+    m = Machine(plan, root, env_add)
+    pairs = [Pair(m, s) for s in plan.seeds]
+    errors = []
+
+    def chain(p):
+        """deck, inverters, calib (shared: a stop ends both arms), then each arm's D, v5, seal (a stop ends that arm)."""
+        stopped = set()
+        for name, argv, outs, kind, cwd, cores in p.steps_chain():
+            arm = next((a for a in ARMS if name.endswith(f"_{a}")), None)
+            if arm in stopped:
+                continue
+            if not p.step(name, argv, outs, kind, cwd, cores):
+                if arm is None:
+                    return
+                stopped.add(arm)
+    all_of(chain, pairs, errors, "stage D")
+    record = publisher.record(pairs)
+    ok, why = publisher.barrier()
+    if not ok:
+        raise Refused(f"refused: the barrier does not hold: {why}")
+    for n in (0, *ROUNDS):
+        jobs = [(p, p.step_round(arm, n, record), retained(arm, n)) for p in pairs for arm in ARMS if p.arm_sealed(arm)]
+        all_of(lambda j: j[0].run(j[1], j[2]), jobs, errors, f"N{n}")
+        publisher.publish(f"N{n}", stage_files(pairs, f"N{n}"))
+    result = dict(pairs=[p.summary() for p in pairs], job_errors=errors, threads=plan.threads,
+                  core_budget=dict(cores=m.budget.cores, peak_in_use=m.budget.peak))
+    (root / "RESULT.json").write_text(V6.dumps(result))
+    publisher.publish("result", {"RESULT.json": root / "RESULT.json"})
+    return result
+
+
+def cmd_steps(mode, plan_path, root):
+    plan = Plan(json.loads(Path(plan_path).read_text()), mode)
+    root = Path(root)
+    m = Machine(plan, root, dict(LAYERED_ENV_SHA256="steps"))
+    for s in plan.seeds:
+        p = Pair(m, s)
+        rec = dict(commit="<record>", branch="<branch>")
+        for st in p.steps_chain() + [p.step_round(a, n, rec) for n in (0, *ROUNDS) for a in ARMS]:
+            name, argv, outs, kind, cwd, cores = st
+            print(json.dumps(dict(pair=p.dir.name, name=name, argv=[str(x) for x in argv], outputs=outs, kind=kind,
+                                  cores=cores)))
+    return 0
+
+
+def cmd_run(mode, plan_path, root):
+    if mode != "test":
+        Plan(json.loads(Path(plan_path).read_text()), mode)           # refuses
+    plan = Plan(json.loads(Path(plan_path).read_text()), mode)
+    root = Path(root).resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    V6.write_once(root / "PLAN.json", V6.dumps(plan.raw).encode())
+    env_sha = V6.set_env(dict(plan.raw, rounds=len(ROUNDS)), root, plan.campaign)
+    build = V6.build_kernel(root)
+    env_add = dict(LAYERED_ENV_SHA256=env_sha, LAYERED_KERNEL_BUILD=str(build))
+    os.environ.update(env_add)
+    run_pairs(plan, root, env_add, LocalPublisher(root))
+    (root / "DONE").write_text(f"{V6.now()} {plan.campaign['mode']}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    cmd, *a = sys.argv[1:] or ["help"]
+    fn = dict(steps=cmd_steps, run=cmd_run).get(cmd)
+    if fn is None or len(a) != 3:
+        sys.exit(__doc__)
+    sys.exit(fn(*a))
