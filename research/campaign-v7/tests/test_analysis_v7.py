@@ -79,6 +79,39 @@ class Categories(unittest.TestCase):
         self.assertFalse(A.conforms(arm(eligible=False)))
 
 
+class TrimLean(unittest.TestCase):
+    """A.6 after stage D, on hand-made sealed lean cells (threshold 100 000)."""
+
+    def cell(self, name, gate, help_, g1, g2, dose, maxw, te=10, tr=10):
+        lc = dict(gate=gate, help=help_, gain={"1": g1, "2": g2}, dose=dose, threshold=100000, maxWrites=maxw,
+                  rail=1000000, trainError=tr, testError=te)
+        return dict(cell=name, measured=True, lean_cell=dict(K0=lc, K3=lc))
+
+    def plan(self, *cells):
+        return dict(writes=[dict(group=f"{c}/g0") for c in cells])
+
+    def test_good_cell_passes(self):
+        pred = dict(cells=[self.cell("c2_0", "copy", 0, 20000, 0, 30000, 4)])      # stop 3 <= 4, start 80 000 below
+        self.assertEqual(A.trim_lean_conditions(pred, self.plan("c2_0")), [])
+
+    def test_stop_above_max_writes(self):
+        pred = dict(cells=[self.cell("c2_0", "copy", 0, 20000, 0, 30000, 2)])
+        r = A.trim_lean_conditions(pred, self.plan("c2_0"))
+        self.assertTrue(any("stop above maxWrites" in x for x in r), r)
+        self.assertEqual(A.trim_lean_conditions(pred, self.plan("c3_0")), [])     # not trimmed: not judged here
+
+    def test_start_within_one_step(self):
+        pred = dict(cells=[self.cell("c2_0", "copy", 0, 80000, 0, 30000, 4)])
+        self.assertTrue(any("within one step" in x for x in A.trim_lean_conditions(pred, self.plan("c2_0"))))
+
+    def test_both_single_port_silent(self):
+        # both cell: each port alone must stay silent; a port gain this high fires alone after its writes
+        pred = dict(cells=[self.cell("c1_0", "both", 0, 90000, -40000, 10000, 4)])   # stop 3; port 1 alone 120 000
+        r = A.trim_lean_conditions(pred, self.plan("c1_0"))
+        self.assertTrue(any("equal split breaks silent mask (1,)" in x for x in r), r)
+        self.assertFalse(any("within one step" in x for x in r), r)
+
+
 class Statistics(unittest.TestCase):
     def test_mcnemar(self):
         self.assertIsNone(A.mcnemar_one_sided(0, 0))

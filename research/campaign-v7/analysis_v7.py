@@ -305,6 +305,46 @@ def analyse_facts(facts, n_pairs=N_PAIRS, top_cell="c3_0"):
         rows={str(s): rows[s] for s in seeds})
 
 
+# ================================================================================================ A.6 after stage D
+
+def lean_cell(lc):
+    p = dict(lc)
+    p["gain"] = {int(k): int(v) for k, v in lc["gain"].items()}
+    return p
+
+
+def trim_lean_conditions(pred, plan):
+    """A.6's conditions that need the sealed Lean record (decided here, Q5), on every cell trimmed by the plan (a kept
+    write), from the self-trim arm's sealed K0 lean_cell, with v6's own fit.cell_valid clauses:
+    - a stop above maxWrites at the centred target (clause "0 < stop <= maxWrites");
+    - a both cell whose equal split breaks a single-port silent clause or the rail (clauses "silent mask (1,)",
+      "silent mask (2,)", "rail port q");
+    - a group whose start is within one step of its threshold (threshold - s0 < step: the precondition fails).
+    Returns [reasons]; a cell not measured is left to stage D's own categories."""
+    sys.path.insert(0, str(LN))
+    import fit
+    trimmed = {w["group"].split("/")[0] for w in plan.get("writes", [])}
+    out = []
+    for c in (pred or {}).get("cells", []):
+        if c["cell"] not in trimmed or not c.get("measured"):
+            continue
+        p = lean_cell(c["lean_cell"]["K0"])
+        _, clauses = fit.cell_valid(p)
+        for name, slack in clauses:
+            if slack > 0:
+                continue
+            if "stop ≤ maxWrites" in name:
+                out.append(f"{c['cell']}: stop above maxWrites at the centred target ({name})")
+            elif p["gate"] == "both" and (name in ("silent mask (1,)", "silent mask (2,)") or name.startswith("rail port")):
+                out.append(f"{c['cell']}: the equal split breaks {name}")
+        for g, m in enumerate(fit.specmod.GROUP_MASK[p["gate"]]):
+            ports = [q for q in (1, 2) if m[q - 1]]
+            s0 = p["help"] + sum(p["gain"][q] for q in ports)
+            if fit.THETA - s0 < p["dose"] * len(ports):
+                out.append(f"{c['cell']}/g{g}: start within one step of the threshold")
+    return out
+
+
 # ================================================================================================ from the records
 
 def run_facts(spec, arm_dir, n, step):
@@ -353,12 +393,14 @@ def facts_of(pair_dir, spec, boundary=None):
                    (c for c in chain if c not in steps and c != "inverters"), None)
         f = dict(seal=bad is None, chain_cause=None if bad is None else f"{bad} {steps.get(bad, {}).get('status', 'not run')}",
                  eligible=None, room=None, trim_refused=[], runs={}, checks=[])
+        pred = None
         if bad is None:
             pred = sealmod.load(pd / arm / "seal", status["tag"], status["seed"])
             v5 = (pred or {}).get("v5") or {}
             f.update(eligible=bool((v5.get("eligibility") or {}).get("eligible")), room=bool((pred or {}).get("room_K3")))
         if arm == "selftrim" and plan:
             f["trim_refused"] = [f"{k}: {r['refused']}" for k, r in sorted(plan["groups"].items()) if "refused" in r]
+            f["trim_refused"] += trim_lean_conditions(pred, plan)
         for n in RUNS:
             step = steps.get(f"{n}_{arm}")
             if step is not None:
