@@ -1,8 +1,9 @@
-"""Campaign v7: unit tests of the two-arm statistics (analysis_v7.py). Pure Python, no simulation.
+"""Campaign v7: unit tests of the two-arm analysis rules (analysis_v7.py, draft Appendix C). Pure Python, no simulation.
 
   python -B tests/test_analysis_v7.py
 """
 from fractions import Fraction
+import math
 from pathlib import Path
 import sys
 import unittest
@@ -10,65 +11,164 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import analysis_v7 as A  # noqa: E402
 
-OK = dict(status="finished", out_of_range=False, comparison="held")
-BAD = dict(status="finished", out_of_range=False, comparison="refuted")
+LESSONS = [dict(layer=1, cell=0, group=0, round=j, slot=10 + j) for j in range(3)] + \
+          [dict(layer=3, cell=0, group=0, round=j, slot=20 + j) for j in range(2)]
+TESTS = {"0": 30, "1": 31, "2": 32, "3": 33}
 
 
-def runs(*w):
-    return dict(zip(A.RUNS, w))
+def run(diffs=(), step="done", status="done", outside=(), own=False, twice=False):
+    return dict(step=step, record_status=status, own_check=own, outside=list(outside), interrupted_twice=twice,
+                diffs=None if diffs is None else list(diffs), lessons=LESSONS, tests=TESTS)
 
 
-class Words(unittest.TestCase):
-    def test_run_word(self):
-        self.assertEqual(A.run_word(OK), A.HELD)
-        self.assertEqual(A.run_word(BAD), A.NOT_HELD)
-        self.assertEqual(A.run_word(dict(status="stopped_by_check")), A.NOT_HELD)
-        self.assertEqual(A.run_word(dict(OK, out_of_range=True)), A.NOT_COUNTED)
-        self.assertEqual(A.run_word(dict(status="stopped_by_check", out_of_range=True)), A.NOT_COUNTED)
-        self.assertEqual(A.run_word(None), A.NOT_COUNTED)
-        self.assertEqual(A.run_word(dict(status="not completed")), A.NOT_COUNTED)
-
-    def test_arm_word_all4(self):
-        self.assertEqual(A.arm_word(runs(OK, OK, OK, OK)), A.HELD)
-        self.assertEqual(A.arm_word(runs(OK, OK, BAD, OK)), A.NOT_HELD)
-        self.assertEqual(A.arm_word(runs(OK, OK, OK)), A.NOT_COUNTED)
-        self.assertEqual(A.arm_word(runs(OK, None, BAD, OK)), A.NOT_HELD)       # a refutation decides
-        with self.assertRaises(ValueError):
-            A.arm_word(runs(OK, OK, OK, OK), rule="any")
+def arm(seal=True, eligible=True, room=True, refused=(), runs=None, checks=()):
+    return dict(seal=seal, eligible=eligible, room=room, trim_refused=list(refused), chain_cause=None if seal else "D_x failed",
+                runs=runs if runs is not None else {n: run() for n in A.RUNS}, checks=list(checks))
 
 
-class McNemar(unittest.TestCase):
-    def test_values(self):
-        self.assertEqual(A.mcnemar_one_sided(0, 0), 1)
+LETTER = dict(what="letter", key="1/0/0", position=1, predicted="F", observed="s")
+LETTER_TOP = dict(what="letter", key="3/0/0", position=0, predicted="s", observed="F")
+CELL_LOW = dict(what="cell", pattern="2", cell="c1_0", predicted=True, observed=False)
+CELL_TOP = dict(what="cell", pattern="1", cell="c3_0", predicted=True, observed=False)
+OUT = dict(what="output", pattern="1", predicted=True, observed=False)
+
+
+class Categories(unittest.TestCase):
+    def test_holds(self):
+        self.assertEqual(A.category(arm(), "selftrim"), (None, None))
+        self.assertTrue(A.holds(arm(), "sham"))
+
+    def test_order(self):
+        self.assertEqual(A.category(arm(eligible=False, room=False), "sham")[0], "not eligible")
+        self.assertEqual(A.category(arm(room=False), "sham")[0], "no room at K3")
+        self.assertEqual(A.category(arm(refused=["c1_0/g0: k outside"]), "selftrim")[0], "trim not applicable")
+        self.assertEqual(A.category(arm(refused=["x"]), "sham"), (None, None))             # sham: not a trim
+        self.assertEqual(A.category(arm(seal=False), "sham")[0], "stage D failed")
+        runs = {n: run() for n in A.RUNS}
+        runs["N3"] = run(step="interrupted", twice=True)
+        runs["N1"] = run([LETTER])
+        self.assertEqual(A.category(arm(runs=runs), "sham")[0], "interrupted twice")      # category order wins
+        runs["N3"] = run()
+        c, d = A.category(arm(runs=runs), "sham")
+        self.assertEqual((c, d["round"], d["detail"]["slot"]), ("differs", "N1", 11))
+        runs["N2"] = run(outside=[dict(port="c1_0/2", slot=12, round="N2")])
+        c, d = A.category(arm(runs=runs), "sham")
+        self.assertEqual((c, d["detail"]["port"]), ("arrival out of range", "c1_0/2"))
+        runs["N0"] = run(None, step="failed", status="failed: own", own=True)
+        self.assertEqual(A.category(arm(runs=runs), "sham")[0], "stopped by its own check")
+        runs["N0"] = run(None, step="timeout", status=None)
+        self.assertEqual(A.category(arm(runs=runs), "sham")[0], "timeout")
+        runs["N0"] = run(None, step="failed", status="failed: ngspice")
+        self.assertEqual(A.category(arm(runs=runs), "sham")[0], "simulator failure")
+        self.assertEqual(A.category(arm(checks=["boundary"]), "selftrim")[0], "check failed")
+        runs = {n: run() for n in A.RUNS}
+        runs["N2"] = run(None, step="missing", status=None)
+        self.assertEqual(A.category(arm(runs=runs), "sham"), ("check failed", dict(round="N2", detail="run not started")))
+
+    def test_levels_and_conformity(self):
+        runs = {n: run() for n in A.RUNS}
+        runs["N2"] = run([LETTER])
+        a = arm(runs=runs)
+        self.assertTrue(A.holds_k0(a, "sham"))
+        self.assertFalse(A.holds_k3(a, "sham"))
+        self.assertFalse(A.conforms(a))
+        nr = arm(room=False)
+        self.assertFalse(A.holds(nr, "sham"))
+        self.assertTrue(A.conforms(nr))                 # room not required for conformity
+        self.assertFalse(A.holds_k3(nr, "sham"))
+        self.assertFalse(A.conforms(arm(eligible=False)))
+
+
+class Statistics(unittest.TestCase):
+    def test_mcnemar(self):
+        self.assertIsNone(A.mcnemar_one_sided(0, 0))
         self.assertEqual(A.mcnemar_one_sided(5, 0), Fraction(1, 32))
-        self.assertEqual(A.mcnemar_one_sided(0, 5), 1)
+        self.assertEqual(A.mcnemar_one_sided(4, 0), Fraction(1, 16))
         self.assertEqual(A.mcnemar_one_sided(7, 1), Fraction(9, 256))
-        # symmetry check: P(X >= b) + P(X <= b - 1) = 1
         for b, c in ((3, 4), (10, 2), (1, 9)):
-            n = b + c
-            low = sum(__import__("math").comb(n, i) for i in range(0, b))
-            self.assertEqual(A.mcnemar_one_sided(b, c) + Fraction(low, 2 ** n), 1)
+            low = sum(math.comb(b + c, i) for i in range(b))
+            self.assertEqual(A.mcnemar_one_sided(b, c) + Fraction(low, 2 ** (b + c)), 1)
+
+    def test_paired_result_words(self):
+        self.assertEqual(A.paired([(True, True)])["mcnemar_one_sided"]["result"], "not defined")
+        self.assertEqual(A.paired([(True, False)] * 5)["mcnemar_one_sided"]["result"], "significant")
+        self.assertEqual(A.paired([(True, False)] * 4)["mcnemar_one_sided"]["result"], "not significant")
+
+    def test_clopper_pearson(self):
+        self.assertAlmostEqual(A.clopper_pearson_upper(0, 60), 1 - 0.05 ** (1 / 60))
+        self.assertAlmostEqual(A.clopper_pearson_upper(0, 60), 0.0487, places=4)
+        u = A.clopper_pearson_upper(3, 60)
+        cdf = sum(math.comb(60, i) * u ** i * (1 - u) ** (60 - i) for i in range(4))
+        self.assertAlmostEqual(cdf, 0.05, places=9)
+        self.assertEqual(A.clopper_pearson_upper(60, 60), 1.0)
 
 
-class Tables(unittest.TestCase):
-    def test_primary(self):
-        H, N, X = A.HELD, A.NOT_HELD, A.NOT_COUNTED
-        pairs = [(H, H)] * 40 + [(H, N)] * 12 + [(N, H)] * 2 + [(N, N)] * 4 + [(X, H), (H, X)]
-        r = A.primary(pairs)
-        self.assertEqual(r["pairs"], 60)
-        self.assertEqual(r["not_counted_in_an_arm"], 2)
-        self.assertEqual(sum(r["table"].values()), 58)
-        self.assertEqual(r["discordant"], dict(b_selftrim_only=12, c_sham_only=2))
-        self.assertEqual(r["held"], dict(selftrim=53, sham=43))
-        self.assertEqual(Fraction(r["mcnemar_one_sided"]["p"]), A.mcnemar_one_sided(12, 2))
+class LettersVsOutputs(unittest.TestCase):
+    def cls(self, diffs):
+        return A.letter_class(run(diffs), "c3_0")
 
-    def test_secondary(self):
-        per = [dict(selftrim=runs(OK, OK, OK, OK), sham=runs(OK, BAD, OK, OK)),
-               dict(selftrim=runs(OK, OK, BAD, OK), sham=runs(BAD, OK, OK, OK))]
-        s = A.secondary(per)
-        self.assertEqual(s["selftrim"]["per_run"], dict(N0=2, N1=2, N2=1, N3=2))
-        self.assertEqual(s["selftrim"]["all_four"], 1)
-        self.assertEqual(s["sham"]["all_four"], 0)
+    def test_classes(self):
+        self.assertEqual(self.cls([])["cls"], A.LETTER_CLASSES[0])
+        self.assertEqual(self.cls([LETTER])["cls"], A.LETTER_CLASSES[1])
+        self.assertEqual(self.cls([CELL_LOW])["cls"], A.LETTER_CLASSES[2])
+        self.assertEqual(self.cls([LETTER, CELL_LOW])["cls"], A.LETTER_CLASSES[2])
+        self.assertEqual(self.cls([LETTER, OUT, CELL_TOP])["cls"], A.LETTER_CLASSES[3])
+        r = self.cls([OUT, CELL_TOP, CELL_LOW])
+        self.assertEqual(r["cls"], A.LETTER_CLASSES[4])
+        self.assertEqual(r["first_cell_bit"], dict(slot=31, pattern="1", cell="c3_0"))
+        self.assertEqual(self.cls([dict(what="skew", slot=40, cell="c1_0", predicted=False, observed=True)])["cls"],
+                         A.LETTER_CLASSES[0])
+
+    def test_first_letter_and_direction(self):
+        r = self.cls([LETTER_TOP, LETTER])
+        self.assertEqual(r["first_letter"], dict(layer=1, cell="c1_0", group=0, index=1, slot=11,
+                                                 direction="sealed F observed s"))
+        r = self.cls([LETTER_TOP])
+        self.assertEqual(r["first_letter"]["direction"], "sealed s observed F")
+        self.assertEqual(r["first_letter"]["slot"], 20)
+
+    def test_table_by_room(self):
+        runs = {n: run() for n in A.RUNS}
+        runs["N1"] = run([LETTER])
+        facts = {1: dict(selftrim=arm(runs=runs), sham=arm(room=False, runs=dict(runs, N2=run([OUT, CELL_TOP])))),
+                 2: dict(selftrim=arm(eligible=False), sham=arm(seal=False))}
+        t = A.letters_vs_outputs(facts, "c3_0")
+        self.assertEqual(t["selftrim"]["table"]["room at K3"][A.LETTER_CLASSES[1]], 1)
+        self.assertEqual(sum(t["selftrim"]["table"]["room at K3"].values()), 4)
+        self.assertEqual(sum(t["selftrim"]["table"]["no room at K3"].values()), 0)
+        self.assertEqual(t["sham"]["table"]["no room at K3"][A.LETTER_CLASSES[4]], 1)
+        self.assertEqual(len(t["sham"]["deviating"]), 2)
+
+
+class Whole(unittest.TestCase):
+    def test_sixty(self):
+        facts = {}
+        for s in range(60):
+            st = arm()
+            sh = arm(room=s >= 55) if s % 2 else arm()
+            facts[s] = dict(selftrim=st, sham=sh)
+        facts[0]["selftrim"] = arm(refused=["c2_0/g0: crossing outside"])
+        r = A.analyse_facts(facts)
+        self.assertEqual(r["primary"]["held"], dict(selftrim=59, sham=33))
+        self.assertEqual(r["primary"]["claim"], "not established")
+        self.assertEqual(r["primary"]["table"], dict(both=32, trim_only=27, sham_only=1, neither=0))
+        self.assertEqual(r["categories"]["selftrim"]["trim not applicable"], 1)
+        self.assertEqual(r["categories"]["sham"]["no room at K3"], 27)
+        self.assertAlmostEqual(r["primary"]["clopper_pearson_upper_95"], A.clopper_pearson_upper(1, 60))
+        self.assertEqual(r["conformity"]["table"]["both"], 60)          # C.4.1 does not ask for the trim to apply
+        self.assertEqual(r["restricted"]["K3"]["seeds"], 33)
+
+    def test_all_held(self):
+        r = A.analyse_facts({s: dict(selftrim=arm(), sham=arm(room=False)) for s in range(60)})
+        self.assertEqual(r["primary"]["claim"], "established")
+        self.assertEqual(r["primary"]["mcnemar_one_sided"]["result"], "significant")
+
+    def test_missing_seed_is_a_failure(self):
+        facts = {s: dict(selftrim=arm(), sham=arm()) for s in range(59)}
+        facts[99] = {a: dict(seal=False, chain_cause="no records", runs={}, checks=["no records"]) for a in A.ARMS}
+        r = A.analyse_facts(facts)
+        self.assertEqual(r["primary"]["held"]["selftrim"], 59)
+        self.assertEqual(r["rows"]["99"]["selftrim"]["category"], "stage D failed")
 
 
 if __name__ == "__main__":
