@@ -10,8 +10,9 @@ It returns when nothing more can start and nothing runs; call it again to go on.
 own session, logged in OUTROOT/logs/<id>.log; OUTROOT/STATUS.json records each job's attempts, times, exit code and
 the sha256 of its outputs.
 
-Interruptions: a job found "running" at start-up whose process is gone (a container restart) is recorded
-"interrupted"; its folder is kept as <folder>.interrupted<attempt> and the job is run once more from scratch. A second
+Interruptions: a job found "running" at start-up whose process is still alive (an earlier call of `run` that
+stopped) is followed until its process ends, then judged on its outputs. One whose process is gone (a container
+restart) is recorded "interrupted"; its folder is kept as <folder>.interrupted<attempt> and the job is run once more from scratch. A second
 interruption leaves it "not completed". A job that fails is never retried. Nothing else is ever rerun.
 
 Jobs:
@@ -68,7 +69,7 @@ def alive(pid):
 
 
 def group_of(job):
-    return job["id"].rsplit("_", 1)[0] if job["phase"] == 2 else None
+    return job.get("group") if job["phase"] == 2 else None
 
 
 def folder(out, job):
@@ -129,6 +130,7 @@ def cmd_run(jobsp, worker, phase, out, deadline_s=6300, cores=4, work="/home/use
             s["interrupted_at"] = now()
             s["history"] = s.get("history", []) + [dict(attempt=s["attempt"], status="interrupted",
                                                          started=s.get("started"))]
+    adopted = {j["id"]: j for j in mine if st.get(j["id"], {}).get("status") == "running"}   # alive: an earlier call
     save(stp, st)
     if phase == 2:                                         # one configuration per instance, from the v6 evidence
         (out / "cfg").mkdir(exist_ok=True)
@@ -151,7 +153,22 @@ def cmd_run(jobsp, worker, phase, out, deadline_s=6300, cores=4, work="/home/use
         return time.time() - t0 + 1.3 * j["est_h"] * 3600 < deadline_s
 
     while True:
-        used = sum(j["cores"] for j, _ in running.values())
+        for jid, j in list(adopted.items()):           # not our child: done when its process is gone
+            if alive(st[jid].get("pid")):
+                continue
+            outs = outputs_of(j, out)
+            missing = [o for o in outs if not Path(o).exists()]
+            s = st[jid]
+            s.update(status="done" if not missing else "failed", rc=None, ended=now(), adopted=True,
+                     missing=[str(Path(o).relative_to(out)) for o in missing],
+                     outputs={str(Path(o).relative_to(out)): sha(o) for o in outs if Path(o).exists()})
+            raw = folder(out, j) / "trace.raw"
+            if j["kind"] == "run" and raw.exists():
+                s["trace_raw_bytes_removed"] = raw.stat().st_size
+                raw.unlink()
+            del adopted[jid]
+            save(stp, st)
+        used = sum(j["cores"] for j, _ in running.values()) + sum(j["cores"] for j in adopted.values())
         for j in mine:
             if j["id"] in running or used + j["cores"] > cores or not startable(j):
                 continue
@@ -167,7 +184,7 @@ def cmd_run(jobsp, worker, phase, out, deadline_s=6300, cores=4, work="/home/use
             running[j["id"]] = (j, p)
             used += j["cores"]
             save(stp, st)
-        if not running:
+        if not running and not adopted:
             break
         time.sleep(5)
         for jid, (j, p) in list(running.items()):

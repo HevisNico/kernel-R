@@ -26,7 +26,7 @@ CONDITIONS = [(-40, "tt"), (0, "tt"), (60, "tt"), (85, "tt"), (27, "ss"), (27, "
 RUNS_P2 = ("ref", "mask_or_g1", "mask_out")
 # measured wall hours of one run, 27 °C, no noise (this folder's 25 runs); noise adds about 30 %
 EST_H = {"ref": 0.70, "rev": 0.69, "rr": 0.69, "xnor": 0.63, "mask_or_g1": 0.57, "mask_out": 0.56}
-NOISE_FACTOR, COND_FACTOR, CHAIN_H, CHAIN_CORES = 1.3, 1.2, 0.9, 2
+NOISE_FACTOR, COND_FACTOR, CHAIN_H, CHAIN_CORES = 1.3, 1.2, 1.0, 1   # pilot: inverter gate 6 min on 2 cores, stage D 52-57 min
 
 
 def noise_seed(inst, j):
@@ -49,11 +49,11 @@ def plan(n_workers):
     for inst in INSTANCES:
         for t, c in CONDITIONS:
             g = f"P2_{inst}_{cond_name(t, c)}"
-            jobs = [dict(id=f"{g}_chain", phase=2, kind="chain", instance=inst, temp=t, corner=c, est_h=CHAIN_H,
+            jobs = [dict(id=f"{g}_chain", group=g, phase=2, kind="chain", instance=inst, temp=t, corner=c, est_h=CHAIN_H,
                          cores=CHAIN_CORES, after=[]),
-                    dict(id=f"{g}_predict", phase=2, kind="predict", instance=inst, temp=t, corner=c, est_h=0.01,
+                    dict(id=f"{g}_predict", group=g, phase=2, kind="predict", instance=inst, temp=t, corner=c, est_h=0.01,
                          cores=1, after=[f"{g}_chain"])]
-            jobs += [dict(id=f"{g}_{v}", phase=2, kind="run", instance=inst, variant=v, round=0, ns=None, temp=t,
+            jobs += [dict(id=f"{g}_{v}", group=g, phase=2, kind="run", instance=inst, variant=v, round=0, ns=None, temp=t,
                           corner=c, est_h=round(EST_H[v] * COND_FACTOR, 3), cores=1, after=[f"{g}_predict"])
                      for v in RUNS_P2]
             groups.append(dict(id=g, instance=inst, temp=t, corner=c, jobs=jobs,

@@ -46,7 +46,8 @@ def files_of(out, jid):
         d = out / jid
         fs += [d / f for f in RUN_FILES]
     else:
-        g, kind = jid.rsplit("_", 1)
+        kind = next(k for k in ("chain", "predict", "ref", "mask_or_g1", "mask_out") if jid.endswith("_" + k))
+        g = jid[:-len(kind) - 1]
         if kind == "chain":
             d = out / g / "chain"
             fs += [d / f for f in CHAIN_FILES] + sorted((d / "seal").glob("*"))

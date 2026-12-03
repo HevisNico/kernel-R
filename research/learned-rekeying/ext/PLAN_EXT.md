@@ -88,12 +88,26 @@ Per (instance, condition), one group of jobs on one worker:
 
 ## 5. Estimates
 
-- **Measured.** One run at 27 °C: 0.56 to 0.70 h without noise, 0.71 to 0.90 h with noise. Pilot at 60 °C and at
-  corner ss: the inverter gate takes 6 min on 2 cores.
+- **Measured.**
+  - One run at 27 °C: 0.56 to 0.70 h without noise, 0.71 to 0.90 h with noise.
+  - Pilot stage D on XOR3_63563 at 60 °C and at corner ss: inverter gate 6 min on 2 cores, then stage D 52 and
+    57 min on one core.
 - **Phase 1:** 204 core-hours, 3.2 h per worker.
-- **Phase 2:** at most 681 core-hours, 11 h per worker, counting every chain on 2 cores for its whole duration (to be
-  revised with the pilot's stage D time).
+- **Phase 2:** 545 core-hours, 8.8 h per worker.
 - **Not included:** set-up, restarts and the slower convergence at extreme temperatures.
+
+## 5b. Pilot (tooling check, not counted)
+
+Before any counted run, on this coordinator's machine:
+- one phase-1 job, XOR3_63563 `mask_out`, noise seed 6356350, went through runner, bundle, ingest and comparison:
+  held, with the predicted flip of c3_0 (+2.679 mV predicted, +2.673 mV observed);
+- two phase-2 chains on XOR3_63563, at 60 °C tt and at 27 °C ss: every step done, and the 13 decks of each carry
+  the requested temperature and corner.
+- The pilot found two defects in `runner.py`, both fixed before this plan was committed:
+  - a phase-2 group name was cut at the last underscore, which broke `mask_or_g1` and `mask_out`;
+  - a job still alive from an earlier call of the runner was not followed.
+- Predictions at 60 °C come from that condition's own stage D: there the words need one write more in three units
+  (for instance `sssFF` for `ssFF`), while the predicted signs equal those at 27 °C.
 
 ## 6. Not tested
 
