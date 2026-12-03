@@ -49,9 +49,11 @@ It holds every seed S and its noise seeds 10 S + j (j = 0 to 4 for v7 seeds; as 
   - the 19 margin-trim-sim step-2 instances: XOR3 12488, 32449, 39913, 41747, 45523, 80993, 99308; ANDOR3 24064,
     30894, 42002, 43479, 50458, 66884, 67258, 71509, 73070, 89486, 99597; NOT1 76342;
   - XOR3_32449 (also in step 2), ANDOR3_99597 (also in step 2), XOR3_36892, XOR3_34461;
+  - the timing-family test instances XOR3_60616 and XOR3_29811 (v6 instances, already in the v6 list, named here);
   - every instance of the feasibility study, and any instance listed later, before the announce commit ⟨P-22⟩;
-- every v7 rehearsal and development seed, on the five-layer deck, the dropped seven-layer deck or any other, under
-  any freeze, among them the development seeds 56047, 84439 and 91132;
+- every seed of the five-layer and seven-layer design runs, among them 56047, 84439 and 91132;
+- every v7 rehearsal and development seed, under any freeze, and the seeds of the optional descriptive annex
+  (D-14) if it runs;
 - **coordination with the crypto/PUF campaign**: its instances, once drawn, are excluded from v7 ⟨P-34: how the two
   draws and exclusion lists are ordered⟩.
 

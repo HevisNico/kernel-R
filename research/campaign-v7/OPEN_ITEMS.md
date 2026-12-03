@@ -1,4 +1,4 @@
-# Campaign v7 draft: open decisions, placeholders and review notes
+# Campaign v7 draft: open decisions, code to write, values to fill, owner actions
 
 Working list for the draft preregistration. It is not part of the text to be frozen; it is removed or emptied at the
 freeze.
@@ -7,85 +7,91 @@ freeze.
 
 | Id | Where | Status |
 |---|---|---|
-| D-1 | B.5, §3 | **Decided**: no XOR3 reference group. |
+| D-1 | §3 | **Decided**: no separate reference group; the network is v6's XOR3 itself. |
 | D-2 | A.7 | **Decided**: sealed controller commands replayed at the preset in every run. |
 | D-3 | A.5 | **Decided**: target (step − τ_min)/2. |
-| D-4 | A.5, §5a | **Decided**: (a), no maxWrites variant; the algorithm holds no constant beyond terminal measurements, the gate type and the declared schedule; a stop above maxWrites at the centred target is a self-trim failure. |
-| D-5 | C.8 | **Decided**: one automatic, mandatory deterministic rerun of a mechanically defined platform interruption; never for a timeout or a simulator failure; a second interruption is a failure. |
-| D-6 | A.3 | **Decided as a rule**: single-port crossings for both cells iff the rehearsal shows them measurable (criterion P-25); switch set in the completed text before its OSF timestamp. |
-| D-7 | C.6, E.2 | **Decided**: calibration and trim sessions under noise seed 10 S + 4; exclusion test j = 0 to 4. |
+| D-4 | A.5, §5a | **Decided**: no maxWrites variant; no algorithm constant beyond terminal measurements, gate type and declared schedule. |
+| D-5 | C.8 | **Decided**: one automatic, mandatory deterministic rerun of a mechanically defined platform interruption. |
+| D-6 | A.3 | **Decided as a rule**: single-port crossings for both cells iff the rehearsal shows them measurable (P-25). |
+| D-7 | C.6, E.2 | **Decided**: calibration and trim under noise seed 10 S + 4; exclusion test j = 0 to 4. |
 | D-8 | D.1 | **Decided**: per read group of each cell, summarised per gate type and per layer. |
-| D-9 | D.2 | **Decided**: the one-unit rounding condition (`self_both_group_window`) for both cells. |
-| D-10 | E.2 | **Decided**: the announce-commit rule (first round ≥ 600 s after the announce push). |
-| D-11 | §1, §4, §5, C.3, E.2 | **Decided**: N = 60 paired seeds (self-trim and sham arms on the same seed, same mismatch and noise). |
-| D-12 | §4, C.1, C.6 | **Decided**: each arm N0 + three noisy rounds N1–N3, as in v6. |
-| D-13 | §4, C.9 | **OPEN, to be verified in the rehearsal**: 2×2-thread scheduling (two 2-thread runs side by side), only if the rehearsal shows it byte-identical. |
+| D-9 | D.2 | **Decided**: the one-unit rounding condition for both cells. |
+| D-10 | E.2 | **Decided**: the announce-commit rule. |
+| D-11 | §1, §4 | **Decided**: N = 60 paired seeds. |
+| D-12 | §4, C.1 | **Decided**: each arm N0 + N1–N3, as in v6. |
+| D-13 | §4, C.9 | **OPEN, decided by the rehearsal check**: 2×2-thread scheduling, only if byte-identical. |
+| D-14 | §3, B.3 | **OPEN, for the owner**: whether an optional, descriptive five-layer annex runs, on separate seeds, outside every count. |
 
-## Placeholders
+## Code still to write
 
-| Id | Where | Value needed |
+Each is frozen with the rest before the rehearsal (§9).
+1. **The controller**, from the feasibility study's validated terminal-only code (A.1–A.6), with the single-port
+   switch (A.3) and the η_K3 parameter (D.4).
+2. **The replay of sealed commands** at the preset at the start of stage D, N0 and N1–N3 (A.7), with its equality
+   check (A.8).
+3. **The sham arm**: the same sessions with every trim write gate closed (A.4).
+4. **The two-arm analysis**: the paired tables, the exact McNemar tests, the Clopper–Pearson bound, the conformity
+   secondary, the naive predictors, the proof-budget report (C.3–C.5, D.2), and the text check of C.10.
+5. **The controller-boundary check** (A.8).
+6. **The public-beacon draw**: the announce-commit rule, the drand quicknet verification and the seed formula with
+   j = 0 to 4 (E.2), reusing `beacon_chain.py` and `beacon_verify.py`.
+7. **The driver changes** for the mandatory rerun (C.8) and the calibration noise seed (C.6).
+
+## Values to fill (about 20)
+
+| Id | Where | Value |
 |---|---|---|
-| P-1 (a–f) | D.1, §8 | ε and its components; the combination rule |
-| P-2 | D.1, §8 | τ_min |
-| P-3 | §4, §8 | compute budget: estimated about 4 000 machine-hours, about 5 days on 20 machines with 2×2 scheduling; confirm in rehearsal |
+| P-1 (a–f) | D.1, §8 | **calibration error ε**: probe, interpolation, write, reset and noise components, and the combination rule |
+| P-2 | D.1, §8 | **minimum dose τ_min** |
+| P-3 | §4, §8 | compute budget: about 4 h per XOR3 arm, about 500 machine-hours, about 1 day on 20 machines; confirm in rehearsal |
 | P-4 | A.2 | bisection range and number of reads (14 in the feasibility study) |
-| P-5 | A.3 | whether the dose(k) law uses more than the two points k = 1/4 and k = 1 |
-| P-6 | — | retired (depth fixed: five R-cell layers) |
-| P-7 | B.1 | deck SHA-256 |
-| P-8 | B.2 | lesson schedule |
-| P-9 | B.2 | order of the 16 test patterns |
-| P-10 | B.3 | arrival windows or the derived timing condition |
+| P-5 | A.3 | whether the dose(k) law uses more than k = 1/4 and k = 1 |
 | P-11 | C.7 | sealed D4 bound |
-| P-12 | C.9 | rehearsal seeds: number, and source (drand round by the announce rule, or the freeze commit's hash) |
+| P-12 | C.9 | rehearsal seeds: number and source |
 | P-13 | C.9 | rehearsal criteria |
 | P-14 | D.2 | unit conversion between steps, guarded scores and ln units |
 | P-15 | E.1 | OSF registration identifier and time |
 | P-16 | E.2 | announce branch and file name |
-| P-17 | — | retired (the round margin is now the announce rule's 600 s) |
-| P-18 | — | retired (noise-seed range fixed: j = 0 to 4) |
 | P-19 | E.2 | split of seeds and arms over machines |
 | P-20 | E.4 | the rerun command |
 | P-21 | E.5 | exclusion file name and count |
-| P-22 | E.5 | feasibility-study instances and later additions to the exclusion list |
-| P-23 | §5a, C.9 | self-trim arm's per-seed success rate on the five-layer network, from the rehearsal, with its uncertainty |
+| P-22 | E.5 | feasibility-study instances and later additions |
+| P-23 | §5a | p, the probability that a network holds N0 and N1–N3 in the self-trim arm, from the rehearsal, with its uncertainty |
 | P-24 | A | the feasibility study's branch |
 | P-25 | A.3 | measurability criterion for single-port crossings |
 | P-26 | D.1, D.4 | η_K3, the replayed trim write's error under one round's noise |
-| P-27 | D.4 | the negligibility criterion for η_K3 (fallback) |
-| P-28 | §3, B.1, §8 | DEEP5A: count of the 13 R cells by gate type, and the deck SHA-256 |
-| P-29 | §5a, C.9 | rehearsal estimate of the share of cells (or seeds) with a stop above maxWrites at the centred target |
-| P-30 | §3, B.1 | timing variant A or A′ (A default), decided from the design runs before the freeze; A′'s definition |
-| P-31 | §8a | the rehearsal's measured costs, replacing the development figures |
-| P-32 | §8a | cost of a noisy round |
-| P-33 | §8a | cost of the calibration and trim sessions |
-| P-34 | E.5 | how the v7 and crypto/PUF draws and exclusion lists are ordered |
+| P-27 | D.4 | negligibility criterion for η_K3 (fallback) |
+| P-28 | §5a, B.1 | v6 XOR3 deck SHA-256 and cell count by gate type (5 trainable cells expected) |
+| P-29 | §5a, C.9 | share of cells with a stop above maxWrites at the centred target, from the rehearsal |
+| P-34 | E.5 | ordering of the v7 and crypto/PUF draws and exclusion lists |
+| P-35 | §5a, §8 | result of the timing-family test on XOR3_60616 and XOR3_29811 |
+
+Retired: P-6 to P-10 (the network is v6's; no new deck, schedule, patterns or windows), P-17, P-18, P-30 to P-33
+(five-layer timing variant and costs).
+
+## Owner actions
+
+- **The OSF timestamp** of the completed text, before the announce commit (E.1). It is an external publication made
+  by the owner; registering may require an account name, while the files carry only the registration identifier and
+  time.
+- D-14, the optional descriptive annex.
+- The approval, in the owner's own words, of the exact commit to push.
 
 ## Review notes
 
-Resolved and removed: the trim fixed before the seal (A.7), the McNemar reading (§5), the interruptions (C.8), the
-target (A.5), the calibration noise seeds (C.6), the feasibility study (A.2–A.4), and the five confirmations accepted
-by the owner (switches in the frozen code set before the OSF timestamp; the strict guarded condition at
-(step − τ_min)/2; C.4.1 conformity including the K0 arrival windows applied to noisy rounds; publish what exists for
-reruns after snapshot restores; P-23 printed with its uncertainty). Still open:
-
 1. **"Acquired their margin" when a write is skipped.** A cell whose computed shift is below τ_min receives no write.
    The report counts skipped writes per network.
-2. **Guarded and native units.** The guarded conditions are in the Lean cell's integer scale, the native one in ln
-   units, the controller works in steps. One stated conversion is needed (P-14).
-3. **Both cells, one group write.** The equal split cannot use the greedy split; some cells will fail a single-port
-   silent clause after the trim (`both_silent_split_iff`). These are failures of the self-trim arm (A.6).
-4. **The native model has no closed write gate**, so the sham trim and the probe reads rely on the circuit's gate; the
-   rehearsal checks that a closed-gate read writes nothing (D.3).
-5. **The interpolation.** s* assumes ln(crossing) is locally linear in the write count over the last step; the
-   rehearsal measures its error (ε_interp).
-6. **OSF registration** is an external publication; registering may require an account name, in tension with "no
-   names" in the files. The text records only the registration identifier and time.
-7. **D4.** v6's assumed bound was exceeded (0.005847 > 0.005); v7 needs its own sealed value (P-11).
-8. **Per-cell rate.** With 13 trainable cells, p = 0.98 needs a per-cell failure rate q ≈ 0.16 % (p = 0.99:
-   q ≈ 0.08 %), now stated in §5a.
-9. **Timing variant A vs. the validated separation** (answered). 2.4 µs is the largest port separation at which the
-   coincidence cell was validated, a maximum: A (2.0 µs on seed 56047) is inside it, A′ (3.2 µs) outside. Written in
-   B.1; P-30 is still decided from the design runs.
-10. **Budget and 2×2 scheduling** (the earlier note on one noisy round is dropped: three rounds are decided, so
-    the v6 comparison is round for round). The 4 000 machine-hour estimate assumes 2×2-thread scheduling (D-13); if the
-    rehearsal does not show it byte-identical, the duration estimate must be redone for 4-thread runs only.
+2. **Guarded and native units.** One stated conversion is needed (P-14).
+3. **Both cells, one group write.** The equal split cannot use the greedy split; some cells may fail a single-port
+   silent clause after the trim (`both_silent_split_iff`): failures of the self-trim arm (A.6).
+4. **The native model has no closed write gate**; the rehearsal checks that a closed-gate read writes nothing (D.3).
+5. **The interpolation** s* assumes ln(crossing) locally linear over the last step; ε_interp measures it.
+6. **D4.** v6's assumed bound was exceeded (0.005847 > 0.005); v7 needs its own sealed value (P-11).
+7. **The sham arm is not exactly v6.** It adds the calibration session (nominal writes, then reset and preset) before
+   training. If reset and preset are exact, the sham arm's training starts from v6's state; ε_reset measures how
+   close. "Replicates v6 on new seeds" holds up to that.
+8. **Expected sham count.** 6/69 × 60 ≈ 5.2; a binomial at rate 6/69 gives roughly 1 to 10 for a central 95 % range
+   on 60 seeds. Only the point value is stated in §5a; the range could be added.
+9. **The timing family and 60 / 60.** If P-35 shows the trim does not rescue the timing family, about 10 of 69
+   seeds (about 9 of 60) are expected to fail the self-trim arm, and 60 / 60 is then not expected. §5a says the claim
+   depends on it; the owner may want that consequence written in numbers once P-35 is known.

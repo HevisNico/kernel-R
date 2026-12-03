@@ -7,10 +7,10 @@ Part of the campaign-v7 draft preregistration (`PREDICTION.md`). Where a rule sa
 
 An arm holds on a seed iff all of the following:
 1. the arm has a seal at K0 and at K3 (eligible and with room at K3, by the v6 gates, Lean kernel as the last word,
-   applied to the trimmed cells in the self-trim arm and to the untrimmed cells in the control arm; the K3 budget
+   applied to the trimmed cells in the self-trim arm and to the untrimmed cells in the sham arm; the K3 budget
    includes the trim write's noise term, D.4);
-2. N0 completed, and every training word, cell bit and output equals the seal, and every arrival at every layer
-   boundary lies in its sealed window (B.3);
+2. N0 completed, and every training word, cell bit and output equals the seal, and every arrival lies in its sealed
+   range (v6 A.3; B.1–B.2);
 3. each of the three noisy rounds N1, N2, N3 completed and conforms in the same way (R1: each round judged alone,
    v6 A.4);
 4. no blocking check of the analysis failed for that arm (C.10).
@@ -26,13 +26,13 @@ Every failure is named with exactly one category, the first that applies:
 
 ## C.3 Primary outcome and test
 
-- The four-cell table of `PREDICTION.md` §5, over the N drawn seeds, both levels together ("holds" needs K0 and K3).
+- The four-cell table of `PREDICTION.md` §5, over the 60 drawn seeds, both levels together ("holds" needs K0 and K3).
 - Also reported, as descriptions under it: the same table at K0 alone and at K3 alone.
 - **Claim**: established iff the self-trim arm holds on 60 / 60; otherwise not established, with the table.
-- **Exact one-sided McNemar test**, H0: P(trim only) = P(control only); H1: P(trim only) > P(control only). With
-  b = trim only and c = control only, p = Σ_{k=b}^{b+c} C(b+c, k) / 2^(b+c). Significant at α = 0.05. With c = 0, the
+- **Exact one-sided McNemar test**, H0: P(trim only) = P(sham only); H1: P(trim only) > P(sham only). With
+  b = trim only and c = sham only, p = Σ_{k=b}^{b+c} C(b+c, k) / 2^(b+c). Significant at α = 0.05. With c = 0, the
   smallest significant b is 5 (p = 0.031). With b + c = 0 the test is "not defined" and so reported.
-- **Reading**: the control arm fails partly by construction (no room at K3 means no K3 seal, a failure), so this test
+- **Reading**: the sham arm fails partly by construction (no room at K3 means no K3 seal, a failure), so this test
   mostly reflects "the trim gives room" (`PREDICTION.md` §5). It is reported with that sentence next to it.
 - **Bound**: with f self-trim failures in N, the exact one-sided 95 % (Clopper–Pearson) upper bound on the failure
   rate is reported; for f = 0 it is 1 − 0.05^(1/N) (≈ 4.87 % for N = 60). It assumes independent, representative seeds.
@@ -40,10 +40,10 @@ Every failure is named with exactly one category, the first that applies:
 ## C.4 Secondary outcomes
 
 **C.4.1 Conformity to the noiseless seal** (preregistered secondary, with a test).
-- For each arm and each of the N seeds: **conforms** iff the arm has a K0 seal, and N0 and every noisy round
+- For each arm and each of the 60 seeds: **conforms** iff the arm has a K0 seal, and N0 and every noisy round
   completed, and in each of these runs every training word, cell bit and output equals the **K0 seal**, and every arrival lies
-  in its sealed window. Room at K3 is not required. No K0 seal means "does not conform".
-- The paired table (both conform / trim only / control only / neither) over all N seeds, and the **exact one-sided
+  in its sealed range. Room at K3 is not required. No K0 seal means "does not conform".
+- The paired table (both conform / trim only / sham only / neither) over all 60 seeds, and the **exact one-sided
   McNemar test** of C.3 on its discordant cells, α = 0.05.
 - It is not selected on a post-treatment variable: every seed is in the denominator in both arms. It is the measure
   behind v6's 26 of 226 noisy rounds without room that differed from the word sealed without noise.
@@ -60,7 +60,7 @@ each arm and level:
 1. **Nominal writes**: each cell's training word computed from the nominal dose and the nominal threshold, ignoring
    mismatch and trim.
 2. **Always F**: every letter F, every cell bit 1.
-3. **Untrimmed seal as a predictor of the trimmed arm**: the control arm's seal, scored on the self-trim arm's runs.
+3. **Untrimmed seal as a predictor of the trimmed arm**: the sham arm's seal, scored on the self-trim arm's runs.
    It measures how much the trim changes the trajectory (in step 2 of the margin-trim simulation, 43 of 91 training
    words were one write shorter after the trim).
 

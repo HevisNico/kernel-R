@@ -73,7 +73,7 @@ From the preset, before training, once per cell:
   - copy: the used port only;
   - either: each port by its own group, one write each;
   - both: **one group write** on both ports at once (equal split).
-- **Control arm (sham).** The same reads, the same sessions, the same slots and level commands; every write gate of
+- **Sham arm.** The same reads, the same sessions, the same slots and level commands; every write gate of
   the trim session stays closed. The calibration session (including its nominal writes and reset) is identical in
   both arms.
 

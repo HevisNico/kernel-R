@@ -1,52 +1,34 @@
-# Appendix B. The network and its timing (DRAFT)
+# Appendix B. The network: v6's XOR3, unchanged (DRAFT)
 
-Part of the campaign-v7 draft preregistration (`PREDICTION.md`).
+Part of the campaign-v7 draft preregistration (`PREDICTION.md`). "v6" is
+`research/layered-networks/campaign-v6/PREDICTION.md`, cited by section.
 
-## B.1 Function and topology
+## B.1 What is taken from v6, unchanged
 
-y = ((a ⊕ b) ∧ c) ∨ d, imposed topology **XOR3 → AND → OR**, four inputs a, b, c, d, **five R-cell layers**:
-- **XOR3** (layers 1–3): the v6 three-layer XOR block with its inverter front end, on inputs a and b, unchanged from
-  campaign v6 except where B.2 says;
-- **AND** (layer 4): a both cell taking XOR3's output and c;
-- **OR** (layer 5): an either cell taking AND's output and d;
-- **copy chains**: the later inputs c and d reach their layers through chains of copy cells, so that every input of a layer arrives in that layer's slot. Every signal passes through real cells; the
-  router injects no signal directly into a deep layer. Every copy cell is a trainable cell, calibrated, trimmed and
-  predicted like the others.
+- **The function and the network**: XOR3, y = x0 ⊕ x1, three R-cell layers with the inverter front end (v6 "In one
+  page", §2), at 27 °C, typical corner, the family design point.
+- **The deck, the schedule and the test patterns** of v6's XOR3 group, as frozen in v6 (v6 §7, A.15), with the
+  self-trim's calibration and trim sessions added before training (Appendix A) and nothing else changed. The deck's
+  SHA-256 and the cell count by gate type are ⟨P-28⟩.
+- **Stage D, the gates and the seal** (v6 §2): every R cell measured alone, fitted and gated at K0 and K3 with the
+  Lean kernel as the last word; the inverters gated in the network deck; the K3-budget refusal.
+- **Eligibility** (v6 A.2): the kernel's K0 eligibility, the 1 580 ns margin rule on both cells of layer 1, and bound
+  (a).
+- **Arrival windows** (v6 A.3): the sealed ranges per port, latch ± 50 ns on the network's 400 ns grid, the direct
+  port at T + 11 200 ns, the guard computed on N0 and applied as is to N1–N3; bound (b).
+- **K3 and rule R1** (v6 A.4), **D4** (v6 A.9, with v7's sealed value, C.7), **the zero-noise identity** (v6 A.11, run
+  in the rehearsal), **the controls U and S** (v6 A.5, A.10), reported, outside the claim.
+- **Noise**: the injected model of v6, unchanged (v6 §3).
 
-**The deck** is **DEEP5A**: **13 R cells**, about 3 200 transistors ⟨P-28: count by gate type⟩.
-**Inverters**: only those of a and b (the XOR3 front end) count for eligibility; any other inverter present in the
-deck is reported separately and not counted. The depth is five R-cell layers.
+## B.2 What v7 changes in the counting
 
-**Timing variant.** **A** (copy chains, no declared delays) is the default. **A′** ⟨P-30: its definition in the
-deck, and the choice A or A′, decided from the design runs before the freeze⟩. Early data on development seed
-56047: port separation at the layer-4 AND cell 2.0 µs with A, 3.2 µs with A′. The coincidence (both) cell was
-validated up to a port separation of 2.4 µs, a **maximum** tolerated separation: A is inside it, A′ outside. More
-AND data from the design runs decide P-30.
-The exact schematic, the router's schedule and every slot timing are fixed in the deck before the freeze; this
-appendix will carry the deck's SHA-256 ⟨P-7⟩.
+- **An arrival out of its sealed range** is a failure of the arm, named with its port and round, not "premise
+  violated, not counted" (v6 A.3). Every drawn seed stays in the denominator (`PREDICTION.md` §5).
+- **An ineligible arm** has no prediction, as in v6, and that is a failure of the arm, not an abstention outside the
+  count.
 
-## B.2 Training and test
+## B.3 Optional descriptive annex
 
-- Training as in v6 (lessons per layer, fixed schedule) ⟨P-8: lesson schedule of the five-layer network⟩.
-- **Tests: all 16 input patterns** (a, b, c, d) ∈ {0,1}⁴, exhaustively, in a fixed order ⟨P-9⟩.
-
-## B.3 Arrival windows
-
-- Arrival dates are recorded **at every layer boundary**, layers 1 to 5, for every read, so that a wrong word can be told from a late
-  one.
-- **The windows.** Either a timing condition derived and proved before the freeze, which then fixes each boundary's
-  window per instance from stage D; or, failing that, **one admitted window per boundary**, like v6's A.2–A.3 (a
-  margin rule and sealed ranges with a guard), fixed before the freeze ⟨P-10: windows or the derived condition⟩.
-- An arrival outside its window makes the run **not hold** for that arm (C.1). Unlike v6, it is not "premise violated,
-  not counted": it is a failure, named with its boundary.
-
-## B.4 Design-point validation (prerequisite, not done)
-
-Before the freeze: the deck at the family design point, its inverter gate, its noiseless run on development seeds,
-the margin and arrival checks at each boundary, and the cost per run. The zero-noise identity (v6 A.11) on this deck
-runs in the rehearsal. None of this is done yet.
-
-## B.5 No reference group
-
-XOR3 alone is not run as a reference group (decided). A failure is located by the arrival dates at every layer
-boundary and by the per-cell records, not by a separate group.
+[OPEN D-14] A five-layer network (y = ((a ⊕ b) ∧ c) ∨ d, explored in design runs) may be reported in a separate,
+**descriptive** annex, on separate seeds drawn by the same rule, whose results never enter the main count, the claim
+or any test. Whether it runs is the owner's decision.

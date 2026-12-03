@@ -26,7 +26,7 @@ distribution) **per gate type** (copy, both, either) and **per layer**.
 ## D.2 The conditions checked
 
 At the target T = (step − τ_min)/2 (A.5), on the measured values, for every read group of every cell of every drawn
-network, in both arms (the control arm's values say what the trim would have needed), and reported:
+network, in both arms (the sham arm's values say what the trim would have needed), and reported:
 - **Guarded** (skip rule; `rule_room` with the skip rule's under-write α = τ − 1): window and anchor hold when
   `trainError + ε < T` and `T + ε + (τ − 1) + max(trainError, testError) ≤ D`; with equal errors E and this target,
   `2(E + ε) + τ < D`. (`skip_room_iff` gives the exact `2(E + ε) + τ ≤ D` at the target E + 1 + ε; the chosen
