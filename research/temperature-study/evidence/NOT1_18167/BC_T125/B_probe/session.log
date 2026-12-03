@@ -1,0 +1,511 @@
+>>> set numdgt=16
+ERROR: (external)  no graphics interface;
+ please check if X-server is running,
+ or ngspice is compiled properly (see INSTALL)
+
+Note: Compatibility modes selected: hs a
+
+Warning: m=xx on .subckt line will override multiplier m hierarchy!
+
+
+Circuit: * layered network not1: 1 r cells, 1 inverters (development, not preregistered)
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+>>> setseed 18167
+>>> reset
+Reset re-loads circuit * layered network not1: 1 r cells, 1 inverters (development, not preregistered)
+
+Circuit: * layered network not1: 1 r cells, 1 inverters (development, not preregistered)
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+>>> delete all
+>>> stop when time >= 0.0001001
+>>> save v(xc1_0.p) v(xn0.p) v(xc1_0.vmem1) v(xc1_0.vmem2) v(xc1_0.x1.sum) v(xc1_0.x2.sum) v(xn0.vq)
+>>> tran 1u 0.06256 0 200n
+Doing analysis at TEMP = 125.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Note: Starting dynamic gmin stepping
+Warning: Dynamic gmin stepping failed
+Note: Starting true gmin stepping
+Note: True gmin stepping completed
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        1.8
+vr0                                       1.25
+vfire                                      0.8
+vreopen                                    1.2
+vcm                                        0.4
+vhi                                        0.7
+vlo                                        0.5
+vpre                                       1.3
+vinitc1_01                            0.384101
+ksc1_01                                      0
+krc1_01                                      1
+kpc1_01                                      0
+tsc1_01                                      1
+ampc1_01                                     1
+vinitc1_02                              0.3895
+ksc1_02                                      0
+krc1_02                                      1
+kpc1_02                                      0
+tsc1_02                                      1
+ampc1_02                                     1
+xc1_0.x1.gm                            0.74257
+xc1_0.x1.sen0                                0
+xc1_0.x1.rst0                              1.8
+xc1_0.x1.preb0                               0
+xc1_0.x1.sen                                 0
+xc1_0.x1.rst                               1.8
+xc1_0.x1.preb                                0
+xc1_0.x1.ibs                          0.626433
+xc1_0.x1.ibo                          0.626842
+xc1_0.x1.dq                            1.13893
+xc1_0.vmem1                           0.384886
+xc1_0.x1.admb                              1.8
+xc1_0.pb                                   1.8
+xc1_0.x1.xnad.n1                   2.14778e-08
+xc1_0.x1.adm                       8.88626e-05
+xc1_0.vq                               1.24979
+xc1_0.x1.vs                            1.29989
+xc1_0.x1.vgd                          0.940395
+xc1_0.x1.x                            0.400012
+xc1_0.x1.si                        8.82352e-05
+xc1_0.x1.sum                          0.407835
+xc1_0.x1.sd                                1.8
+xc1_0.x1.xop.tail                     0.966386
+xc1_0.x1.xop.o1m                      0.651623
+xc1_0.x1.xop.o1                        0.65721
+xc1_0.x1.vcmn                              0.4
+xc1_0.x1.xop.oz                        0.65721
+xc1_0.x1.vcmn0                             0.4
+xc1_0.x1.nzo                                 0
+glc1_01                                      0
+xc1_0.x1.drv                          0.407848
+xc1_0.x1.rsti0                             1.8
+xc1_0.x1.rsti                              1.8
+xc1_0.x1.xcmps.tail                    1.49813
+xc1_0.x1.xcmps.o1m                    0.854418
+xc1_0.x1.vrefsn                            0.7
+xc1_0.x1.xcmps.o1                  0.000681157
+xc1_0.x1.xcmps.o2                          1.8
+xc1_0.x1.xcmps.o3                  4.31854e-05
+xc1_0.x1.cmps                              1.8
+xc1_0.x1.vrefsn0                           0.7
+xc1_0.x1.vrefs                             0.7
+xc1_0.x1.nzc                                 0
+xc1_0.x1.adb                               1.8
+xc1_0.x1.ad                        5.06755e-05
+xc1_0.x1.nzi                                 0
+xc1_0.x1.en                        5.60158e-05
+xc1_0.x1.cmpb                       7.2153e-05
+xc1_0.x1.sba                               1.8
+xc1_0.x1.xnsa.n1                     0.0418353
+xc1_0.x1.a                         0.000192654
+xc1_0.x1.ab                                1.8
+xc1_0.x1.xla.x1.n1                 9.83362e-05
+xc1_0.x1.xla.x2.n1                   0.0244968
+xc1_0.x1.ad1                       0.000192654
+xc1_0.x1.sbc0                              1.8
+xc1_0.x1.xnsc.n1                   1.76696e-08
+xc1_0.x1.c                         0.000108901
+xc1_0.x1.cbar                              1.8
+xc1_0.x1.xlc.x1.n1                 5.39425e-05
+xc1_0.x1.xlc.x2.n1                   0.0144854
+xc1_0.x1.cd1                       0.000108901
+xc1_0.x1.cd2                               1.8
+xc1_0.x1.cdel                      8.07843e-05
+xc1_0.x1.sbb                               1.8
+xc1_0.x1.xnsb.n1                     0.0397976
+xc1_0.x1.b                           0.0001401
+xc1_0.x1.bb                                1.8
+xc1_0.x1.xlb.x1.n1                 7.18473e-05
+xc1_0.x1.xlb.x2.n1                    0.022182
+xc1_0.x1.sib                               1.8
+xc1_0.x1.xnsi.n1                   2.40159e-08
+xc1_0.x1.xnsi.n2                   1.20803e-08
+xc1_0.x2.gm                           0.741808
+xc1_0.x2.sen0                                0
+xc1_0.x2.rst0                              1.8
+xc1_0.x2.preb0                               0
+xc1_0.x2.sen                                 0
+xc1_0.x2.rst                               1.8
+xc1_0.x2.preb                                0
+xc1_0.x2.ibs                          0.625978
+xc1_0.x2.ibo                          0.624108
+xc1_0.x2.dq                            1.17534
+xc1_0.vmem2                            0.39069
+xc1_0.x2.admb                              1.8
+xc1_0.x2.xnad.n1                   2.57384e-08
+xc1_0.x2.adm                       8.53148e-05
+xc1_0.x2.vs                            1.29989
+xc1_0.x2.vgd                          0.939777
+xc1_0.x2.x                            0.400012
+xc1_0.x2.si                        8.81726e-05
+xc1_0.x2.sum                          0.411885
+xc1_0.x2.sd                                1.8
+xc1_0.x2.xop.tail                     0.968457
+xc1_0.x2.xop.o1m                      0.651055
+xc1_0.x2.xop.o1                        0.66113
+xc1_0.x2.vcmn                              0.4
+xc1_0.x2.xop.oz                        0.66113
+xc1_0.x2.vcmn0                             0.4
+xc1_0.x2.nzo                                 0
+glc1_02                                      0
+xc1_0.x2.drv                          0.411898
+xc1_0.x2.rsti0                             1.8
+xc1_0.x2.rsti                              1.8
+xc1_0.x2.xcmps.tail                    1.50925
+xc1_0.x2.xcmps.o1m                    0.852869
+xc1_0.x2.vrefsn                            0.7
+xc1_0.x2.xcmps.o1                  0.000683692
+xc1_0.x2.xcmps.o2                          1.8
+xc1_0.x2.xcmps.o3                  5.98611e-05
+xc1_0.x2.cmps                              1.8
+xc1_0.x2.vrefsn0                           0.7
+xc1_0.x2.vrefs                             0.7
+xc1_0.x2.nzc                                 0
+xc1_0.x2.adb                               1.8
+xc1_0.x2.ad                        0.000107864
+xc1_0.x2.nzi                                 0
+xc1_0.x2.en                        4.45715e-05
+xc1_0.x2.cmpb                      5.97457e-05
+xc1_0.x2.sba                               1.8
+xc1_0.x2.xnsa.n1                     0.0268364
+xc1_0.x2.a                         0.000124306
+xc1_0.x2.ab                                1.8
+xc1_0.x2.xla.x1.n1                 6.20432e-05
+xc1_0.x2.xla.x2.n1                   0.0215237
+xc1_0.x2.ad1                       0.000124306
+xc1_0.x2.sbc0                              1.8
+xc1_0.x2.xnsc.n1                    4.6026e-08
+xc1_0.x2.c                          0.00012113
+xc1_0.x2.cbar                              1.8
+xc1_0.x2.xlc.x1.n1                 6.14335e-05
+xc1_0.x2.xlc.x2.n1                   0.0349784
+xc1_0.x2.cd1                        0.00012113
+xc1_0.x2.cd2                               1.8
+xc1_0.x2.cdel                      5.98411e-05
+xc1_0.x2.sbb                               1.8
+xc1_0.x2.xnsb.n1                     0.0212513
+xc1_0.x2.b                         9.19858e-05
+xc1_0.x2.bb                                1.8
+xc1_0.x2.xlb.x1.n1                  4.6546e-05
+xc1_0.x2.xlb.x2.n1                   0.0365766
+xc1_0.x2.sib                               1.8
+xc1_0.x2.xnsi.n1                    3.4709e-08
+xc1_0.x2.xnsi.n2                   1.70092e-08
+xc1_0.ibm                             0.626444
+xc1_0.nzm                                    0
+xc1_0.vrefmn0                              0.8
+xc1_0.vrefm                                0.8
+xc1_0.vrefmn                               0.8
+xc1_0.xcmpm.tail                       1.74631
+xc1_0.xcmpm.o1m                       0.647847
+xc1_0.xcmpm.o1                         1.71485
+xc1_0.xcmpm.o2                       0.0302476
+xc1_0.xcmpm.o3                             1.8
+xc1_0.cmpm                         6.95797e-05
+xc1_0.cmpmb                                1.8
+xc1_0.sbp                                  1.8
+xc1_0.pbdel                                1.8
+xc1_0.xnsp.n1                      4.62042e-08
+xc1_0.rbp                                  1.8
+xc1_0.pdel                         8.18064e-05
+xc1_0.xnrp.n1                           1.4731
+xc1_0.p                            0.000143417
+xc1_0.xlp.x1.n1                    7.14724e-05
+xc1_0.xlp.x2.n1                        1.43376
+xc1_0.pd1                          0.000143417
+khn0                                         0
+kin0                                       1.8
+kjn0                                         0
+krn0                                         0
+kbn0                                       1.8
+xn0.ibm                               0.624206
+xn0.vq                                 1.24973
+xn0.nzm                                      0
+xn0.vrefmn0                                0.8
+xn0.vrefm                                  0.8
+xn0.vrefmn                                 0.8
+xn0.xcmpm.tail                         1.74933
+xn0.xcmpm.o1m                         0.641091
+xn0.xcmpm.o1                            1.7215
+xn0.xcmpm.o2                         0.0309278
+xn0.xcmpm.o3                               1.8
+xn0.cmpm                           0.000100429
+xn0.cmpmb                                  1.8
+xn0.sbp                                    1.8
+xn0.pbdel                                  1.8
+xn0.xnsp.n1                          1.819e-08
+xn0.rbp                                    1.8
+xn0.pdel                           6.62423e-05
+xn0.xnrp.n1                             1.5282
+xn0.p                              0.000140556
+xn0.pb                                     1.8
+xn0.xlp.x1.n1                      6.90209e-05
+xn0.xlp.x2.n1                          1.53517
+xn0.pd1                            0.000140556
+xn0.hg                                0.700948
+xn0.hd                             7.29713e-06
+xn0.hs                                 1.24973
+xn0.jg                                     1.8
+xn0.jd                                 1.33326
+xn0.js                                 1.24973
+gl                                           0
+b.xn0.bvrm#branch                            0
+b.xc1_0.bvrm#branch                          0
+b.xc1_0.x2.bvrs#branch                       0
+b.xc1_0.x2.bdrv#branch            -1.31799e-11
+b.xc1_0.x2.bvcmn#branch                      0
+b.xc1_0.x2.bpreb#branch                      0
+b.xc1_0.x2.brst#branch                       0
+b.xc1_0.x2.bsen#branch                       0
+b.xc1_0.x1.bvrs#branch              1.0842e-19
+b.xc1_0.x1.bdrv#branch            -1.31797e-11
+b.xc1_0.x1.bvcmn#branch                      0
+b.xc1_0.x1.bpreb#branch                      0
+b.xc1_0.x1.brst#branch                       0
+b.xc1_0.x1.bsen#branch                       0
+vgl#branch                                   0
+vglc1_02#branch                              0
+vglc1_01#branch                              0
+v.xn0.vaj#branch                   3.35318e-14
+v.xn0.vah#branch                   3.36033e-11
+v.xn0.vnzm#branch                            0
+vkbn0#branch                                 0
+vkrn0#branch                                 0
+vkjn0#branch                                 0
+vkin0#branch                                 0
+vkhn0#branch                                 0
+v.xc1_0.vnzm#branch                          0
+v.xc1_0.x2.vnzi#branch                       0
+v.xc1_0.x2.vnzo#branch                       0
+v.xc1_0.x2.vnzc#branch                       0
+v.xc1_0.x2.vrsti#branch                      0
+v.xc1_0.x1.vnzi#branch                       0
+v.xc1_0.x1.vnzo#branch                       0
+v.xc1_0.x1.vnzc#branch                       0
+v.xc1_0.x1.vrsti#branch                      0
+vampc1_02#branch                             0
+vtsc1_02#branch                              0
+vkpc1_02#branch                              0
+vkrc1_02#branch                              0
+vksc1_02#branch                              0
+vinitc1_02#branch                            0
+vampc1_01#branch                             0
+vtsc1_01#branch                              0
+vkpc1_01#branch                              0
+vkrc1_01#branch                              0
+vksc1_01#branch                              0
+vinitc1_01#branch                            0
+vpre#branch                       -1.74431e-08
+vlo#branch                          1.1335e-11
+vhi#branch                         3.39704e-11
+vcm#branch                         1.32973e-07
+vreopen#branch                     5.65942e-12
+vfire#branch                       1.69869e-11
+vr0#branch                        -1.40349e-07
+vdd#branch                        -0.000249223
+
+ Reference value :  0.00000e+00
+ Reference value :  1.65191e-05
+ Reference value :  5.35191e-05
+ Reference value :  8.65191e-05
+1 : condition met: stop  when time >= 0.0001001
+doAnalyses: Too many iterations without convergence
+
+tran simulation interrupted
+>>> print time[length(time)-1]
+time[length(time)-1] = 1.0009999999999999e-04
+>>> meas tran u1 avg v(xc1_0.vmem1) from=6.51e-05 to=0.0001001
+u1                  =  3.849215e-01 from=  6.510000e-05 to=  1.001000e-04
+>>> print u1
+u1 = 3.8492150000000003e-01
+>>> meas tran u2 avg v(xc1_0.x1.sum) from=6.51e-05 to=0.0001001
+u2                  =  4.078350e-01 from=  6.510000e-05 to=  1.001000e-04
+>>> print u2
+u2 = 4.0783500000000006e-01
+>>> meas tran u3 avg v(xc1_0.vmem2) from=6.51e-05 to=0.0001001
+u3                  =  3.907252e-01 from=  6.510000e-05 to=  1.001000e-04
+>>> print u3
+u3 = 3.9072519999999999e-01
+>>> meas tran u4 avg v(xc1_0.x2.sum) from=6.51e-05 to=0.0001001
+u4                  =  4.118846e-01 from=  6.510000e-05 to=  1.001000e-04
+>>> print u4
+u4 = 4.1188459999999999e-01
+>>> alter i.xc1_0.x1.idis dc = 0
+>>> alter i.xc1_0.x2.idis dc = 0
+>>> alter @vkhn0[pulse] = [ 0 1.8 0.0001661 1n 1n 5.999e-06 2 ]
+>>> alter @vkin0[pulse] = [ 1.8 0 0.0001601 1n 1n 4.999e-06 2 ]
+>>> alter @vkjn0[pulse] = [ 0 1 1 1n 1n 4.999e-06 2 ]
+>>> alter @vkrn0[pulse] = [ 0 1.8 0.0001801 1n 1n 1.999e-06 2 ]
+>>> alter @vkbn0[pulse] = [ 1.8 0 0.0001801 1n 1n 1.999e-06 2 ]
+>>> delete all
+>>> stop when time >= 0.0004001
+>>> stop when v(xn0.p) > 0.9
+>>> resume
+Doing analysis at TEMP = 125.000000 and TNOM = 27.000000
+
+ Reference value :  1.14820e-04
+ Reference value :  1.47620e-04
+ Reference value :  1.60101e-04
+ Reference value :  1.66100e-04
+ Reference value :  1.66112e-04
+ Reference value :  1.70463e-04
+ Reference value :  1.70465e-04
+10: condition met: stop  when v(xn0.p) > 0.9
+doAnalyses: pause requested
+
+simulation interrupted
+>>> print time[length(time)-1]
+time[length(time)-1] = 1.7046550883194231e-04
+>>> print v(xn0.p)[length(time)-1]
+v(xn0.p)[length(time)-1] = 9.1627475966845395e-01
+>>> meas tran r30 when v(xn0.p)=0.9 rise=1 from=0.0001591
+r30                 =  1.704655e-04
+>>> print r30
+r30 = 1.7046550000000000e-04
+>>> alter @vksc1_01[pulse] = [ 0 1 0.0001729 1n 1n 1.9999e-05 2 ]
+>>> alter @vkrc1_01[pulse] = [ 1 0 0.0001719 1n 1n 0.000121 2 ]
+>>> alter @vkpc1_01[pulse] = [ 0 1 0.0001729 1n 1n 0.00012 2 ]
+>>> alter vtsc1_01 dc = 0.0001729
+>>> alter vampc1_01 dc = 1
+>>> delete all
+>>> stop when time >= 0.0004001
+>>> stop when v(xc1_0.p) > 0.9
+>>> resume
+Doing analysis at TEMP = 125.000000 and TNOM = 27.000000
+
+ Reference value :  1.70466e-04
+ Reference value :  1.70466e-04
+ Reference value :  1.70466e-04
+ Reference value :  1.70467e-04
+ Reference value :  1.70468e-04
+ Reference value :  1.70468e-04
+ Reference value :  1.70491e-04
+ Reference value :  1.70629e-04
+ Reference value :  1.70674e-04
+ Reference value :  1.71901e-04
+ Reference value :  1.71902e-04
+ Reference value :  1.72225e-04
+ Reference value :  1.72901e-04
+ Reference value :  1.80091e-04
+ Reference value :  1.80152e-04
+ Reference value :  1.80153e-04
+ Reference value :  1.80153e-04
+ Reference value :  1.80154e-04
+ Reference value :  1.80168e-04
+ Reference value :  1.80287e-04
+ Reference value :  1.92900e-04
+ Reference value :  1.92902e-04
+ Reference value :  2.48001e-04
+ Reference value :  2.92902e-04
+ Reference value :  3.20416e-04
+ Reference value :  3.94016e-04
+11: condition met: stop  when time >= 0.0004001
+doAnalyses: pause requested
+
+simulation interrupted
+>>> print time[length(time)-1]
+time[length(time)-1] = 4.0021554276825611e-04
+>>> meas tran r43 when v(xn0.p)=0.9 rise=2 from=0.0001591
+
+Error: measure  r43  when(WHEN) : out of interval
+ meas tran r43 when v(xn0.p)=0.9 rise=2 from=0.0001591 failed!
+
+>>> meas tran q5 find v(xn0.vq) at=0.0001651
+q5                  =  1.249509e+00
+>>> print q5
+q5 = 1.2495090000000000e+00
+>>> meas tran q6 find v(xn0.vq) at=0.000180098
+q6                  =  7.445591e-01
+>>> print q6
+q6 = 7.4455910000000003e-01
+>>> delete all
+>>> stop when time >= 0.0005401
+>>> resume
+Doing analysis at TEMP = 125.000000 and TNOM = 27.000000
+
+ Reference value :  4.67616e-04
+13: condition met: stop  when time >= 0.0005401
+doAnalyses: pause requested
+
+simulation interrupted
+>>> print time[length(time)-1]
+time[length(time)-1] = 5.4021554276825951e-04
+>>> meas tran u7 avg v(xc1_0.vmem1) from=0.000505215542768 to=0.000540215542768
+u7                  =  3.851147e-01 from=  5.052155e-04 to=  5.402155e-04
+>>> print u7
+u7 = 3.8511470000000003e-01
+>>> meas tran u8 avg v(xc1_0.x1.sum) from=0.000505215542768 to=0.000540215542768
+u8                  =  4.078348e-01 from=  5.052155e-04 to=  5.402155e-04
+>>> print u8
+u8 = 4.0783480000000005e-01
+>>> meas tran u9 avg v(xc1_0.vmem2) from=0.000505215542768 to=0.000540215542768
+u9                  =  3.909184e-01 from=  5.052155e-04 to=  5.402155e-04
+>>> print u9
+u9 = 3.9091840000000000e-01
+>>> meas tran u10 avg v(xc1_0.x2.sum) from=0.000505215542768 to=0.000540215542768
+u10                 =  4.118845e-01 from=  5.052155e-04 to=  5.402155e-04
+>>> print u10
+u10 = 4.1188450000000004e-01
+>>> alter @vkhn0[pulse] = [ 0 1.8 0.0006061 1n 1n 5.999e-06 2 ]
+>>> alter @vkin0[pulse] = [ 1.8 0 0.0006001 1n 1n 4.999e-06 2 ]
+>>> alter @vkjn0[pulse] = [ 0 1 0.0006001 1n 1n 4.999e-06 2 ]
+>>> alter @vkrn0[pulse] = [ 0 1.8 0.0006201 1n 1n 1.999e-06 2 ]
+>>> alter @vkbn0[pulse] = [ 1.8 0 0.0006201 1n 1n 1.999e-06 2 ]
+>>> delete all
+>>> stop when time >= 0.0008401
+>>> stop when v(xn0.p) > 0.9
+>>> resume
+Doing analysis at TEMP = 125.000000 and TNOM = 27.000000
+
+ Reference value :  5.40816e-04
+ Reference value :  6.00100e-04
+ Reference value :  6.05102e-04
+ Reference value :  6.18038e-04
+ Reference value :  6.22100e-04
+ Reference value :  6.64293e-04
+ Reference value :  7.07893e-04
+ Reference value :  7.39293e-04
+ Reference value :  7.72693e-04
+ Reference value :  8.23493e-04
+14: condition met: stop  when time >= 0.0008401
+doAnalyses: pause requested
+
+simulation interrupted
+>>> print time[length(time)-1]
+time[length(time)-1] = 8.4029327260531071e-04
+>>> meas tran q11 find v(xn0.vq) at=0.0006051
+q11                 =  1.670882e+00
+>>> print q11
+q11 = 1.6708820000000000e+00
+>>> meas tran q12 find v(xn0.vq) at=0.000620098
+q12                 =  1.036097e+00
+>>> print q12
+q12 = 1.0360970000000000e+00
+>>> print v(xc1_0.x1.sum)[length(time)-1]
+v(xc1_0.x1.sum)[length(time)-1] = 4.0783475014628678e-01
+>>> print v(xc1_0.vmem1)[length(time)-1]
+v(xc1_0.vmem1)[length(time)-1] = 3.8525418759092522e-01
+>>> print @m.xc1_0.x1.xop.xm1.msky130_fd_pr__pfet_01v8_lvt[qg]
+@m.xc1_0.x1.xop.xm1.msky130_fd_pr__pfet_01v8_lvt[qg] = 9.1035399993973435e-14
+>>> print @m.xc1_0.x1.xmsi.msky130_fd_pr__nfet_01v8[qs]
+@m.xc1_0.x1.xmsi.msky130_fd_pr__nfet_01v8[qs] = -1.472732762012106e-19
+>>> print v(xc1_0.x2.sum)[length(time)-1]
+v(xc1_0.x2.sum)[length(time)-1] = 4.1188437044238307e-01
+>>> print v(xc1_0.vmem2)[length(time)-1]
+v(xc1_0.vmem2)[length(time)-1] = 3.9105788488398890e-01
+>>> print @m.xc1_0.x2.xop.xm1.msky130_fd_pr__pfet_01v8_lvt[qg]
+@m.xc1_0.x2.xop.xm1.msky130_fd_pr__pfet_01v8_lvt[qg] = 9.1106707981591459e-14
+>>> print @m.xc1_0.x2.xmsi.msky130_fd_pr__nfet_01v8[qs]
+@m.xc1_0.x2.xmsi.msky130_fd_pr__nfet_01v8[qs] = -1.343346955791646e-19
+>>> write trace.raw
+binary raw file "trace.raw"

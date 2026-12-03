@@ -1,0 +1,83 @@
+{
+ "deck": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/w11/REPO/research/temperature-study/krwrap.py",
+   "temp=-40",
+   "log=/home/user/w11/WORK/NOT1_18167/A_T-40/WRAP_LOG.jsonl",
+   "--",
+   "/home/user/w11/WORK/freeze/research/layered-networks/stage_d6.py",
+   "deck",
+   "/home/user/w11/WORK/freeze/research/layered-networks/specs/not1.json",
+   "/home/user/w11/WORK/NOT1_18167/A_T-40/deck.spice",
+   "overlay=config_inverter_c5.json"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 0.1,
+  "wall_s": 0.5,
+  "ended": "2026-12-03T18:49:06Z",
+  "missing": [],
+  "outputs": {
+   "deck.spice": "904b5d240a108190ee3eb1cec42f6dba43284cdce9b02873c6099efcf7fa729b"
+  }
+ },
+ "inverters": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/w11/REPO/research/temperature-study/krwrap.py",
+   "temp=-40",
+   "log=/home/user/w11/WORK/NOT1_18167/A_T-40/WRAP_LOG.jsonl",
+   "--",
+   "/home/user/w11/WORK/freeze/research/layered-networks/indeck_noise4.py",
+   "/home/user/w11/WORK/kit/research/circuit/inverter/instances",
+   "/home/user/w11/WORK/noise/research/layered-networks/noise4_budget.json",
+   "/home/user/w11/WORK/NOT1_18167/A_T-40/inv",
+   "--deck",
+   "/home/user/w11/WORK/NOT1_18167/A_T-40/deck.spice",
+   "--seed",
+   "18167"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 214.1,
+  "wall_s": 216.1,
+  "ended": "2026-12-03T18:52:42Z",
+  "missing": [],
+  "outputs": {
+   "inv/inverter_gate.json": "b09d6e8dfef27c0107dd3963520298d08f5a27fba6e6fef05a6b67d78e40e8d6",
+   "inv/SHA256SUMS": "e56b337ac77c8f19a77e9b30b844c8f77c734b5d60b67d3da2657ca9ac9e56e3",
+   "inv/K3_BUDGET.json": "3b70282c1f6e344d1ce8606d9916efa5de2efe1bb5e882976bfdf2a98765c651"
+  }
+ },
+ "D": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/w11/REPO/research/temperature-study/krwrap.py",
+   "temp=-40",
+   "log=/home/user/w11/WORK/NOT1_18167/A_T-40/WRAP_LOG.jsonl",
+   "--",
+   "/home/user/w11/WORK/freeze/research/layered-networks/stage_d6.py",
+   "run",
+   "/home/user/w11/WORK/freeze/research/layered-networks/specs/not1.json",
+   "/home/user/w11/WORK/NOT1_18167/A_T-40/D",
+   "18167",
+   "overlay=config_inverter_c5.json",
+   "rule=one-port",
+   "inverters=/home/user/w11/WORK/NOT1_18167/A_T-40/inv/inverter_gate.json"
+  ],
+  "status": "failed",
+  "rc": 1,
+  "cpu_s": 21.3,
+  "wall_s": 22.0,
+  "ended": "2026-12-03T18:53:04Z",
+  "missing": [],
+  "outputs": {
+   "D/record.json": "001488e0f213cca5dccf7fb80444bbc380e8685b50b84a49566ca85e23615b0b",
+   "D/prediction.json": "9808eb31560bb59ab2760a2875db3d8850ff3f3e413cb56296fd6c974cc59194"
+  }
+ }
+}
