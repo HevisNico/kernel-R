@@ -11,11 +11,15 @@ runs as a pair on the same mismatch and noise: a self-trim arm and a sham arm (s
 | `arms.py` | the calibration session (noise seed 10 S + 4) and the trim session of each arm in stage D, N0 and N1-N3 (sealed commands replayed, D-2) |
 | `boundary_check.py` | the mechanical controller-boundary check over the action logs (form, then a replay on the latch bits alone) |
 | `campaign_v7.py` | the runner: v6's step machinery reused, the pair graph, D-5 (one rerun after an interruption), D-13 (2x2 option) |
-| `analysis_v7.py` | the two-arm analysis: four-cell table, held counts, exact one-sided McNemar; secondary K0-seal conformity |
-| `draw_v7.py`, `excluded_v7.py` | the drand quicknet draw (600 s announce rule) and the exclusion list (10 S + 0..4) |
+| `analysis_v7.py` | the two-arm analysis (draft C.1-C.4.3): holds, failure categories, paired tables, exact one-sided McNemar, Clopper-Pearson bound, conformity, restricted comparison, letters against outputs, A.6 checks from the sealed Lean record |
+| `naive.py` | the naive predictors (C.5) and the proof-budget report (D.2) |
+| `eta.py` | the trim write's noise term eta_K3 in the K3 budget (D.4), a wrapper of v6's budget, byte-identical at 0 |
+| `records_v7.py` | the record commit, the barrier and the results publications (C.6) |
+| `draw_v7.py`, `excluded_v7.py` | the drand quicknet draw (600 s announce rule, NET7 formula) and the exclusion list (E.5, 10 S + 0..4) |
 | `PLACEHOLDERS.json` | the values the rehearsal fixes (null until then; campaign mode refuses while any is null) |
 
 Tests: `python -B tests/run_suite.py` (no simulation).
 
-Still open until the draft text arrives: the HELD rule (here: all four runs held), where the D-9 guard applies, the v7
-record commit and barrier (campaign mode refuses until they exist), the 5- and 7-layer and crypto exclusion lines.
+Still open: the nominal model of the "nominal writes" predictor (C.5), the ln-unit conversion of the native
+budget condition and the unit of eta_K3 (P-14), the crypto and feasibility exclusion lines (P-34, P-22), and every
+value of `PLACEHOLDERS.json`.

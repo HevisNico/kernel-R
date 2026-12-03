@@ -256,8 +256,10 @@ def letters_vs_outputs(facts, top_cell):
 
 # ================================================================================================ the whole
 
-def analyse_facts(facts, n_pairs=N_PAIRS, top_cell="c3_0"):
-    """FACTS: {seed: {arm: facts}} over EVERY drawn seed (a seed without records has empty facts: a failure)."""
+def analyse_facts(facts, n_pairs=N_PAIRS, top_cell="c3_0", eps_steps=None, tau_steps=None, nominal_words=None):
+    """FACTS: {seed: {arm: facts}} over EVERY drawn seed (a seed without records has empty facts: a failure).
+    EPS_STEPS, TAU_STEPS (D.2) and NOMINAL_WORDS (C.5) come from the completed text; None: reported not computed."""
+    import naive
     seeds = sorted(facts)
     rows = {}
     for s in seeds:
@@ -302,6 +304,13 @@ def analyse_facts(facts, n_pairs=N_PAIRS, top_cell="c3_0"):
                                  for arm in ARMS}),
         restricted=restricted,
         letters_vs_outputs=letters_vs_outputs(facts, top_cell),
+        naive_predictors=naive.naive_table(
+            [dict(seed=s, arm=arm, run=n, obs=r["obs"], sham_seal=facts[s]["sham"].get("sealed_prediction"))
+             for s in seeds for arm in ARMS for n, r in facts[s][arm].get("runs", {}).items()
+             if completed(r) and r.get("obs") is not None], nominal_words),
+        budget={str(s): {arm: naive.budget_rows(facts[s][arm].get("sealed_cells") or [], eps_steps, tau_steps)
+                         for arm in ARMS} for s in seeds} if eps_steps is not None and tau_steps is not None
+        else "not computed: eps and tau are placeholders (P-1, P-2)",
         rows={str(s): rows[s] for s in seeds})
 
 
@@ -358,7 +367,7 @@ def run_facts(spec, arm_dir, n, step):
     import spec as specmod
     st = (step or {}).get("status", "missing")
     f = dict(step=st, interrupted_twice=st == "interrupted" and bool((step or {}).get("rerun")), record_status=None,
-             own_check=False, outside=[], diffs=None, lessons=[], tests={})
+             own_check=False, outside=[], diffs=None, lessons=[], tests={}, obs=None)
     rec_path = Path(arm_dir) / n / "noisy_record.json"
     if not rec_path.is_file():
         return f
@@ -373,8 +382,10 @@ def run_facts(spec, arm_dir, n, step):
     if rg is not None:
         f["outside"] = [dict(port=f"{x['cell']}/{x['port']}", slot=x["slot"], round=n)
                         for x in arrival_bound.check_record(rec, rg)["outside"]]
+    obs = compare_d2.observed(s, rec)
+    f["obs"] = dict(words=obs["words"], cells=obs["cells"])
     if pred and pred.get("prediction") is not None and rec.get("status") == "done":
-        f["diffs"] = compare_d2.differences(pred["prediction"], compare_d2.observed(s, rec))
+        f["diffs"] = compare_d2.differences(pred["prediction"], obs)
     return f
 
 
@@ -397,7 +408,8 @@ def facts_of(pair_dir, spec, boundary=None):
         if bad is None:
             pred = sealmod.load(pd / arm / "seal", status["tag"], status["seed"])
             v5 = (pred or {}).get("v5") or {}
-            f.update(eligible=bool((v5.get("eligibility") or {}).get("eligible")), room=bool((pred or {}).get("room_K3")))
+            f.update(eligible=bool((v5.get("eligibility") or {}).get("eligible")), room=bool((pred or {}).get("room_K3")),
+                     sealed_cells=(pred or {}).get("cells"), sealed_prediction=(pred or {}).get("prediction"))
         if arm == "selftrim" and plan:
             f["trim_refused"] = [f"{k}: {r['refused']}" for k, r in sorted(plan["groups"].items()) if "refused" in r]
             f["trim_refused"] += trim_lean_conditions(pred, plan)

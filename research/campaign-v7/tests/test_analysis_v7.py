@@ -191,6 +191,20 @@ class Whole(unittest.TestCase):
         self.assertEqual(r["conformity"]["table"]["both"], 60)          # C.4.1 does not ask for the trim to apply
         self.assertEqual(r["restricted"]["K3"]["seeds"], 33)
 
+    def test_naive_and_budget_wired(self):
+        obs = dict(words={"1/0/0": "sF"}, cells={"1": {"c3_0": True}})
+        runs = {n: dict(run(), obs=obs) for n in A.RUNS}
+        lc = dict(gate="copy", help=0, gain={"1": 0, "2": 0}, dose=1000, threshold=100000, maxWrites=4, rail=10 ** 6,
+                  trainError=10, testError=10)
+        cells = [dict(cell="c3_0", measured=True, lean_cell=dict(K0=lc, K3=lc))]
+        facts = {1: dict(selftrim=dict(arm(runs=runs), sealed_cells=cells),
+                         sham=dict(arm(runs=runs), sealed_cells=cells, sealed_prediction=obs))}
+        r = A.analyse_facts(facts, n_pairs=1)
+        self.assertEqual(r["naive_predictors"]["untrimmed seal"]["selftrim"]["K3"]["letter_accuracy"], 1.0)
+        self.assertIsInstance(r["budget"], str)
+        r = A.analyse_facts(facts, n_pairs=1, eps_steps="0.05", tau_steps="1/64")
+        self.assertTrue(r["budget"]["1"]["sham"][0]["guarded"])
+
     def test_all_held(self):
         r = A.analyse_facts({s: dict(selftrim=arm(), sham=arm(room=False)) for s in range(60)})
         self.assertEqual(r["primary"]["claim"], "established")
