@@ -1,8 +1,11 @@
 """Campaign v7: the two arms of a pair, each step a command (campaign_v7.py runs them as subprocesses).
 
-  arms.py calib  SPEC SEED OUTDIR overlay=FILE                   the calibration session and the sealed plan
-  arms.py stage_d ARM PLAN.json SPEC OUT SEED [stage_d6 flags]   stage D of ARM's network (the trim session's writes,
-                                                                 then stage_d6 unchanged): the arm's K0 seal
+  arms.py calib  SPEC SEED OUTDIR overlay=FILE tau_min=1/64 single_port=0|1
+                                                                 the calibration session and the sealed plan
+  arms.py stage_d ARM PLAN.json SPEC OUT SEED eta_k3=MV [stage_d6 flags]
+                                                                 stage D of ARM's network (the trim session's writes,
+                                                                 then stage_d6 unchanged, its K3 budget with the
+                                                                 trim write's noise term eta_k3, eta.py): the arm's seal
   arms.py stagen  ARM PLAN.json NOISE_TREE SPEC OUT SEED ROUND [controls4 flags]
                                                                  one network run of ARM (N0, N1-N3): the trim session's
                                                                  writes, then controls4 stagen unchanged
@@ -21,6 +24,7 @@ TRIM_ACTIONS.json (the action log, arm and plan sha256 in its header) and TRIM_V
 The frozen modules are imported unchanged. Their network class is replaced, for this process only, by a subclass whose
 constructor ends with the trim session (as research/self-trim-sim selftrim.py stage_d and stagen do).
 """
+from fractions import Fraction
 import hashlib
 import json
 import os
@@ -80,6 +84,9 @@ def cmd_calib(spec_path, seed, outdir, *rest):
     import spec as specmod
     import stage_d
     kw, _ = kw_of(rest)
+    missing = sorted({"overlay", "tau_min", "single_port"} - set(kw))
+    if missing or kw.get("single_port") not in ("0", "1"):
+        raise SystemExit(f"refused: calib needs overlay=, tau_min=, single_port=0|1 (missing {missing})")
     s = specmod.load(spec_path)
     cfg, _ = stage_d.config(kw["overlay"])
     out = Path(outdir)
@@ -105,11 +112,12 @@ def cmd_calib(spec_path, seed, outdir, *rest):
     cj = cells_of(s, cfg)
     term = T.NetTerminal("selftrim", factory=factory)
     try:
-        cal = C.calibrate(C.ControllerView(term), [tuple(x) for x in cj["cells"]], cj["a_train"])
+        cal = C.calibrate(C.ControllerView(term), [tuple(x) for x in cj["cells"]], cj["a_train"],
+                          single_port=kw["single_port"] == "1")
     finally:
         term.close()
     cal.update(spec=s["tag"], seed=int(seed), noise_seed=ns)
-    p = C.plan(cal)
+    p = C.plan(cal, tau_min=float(Fraction(kw["tau_min"])))
     write(out / "CELLS.json", cj)
     write(out / "CALIB_ACTIONS.json", log_doc("calib", "calib", term, noise_seed=ns))
     write(out / "CALIB_VERIFY.json", dict(note="verification only: never read by the controller", records=term.verification))
@@ -133,9 +141,14 @@ def trim_session(net, arm, plan, out):
 
 def cmd_stage_d(arm, plan_path, spec_path, out, seed, *flags):
     sys.path.insert(0, str(LN))
+    import eta
     import stage_d
     import stage_d6
     plan = load_plan(plan_path)
+    eta_k3 = [x.split("=", 1)[1] for x in flags if x.startswith("eta_k3=")]
+    flags = [x for x in flags if not x.startswith("eta_k3=")]
+    if len(eta_k3) != 1:
+        raise SystemExit("refused: stage_d needs exactly one eta_k3=")
     if arm not in T.ARMS:
         raise SystemExit(f"refused: arm {arm!r}")
     base = stage_d.StageDNetwork
@@ -146,7 +159,8 @@ def cmd_stage_d(arm, plan_path, spec_path, out, seed, *flags):
             trim_session(self, arm, plan, out_)
     stage_d.StageDNetwork = TrimmedNetwork
     try:
-        return 0 if stage_d6.main(["run", spec_path, out, seed, *flags]) else 1
+        with eta.k3(eta_k3[0], eta.trimmed_cells(plan) if arm == "selftrim" else ()):
+            return 0 if stage_d6.main(["run", spec_path, out, seed, *flags]) else 1
     finally:
         stage_d.StageDNetwork = base
 

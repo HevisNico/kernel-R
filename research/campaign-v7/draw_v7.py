@@ -34,7 +34,7 @@ GROUP = "XOR3"
 NOISE_J = range(5)
 ANNOUNCE_DELAY_S = 600                                      # D-10
 SIZES = dict(rehearsal=None, campaign=60)                   # rehearsal: PLACEHOLDER
-LABELS = dict(rehearsal=None, campaign="NET7")              # rehearsal: PLACEHOLDER (P-12)
+LABELS = dict(rehearsal="NET7-REHEARSAL", campaign="NET7")   # the rehearsal's, if P-12 chooses drand
 N_MACHINES = None                                           # PLACEHOLDER: fixed by the rehearsal (D-13)
 SPEC = "specs/xor3.json"
 FORMAT = "campaign-v7-draw/1"

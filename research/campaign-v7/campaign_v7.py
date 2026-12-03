@@ -44,7 +44,8 @@ ARMS = ("selftrim", "sham")
 ROUNDS = (1, 2, 3)
 PLACEHOLDERS = HERE / "PLACEHOLDERS.json"
 PLAN_KEYS = {"mode", "machine", "seeds", "draw_sha256", "overlay", "testError_rule", "kit_tree", "noise_tree",
-             "kit_commit", "noise_commit", "threads", "cores", "disk_guard_gb", "time_limits_s", "remote", "base"}
+             "kit_commit", "noise_commit", "threads", "cores", "disk_guard_gb", "time_limits_s", "remote", "base",
+             "tau_min", "single_port", "eta_k3"}
 KINDS = ("deck", "inverters", "calib", "D", "v5", "seal", "N")
 
 
@@ -93,6 +94,14 @@ class Plan:
         self.kit = self.kit_tree / "research" / "circuit" / "inverter" / "instances"
         self.budget = self.nz / "noise4_budget.json"
         self.threads = p["threads"]
+        from fractions import Fraction
+        try:
+            tm = Fraction(str(p["tau_min"]))
+        except (ValueError, ZeroDivisionError):
+            raise Refused(f"refused: tau_min {p['tau_min']!r} is not a fraction")
+        if not 0 < tm < 1 or not isinstance(p["single_port"], bool) or float(p["eta_k3"]) < 0:
+            raise Refused("refused: tau_min must lie in (0, 1), single_port be a boolean, eta_k3 >= 0")
+        self.tau_min, self.single_port, self.eta_k3 = str(tm), p["single_port"], p["eta_k3"]
         self.seeds = [int(s) for s in p["seeds"]]
         self.remote, self.base, self.machine = p["remote"], p["base"], p["machine"]
         self.record_branch, self.results_branch = __import__("records_v7").branches(p["mode"], p["machine"])
@@ -172,13 +181,15 @@ class Pair(V6.Instance):
                                       d / "deck.spice", "--seed", seed],
                         ["inv/inverter_gate.json", "inv/SHA256SUMS", "inv/K3_BUDGET.json"], "inverters", LN, self.s["m"]))
         out.append(("calib", self.threaded([PY, "-B", HERE / "arms.py", "calib", sp, seed, d / "calib",
-                                            f"overlay={p.overlay}"]),
+                                            f"overlay={p.overlay}", f"tau_min={p.tau_min}",
+                                            f"single_port={int(p.single_port)}"]),
                     ["calib/PLAN.json", "calib/CALIB.json", "calib/CALIB_ACTIONS.json", "calib/CELLS.json"], "calib",
                     LN, self.cores_of()))
         for arm in ARMS:
             a = d / arm
             out.append((f"D_{arm}", self.threaded([PY, "-B", HERE / "arms.py", "stage_d", arm, d / "calib" / "PLAN.json",
-                                                   sp, a / "D", seed, f"overlay={p.overlay}", f"rule={p.rule}", *inv]),
+                                                   sp, a / "D", seed, f"eta_k3={p.eta_k3}", f"overlay={p.overlay}",
+                                                   f"rule={p.rule}", *inv]),
                         [f"{arm}/D/record.json", f"{arm}/D/prediction.json", f"{arm}/D/TRIM_ACTIONS.json"], "D", LN,
                         self.cores_of()))
             out.append((f"v5_{arm}", [PY, "-B", LN / "stage_d7.py", "augment", sp, a / "D", a / "V5", *inv],

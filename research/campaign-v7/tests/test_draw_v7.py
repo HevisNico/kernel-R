@@ -79,6 +79,7 @@ class Draw(unittest.TestCase):
             D.draw("campaign", ROUND, PUSH, excluded(), verify=ok_verify)              # N_MACHINES unset
         with self.assertRaises(SystemExit):
             D.draw("rehearsal", ROUND, PUSH, excluded(), n_machines=4, verify=ok_verify)  # size unset
+        self.assertEqual(D.LABELS["rehearsal"], "NET7-REHEARSAL")
 
     def test_bad_excluded_refused(self):
         with self.assertRaises(SystemExit):

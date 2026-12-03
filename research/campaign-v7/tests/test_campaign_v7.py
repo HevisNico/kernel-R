@@ -18,7 +18,8 @@ LIMITS = {k: 60 for k in R.KINDS}
 def plan(**kw):
     p = dict(mode="test", machine="K01", seeds=[11111, 22222], draw_sha256="0" * 64, overlay="config_inverter_c5.json",
              testError_rule="one-port", kit_tree="/kit", noise_tree="/noise", kit_commit="k", noise_commit="n",
-             threads=1, cores=4, disk_guard_gb=0, time_limits_s=dict(LIMITS), remote="/remote.git", base="0" * 40)
+             threads=1, cores=4, disk_guard_gb=0, time_limits_s=dict(LIMITS), remote="/remote.git", base="0" * 40,
+             tau_min="1/64", single_port=False, eta_k3=0)
     p.update(kw)
     return p
 
@@ -101,6 +102,14 @@ class Plans(unittest.TestCase):
             R.Plan(dict(plan(), extra=1), "test")
         with self.assertRaises(SystemExit):
             R.Plan(plan(time_limits_s={"N": 1}), "test")
+        for bad in (dict(tau_min="0"), dict(tau_min="x"), dict(single_port=1), dict(eta_k3=-1)):
+            with self.assertRaises(SystemExit):
+                R.Plan(plan(**bad), "test")
+        pr = R.Pair(R.Machine(R.Plan(plan(tau_min="1/32", single_port=True), "test"), Path(tempfile.mkdtemp()),
+                              dict(LAYERED_ENV_SHA256="e")), 11111)
+        argv = [str(x) for x in dict((s[0], s) for s in pr.steps_chain())["calib"][1]]
+        self.assertIn("tau_min=1/32", argv)
+        self.assertIn("single_port=1", argv)
 
     def test_placeholders_listed(self):
         self.assertIn("epsilon", R.placeholders_missing())
