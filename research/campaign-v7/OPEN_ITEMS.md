@@ -99,5 +99,5 @@ Retired: P-6 to P-10 (the network is v6's; no new deck, schedule, patterns or wi
 10. **C.4.3 classes** (approved by the owner). The order makes the classes exclusive; the reviewer reproduced v6's split
     with it (with room 166 class 1; without room 200 / 21 / 0 / 4 / 1). Terms confirmed against the v6 record:
     letters are training letters; cell bits and outputs come from the test slots, the output being the top cell's bit.
-11. **A.6 made strict** (provisional, own commit, pending the owner's confirmation). Any A.6 condition on any group
+11. **A.6 made strict** (decided by the owner). Any A.6 condition on any group
     fails the self-trim arm (`trim not applicable`), even with a seal and conforming runs; C.1 gains condition 5.
