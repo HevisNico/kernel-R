@@ -82,8 +82,7 @@ arrival ranges (v6 A.3), at 27 °C, typical corner, the family design point (App
 composition. One v6 rule is made stricter by v7's counting (section 5): an arrival out of its sealed range is a
 failure of the arm, not "premise violated, not counted".
 
-A five-layer network may appear only in an optional, **descriptive** annex, on separate seeds, whose results never
-enter the main count [OPEN D-14].
+v7 runs no other network: there is no five-layer annex (D-14, decided: no).
 
 ## 4. The design
 

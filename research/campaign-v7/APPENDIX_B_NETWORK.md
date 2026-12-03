@@ -27,8 +27,7 @@ Part of the campaign-v7 draft preregistration (`PREDICTION.md`). "v6" is
 - **An ineligible arm** has no prediction, as in v6, and that is a failure of the arm, not an abstention outside the
   count.
 
-## B.3 Optional descriptive annex
+## B.3 No other network
 
-[OPEN D-14] A five-layer network (y = ((a ⊕ b) ∧ c) ∨ d, explored in design runs) may be reported in a separate,
-**descriptive** annex, on separate seeds drawn by the same rule, whose results never enter the main count, the claim
-or any test. Whether it runs is the owner's decision.
+v7 runs no other network: no deeper network and no descriptive annex (D-14, decided: no). The five- and seven-layer
+design runs stay development work; their seeds are excluded (E.5).

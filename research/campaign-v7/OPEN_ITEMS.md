@@ -20,7 +20,7 @@ freeze.
 | D-11 | §1, §4 | **Decided**: N = 60 paired seeds. |
 | D-12 | §4, C.1 | **Decided**: each arm N0 + N1–N3, as in v6. |
 | D-13 | §4, C.9 | **OPEN, decided by the rehearsal check**: 2×2-thread scheduling, only if byte-identical. |
-| D-14 | §3, B.3 | **OPEN, for the owner**: whether an optional, descriptive five-layer annex runs, on separate seeds, outside every count. |
+| D-14 | §3, B.3 | **Decided by the owner: no.** There is no five-layer annex in v7. |
 
 ## Code still to write
 
@@ -78,7 +78,6 @@ Retired: P-6 to P-10 (the network is v6's; no new deck, schedule, patterns or wi
 - **The OSF timestamp** of the completed text, before the announce commit (E.1). It is an external publication made
   by the owner; registering may require an account name, while the files carry only the registration identifier and
   time.
-- D-14, the optional descriptive annex.
 - The approval, in the owner's own words, of the exact commit to push.
 
 ## Review notes
