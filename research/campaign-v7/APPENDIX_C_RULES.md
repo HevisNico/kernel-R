@@ -13,14 +13,17 @@ An arm holds on a seed iff all of the following:
    range (v6 A.3; B.1–B.2);
 3. each of the three noisy rounds N1, N2, N3 completed and conforms in the same way (R1: each round judged alone,
    v6 A.4);
-4. no blocking check of the analysis failed for that arm (C.10).
+4. no blocking check of the analysis failed for that arm (C.10);
+5. for the self-trim arm: no condition of A.6 on any group (a controller refusal, or an analysis-side condition from
+   the sealed Lean record); otherwise it fails with `trim not applicable`, whatever its seal and runs.
 
 Anything else is a failure of the arm. "Completed" is judged after the mandatory rerun of C.8, where it applies.
 
 ## C.2 Failure categories
 
 Every failure is named with exactly one category, the first that applies:
-`not eligible` · `no room at K3` · `trim not applicable` (A.6, including a stop above maxWrites) · `stage D failed` · `interrupted twice` (C.8) ·
+`not eligible` · `no room at K3` · `trim not applicable` (self-trim arm only: any condition of A.6 on any group, including a stop above maxWrites,
+even with a seal and conforming runs) · `stage D failed` · `interrupted twice` (C.8) ·
 `simulator failure` · `timeout` · `stopped by its own check` · `arrival out of range` (with the port and round) ·
 `differs` (with the first differing letter, bit or output, and the round) · `check failed`.
 

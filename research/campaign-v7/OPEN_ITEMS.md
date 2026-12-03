@@ -81,7 +81,7 @@ Retired: P-6 to P-10 (the network is v6's; no new deck, schedule, patterns or wi
 ## Review notes
 
 1. **"Acquired their margin" when a write is skipped.** A cell whose computed shift is below τ_min receives no write.
-   The report counts skipped writes per network.
+   The report counts skipped writes per network; a skipped write is not an A.6 condition and does not fail the arm.
 2. **Guarded and native units.** One stated conversion is needed (P-14).
 3. **Both cells, one group write.** The equal split cannot use the greedy split; some cells may fail a single-port
    silent clause after the trim (`both_silent_split_iff`): failures of the self-trim arm (A.6).
@@ -99,3 +99,5 @@ Retired: P-6 to P-10 (the network is v6's; no new deck, schedule, patterns or wi
 10. **C.4.3 classes** (approved by the owner). The order makes the classes exclusive; the reviewer reproduced v6's split
     with it (with room 166 class 1; without room 200 / 21 / 0 / 4 / 1). Terms confirmed against the v6 record:
     letters are training letters; cell bits and outputs come from the test slots, the output being the top cell's bit.
+11. **A.6 made strict** (provisional, own commit, pending the owner's confirmation). Any A.6 condition on any group
+    fails the self-trim arm (`trim not applicable`), even with a seal and conforming runs; C.1 gains condition 5.

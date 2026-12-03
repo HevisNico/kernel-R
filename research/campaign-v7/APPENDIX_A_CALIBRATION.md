@@ -91,7 +91,11 @@ there is no separate trim session.
 
 ## A.6 When the trim cannot apply
 
-Stated in advance, all counted as failures of the arm if they leave it unpredictable.
+Stated in advance. **Any condition below, on any group of any cell, makes the self-trim arm fail** on that seed, with
+the category `trim not applicable` (C.2), **even if the arm has a seal and its runs conform**: the claim says the cells
+acquired their margin through their own reads and writes. The conditions concern the trim and apply to the self-trim
+arm only. A skipped write (u < τ_min, A.4) is not such a condition and does not fail the arm; skipped writes are
+counted per network. Conformity (C.4.1) is unchanged.
 - **Recorded by the controller** during the calibration session or the computation of the plan:
   - a crossing outside the probe range;
   - a fraction k outside the level box.
