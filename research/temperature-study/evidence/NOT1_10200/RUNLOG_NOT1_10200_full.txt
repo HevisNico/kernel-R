@@ -1,0 +1,66 @@
+GUARD: ok (plan c4b2c6d7cd2bd582f04006146078a4525c625a00, runbook_2 ac1f5a3ad9f78f83)
+skip c27_chain (ended, rc 0)
+skip c27_seal (ended, rc 0)
+skip c27_n0 (ended, rc 0)
+skip c27_n0check (ended, rc 0)
+skip c27_preset (ended, rc 0)
+skip c27_ref (ended, rc 0)
+skip c27_refcheck (ended, rc 0)
+skip c27_mmdecks (ended, rc 0)
+skip c27_mmcheck (ended, rc 0)
+controls ok: 1
+step A_chain_T-40 rc 0
+step A_chain_T60 rc 0
+step A_chain_T0 rc 0
+step A_chain_T-20 rc 0
+step A_chain_T70 rc 0
+step A_chain_T85 rc 0
+step A_chain_T125 rc 0
+remote: 
+remote: Create a pull request for 'evidence/temperature-study-W11' on GitHub by visiting:        
+remote:      https://github.com/HevisNico/kernel-R/pull/new/evidence/temperature-study-W11        
+remote: 
+step A_barrier_T-20 rc 0
+step A_barrier_T-40 rc 1
+step A_barrier_T0 rc 0
+step A_barrier_T60 rc 0
+step A_barrier_T70 rc 0
+step A_barrier_T85 rc 0
+step A_barrier_T125 rc 0
+step A_n0_T-40 rc 0
+step A_n0_T-20 rc 0
+step A_n0_T70 rc 0
+step A_n0_T0 rc 0
+step A_n0_T60 rc 0
+step A_n0_T85 rc 0
+step A_n0_T125 rc 0
+step A_check_T-40 rc 0
+step A_check_T-20 rc 0
+step A_check_T0 rc 0
+step A_check_T60 rc 0
+step A_check_T85 rc 0
+step A_check_T70 rc 0
+step A_check_T125 rc 0
+step BC_T-40 rc 0
+step BC_T0 rc 0
+step BC_T85 rc 0
+step BC_T60 rc 0
+step BC_T-20 rc 0
+step BC_T70 rc 0
+step BC_T125 rc 0
+step BC_check_T-40 rc 0
+step BC_check_T-20 rc 0
+step BC_check_T60 rc 0
+step BC_check_T0 rc 0
+step BC_check_T70 rc 0
+step BC_check_T85 rc 0
+step BC_check_T125 rc 0
+Traceback (most recent call last):
+  File "/home/user/w11/REPO/research/temperature-study/analyze_t.py", line 316, in <module>
+    r = run(pos[0], *pos[1:5], write_mV=float(kw.get("write_mV", 0.5)))
+  File "/home/user/w11/REPO/research/temperature-study/analyze_t.py", line 233, in run
+    return compare(arm, spec, pred, rec, ref, write_mV)
+  File "/home/user/w11/REPO/research/temperature-study/analyze_t.py", line 179, in compare
+    for k, w in sorted(p["words"].items()):
+                       ~^^^^^^^^^
+TypeError: 'NoneType' object is not subscriptable

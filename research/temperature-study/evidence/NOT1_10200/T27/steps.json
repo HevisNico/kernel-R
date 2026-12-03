@@ -1,0 +1,163 @@
+{
+ "deck": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/w11/WORK/freeze/research/layered-networks/stage_d6.py",
+   "deck",
+   "/home/user/w11/WORK/freeze/research/layered-networks/specs/not1.json",
+   "/home/user/w11/WORK/NOT1_10200/T27/deck.spice",
+   "overlay=config_inverter_c5.json"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 0.1,
+  "wall_s": 0.5,
+  "ended": "2026-12-03T16:13:21Z",
+  "missing": [],
+  "outputs": {
+   "deck.spice": "519a6ce2db19bb6cf7b454f7b9fc6d86b0bf2ad8a4fdb8c6cfd09587272a4c02"
+  }
+ },
+ "inverters": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/w11/WORK/freeze/research/layered-networks/indeck_noise4.py",
+   "/home/user/w11/WORK/kit/research/circuit/inverter/instances",
+   "/home/user/w11/WORK/noise/research/layered-networks/noise4_budget.json",
+   "/home/user/w11/WORK/NOT1_10200/T27/inv",
+   "--deck",
+   "/home/user/w11/WORK/NOT1_10200/T27/deck.spice",
+   "--seed",
+   "10200"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 139.3,
+  "wall_s": 139.6,
+  "ended": "2026-12-03T16:15:40Z",
+  "missing": [],
+  "outputs": {
+   "inv/inverter_gate.json": "07bfa169b0ea843d8f92b29a9baf7ed902c254316b4dc2312e58ef5def78ff1f",
+   "inv/SHA256SUMS": "34779606c5ff2ecc345144b71ffe96745791fe26ddcd88ba06efe6d143ccfc59",
+   "inv/K3_BUDGET.json": "eb128278365d8254e38a9dadcbb15408e353430d1881fff1541563a13615770e"
+  }
+ },
+ "D": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/w11/WORK/freeze/research/layered-networks/stage_d6.py",
+   "run",
+   "/home/user/w11/WORK/freeze/research/layered-networks/specs/not1.json",
+   "/home/user/w11/WORK/NOT1_10200/T27/D",
+   "10200",
+   "overlay=config_inverter_c5.json",
+   "rule=one-port",
+   "inverters=/home/user/w11/WORK/NOT1_10200/T27/inv/inverter_gate.json"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 188.0,
+  "wall_s": 189.6,
+  "ended": "2026-12-03T16:18:50Z",
+  "missing": [],
+  "outputs": {
+   "D/record.json": "668689d7f67d885daea64d1edc300213f95ecace707443ca7281132cadf185fd",
+   "D/prediction.json": "54ed6b4f8aa4b47a76c48fa7c5a372b4dd7c3de1b45192fb344a3092bf247ce5"
+  }
+ },
+ "v5": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/w11/WORK/freeze/research/layered-networks/stage_d7.py",
+   "augment",
+   "/home/user/w11/WORK/freeze/research/layered-networks/specs/not1.json",
+   "/home/user/w11/WORK/NOT1_10200/T27/D",
+   "/home/user/w11/WORK/NOT1_10200/T27/V5",
+   "inverters=/home/user/w11/WORK/NOT1_10200/T27/inv/inverter_gate.json"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 0.1,
+  "wall_s": 0.5,
+  "ended": "2026-12-03T16:18:50Z",
+  "missing": [],
+  "outputs": {
+   "V5/prediction.json": "a1fbf9d6aeb0b6449178e3dbea1c34409066105d57f8cc619897a7531193b41d"
+  }
+ },
+ "seal": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/w11/WORK/freeze/research/layered-networks/stage_d6.py",
+   "seal",
+   "/home/user/w11/WORK/NOT1_10200/T27/seal",
+   "/home/user/w11/WORK/NOT1_10200/T27/V5"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 0.1,
+  "wall_s": 0.5,
+  "ended": "2026-12-03T16:18:51Z",
+  "missing": [],
+  "outputs": {
+   "seal/SHA256SUMS": "9760ed716bbcbf9adde2976db76db6ea661c046b8d57b07f7a09d3ffd0e05135",
+   "seal/MANIFEST.json": "56f184b8109c9937f56f04d788465988a1d7a27f792cbaf517c5453b8f101e4e"
+  }
+ },
+ "N0": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/w11/WORK/noise/research/layered-networks/controls4.py",
+   "stagen",
+   "/home/user/w11/WORK/freeze/research/layered-networks/specs/not1.json",
+   "/home/user/w11/WORK/NOT1_10200/T27/N0",
+   "10200",
+   "0",
+   "seal_log=c42319a6189bef45a605ec83740a8325f01bd775",
+   "seal_branch=evidence/campaign-v6-records-K14",
+   "overlay=config_inverter_c5.json"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 95.8,
+  "wall_s": 96.5,
+  "ended": "2026-12-03T16:20:29Z",
+  "missing": [],
+  "outputs": {
+   "N0/noisy_record.json": "eb4409305e1ac82aba10871e127d486368300eefafd7597649c78c95c7c62e52",
+   "N0/trace.digest.json": "b80087c32c53a6f93552421009807c330c8bb5e0ac7f04e5230e95eade1834c4"
+  }
+ },
+ "B27q": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/w11/REPO/research/temperature-study/krwrap.py",
+   "temp=27",
+   "preset=/home/user/w11/WORK/NOT1_10200/preset27.json",
+   "log=/home/user/w11/WORK/NOT1_10200/T27/B27q_WRAP_LOG.jsonl",
+   "--",
+   "/home/user/w11/REPO/research/temperature-study/readonly.py",
+   "/home/user/w11/WORK/noise/research/layered-networks",
+   "/home/user/w11/WORK/freeze/research/layered-networks/specs/not1.json",
+   "/home/user/w11/WORK/NOT1_10200/T27/B27q",
+   "10200",
+   "passes=1"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 27.3,
+  "wall_s": 27.5,
+  "ended": "2026-12-03T16:20:56Z",
+  "missing": [],
+  "outputs": {
+   "B27q/readonly_record.json": "24799441ee741ec650604b1df90557c95ab6e02ede117d2d71cfc1db1fee75f7"
+  }
+ }
+}
