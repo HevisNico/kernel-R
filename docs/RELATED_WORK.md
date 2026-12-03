@@ -295,6 +295,15 @@ search.
   *Modelling and Verifying Neuronal Archetypes in Rocq*.
   [arXiv:2505.05362v2](https://arxiv.org/html/2505.05362v2), revised 2026.
   Sections 2.2, 3.2 and 5–6 define the dynamics and state the circuit results.
+- Carpenter, G. A. and Grossberg, S. (1987). *A massively parallel
+  architecture for a self-organizing neural pattern recognition machine*.
+  Computer Vision, Graphics, and Image Processing 37, 54–115.
+  [DOI](https://doi.org/10.1016/S0734-189X(87)80014-2).
+  The comparison above uses the abstract.
+- Georgiopoulos, M., Heileman, G. L. and Huang, J. (1990). *Convergence
+  Properties of Learning in ART1*. Neural Computation 2, 502–509.
+  [DOI](https://doi.org/10.1162/neco.1990.2.4.502).
+  The abstract states the bound cited above.
 
 This update checks the closest comparisons against the sources and
 locations identified above. It does not turn the wider reading list into
@@ -325,6 +334,20 @@ learning with bounded binary synapses in
 alongside the Neural Computation paper cited above. The convergence of the
 perceptron has been machine-checked in Coq by
 [Murphy and Stewart (MAPL 2017)](https://doi.org/10.1145/3088525.3088673).
+
+Learning that stabilises by itself under arbitrary input sequences is also
+the central claim of adaptive resonance theory.
+[Carpenter and Grossberg (1987)](https://doi.org/10.1016/S0734-189X(87)80014-2)
+introduce ART1, an architecture that self-organises stable recognition
+codes in response to arbitrary sequences of binary input patterns.
+[Georgiopoulos, Heileman and Huang (1990)](https://doi.org/10.1162/neco.1990.2.4.502)
+show that, with fast learning, an ART1 network repeatedly presented with
+an arbitrary list of binary patterns self-stabilises the recognition code
+of every pattern of size l in at most l list presentations. ART1 is a
+category-learning architecture with top-down matching, a different model
+from a cell that takes one fixed dose per silent read; the comparison here
+rests on the abstracts.
+
 None of these covers a closed-loop, asynchronous network of analog cells,
 per-read error budgets, or a circuit.
 
@@ -407,7 +430,7 @@ preregistered circuit or hardware simulation study was found.
 
 | Claim | Position |
 |---|---|
-| Learning stops after finitely many writes, even while pulses continue | Partially known: perceptron convergence, Senn–Fusi, stop-learning chips without proofs |
+| Learning stops after finitely many writes, even while pulses continue | Partially known: perceptron convergence, Senn–Fusi, adaptive resonance (ART1), stop-learning chips without proofs |
 | Final memory independent of the order of events | Known in mathematics (sandpile, chip-firing, abelian networks); not found for learning hardware |
 | Memory never saturates, with proofs | Partially known: bounded synapses are standard; a proved rail bound with per-read budgets was not found |
 | Machine-checked refinement from an analog cell model to a network model, for a parameterized class | No precedent found |
