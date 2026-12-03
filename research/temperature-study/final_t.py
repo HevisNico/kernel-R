@@ -21,8 +21,11 @@ each cell whose run is not compared, and counts:
   null or V5 eligibility false); "not completed" (record not done, or a file missing).
 - arms B and C, every (instance, T, variant) on the whole grid, variants i and ii. A failed probe makes the four runs
   at that T "not completed", reason "probe failed" (AMENDMENT_3 section 3). B "holds" when it agrees at its first and
-  at its last read-only pass. C "follows" when it agrees; otherwise "does not follow", with the number of reads that
-  are too excitable (read slots with a cell firing where it should be silent).
+  at its last read-only pass. C "does not follow" when an output is wrong or a cell fires where it should be silent
+  (PLAN section 4), and "follows" otherwise; beside it, "identical on every cell and output", a read-count
+  difference listed apart, and the counted writes whose cell's own read latched (expected none).
+- when D/record.json is missing, the first chain step of A_T<T>/steps.json that did not end done gives the class
+  (a, b, or "timeout", from its status and its log).
 - every not-completed cell carries a class, read from the records: (a) a fatal simulator message or an interrupted
   transient, (b) the transient completed but a measurement failed, (c) a file missing or a step cut; or
   "controls failed" (AMENDMENT_1 section 7). Arm A also counts the not-completed pairs whose inverter gate at T is
@@ -30,8 +33,13 @@ each cell whose run is not compared, and counts:
 - the first grid temperature at which B fails, on each side of 27 C, per variant, at the first and at the last pass;
   a not-completed temperature reached before any failure is reported as such ("undetermined at T").
 - arm C at 85 C beside arm A at 85 C, as a description (outputs, cell bits, u of each port, minimum margin).
-- the identity check (AMENDMENT_3 section 5, condition 3): for every cell where the worker's analyze_t.py output
-  exists with status "compared", whether this script's result is identical to it.
+- the identity check (AMENDMENT_3 section 5, condition 3): for every cell compared here, whether the worker's
+  analyze_t.py output (status "compared") is identical (`compared_here_no_worker_file` counts the cells compared here
+  without such a worker file); and the list of worker outputs with status "compared" for a cell NOT compared here,
+  expected empty except for pairs whose V5 eligibility is false.
+- the eligibility row of arm A at every T of arm A: K0 and K3 as stage D recorded them, the V5 eligibility (with the
+  timing rule for XOR3), and "stage D not completed" only when stage D itself is not completed.
+- every table again without NOT1_10200 (the instance that informed AMENDMENT_3) and without the pilot instance.
 
 Exit codes and per-worker summaries are not read as outcomes. NOT1_47121 (the pilot instance) is flagged.
 """
@@ -96,6 +104,26 @@ def failure(run_dir, record, idir, step):
     return dict(cls="b", why=str(status).splitlines()[0], line=line)
 
 
+def chain_stop(ad):
+    """When D/record.json is missing: the first chain step (A_T<T>/steps.json) that did not end done, classed from
+    its status and its log (A_T<T>/<step>.log). None when steps.json says nothing."""
+    st = load(ad / "steps.json") or {}
+    for name, v in st.items():
+        status = str(v.get("status"))
+        if status == "done":
+            continue
+        log = (ad / f"{name}.log").read_text(errors="replace") if (ad / f"{name}.log").exists() else ""
+        hit = next((x.strip() for x in log.splitlines() if any(k in x for k in A_LINES)), None)
+        if "timeout" in status:
+            cls = "timeout"
+        elif hit or "fatal simulator message" in status or "fatal simulator message" in log:
+            cls = "a"
+        else:
+            cls = "b"
+        return dict(cls=cls, why=f"chain stopped at {name}: {status.splitlines()[0]}", line=hit)
+    return None
+
+
 def identity(idir, name, res):
     """Condition 3: the worker's analyze_t.py output for this cell, when it exists and was compared."""
     w = load(idir / "analysis" / f"{name}.json")
@@ -111,17 +139,20 @@ def arm_a(inst, T, idir, spec_p, pre):
     if pre:
         return dict(cell, cls="not completed", failure=pre)
     f = failure(ad / "D", "record.json", idir, f"A_chain_T{T}")
+    if f and f["cls"] == "c" and f["why"].startswith("file missing"):
+        f = chain_stop(ad) or f
     dp = load(ad / "D" / "prediction.json")
     if f is None and dp is None:
         f = dict(cls="c", why="file missing: D/prediction.json", line=None)
     if f:
         return dict(cell, cls="not completed", failure=f)
-    cell.update(eligible_K0=dp.get("eligible_K0"), room_K3=dp.get("room_K3"))
+    cell.update(stage_d_done=True, eligible_K0=dp.get("eligible_K0"), room_K3=dp.get("room_K3"))
     v5p = ad / "V5" / "prediction.json"
     v5 = load(v5p)
     if v5 is None:
         return dict(cell, cls="not completed", failure=dict(cls="c", why="file missing: V5/prediction.json", line=None))
     el = v5.get("v5", {}).get("eligibility", {}).get("eligible")
+    cell["v5_eligible"] = el is True
     if dp.get("prediction") is None or v5.get("prediction") is None or el is not True:
         return dict(cell, cls="not eligible", v5_eligibility=v5.get("v5", {}).get("eligibility"))
     f = failure(ad / "N0", "noisy_record.json", idir, f"A_n0_T{T}")
@@ -160,12 +191,38 @@ def arms_bc(inst, T, idir, spec_p, seal_p, pre):
                 out[key] = dict(cell, cls="holds" if first and last else "fails", holds_first_pass=first,
                                 holds_last_pass=last, n_passes=len(p), result=res, identical_to_worker=ident)
             else:
-                d = res["summary"]["differences"]
-                excit = len({x["slot"] for x in d if x["what"] == "cell bits" and any(
-                    str(c.get("direction", "")).startswith("too excitable") for c in x["cells"].values())})
-                out[key] = dict(cell, cls="follows" if res["summary"]["agree"] else "does not follow",
-                                too_excitable_reads=excit, n_writes=res["summary"]["n_writes"], result=res,
-                                identical_to_worker=ident)
+                out[key] = dict(cell, **classify_c(res), n_writes=res["summary"]["n_writes"],
+                                writes_on_firing_reads=writes_on_firing_reads(bd / run_name / rec_name, res),
+                                result=res, identical_to_worker=ident)
+    return out
+
+
+def classify_c(res):
+    """PLAN section 4: 'does not follow' = a wrong output, or any read that fires where it should stay silent (a cell
+    difference in the too-excitable direction); 'follows' otherwise. Beside it: the stricter 'identical on every cell
+    and output', and a read-count difference, which is neither class and is listed apart."""
+    d = res["summary"]["differences"]
+    excit = len({x["slot"] for x in d if x["what"] == "cell bits" and any(
+        str(c.get("direction", "")).startswith("too excitable") for c in x["cells"].values())})
+    wrong_out = sum(1 for x in d if x["what"] == "output")
+    return dict(cls="does not follow" if wrong_out or excit else "follows", wrong_outputs=wrong_out,
+                too_excitable_reads=excit,
+                identical_on_every_cell_and_output=not any(x["what"] in ("output", "cell bits") for x in d),
+                read_count_differs=any(x["what"] == "read count" for x in d))
+
+
+def writes_on_firing_reads(rec_p, res):
+    """The plan's 'all writes on reads that fell silent': every counted write (frozen `writes` field) whose cell's
+    own read, in the write's lesson slot, latched. Empty when the condition holds. That such a read should fire is
+    the lesson's role in the v6 calendar and is not re-derived here."""
+    rec = load(rec_p) or {}
+    out = []
+    for wr in res.get("writes", {}).get("writes", []):
+        layer, idx = (int(x) for x in wr["cell"][1:].split("_"))
+        reads = rec["slots"][wr["slot"]]["reads"]
+        r = next((x for x in reads if x.get("layer") == layer and x.get("index") == idx), None)
+        if r is None or r.get("latch") is not None:
+            out.append(dict(slot=wr["slot"], cell=wr["cell"], port=wr["port"], read=r and r.get("latch")))
     return out
 
 
@@ -224,20 +281,31 @@ def instance(inst, records, seals, specs):
     for T in GRID:
         cells.update(arms_bc(inst, T, idir, spec_p, Path(seals) / f"{inst}.json", pre))
     first = {v: {w: first_failing(cells, v, w) for w in ("first", "last")} for v in VARIANTS}
+    unmatched = []
+    for f in sorted((idir / "analysis").glob("*.json")) if idir.is_dir() else []:
+        n = f.stem
+        if re.match(r"^(A|Bi|Bii|Ci|Cii)_T-?\d+$", n) and (load(f) or {}).get("status") == "compared":
+            c = cells.get(n)
+            if c is None or "result" not in c:
+                unmatched.append(dict(cell=n, here=c and c["cls"], v5_eligible=c and c.get("v5_eligible")))
     return dict(instance=inst, group=group, pilot_instance=inst == PILOT, records_present=idir.is_dir(),
-                controls_ok=controls_ok, cells=cells, b_first_failing=first, c_vs_a_85=c_vs_a_85(cells))
+                controls_ok=controls_ok, cells=cells, b_first_failing=first, c_vs_a_85=c_vs_a_85(cells),
+                worker_compared_not_compared_here=unmatched)
 
 
 def tables(per):
     def bump(d, k):
         d[k] = d.get(k, 0) + 1
 
-    A, E, B, C, ident = {}, {}, {}, {}, dict(identical=0, different=[], worker_result_absent=0)
+    A, E, B, C = {}, {}, {}, {}
+    ident = dict(identical=0, different=[], compared_here_no_worker_file=0, worker_compared_not_compared_here=[])
     for r in per.values():
+        ident["worker_compared_not_compared_here"] += [dict(x, instance=r["instance"])
+                                                       for x in r["worker_compared_not_compared_here"]]
         for key, c in r["cells"].items():
             if "identical_to_worker" in c:
                 if c["identical_to_worker"] is None:
-                    ident["worker_result_absent"] += 1
+                    ident["compared_here_no_worker_file"] += 1
                 elif c["identical_to_worker"]:
                     ident["identical"] += 1
                 else:
@@ -256,14 +324,15 @@ def tables(per):
                     bump(t["not_completed"], nc)
                     if c["inverter_gate_K0"] is False:
                         bump(t, "not_completed_inverter_K0_false")
-                if c["T"] in TA_ALL:
-                    e = E.setdefault(str(c["T"]), dict(of=0, eligible_K0=0, room_K3=0, not_completed=0))
-                    bump(e, "of")
-                    if c["cls"] == "not completed":
-                        bump(e, "not_completed")
-                    else:
-                        e["eligible_K0"] += bool(c.get("eligible_K0"))
-                        e["room_K3"] += bool(c.get("room_K3"))
+                e = E.setdefault(str(c["T"]), dict(of=0, eligible_K0=0, room_K3=0, v5_eligible=0,
+                                                   stage_d_not_completed=0))
+                bump(e, "of")
+                if not c.get("stage_d_done"):
+                    bump(e, "stage_d_not_completed")
+                else:
+                    e["eligible_K0"] += bool(c.get("eligible_K0"))
+                    e["room_K3"] += bool(c.get("room_K3"))
+                    e["v5_eligible"] += bool(c.get("v5_eligible"))
             else:
                 tab = B if c["arm"] == "B" else C
                 t = tab.setdefault(f"{c['variant']} {c['T']}", dict(expected=0, not_completed={}))
@@ -276,17 +345,21 @@ def tables(per):
                     bump(t, "holds_last_pass" if c["holds_last_pass"] else "fails_last_pass")
                 else:
                     bump(t, "follows" if c["cls"] == "follows" else "does_not_follow")
-                    if c["too_excitable_reads"]:
-                        bump(t, "with_too_excitable_reads")
+                    for k in ("wrong_outputs", "too_excitable_reads", "read_count_differs", "writes_on_firing_reads"):
+                        if c[k]:
+                            bump(t, f"with_{k}")
+                    if c["identical_on_every_cell_and_output"]:
+                        bump(t, "identical_on_every_cell_and_output")
     return dict(arm_A_agreement=A, arm_A_eligibility_all=E, arm_B=B, arm_C=C, identity_check=ident)
 
 
 def run(records, seals, specs, insts=None):
     insts = insts or instances_from_amendment_1()
     per = {i: instance(i, records, seals, specs) for i in insts}
+    rest = {k: v for k, v in per.items() if k not in ("NOT1_10200", PILOT)}
     return dict(format="temperature-study-final/1", n_instances=len(insts),
                 note="in simulation, noiseless, ideal references; NOT1_10200's records informed AMENDMENT_3",
-                tables=tables(per), instances=per)
+                tables=tables(per), tables_without_NOT1_10200_and_pilot=tables(rest), instances=per)
 
 
 # ------------------------------------------------------------------------------------------------ self-test
@@ -346,11 +419,12 @@ def selftest():
                     w(A / "D" / "record.json", dict(status="done"))
                     w(A / "D" / "prediction.json", dict(eligible_K0=False, room_K3=False, prediction=None))
                     w(A / "V5" / "prediction.json", dict(prediction=None, v5=dict(eligibility=dict(eligible=False))))
-                else:                                  # eligible; at 60 N0 trains to a wrong output
+                else:                                  # eligible; at 60 N0 trains to a wrong output; at 85 N0 fails
                     w(A / "D" / "record.json", dict(status="done"))
                     w(A / "D" / "prediction.json", ok_pred)
                     w(A / "V5" / "prediction.json", v5_ok)
-                    w(A / "N0" / "noisy_record.json", syn([True, True] if T == 60 else [True, False]))
+                    w(A / "N0" / "noisy_record.json", syn([True, True] if T == 60 else [True, False],
+                                                          status="failed: timestep too small" if T == 85 else "done"))
                 BC = I / f"BC_T{T}"
                 if T == 85:                            # failed probe
                     w(BC / "B_probe" / "readonly_record.json", dict(status="failed: fatal simulator message during: tran"))
@@ -366,8 +440,14 @@ def selftest():
                 w(I / "analysis" / "A_T0.json", r0)
                 bad = json.loads(json.dumps(r0))
                 bad["summary"]["n_reads"] += 1
-                w(I / "analysis" / "A_T-20.json", bad)  # a worker file beside a not-completed cell: not compared
-        out = run(R, S, P, ["NOT1_1", "NOT1_2", "NOT1_3"])
+                w(I / "analysis" / "A_T-20.json", bad)  # a worker file beside a not-completed cell
+                w(I / "analysis" / "Ci_T85.json", r0)   # a worker "compared" beside a failed probe
+        I4 = R / "NOT1_4"                              # the chain stopped before stage D, at the inverters
+        w(S / "NOT1_4.json", pred)
+        w(I4 / "analysis" / "CONTROLS.json", dict(controls_ok=True))
+        w(I4 / "A_T0" / "steps.json", dict(deck=dict(status="done"), inverters=dict(status="failed")))
+        w(I4 / "A_T0" / "inverters.log", "Warning: singular matrix\ntran simulation interrupted\n")
+        out = run(R, S, P, ["NOT1_1", "NOT1_2", "NOT1_3", "NOT1_4"])
     c = out["instances"]["NOT1_1"]["cells"]
     t = out["tables"]
     res["eligible and agrees (A 0)"] = c["A_T0"]["cls"] == "eligible" and c["A_T0"]["agree"] is True
@@ -392,7 +472,24 @@ def selftest():
         x["failure"]["cls"] == "c" for x in out["instances"]["NOT1_3"]["cells"].values()) and \
         out["instances"]["NOT1_3"]["records_present"] is False
     res["identity check"] = c["A_T0"]["identical_to_worker"] is True and t["identity_check"]["different"] == []
-    res["eligibility row counts"] = t["arm_A_eligibility_all"]["0"] == dict(of=3, eligible_K0=1, room_K3=1, not_completed=2)
+    res["eligibility row counts"] = t["arm_A_eligibility_all"]["0"] == dict(
+        of=4, eligible_K0=1, room_K3=1, v5_eligible=1, stage_d_not_completed=3)
+    res["N0 failed: not completed, eligibility kept (case 1)"] = c["A_T85"]["cls"] == "not completed" and \
+        t["arm_A_eligibility_all"]["85"]["eligible_K0"] == 1
+    weak = dict(summary=dict(differences=[dict(what="cell bits", slot=4, cells={"c2_0": dict(
+        direction="too weak (silent, predicted F): repairable by a dose")})]))
+    excit = dict(summary=dict(differences=[dict(what="cell bits", slot=4, cells={"c2_0": dict(
+        direction="too excitable (F, predicted silent): not repairable by learning")})]))
+    cw, ce = classify_c(weak), classify_c(excit)
+    res["C: too weak with right outputs follows (case 2)"] = cw["cls"] == "follows" and \
+        cw["identical_on_every_cell_and_output"] is False
+    res["C: too excitable cell does not follow (case 2)"] = ce["cls"] == "does not follow" and ce["too_excitable_reads"] == 1
+    res["C: writes on silent reads"] = c["Ci_T0"]["writes_on_firing_reads"] == []
+    res["worker compared, not compared here (case 3)"] = [x["cell"] for x in
+        t["identity_check"]["worker_compared_not_compared_here"]] == ["A_T-20", "Ci_T85"]
+    res["chain stopped before stage D: classed from steps.json"] = \
+        out["instances"]["NOT1_4"]["cells"]["A_T0"]["failure"]["cls"] == "a" and \
+        out["instances"]["NOT1_4"]["cells"]["A_T0"]["failure"]["why"].startswith("chain stopped at inverters")
     res["instances from AMENDMENT_1 (54)"] = len(instances_from_amendment_1()) == 54 and \
         len(set(instances_from_amendment_1())) == 54
     print(json.dumps(res, indent=1))
