@@ -39,6 +39,7 @@ each cell whose run is not compared, and counts:
   expected empty except for pairs whose V5 eligibility is false.
 - the eligibility row of arm A at every T of arm A: K0 and K3 as stage D recorded them, the V5 eligibility (with the
   timing rule for XOR3), and "stage D not completed" only when stage D itself is not completed.
+- ANDOR3 (AMENDMENT_4): arm A is read from A4_T<T> (ARMA4.sh), and RUNBOOK_2.sh's A_T<T> attempt is reported beside it.
 - every table again without NOT1_10200 (the instance that informed AMENDMENT_3) and without the pilot instance.
 
 Exit codes and per-worker summaries are not read as outcomes. NOT1_47121 (the pilot instance) is flagged.
@@ -132,13 +133,23 @@ def identity(idir, name, res):
     return w == json.loads(json.dumps(res))
 
 
+def arm_prefix(inst):
+    """AMENDMENT_4: for ANDOR3 (no front inverter), arm A is read from ARMA4.sh's A4_T<T> folders and A4_ steps;
+    RUNBOOK_2.sh's own A_T<T> attempt (stopped at v5 by the tooling defect) is reported beside it, never counted."""
+    return "A4" if inst.startswith("ANDOR3_") else "A"
+
+
 def arm_a(inst, T, idir, spec_p, pre):
-    ad = idir / f"A_T{T}"
+    px = arm_prefix(inst)
+    ad = idir / f"{px}_T{T}"
     inv = load(ad / "inv" / "inverter_gate.json")
-    cell = dict(arm="A", T=T, inverter_gate_K0=None if inv is None else inv.get("K0"))
+    cell = dict(arm="A", T=T, inverter_gate_K0=None if inv is None else inv.get("K0"), folder=f"{px}_T{T}")
+    if px == "A4":
+        old = load(idir / f"A_T{T}" / "steps.json") or {}
+        cell["runbook_2_attempt"] = {k: v.get("status") for k, v in old.items()} or None
     if pre:
         return dict(cell, cls="not completed", failure=pre)
-    f = failure(ad / "D", "record.json", idir, f"A_chain_T{T}")
+    f = failure(ad / "D", "record.json", idir, f"{px}_chain_T{T}")
     if f and f["cls"] == "c" and f["why"].startswith("file missing"):
         f = chain_stop(ad) or f
     dp = load(ad / "D" / "prediction.json")
@@ -155,12 +166,12 @@ def arm_a(inst, T, idir, spec_p, pre):
     cell["v5_eligible"] = el is True
     if dp.get("prediction") is None or v5.get("prediction") is None or el is not True:
         return dict(cell, cls="not eligible", v5_eligibility=v5.get("v5", {}).get("eligibility"))
-    f = failure(ad / "N0", "noisy_record.json", idir, f"A_n0_T{T}")
+    f = failure(ad / "N0", "noisy_record.json", idir, f"{px}_n0_T{T}")
     if f:
         return dict(cell, cls="not completed", failure=dict(f, why="N0 at T: " + f["why"]))
     res = analyze_t.run("A", spec_p, v5p, ad / "N0" / "noisy_record.json")
     return dict(cell, cls="eligible", agree=res["summary"]["agree"], result=res,
-                identical_to_worker=identity(idir, f"A_T{T}", res))
+                identical_to_worker=identity(idir, f"{px}_T{T}", res))
 
 
 def arms_bc(inst, T, idir, spec_p, seal_p, pre):
@@ -284,8 +295,8 @@ def instance(inst, records, seals, specs):
     unmatched = []
     for f in sorted((idir / "analysis").glob("*.json")) if idir.is_dir() else []:
         n = f.stem
-        if re.match(r"^(A|Bi|Bii|Ci|Cii)_T-?\d+$", n) and (load(f) or {}).get("status") == "compared":
-            c = cells.get(n)
+        if re.match(r"^(A|A4|Bi|Bii|Ci|Cii)_T-?\d+$", n) and (load(f) or {}).get("status") == "compared":
+            c = cells.get(n.replace("A4_", "A_", 1))
             if c is None or "result" not in c:
                 unmatched.append(dict(cell=n, here=c and c["cls"], v5_eligible=c and c.get("v5_eligible")))
     return dict(instance=inst, group=group, pilot_instance=inst == PILOT, records_present=idir.is_dir(),
@@ -447,7 +458,18 @@ def selftest():
         w(I4 / "analysis" / "CONTROLS.json", dict(controls_ok=True))
         w(I4 / "A_T0" / "steps.json", dict(deck=dict(status="done"), inverters=dict(status="failed")))
         w(I4 / "A_T0" / "inverters.log", "Warning: singular matrix\ntran simulation interrupted\n")
-        out = run(R, S, P, ["NOT1_1", "NOT1_2", "NOT1_3", "NOT1_4"])
+        (P / "andor3.json").write_text(json.dumps(spec))
+        I5 = R / "ANDOR3_5"                            # amendment 4: arm A from A4_T, the A_T attempt beside it
+        w(S / "ANDOR3_5.json", pred)
+        w(I5 / "analysis" / "CONTROLS.json", dict(controls_ok=True))
+        w(I5 / "T27" / "N0" / "noisy_record.json", syn([True, False]))
+        for T in TA_ALL:
+            w(I5 / f"A_T{T}" / "steps.json", dict(deck=dict(status="done"), D=dict(status="done"), v5=dict(status="failed")))
+        w(I5 / "A4_T0" / "D" / "record.json", dict(status="done"))
+        w(I5 / "A4_T0" / "D" / "prediction.json", dict(pred, eligible_K0=True, room_K3=True, status="done"))
+        w(I5 / "A4_T0" / "V5" / "prediction.json", dict(pred, v5=dict(eligibility=dict(eligible=True))))
+        w(I5 / "A4_T0" / "N0" / "noisy_record.json", syn([True, False]))
+        out = run(R, S, P, ["NOT1_1", "NOT1_2", "NOT1_3", "NOT1_4", "ANDOR3_5"])
     c = out["instances"]["NOT1_1"]["cells"]
     t = out["tables"]
     res["eligible and agrees (A 0)"] = c["A_T0"]["cls"] == "eligible" and c["A_T0"]["agree"] is True
@@ -473,7 +495,11 @@ def selftest():
         out["instances"]["NOT1_3"]["records_present"] is False
     res["identity check"] = c["A_T0"]["identical_to_worker"] is True and t["identity_check"]["different"] == []
     res["eligibility row counts"] = t["arm_A_eligibility_all"]["0"] == dict(
-        of=4, eligible_K0=1, room_K3=1, v5_eligible=1, stage_d_not_completed=3)
+        of=5, eligible_K0=2, room_K3=2, v5_eligible=2, stage_d_not_completed=3)
+    a5 = out["instances"]["ANDOR3_5"]["cells"]
+    res["ANDOR3 arm A read from A4_T (amendment 4)"] = a5["A_T0"]["cls"] == "eligible" and a5["A_T0"]["agree"] is True \
+        and a5["A_T0"]["folder"] == "A4_T0" and a5["A_T0"]["runbook_2_attempt"]["v5"] == "failed" \
+        and a5["A_T60"]["cls"] == "not completed" and a5["A_T60"]["failure"]["cls"] == "c"
     res["N0 failed: not completed, eligibility kept (case 1)"] = c["A_T85"]["cls"] == "not completed" and \
         t["arm_A_eligibility_all"]["85"]["eligible_K0"] == 1
     weak = dict(summary=dict(differences=[dict(what="cell bits", slot=4, cells={"c2_0": dict(
