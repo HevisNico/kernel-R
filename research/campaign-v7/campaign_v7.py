@@ -343,16 +343,18 @@ def run_pairs(plan, root, env_add, publisher):
     errors = []
 
     def chain(p):
-        """deck, inverters, calib (shared: a stop ends both arms), then each arm's D, v5, seal (a stop ends that arm)."""
-        stopped = set()
-        for name, argv, outs, kind, cwd, cores in p.steps_chain():
-            arm = next((a for a in ARMS if name.endswith(f"_{a}")), None)
-            if arm in stopped:
-                continue
-            if not p.step(name, argv, outs, kind, cwd, cores):
-                if arm is None:
+        """deck, inverters, calib (shared: a stop ends both arms), then the two arms' D, v5, seal side by side (a stop
+        ends that arm only)."""
+        steps = p.steps_chain()
+        for name, argv, outs, kind, cwd, cores in steps:
+            if not any(name.endswith(f"_{a}") for a in ARMS) and not p.step(name, argv, outs, kind, cwd, cores):
+                return
+
+        def arm_chain(arm):
+            for name, argv, outs, kind, cwd, cores in steps:
+                if name.endswith(f"_{arm}") and not p.step(name, argv, outs, kind, cwd, cores):
                     return
-                stopped.add(arm)
+        all_of(arm_chain, ARMS, errors, f"stage D {p.dir.name}")
     all_of(chain, pairs, errors, "stage D")
     record = publisher.record(pairs)
     ok, why = publisher.barrier()
