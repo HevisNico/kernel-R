@@ -11,7 +11,8 @@ An arm holds on a seed iff all of the following:
    includes the trim write's noise term, D.4);
 2. N0 completed, and every training word, cell bit and output equals the seal, and every arrival at every layer
    boundary lies in its sealed window (B.3);
-3. each of N1, N2, N3 completed and conforms in the same way (R1: each round judged alone, v6 A.4);
+3. each noisy round completed and conforms in the same way (R1: each round judged alone, v6 A.4); the number of
+   noisy rounds is D-12 (N1–N3, or N1 alone);
 4. no blocking check of the analysis failed for that arm (C.10).
 
 Anything else is a failure of the arm. "Completed" is judged after the mandatory rerun of C.8, where it applies.
@@ -25,28 +26,28 @@ Every failure is named with exactly one category, the first that applies:
 
 ## C.3 Primary outcome and test
 
-- The four-cell table of `PREDICTION.md` §5, over the 60 drawn seeds, both levels together ("holds" needs K0 and K3).
+- The four-cell table of `PREDICTION.md` §5, over the N drawn seeds, both levels together ("holds" needs K0 and K3).
 - Also reported, as descriptions under it: the same table at K0 alone and at K3 alone.
-- **Claim**: established iff the self-trim arm holds on 60 / 60; otherwise not established, with the table.
+- **Claim**: established iff the self-trim arm holds on N / N; otherwise not established, with the table.
 - **Exact one-sided McNemar test**, H0: P(trim only) = P(control only); H1: P(trim only) > P(control only). With
   b = trim only and c = control only, p = Σ_{k=b}^{b+c} C(b+c, k) / 2^(b+c). Significant at α = 0.05. With c = 0, the
   smallest significant b is 5 (p = 0.031). With b + c = 0 the test is "not defined" and so reported.
 - **Reading**: the control arm fails partly by construction (no room at K3 means no K3 seal, a failure), so this test
   mostly reflects "the trim gives room" (`PREDICTION.md` §5). It is reported with that sentence next to it.
-- **Bound**: with f self-trim failures in 60, the exact one-sided 95 % (Clopper–Pearson) upper bound on the failure
-  rate is reported; for f = 0 it is 1 − 0.05^(1/60) ≈ 4.87 %. It assumes independent, representative seeds.
+- **Bound**: with f self-trim failures in N, the exact one-sided 95 % (Clopper–Pearson) upper bound on the failure
+  rate is reported; for f = 0 it is 1 − 0.05^(1/N) (≈ 4.87 % for N = 60). It assumes independent, representative seeds.
 
 ## C.4 Secondary outcomes
 
 **C.4.1 Conformity to the noiseless seal** (preregistered secondary, with a test).
-- For each arm and each of the 60 seeds: **conforms** iff the arm has a K0 seal, and N0, N1, N2 and N3 all completed,
-  and in each of the four runs every training word, cell bit and output equals the **K0 seal**, and every arrival lies
+- For each arm and each of the N seeds: **conforms** iff the arm has a K0 seal, and N0 and every noisy round
+  completed, and in each of these runs every training word, cell bit and output equals the **K0 seal**, and every arrival lies
   in its sealed window. Room at K3 is not required. No K0 seal means "does not conform".
-- The paired table (both conform / trim only / control only / neither) over all 60 seeds, and the **exact one-sided
+- The paired table (both conform / trim only / control only / neither) over all N seeds, and the **exact one-sided
   McNemar test** of C.3 on its discordant cells, α = 0.05.
 - It is not selected on a post-treatment variable: every seed is in the denominator in both arms. It is the measure
   behind v6's 26 of 226 noisy rounds without room that differed from the word sealed without noise.
-- Reported beside it: per run (N0 to N3), the share of seeds conforming, per arm.
+- Reported beside it: per run (N0 and each noisy round), the share of seeds conforming, per arm.
 
 **C.4.2 Restricted comparison** (descriptive, no test). Restricted to the seeds sealed in both arms at the level
 concerned: the paired table, and per-round agreement. Selecting on "sealed in both arms" conditions on an effect of
@@ -76,7 +77,8 @@ As in v6 A.12–A.14, adapted:
 - both arms of a seed are sealed in the same record commit, before either arm's first network run;
 - the launcher compares nothing; one analysis assigns every verdict;
 - **noise**: the v6 injected model, unchanged. Noise seeds of seed S, identical in both arms:
-  - 10 S + n for round Nn, n = 1, 2, 3 (v6); stage D and N0 are noiseless (10 S + 0 stays reserved, as in v6);
+  - 10 S + n for round Nn, n = 1, 2, 3 (v6; n = 1 only under the one-round option of D-12, 10 S + 2 and 10 S + 3
+    staying reserved); stage D and N0 are noiseless (10 S + 0 stays reserved, as in v6);
   - **10 S + 4 for the calibration and trim sessions**;
   - the exclusion test covers 10 S + j for **j = 0 to 4** (E.2).
 
@@ -113,7 +115,8 @@ exceedance rechecks margins, never refutes).
 - **It measures**: ε and its components, τ_min, the trim write's noise term in the K3 budget (D.4), the
   measurability of single-port crossings in both cells (A.3), the share of cells whose stop exceeds maxWrites at the
   centred target (⟨P-29⟩), the self-trim arm's per-seed success rate with its uncertainty (⟨P-23⟩,
-  `PREDICTION.md` §5a), the costs and the limits. It runs the
+  `PREDICTION.md` §5a), the costs and the limits, and, if D-13 is adopted, that two 2-thread runs side by side give
+  byte-identical records to the 4-thread runs. It runs the
   zero-noise identity (v6 A.11) on the new deck.
 - **Criteria** ⟨P-13⟩: a difference on a sealed arm that traces to the code means a new freeze; too few sealed seeds
   is "not conclusive".

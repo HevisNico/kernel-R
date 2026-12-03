@@ -21,7 +21,7 @@ visible. The OSF registration identifier and its time are ⟨P-15⟩.
 - **Seeds**: for k = 0, 1, 2, …, H = SHA-256(randomness + "|" + round + "|" + "NET7" + "|" + k) as a big-endian
   integer, candidate S = 10 000 + (H mod 90 000) (the formula of `draw_seeds.draw`, with the randomness in place of
   the beacon); a candidate is kept if neither S nor any of **10 S + j, j = 0 to 4**, is in the exclusion list, and S
-  is not already kept. The first 60 kept seeds are the campaign's, in draw order. The split across machines is
+  is not already kept. The first N kept seeds (D-11) are the campaign's, in draw order. The split across machines is
   ⟨P-19⟩.
 - **Guarantee**: the seeds could not be known when the plan was dated; the draw is recomputable by anyone from the
   public round.
@@ -50,7 +50,10 @@ It holds every seed S and its noise seeds 10 S + j (j = 0 to 4 for v7 seeds; as 
     30894, 42002, 43479, 50458, 66884, 67258, 71509, 73070, 89486, 99597; NOT1 76342;
   - XOR3_32449 (also in step 2), ANDOR3_99597 (also in step 2), XOR3_36892, XOR3_34461;
   - every instance of the feasibility study, and any instance listed later, before the announce commit ⟨P-22⟩;
-- every v7 rehearsal and development seed, on the seven-layer deck or any other, under any freeze.
+- every v7 rehearsal and development seed, on the five-layer deck, the dropped seven-layer deck or any other, under
+  any freeze, among them the development seeds 56047, 84439 and 91132;
+- **coordination with the crypto/PUF campaign**: its instances, once drawn, are excluded from v7 ⟨P-34: how the two
+  draws and exclusion lists are ordered⟩.
 
 A seed number is excluded whatever group it was used in. **Guarantee**: no instance seen during development can be
 drawn.

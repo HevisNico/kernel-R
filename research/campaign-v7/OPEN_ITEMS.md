@@ -17,6 +17,9 @@ freeze.
 | D-8 | D.1 | **Decided**: per read group of each cell, summarised per gate type and per layer. |
 | D-9 | D.2 | **Decided**: the one-unit rounding condition (`self_both_group_window`) for both cells. |
 | D-10 | E.2 | **Decided**: the announce-commit rule (first round ≥ 600 s after the announce push). |
+| D-11 | §1, §4, §5, C.3, E.2 | **OPEN, for the owner**: N, the number of seed pairs (60 in the earlier drafts). |
+| D-12 | §4, C.1, C.6 | **OPEN, for the owner**: noisy rounds per arm, N0 + 3 noisy rounds (as in v6) or N0 + 1 noisy round. |
+| D-13 | §4, C.9 | **OPEN, for the owner**: 2×2-thread scheduling (two 2-thread runs side by side), only if the rehearsal shows it byte-identical. |
 
 ## Placeholders
 
@@ -24,13 +27,13 @@ freeze.
 |---|---|---|
 | P-1 (a–f) | D.1, §8 | ε and its components; the combination rule |
 | P-2 | D.1, §8 | τ_min |
-| P-3 | §4, §8 | compute budget, from the design study and the rehearsal (expected well above 1 000–1 500 core-hours) |
+| P-3 | §4, §8 | compute budget, from the design runs and the rehearsal (§8a) |
 | P-4 | A.2 | bisection range and number of reads (14 in the feasibility study) |
 | P-5 | A.3 | whether the dose(k) law uses more than the two points k = 1/4 and k = 1 |
-| P-6 | B.1 | network depth (seven R-cell layers, to be confirmed by the design study) |
+| P-6 | — | retired (depth fixed: five R-cell layers) |
 | P-7 | B.1 | deck SHA-256 |
 | P-8 | B.2 | lesson schedule |
-| P-9 | B.2 | order of the 64 test patterns |
+| P-9 | B.2 | order of the 16 test patterns |
 | P-10 | B.3 | arrival windows or the derived timing condition |
 | P-11 | C.7 | sealed D4 bound |
 | P-12 | C.9 | rehearsal seeds: number, and source (drand round by the announce rule, or the freeze commit's hash) |
@@ -44,13 +47,18 @@ freeze.
 | P-20 | E.4 | the rerun command |
 | P-21 | E.5 | exclusion file name and count |
 | P-22 | E.5 | feasibility-study instances and later additions to the exclusion list |
-| P-23 | §5a, C.9 | self-trim arm's per-seed success rate on the seven-layer network, from the rehearsal, with its uncertainty |
+| P-23 | §5a, C.9 | self-trim arm's per-seed success rate on the five-layer network, from the rehearsal, with its uncertainty |
 | P-24 | A | the feasibility study's branch |
 | P-25 | A.3 | measurability criterion for single-port crossings |
 | P-26 | D.1, D.4 | η_K3, the replayed trim write's error under one round's noise |
 | P-27 | D.4 | the negligibility criterion for η_K3 (fallback) |
-| P-28 | §3, B.1, §8 | cell count by gate type (expected 26 R cells: 4 both, 3 either, 19 copy), from the deep-network design study |
+| P-28 | §3, B.1, §8 | DEEP5A: count of the 13 R cells by gate type, and the deck SHA-256 |
 | P-29 | §5a, C.9 | rehearsal estimate of the share of cells (or seeds) with a stop above maxWrites at the centred target |
+| P-30 | §3, B.1 | timing variant A or A′ (A default), decided from the design runs before the freeze; A′'s definition |
+| P-31 | §8a | the rehearsal's measured costs, replacing the development figures |
+| P-32 | §8a | cost of a noisy round |
+| P-33 | §8a | cost of the calibration and trim sessions |
+| P-34 | E.5 | how the v7 and crypto/PUF draws and exclusion lists are ordered |
 
 ## Review notes
 
@@ -73,9 +81,11 @@ reruns after snapshot restores; P-23 printed with its uncertainty). Still open:
 6. **OSF registration** is an external publication; registering may require an account name, in tension with "no
    names" in the files. The text records only the registration identifier and time.
 7. **D4.** v6's assumed bound was exceeded (0.005847 > 0.005); v7 needs its own sealed value (P-11).
-8. **Depth and the all-or-nothing criterion.** With about 26 trainable cells per network (against 2 to 7 in v6), a
-   per-cell failure rate q gives a per-seed success rate of about (1 − q)^26 before any network effect; the 60 / 60
-   criterion then needs q well below 0.1 %. §5a states the per-seed figures; the per-cell view may be worth adding.
-9. **Copy-chain arithmetic.** Chains of one copy cell per layer crossed give 3 + 4 + 5 + 6 = 18 copy cells for c, d,
-   e, f; the expected 19 (P-28) presumably includes a copy cell inside the XOR3 block or a different chain layout.
-   Left to the design study.
+8. **Per-cell rate.** With 13 trainable cells, p = 0.98 needs a per-cell failure rate q ≈ 0.16 % (p = 0.99:
+   q ≈ 0.08 %), now stated in §5a.
+9. **Timing variant A vs. the validated separation.** The early data give 2.0 µs of port separation at the layer-4
+   AND cell with the default A, against 3.2 µs with A′ and a validated 2.4 µs. If 2.4 µs is a required minimum, the
+   default A is below it on seed 56047; please confirm what "validated 2.4 µs" means before the choice (P-30).
+10. **N and the rounds are open.** Every count that depended on 60 is now written for N (the bound 1 − 0.05^(1/N),
+    P(N / N) = p^N), with N = 60 kept as the worked example. Under one noisy round, "K3" rests on a single round per
+    arm; the v6 comparison (26 of 226 rounds) then compares one round to three.

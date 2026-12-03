@@ -4,32 +4,33 @@ Part of the campaign-v7 draft preregistration (`PREDICTION.md`).
 
 ## B.1 Function and topology
 
-y = ((((a ⊕ b) ∧ c) ∨ d) ∧ e) ∨ f, imposed topology **XOR3 → AND → OR → AND → OR**, six inputs, **seven R-cell
-layers**:
+y = ((a ⊕ b) ∧ c) ∨ d, imposed topology **XOR3 → AND → OR**, four inputs a, b, c, d, **five R-cell layers**:
 - **XOR3** (layers 1–3): the v6 three-layer XOR block with its inverter front end, on inputs a and b, unchanged from
   campaign v6 except where B.2 says;
 - **AND** (layer 4): a both cell taking XOR3's output and c;
-- **OR** (layer 5): an either cell taking the previous output and d;
-- **AND** (layer 6): a both cell taking the previous output and e;
-- **OR** (layer 7): an either cell taking the previous output and f;
-- **copy chains**: the later inputs c, d, e and f reach their layers through chains of copy cells, so that every input of a layer arrives in that layer's slot. Every signal passes through real cells; the
+- **OR** (layer 5): an either cell taking AND's output and d;
+- **copy chains**: the later inputs c and d reach their layers through chains of copy cells, so that every input of a layer arrives in that layer's slot. Every signal passes through real cells; the
   router injects no signal directly into a deep layer. Every copy cell is a trainable cell, calibrated, trimmed and
   predicted like the others.
 
-**Cell count** ⟨P-28: expected 26 R cells — 4 both, 3 either, 19 copy — from the deep-network design study⟩.
+**The deck** is **DEEP5A**: **13 R cells**, about 3 200 transistors ⟨P-28: count by gate type⟩.
 **Inverters**: only those of a and b (the XOR3 front end) count for eligibility; any other inverter present in the
-deck is reported separately and not counted. The depth is seven R-cell layers ⟨P-6: confirmed by the design study⟩.
+deck is reported separately and not counted. The depth is five R-cell layers.
+
+**Timing variant.** **A** (copy chains, no declared delays) is the default. **A′** ⟨P-30: its definition in the
+deck, and the choice A or A′, decided from the design runs before the freeze⟩. Early data on development seed
+56047: port separation at the layer-4 AND cell 2.0 µs with A, 3.2 µs with A′, against a validated 2.4 µs.
 The exact schematic, the router's schedule and every slot timing are fixed in the deck before the freeze; this
 appendix will carry the deck's SHA-256 ⟨P-7⟩.
 
 ## B.2 Training and test
 
-- Training as in v6 (lessons per layer, fixed schedule) ⟨P-8: lesson schedule of the seven-layer network⟩.
-- **Tests: all 64 input patterns** (a, b, c, d, e, f) ∈ {0,1}⁶, exhaustively, in a fixed order ⟨P-9⟩.
+- Training as in v6 (lessons per layer, fixed schedule) ⟨P-8: lesson schedule of the five-layer network⟩.
+- **Tests: all 16 input patterns** (a, b, c, d) ∈ {0,1}⁴, exhaustively, in a fixed order ⟨P-9⟩.
 
 ## B.3 Arrival windows
 
-- Arrival dates are recorded **at every layer boundary** for every read, so that a wrong word can be told from a late
+- Arrival dates are recorded **at every layer boundary**, layers 1 to 5, for every read, so that a wrong word can be told from a late
   one.
 - **The windows.** Either a timing condition derived and proved before the freeze, which then fixes each boundary's
   window per instance from stage D; or, failing that, **one admitted window per boundary**, like v6's A.2–A.3 (a

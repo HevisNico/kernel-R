@@ -101,7 +101,7 @@ The controller does not adapt to any of these; it records them.
 
 The calibration and trim sessions run once per cell and arm. The controller's **commands** (probe answers, X_0, the
 climb, s*, A and B, u, skip or write, k, levels, gates) are recorded and sealed. Stage D then measures the trimmed
-cell, the trim write replayed from the sealed commands at the preset. Every network run, N0 and N1–N3, starts with the
+cell, the trim write replayed from the sealed commands at the preset. Every network run, N0 and each noisy round, starts with the
 same sealed commands replayed at the preset, then training. Under K3, the replayed trim write sees that round's
 noise; its error enters the sealed K3 budget (D.4). **The controller is never re-run after the seal.**
 

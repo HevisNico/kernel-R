@@ -1,4 +1,4 @@
-# Campaign v7: self-trimmed cells in a seven-layer network, predictions (DRAFT)
+# Campaign v7: self-trimmed cells in a five-layer network, predictions (DRAFT)
 
 **Status: draft, not frozen, not timestamped.** Nothing here is in force until the freeze (section 9). Every value
 written `⟨P-n⟩` is a placeholder; every `[OPEN D-n]` is a decision not yet taken. Both are listed in
@@ -24,7 +24,7 @@ v7 tests one sentence. If, and only if, the results give it (section 5), the rep
 > by an external controller; the trajectory announced before the first network run was then realised, up to the
 > tested depth."
 
-Here N = 60, "fresh" means drawn from a public random beacon after the plan is dated and outside an exclusion list
+Here N is the number of seed pairs [OPEN D-11], "fresh" means drawn from a public random beacon after the plan is dated and outside an exclusion list
 built by construction (section 6), "their own reads and writes" means the cells' own latch outputs and their own
 write paths, the computation being done by the external controller (section 2), and "the tested depth" is the depth
 of the fixed network of section 3.
@@ -33,7 +33,7 @@ What is new is not the mechanism. Foreground calibration of analog cells from th
 (auto-zero and offset correction, factory trim) and so is local adaptation of stored charge (floating-gate synapses
 whose update rates are equalised on chip, already cited in `docs/RELATED_WORK.md`). The claimed novelty is (i) the
 window theorem that says how much measurement error a one-write trim tolerates, (ii) its composition through a
-seven-layer network, and (iii) a network-level prediction preregistered and tested on fresh, publicly drawn
+five-layer network, and (iii) a network-level prediction preregistered and tested on fresh, publicly drawn
 instances, with a paired control. We call the mechanism **automatic calibration from local measurements**.
 
 ## 2. The mechanism: automatic calibration from local measurements
@@ -61,67 +61,70 @@ under a strict boundary (Appendix A, A.1):
    trimmed by one group write that splits the shift equally. A computed write below the minimum usable dose τ_min is
    skipped (the skip rule). The target phase is **(step − τ_min)/2** (A.5); there is no maxWrites variant.
 3. The controller's commands are **sealed**, and replayed at the preset at the start of every network run, N0 and
-   N1–N3; the controller is never run again (A.7). *Training* then proceeds with the nominal levels.
+   every noisy round; the controller is never run again (A.7). *Training* then proceeds with the nominal levels.
 
 The algorithm, its constants and its code are frozen before the rehearsal (section 9). The algorithm holds no
 constant other than what it measures at the cell's terminals, plus the gate type and the declared schedule.
 
 ## 3. The network
 
-y = ((((a ⊕ b) ∧ c) ∨ d) ∧ e) ∨ f, with the imposed topology **XOR3 → AND → OR → AND → OR**: **seven R-cell
-layers**, six inputs. XOR3 is the v6 three-layer XOR block with its inverter front end. The later inputs c, d, e and
-f reach their layers through chains of **copy cells**: every signal passes through real cells, none is injected
-directly by the router, and every copy cell is a trainable cell, calibrated, trimmed and predicted like the others.
-The cell count is ⟨P-28: expected 26 R cells, 4 both, 3 either, 19 copy, from the deep-network design study⟩. All
-**64 input patterns** are tested exhaustively. The exact simulated schematic, its depth and the admitted arrival window at every layer
+y = ((a ⊕ b) ∧ c) ∨ d, with the imposed topology **XOR3 → AND → OR**: **five R-cell layers**, four inputs a, b, c,
+d. XOR3 is the v6 three-layer XOR block with its inverter front end. The later inputs c and d reach their layers
+through chains of **copy cells**: every signal passes through real cells, none is injected directly by the router,
+and every copy cell is a trainable cell, calibrated, trimmed and predicted like the others. The deck is **DEEP5A**:
+**13 R cells**, about 3 200 transistors ⟨P-28: count by gate type and deck SHA-256⟩. The timing variant is **A**
+(copy chains, no declared delays) by default; A or A′ is decided from the design runs before the freeze ⟨P-30⟩
+(B.1). All **16 input patterns** are tested exhaustively. The exact simulated schematic, its depth and the admitted arrival window at every layer
 boundary are fixed before the freeze (Appendix B). Arrival dates are recorded at every layer boundary, so that a
 wrong word can be told from a late one. There is no XOR3-alone reference group.
 
 ## 4. The design
 
-- **60 fresh seeds**, each run in **two arms on the same mismatch draw and the same noise draws** (the calibration
+- **N fresh seeds** [OPEN D-11: the number of pairs], each run in **two arms on the same mismatch draw and the same noise draws** (the calibration
   session's included):
   - **self-trim arm**: calibration session, reset, trim session with the write gates open as computed;
   - **control arm**: the same probes, sessions and slots, with every write gate of the trim session **closed**
     (a sham trim). The two arms differ only by the fractional writes.
-- **Levels** as in v6: **K0** (one noiseless run) and **K3** (three noisy rounds, each judged alone, rule R1).
+- **Levels** as in v6: **K0** (one noiseless run, N0) and **K3** (the noisy rounds, each judged alone, rule R1).
+  The number of noisy rounds per arm is [OPEN D-12: N0 + 3 noisy rounds, as in v6, or N0 + 1 noisy round].
 - Each arm of each seed has its own stage D and its own seal, committed and public before any network run of that
   seed (the barrier, C.6).
 - **The trim write under noise.** The sealed trim write, replayed in each noisy round, sees that round's noise. The
   sealed K3 budget includes this write error as an explicit term, measured in the rehearsal; as a fallback, the
   rehearsal shows it negligible by a criterion fixed in advance. Which applies is decided before the freeze (D.4).
-- **Prerequisite budget**: ⟨P-3⟩, expected well above the earlier five-layer estimate (1 000–1 500 core-hours),
-  fixed from the design study and the rehearsal (section 8).
+- **Compute budget**: ⟨P-3⟩, fixed from the design runs and the rehearsal; costs measured so far in section 8a.
+  Running two 2-thread runs side by side on a 4-thread machine is [OPEN D-13], adopted only if the rehearsal shows
+  it byte-identical to the 4-thread runs.
 
 ## 5. Outcomes, fixed in advance
 
 **Holds.** An arm *holds* on a seed when its complete sealed trajectory is realised at K0 **and** in each of the
-three K3 rounds: every training word, cell bit and output, and every arrival inside its sealed window. A seed for
+K3 rounds: every training word, cell bit and output, and every arrival inside its sealed window. A seed for
 which an arm has no seal at a level (not eligible, no room, a failed stage D) is **unpredictable** in that arm and
 counts as a **failure** of that arm, never as an exclusion. Interruptions and abstentions are counted as failures
 and named one by one, after the one mandatory rerun of a platform interruption (C.8).
 
-**Primary outcome.** The four-cell paired table over **all 60 seeds**, every drawn seed in the denominator:
+**Primary outcome.** The four-cell paired table over **all N seeds**, every drawn seed in the denominator:
 
 | | control holds | control fails |
 |---|---|---|
 | **self-trim holds** | both hold | trim only |
 | **self-trim fails** | control only | neither |
 
-- **The claim of section 1** is established **iff the self-trim arm holds on 60 / 60**. With 0 failures in 60, the
-  one-sided 95 % upper bound on the self-trim failure rate is 1 − 0.05^(1/60) ≈ 4.9 %, for independent and
-  representative seeds; a bound below 1 % would need 299 seeds. One failure in the self-trim arm refutes "each of
+- **The claim of section 1** is established **iff the self-trim arm holds on N / N**. With 0 failures in N, the
+  one-sided 95 % upper bound on the self-trim failure rate is 1 − 0.05^(1/N), for independent and representative
+  seeds: about 4.9 % for N = 60; a bound below 1 % would need 299 seeds. One failure in the self-trim arm refutes "each of
   the N"; the report then gives the table and the failure, nothing softer.
 - **The paired comparison**: an exact one-sided McNemar test on the discordant cells (trim only against control
   only), α = 0.05 (C.3).
 - **What the primary McNemar test shows, and what it does not.** The control arm fails partly by construction:
   wherever its untrimmed cells have no room at K3, it has no K3 seal, and "unpredictable" counts as a failure. In
-  v6, only 6 of 69 XOR3 networks had room at K3, and the seven-layer network has about 26 cells. So the primary test mostly
+  v6, only 6 of 69 XOR3 networks had room at K3, and the five-layer network has 13 cells. So the primary test mostly
   reflects **"the trim gives room"**. The informative comparisons are the secondary ones below.
 
 **Secondary outcomes**, preregistered:
 1. **Conformity to the noiseless seal** (with a test; not selected on a post-treatment variable). For each arm,
-   over all 60 seeds: is the observed trajectory of all four runs, N0 to N3, the one the arm's **K0 seal** predicts,
+   over all N seeds: is the observed trajectory of every run, N0 and each noisy round, the one the arm's **K0 seal** predicts,
    room or not? An arm with no K0 seal counts as not conforming. Paired table and exact one-sided McNemar test,
    α = 0.05 (C.4). This is the measure behind v6's 26 of 226 noisy rounds without room that differed from the word
    sealed without noise.
@@ -136,18 +139,20 @@ training words, the cell bits and the arrival dates (C.5).
 
 ## 5a. Known in advance
 
-- **The criterion is all or nothing.** If each seed succeeds independently with probability p, P(60 / 60) = p^60:
-  p = 0.99 gives 55 %, p = 0.98 gives 30 %, p = 0.95 gives 5 %. The self-trim arm's per-seed success rate on the
-  seven-layer network, estimated in the rehearsal, is ⟨P-23⟩ (printed with its uncertainty), giving
-  P(60 / 60) ≈ ⟨P-23⟩^60.
+- **The criterion is all or nothing.** If each seed succeeds independently with probability p, P(N / N) = p^N; for
+  N = 60, p = 0.99 gives 55 %, p = 0.98 gives 30 %, p = 0.95 gives 5 %. The self-trim arm's per-seed success rate on
+  the five-layer network, estimated in the rehearsal, is ⟨P-23⟩ (printed with its uncertainty), giving
+  P(N / N) ≈ ⟨P-23⟩^N.
+- **Per cell.** With 13 trainable cells per network and independent cell failures at rate q, p ≈ (1 − q)^13 before
+  any network effect: p = 0.98 needs q ≈ 0.16 %, p = 0.99 needs q ≈ 0.08 %.
 - **The known risk** is eligibility, not the trim. In v6, 28 of 69 XOR3 instances were ineligible: 18 by the
   kernel's K0 gate and 10 by the XOR3 timing rule. The trim acts on the training window; it does not by itself
   repair a cell that fails another clause of the kernel gate (a silent clause, the rail) or a timing rule. Every such
   seed is a failure of the self-trim arm.
 - **maxWrites.** There is no maxWrites variant: a cell whose centred target (step − τ_min)/2 leaves its stop above
   maxWrites fails the self-trim arm. In v6, 3 of 69 XOR3 blocks had a stop above maxWrites untrimmed, and 1 of 69
-  after the centred trim in the model. The rehearsal's estimate on the seven-layer network is ⟨P-29⟩.
-- **The criterion stays 60 / 60** whatever the rehearsal estimate.
+  after the centred trim in the model. The rehearsal's estimate on the five-layer network is ⟨P-29⟩.
+- **The criterion stays N / N** whatever the rehearsal estimate.
 
 ## 6. Integrity, each measure with the guarantee it gives
 
@@ -171,14 +176,31 @@ counts.
 
 | Prerequisite | Status |
 |---|---|
-| The deep-network design study (cell count, schedule, timing) | **in progress** — ⟨P-28⟩ |
-| The seven-layer network deck and its design-point validation | **not built** |
+| The five-layer deck DEEP5A (13 R cells, about 3 200 transistors) and its design-point validation | **in design runs**; timing variant A or A′ — ⟨P-28⟩, ⟨P-30⟩ |
 | The terminal-only controller code | **validated in the feasibility study** (branch to be named) — to be frozen |
 | ε and τ_min measured under the injected noise, with sources (Appendix D) | **not measured** — ⟨P-1⟩, ⟨P-2⟩ |
-| Compute budget | **to be fixed** from the design study and the rehearsal; expected well above the five-layer estimate of 1 000–1 500 core-hours — ⟨P-3⟩ |
+| Compute budget | **to be fixed** from the design runs and the rehearsal (section 8a) — ⟨P-3⟩ |
 | The freeze of the code | **not done** |
 | The rehearsal, on the frozen code (C.9) | **not run** |
 | The completed text and its OSF timestamp | **not done** |
+
+## 8a. Costs measured so far
+
+Five layers, deck DEEP5A, 4 threads per run, on development seeds; each figure is replaced by the rehearsal's
+measurement ⟨P-31⟩:
+
+| Step | Measured so far |
+|---|---|
+| N0 lesson slot | about 7.7 min |
+| N0 | about 54 slots, about 7 h |
+| Inverter gate | about 23 min |
+| Stage D slot | 13–17 min; the number of slots depends on the data: training 4–20, masks 3, scans ≤ 64 per group |
+| Noisy round | ⟨P-32⟩ |
+| Calibration and trim sessions | ⟨P-33⟩ |
+
+Platform interruptions on runs this long are expected; the mandatory rerun rule (C.8) applies. Seven layers were
+considered and dropped: a lesson slot took about 32 min against 7.7 min at five layers, N0 53–106 h and stage D
+30–90 h per instance, beyond the infrastructure and the life of a machine.
 
 ## 9. Order
 
@@ -193,7 +215,8 @@ As in v6:
    changed), with `LIMITS.json` and the campaign's exclusion list; **timestamped on OSF**.
 5. **The announce commit** is pushed; the drand round is the first at least 600 s after its push (E.2); the draw is
    computed and published in the next commit.
-6. Per seed and arm: calibration, trim (or sham), stage D, the seal commit, then the network runs (N0, N1–N3).
+6. Per seed and arm: calibration, trim (or sham), stage D, the seal commit, then the network runs (N0, then the noisy
+   rounds).
 7. The one analysis, then the report.
 
 ## 10. How the report will read
@@ -202,5 +225,5 @@ Before any summary, the report follows **one seed end to end**, the first in dra
 comparator responses of the calibration session (each probe and its fire / no-fire answer), the computed and chosen
 trim, the dose obtained (verified from internal voltages), both arms' sealed predictions, and the observed
 trajectories at K0 and in each K3 round, with the arrival dates at every layer boundary. Then the four-cell table
-over the 60, the McNemar tests, the secondary outcomes, the naive predictors, the proof budget against its
+over the N seeds, the McNemar tests, the secondary outcomes, the naive predictors, the proof budget against its
 conditions, the calibration cost, and every failure by name.

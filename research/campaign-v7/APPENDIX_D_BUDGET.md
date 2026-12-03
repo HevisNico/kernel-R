@@ -49,7 +49,7 @@ network, in both arms (the control arm's values say what the trim would have nee
 
 ## D.4 The trim write under noise
 
-The sealed trim commands are replayed in every run (A.7); in N1–N3 the trim write sees that round's noise, which
+The sealed trim commands are replayed in every run (A.7); in each noisy round the trim write sees that round's noise, which
 the calibration did not see.
 - **First option**: the sealed K3 error budget of each trimmed cell includes an explicit term η_K3 for this write
   error, measured in the rehearsal (D.1), added to the K3 allowance in the gate that decides room_K3.
