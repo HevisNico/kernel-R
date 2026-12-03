@@ -19,7 +19,9 @@ deck is reported separately and not counted. The depth is five R-cell layers.
 
 **Timing variant.** **A** (copy chains, no declared delays) is the default. **A′** ⟨P-30: its definition in the
 deck, and the choice A or A′, decided from the design runs before the freeze⟩. Early data on development seed
-56047: port separation at the layer-4 AND cell 2.0 µs with A, 3.2 µs with A′, against a validated 2.4 µs.
+56047: port separation at the layer-4 AND cell 2.0 µs with A, 3.2 µs with A′. The coincidence (both) cell was
+validated up to a port separation of 2.4 µs, a **maximum** tolerated separation: A is inside it, A′ outside. More
+AND data from the design runs decide P-30.
 The exact schematic, the router's schedule and every slot timing are fixed in the deck before the freeze; this
 appendix will carry the deck's SHA-256 ⟨P-7⟩.
 

@@ -83,8 +83,9 @@ reruns after snapshot restores; P-23 printed with its uncertainty). Still open:
 7. **D4.** v6's assumed bound was exceeded (0.005847 > 0.005); v7 needs its own sealed value (P-11).
 8. **Per-cell rate.** With 13 trainable cells, p = 0.98 needs a per-cell failure rate q ≈ 0.16 % (p = 0.99:
    q ≈ 0.08 %), now stated in §5a.
-9. **Timing variant A vs. the validated separation.** The early data give 2.0 µs of port separation at the layer-4
-   AND cell with the default A, against 3.2 µs with A′ and a validated 2.4 µs. If 2.4 µs is a required minimum, the
-   default A is below it on seed 56047; please confirm what "validated 2.4 µs" means before the choice (P-30).
-10. **Budget and 2×2 scheduling.** The 4 000 machine-hour estimate assumes 2×2-thread scheduling (D-13); if the
+9. **Timing variant A vs. the validated separation** (answered). 2.4 µs is the largest port separation at which the
+   coincidence cell was validated, a maximum: A (2.0 µs on seed 56047) is inside it, A′ (3.2 µs) outside. Written in
+   B.1; P-30 is still decided from the design runs.
+10. **Budget and 2×2 scheduling** (the earlier note on one noisy round is dropped: three rounds are decided, so
+    the v6 comparison is round for round). The 4 000 machine-hour estimate assumes 2×2-thread scheduling (D-13); if the
     rehearsal does not show it byte-identical, the duration estimate must be redone for 4-thread runs only.
