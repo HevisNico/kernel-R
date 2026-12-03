@@ -24,8 +24,13 @@ port 2 in a second phase):
     n = the number of nominal writes; s* = (n - 1) + ln(X_{n-1} / A_train) / ln(X_{n-1} / X_n); phi = s* - (n - 1);
     D-3, A.4, A.5: target T = (1 - tau_min) / 2 steps (63/128 at tau_min = 1/64); u = (s* - T) mod 1, i.e.
          ds = phi - T if phi >= T, else phi + 1 - T; the write is SKIPPED when ds < tau_min;
-    normalised dose(k) = A k + B, dose(1) = 1, from r = ln(X_n / X_q) / ln(X_{n-1} / X_n): B = (r - K_Q) / (1 - K_Q),
-         A = 1 - B; k = (ds - B) / A.
+    normalised dose(k) = A k + B, dose(1) = 1, from r = ln(X_n / X_q) / ln(X_{n-1} / X_n): B_est = (r - K_Q) / (1 - K_Q);
+         the offset is CLAMPED, B = min(B_est, 0), A = 1 - B (dose(1) = 1 stays exact; B_est > 0 gives A = 1, B = 0,
+         k = ds): under calibration noise B_est scatters both ways around a small negative value, and a positive one
+         would command k < ds; then k = (ds - B) / A >= ds.
+    tau_min used = max(tau_min given, K_MIN): no kept write lies below the write path's minimum; both are recorded.
+    GUARD (A.6): a kept write with k < K_MIN is refused ("k below the write path's minimum"); with the clamp and
+         tau_min >= K_MIN it cannot occur (an assertion that should never fire).
     D-4 (a): no maxWrites variant.
   THE TRIM SESSION (from a preset, the session that then runs): one write per kept group, at its k, the group's gates
     open, the pulse at half the lower end of X0's bracket; a both cell's two ports in ONE group write (the equal split).
@@ -50,6 +55,7 @@ LO, HI, STEPS = 0.1, 8.0, 14          # termprobe.py
 MAX_WRITES = 6                         # termtrim.py
 K_Q = 0.25                             # the k = 1/4 point
 TAU_MIN = 1 / 64                       # D-3 / P-2: the skip threshold tau_min, in steps (a parameter of plan())
+K_MIN = 1 / 64                         # the write path's minimum k (frozen, a property of the write path)
 TARGET = (1 - TAU_MIN) / 2             # A.5: T = (step - tau_min) / 2 = 63/128 at the default (exact in binary)
 DS_SKIP = TAU_MIN
 K_BOX = (0.0, 1.0)                     # A.6: the level box, k in (0, 1]
@@ -227,9 +233,11 @@ def trim_ds(phi, tau_min=TAU_MIN):
 
 
 def plan(calib, tau_min=TAU_MIN):
-    """The trim commands from CALIB's terminal measures only. Returns the plan (to be sealed)."""
+    """The trim commands from CALIB's terminal measures only. Returns the plan (to be sealed). TAU_MIN: the given
+    skip threshold (the placeholder); the plan uses max(tau_min, K_MIN)."""
     if not 0 < tau_min < 1:
         raise ValueError(f"tau_min {tau_min!r}")
+    given, tau_min = tau_min, max(tau_min, K_MIN)
     rows, writes = {}, []
     for key in sorted(calib["groups"], key=lambda k: (calib["groups"][k]["phase"], k)):
         r = calib["groups"][key]
@@ -254,21 +262,26 @@ def plan(calib, tau_min=TAU_MIN):
         phi = s_star - (n - 1)
         ds, skip = trim_ds(phi, tau_min)
         ratio = math.log(X[n] / X[n + 1]) / step
-        B = (ratio - K_Q) / (1 - K_Q)
+        B_est = (ratio - K_Q) / (1 - K_Q)
+        B = min(B_est, 0.0)
         A = 1 - B
         k = (ds - B) / A
         amp = 0.5 * r["X"][0]["lo"]
-        row.update(s_star=s_star, phi=phi, ds=ds, quarter_ratio=ratio, A=A, B=B, k=k, write_amp=amp)
+        row.update(s_star=s_star, phi=phi, ds=ds, quarter_ratio=ratio, B_est=B_est, B=B, A=A, k=k, write_amp=amp)
         rows[key] = row
         if skip:
-            row["skipped"] = f"ds {ds:.6f} below 1/64 step"
+            row["skipped"] = f"ds {ds:.6f} below tau_min {tau_min:.6f} step"
             continue
         if not K_BOX[0] < k <= K_BOX[1]:
             row["refused"] = f"k {k:.6f} outside the level box (0, 1]"
             continue
+        if k < K_MIN:
+            row["refused"] = f"k {k:.6f} below the write path's minimum {K_MIN:.6f}"
+            continue
         writes.append(dict(group=key, ports=[port_key(r["cell"], p) for p in r["ports"]], k=k, amp=amp, ds=ds,
                            split="equal" if len(r["ports"]) == 2 else None))
-    out = dict(format=FORMAT_PLAN, decision="terminal only", tau_min=tau_min, target=(1 - tau_min) / 2,
+    out = dict(format=FORMAT_PLAN, decision="terminal only", tau_min=tau_min, tau_min_given=given, k_min=K_MIN,
+               offset_rule="B = min(B_est, 0), A = 1 - B", target=(1 - tau_min) / 2,
                variant="D-4 (a): none", single_port=bool(calib.get("single_port", False)),
                groups=rows, writes=writes, calib_sha256=sha_obj(calib))
     out["sha256"] = sha_obj(out)

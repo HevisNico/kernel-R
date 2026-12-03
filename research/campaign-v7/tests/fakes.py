@@ -14,7 +14,7 @@ import controller as C  # noqa: E402
 
 
 class FakeNet(C.Terminal):
-    def __init__(self, groups, step=0.35, a=0.9, b=0.1, apply_gates=True):
+    def __init__(self, groups, step=0.35, a=1.05, b=-0.05, apply_gates=True):
         """GROUPS: {(cell, ports_tuple): X0}."""
         super().__init__()
         self.groups = dict(groups)

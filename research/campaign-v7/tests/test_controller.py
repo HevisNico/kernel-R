@@ -137,27 +137,108 @@ class DraftA(unittest.TestCase):
         p = C.plan(C.calibrate(net, [("c2_0", "copy")], A_TRAIN))
         self.assertTrue(p["groups"]["c2_0/g0"]["refused"].startswith("crossing outside the probe range"))
 
-    def test_k_outside_level_box_refused(self):
+    @staticmethod
+    def one_group(phi, r):
+        """One copy group, n = 1: X0 -> X1 one step of 1 (ln units), X_q at quarter ratio R, phase PHI."""
         import math
+        X0 = 4.0
+        X1 = X0 / math.e
+        A = X0 * math.exp(-phi)
+        Xq = X1 * math.exp(-r)
+        br = lambda x: dict(lo=x, hi=x)
+        return dict(groups={"c2_0/g0": dict(cell="c2_0", group=0, ports=[1], A_train=A, phase=0,
+                                           X=[br(X0), br(X1), br(Xq)],
+                                           writes=[dict(k=1.0, amp=1.0, fired=False), dict(k=0.25, amp=1.0, fired=False)])})
 
-        def cal(phi, r):
-            """One copy group, n = 1: X0 -> X1 one step of 1 (ln units), X_q at quarter ratio R, phase PHI."""
-            X0 = 4.0
-            X1 = X0 / math.e
-            A = X0 * math.exp(-phi)
-            Xq = X1 * math.exp(-r)
-            br = lambda x: dict(lo=x, hi=x)
-            return dict(groups={"c2_0/g0": dict(cell="c2_0", group=0, ports=[1], A_train=A, phase=0,
-                                               X=[br(X0), br(X1), br(Xq)],
-                                               writes=[dict(k=1.0, amp=1.0, fired=False), dict(k=0.25, amp=1.0, fired=False)])})
-        ok = C.plan(cal(0.75, 0.25))["groups"]["c2_0/g0"]          # B = 0: k = ds
-        self.assertAlmostEqual(ok["k"], 0.75 - C.TARGET)
-        self.assertNotIn("refused", ok)
-        low = C.plan(cal(0.75, 0.9))["groups"]["c2_0/g0"]          # B = 0.867 > ds: k < 0
-        self.assertTrue(low["refused"].startswith("k ") and "level box" in low["refused"], low)
-        high = C.plan(cal(0.2, 1.6))["groups"]["c2_0/g0"]          # r > 1: B > 1, A < 0, k > 1
-        self.assertGreater(high["k"], 1)
-        self.assertIn("level box", high["refused"])
+    def test_positive_offset_clamped(self):
+        # B_est > 0 (noise): B = 0, A = 1, k = ds, also where the unclamped rule would leave the level box
+        for r in (0.25 + 0.75 * 0.03, 0.9, 1.6):
+            row = C.plan(self.one_group(0.75, r))["groups"]["c2_0/g0"]
+            self.assertGreater(row["B_est"], 0)
+            self.assertEqual((row["B"], row["A"]), (0.0, 1.0))
+            self.assertAlmostEqual(row["k"], 0.75 - C.TARGET, places=12)
+            self.assertNotIn("refused", row)
+        self.assertEqual(C.plan(self.one_group(0.75, 0.25))["groups"]["c2_0/g0"]["B"], 0.0)
+
+    def test_negative_offset_unchanged(self):
+        row = C.plan(self.one_group(0.75, 0.1))["groups"]["c2_0/g0"]
+        self.assertAlmostEqual(row["B_est"], -0.2)
+        self.assertEqual(row["B"], row["B_est"])
+        self.assertEqual(row["A"], 1 - row["B"])
+        self.assertAlmostEqual(row["k"], (0.75 - C.TARGET + 0.2) / 1.2)
+        self.assertGreater(row["k"], row["ds"])
+
+    def test_60616_c2_0_g1(self):
+        # the timing-family case: ds 0.0328, B_est +0.0259 (r 0.2695); the old rule commanded k = 0.007 < k_min
+        phi = C.TARGET + 0.0328
+        row = C.plan(self.one_group(phi, 0.2695))["groups"]["c2_0/g0"]
+        self.assertAlmostEqual(row["ds"], 0.0328, places=12)
+        self.assertAlmostEqual(row["B_est"], 0.026, places=12)
+        self.assertAlmostEqual(row["k"], 0.0328, places=12)
+        self.assertNotIn("refused", row)
+        self.assertAlmostEqual((0.0328 - row["B_est"]) / (1 - row["B_est"]), 0.0070, places=4)   # the old k
+
+    def test_k_min_guard(self):
+        # cannot occur with the clamp and tau_min >= k_min: a synthetic small ds that is not skipped
+        saved = C.trim_ds
+        C.trim_ds = lambda phi, tau_min=C.TAU_MIN: (0.005, False)
+        try:
+            row = C.plan(self.one_group(0.75, 0.25))["groups"]["c2_0/g0"]
+        finally:
+            C.trim_ds = saved
+        self.assertAlmostEqual(row["k"], 0.005)
+        self.assertIn("below the write path's minimum", row["refused"])
+        self.assertEqual(C.K_MIN, 1 / 64)
+
+    def test_tau_min_floor(self):
+        p = C.plan(self.one_group(C.TARGET + 0.012, 0.25), tau_min=1 / 128)
+        self.assertEqual((p["tau_min_given"], p["tau_min"], p["k_min"]), (1 / 128, 1 / 64, 1 / 64))
+        self.assertEqual(p["target"], (1 - 1 / 64) / 2)
+        self.assertIn("skipped", p["groups"]["c2_0/g0"])                # ds 0.012 < 1/64 although > 1/128
+        p = C.plan(self.one_group(C.TARGET + 0.012, 0.25), tau_min=1 / 32)
+        self.assertEqual((p["tau_min_given"], p["tau_min"]), (1 / 32, 1 / 32))
+
+    def test_self_trim_sim_reproduction(self):
+        """self-trim-sim e7b3e182's PLAN_TERMINAL files (centre target 1/2, unclamped offset), re-planned from their
+        CALIB_TERMINAL with the old target: every ds is identical; every k is identical except where B_est > 0, and
+        there k = ds (the clamp). Noise off (the phase-1t and term_ instances) B_est is 0 up to 1e-15. The maxWrites
+        variant (term_XOR3_34461, a tuning plan with another target) is not this rule and is left out."""
+        import subprocess
+        root = Path(C.__file__).resolve().parents[2]
+        rev = "e7b3e182"
+        ls = subprocess.run(["git", "ls-tree", "-r", "--name-only", rev, "research/self-trim-sim"], cwd=root,
+                            capture_output=True, text=True)
+        if ls.returncode:
+            self.skipTest(f"{rev} not in this clone")
+        names = ls.stdout.split()
+        show = lambda n: json.loads(subprocess.run(["git", "show", f"{rev}:{n}"], cwd=root, capture_output=True,
+                                                   text=True, check=True).stdout)
+        saved, seen, clamped = C.trim_ds, 0, 0
+        for pn in [n for n in names if n.endswith("PLAN_TERMINAL.json")]:
+            ref = show(pn)
+            if ref.get("variant") == "maxwrites":
+                continue
+            cal = show(pn.replace("PLAN_TERMINAL", "CALIB_TERMINAL"))
+            groups = {k: dict(g, phase=1 if k.endswith("/g1") else 0) for k, g in cal["groups"].items()}
+            C.trim_ds = lambda phi, tau_min=C.TAU_MIN: ((phi - 0.5) % 1.0, False)
+            try:
+                p = C.plan(dict(groups=groups))
+            finally:
+                C.trim_ds = saved
+            noisy = "/noise/" in pn
+            for w in ref["writes"]:
+                row = p["groups"][w["group"]]
+                seen += 1
+                self.assertEqual(row["ds"], w["ds"], (pn, w["group"]))
+                if row["B_est"] > 0:
+                    clamped += 1
+                    self.assertEqual(row["k"], row["ds"])
+                    if not noisy:
+                        self.assertLess(row["B_est"], 1e-15, (pn, w["group"]))
+                        self.assertAlmostEqual(row["k"], w["k"], places=14)
+                else:
+                    self.assertEqual(row["k"], w["k"], (pn, w["group"]))
+        self.assertEqual((seen, clamped), (40, 11))           # 9 plans, 2 noise-off at 3e-16
 
     def test_single_port_switch(self):
         net = FakeNet(X0)

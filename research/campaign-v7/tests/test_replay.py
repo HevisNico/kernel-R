@@ -138,6 +138,15 @@ class Replay(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("plan: the plan of the replayed calibration is not the sealed plan", bad)
 
+    def test_tau_min_below_k_min_replays(self):
+        # a placeholder tau_min of 1/128 is sealed as given and used as 1/64; the boundary check replays it
+        net = FakeNet(X0)
+        cal = C.calibrate(net, CELLS, A_TRAIN)
+        docs = json.loads(json.dumps(arms.seal_calib(net, cal, 1 / 128, spec="XOR3", seed=1, noise_seed=14)))
+        self.assertEqual((docs["PLAN.json"]["tau_min_given"], docs["PLAN.json"]["tau_min"]), (1 / 128, 1 / 64))
+        ok, bad, _ = B.check(CELLS, A_TRAIN, docs["CALIB_ACTIONS.json"], docs["PLAN.json"])
+        self.assertTrue(ok, bad)
+
     def test_unknown_arm_refused(self):
         p, _ = sealed_plan()
         with tempfile.TemporaryDirectory() as t, self.assertRaises(ValueError):

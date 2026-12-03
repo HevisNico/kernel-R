@@ -146,7 +146,7 @@ def check(cells, a_train, calib_log, plan, trim_logs=()):
         if acts != calib_log["actions"]:
             n = next((i for i, (x, y) in enumerate(zip(acts, calib_log["actions"])) if x != y), min(len(acts), len(calib_log["actions"])))
             bad.append(f"calib: the replayed controller differs from the log at action {n}")
-        p2 = C.plan(cal, tau_min=plan.get("tau_min", C.TAU_MIN))
+        p2 = C.plan(cal, tau_min=plan.get("tau_min_given", plan.get("tau_min", C.TAU_MIN)))
         details["replayed_plan_sha256"] = p2["sha256"]
         if p2["sha256"] != plan.get("sha256"):
             bad.append("plan: the plan of the replayed calibration is not the sealed plan")
