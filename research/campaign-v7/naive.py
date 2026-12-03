@@ -5,8 +5,9 @@ C.5. Each predictor gives, for a run, the training words {layer/cell/group: word
 {pattern: {cell: bool}}; it is scored against the run's observation (compare_d2.observed) per letter (every letter of
 every training word, and every cell read of every test pattern as a letter F / s) and per cell bit, for each arm and
 level (K0: N0; K3: N1-N3), on the completed runs:
-  1. nominal writes: each cell's word from the nominal dose and threshold, ignoring mismatch and trim (NOMINAL_WORDS,
-     given by the draft's nominal model: an input until then);
+  1. nominal writes: each cell's word from the nominal table (P-36: the fitted lean_cell table of one stage D on the
+     zero-mismatch instance, run in the rehearsal, a pinned file), with the same lean_cell machinery: word = "s" x stop
+     + "F" x hold per group (nominal_table, nominal_words);
   2. always F: every letter F, every cell bit 1;
   3. the untrimmed seal: the sham arm's sealed prediction, scored on the self-trim arm's runs.
 
@@ -15,10 +16,15 @@ step D: dose, or 2 dose for a both group) and the measured eps and tau (in steps
 step = D, P-14): at the target T = (D - tau)/2,
   guarded:  trainError + eps < T  and  T + eps + (tau - 1) + max(trainError, testError) <= D;
   both (one group write):  T + eps + (tau - 1) + 1 + max(trainError, testError) <= D;
-  native:   eps_ln + tau_ln / 2 < d_ln / 2 - E_ln - 1/8000, only when the ln-unit values are given (P-14).
+  native:   eps_ln + tau_ln / 2 < d_ln / 2 - E_ln - 1/8000, with d = the port's nominal dose of the sealed Lean record
+            and E = the cell's sealed K3 bound max(trainError, testError), both converted to ln units by P-14 (one
+            score unit = P14 ln units), eps_ln = eps_steps d_ln, tau_ln = tau_steps d_ln; computed only when P14 is
+            given. Beside it, not in the condition: the calibration's measured local dose ln(X_{n-1} / X_n) per group
+            (A.3), d in ln units directly, with any difference beyond eps listed.
 Reported, not a gate.
 """
 from fractions import Fraction as F
+import math
 
 GROUP_PORTS = dict(copy=[(1,)], either=[(1,), (2,)], both=[(1, 2)])
 
@@ -40,6 +46,26 @@ def score(pred, obs):
     bits = [(p, c, b) for p, bb in obs["cells"].items() for c, b in bb.items()]
     br = sum(1 for p, c, b in bits if pred.get("cells", {}).get(p, {}).get(c) == b)
     return lr, len(want), br, len(bits)
+
+
+def nominal_table(pred):
+    """P-36: {cell: lean_cell K0} from the sealed prediction of the zero-mismatch stage D."""
+    return {c["cell"]: c["lean_cell"]["K0"] for c in pred["cells"] if c.get("measured")}
+
+
+def nominal_words(table, hold=2):
+    """{layer/cell/group: word}: the model's word of each group (need letters s, then HOLD letters F), from TABLE."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "layered-networks"))
+    import fit
+    out = {}
+    for cell, lc in sorted(table.items()):
+        p = dict(lc, gain={int(k): int(v) for k, v in lc["gain"].items()})
+        k, i = cell[1:].split("_")
+        for g in range(len(GROUP_PORTS[p["gate"]])):
+            out[f"{k}/{i}/{g}"] = "s" * fit.stop(p, g) + "F" * hold
+    return out
 
 
 def always_f(obs):
@@ -74,9 +100,10 @@ def naive_table(runs, nominal_words=None):
 
 # ================================================================================================ D.2
 
-def budget_rows(cells, eps_steps, tau_steps, native=None):
-    """CELLS: the sealed prediction's cells (lean_cell K0). EPS_STEPS, TAU_STEPS: Fractions or decimal strings (steps).
-    NATIVE: optional {cell/g: dict(eps_ln, tau_ln, d_ln, E_ln)}. One row per read group."""
+def budget_rows(cells, eps_steps, tau_steps, p14=None, measured_ln=None):
+    """CELLS: the sealed prediction's cells (lean_cell K0 and K3). EPS_STEPS, TAU_STEPS: Fractions or decimal strings
+    (steps). P14: ln units per score unit (None: native not computed). MEASURED_LN: {cell/g: ln(X_{n-1}/X_n)} from the
+    calibration (the cross-check). One row per read group."""
     eps_s, tau_s = F(str(eps_steps)), F(str(tau_steps))
     rows = []
     for c in cells:
@@ -93,10 +120,16 @@ def budget_rows(cells, eps_steps, tau_steps, native=None):
                        guarded=bool(tr + eps < T and T + eps + (tau - 1) + max(tr, te) <= D))
             if lc["gate"] == "both":
                 row["both_group_write"] = bool(T + eps + (tau - 1) + 1 + max(tr, te) <= D)
-            nv = (native or {}).get(f"{c['cell']}/g{g}")
-            if nv:
-                e, t, d, E = (F(str(nv[k])) for k in ("eps_ln", "tau_ln", "d_ln", "E_ln"))
-                row["native"] = bool(e + t / 2 < d / 2 - E - F(1, 8000))
+            k3 = c["lean_cell"]["K3"]
+            if p14 is not None:
+                f = F(str(p14))
+                d_ln, E_ln = F(lc["dose"]) * f, max(F(k3["trainError"]), F(k3["testError"])) * f
+                e_ln, t_ln = eps_s * d_ln, tau_s * d_ln
+                row.update(d_ln=str(d_ln), E_ln=str(E_ln), native=bool(e_ln + t_ln / 2 < d_ln / 2 - E_ln - F(1, 8000)))
+                m = (measured_ln or {}).get(f"{c['cell']}/g{g}")
+                if m is not None:
+                    row["measured_d_ln"] = m
+                    row["measured_differs_beyond_eps"] = bool(abs(F(str(m)) - d_ln) > e_ln)
             else:
                 row["native"] = "not computed (ln units, P-14)"
             rows.append(row)

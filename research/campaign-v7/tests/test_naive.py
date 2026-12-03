@@ -58,11 +58,23 @@ class Budget(unittest.TestCase):
         self.assertFalse(r["both_group_write"])
 
     def test_either_two_groups_and_native(self):
-        rows = N.budget_rows([self.cell("either", 1000, 10, 10)], 0, F(1, 64),
-                             native={"c/g1": dict(eps_ln="0.01", tau_ln="0.02", d_ln="0.3", E_ln="0.1")})
+        c = self.cell("either", 1000, 10, 10)
+        self.assertIsInstance(N.budget_rows([c], 0, F(1, 64))[0]["native"], str)
+        # P14 = 3e-4 ln per unit: d_ln = 0.3, E_ln = 0.003; eps 0.01 step = 0.003, tau = 0.3/64
+        rows = N.budget_rows([c], "0.01", F(1, 64), p14="0.0003", measured_ln={"c/g1": 0.36})
         self.assertEqual([r["group"] for r in rows], [0, 1])
-        self.assertIsInstance(rows[0]["native"], str)
-        self.assertTrue(rows[1]["native"])     # 0.02 < 0.15 - 0.1 - 1/8000
+        self.assertTrue(rows[0]["native"])
+        self.assertEqual(F(rows[0]["d_ln"]), F("0.3"))
+        self.assertTrue(rows[1]["measured_differs_beyond_eps"])
+        self.assertNotIn("measured_d_ln", rows[0])
+
+    def test_nominal_words(self):
+        lc = dict(gate="either", help=0, gain={"1": 40000, "2": 70000}, dose=25000, threshold=100000, maxWrites=4,
+                  rail=10 ** 6, trainError=0, testError=0)
+        pred = dict(cells=[dict(cell="c2_0", measured=True, lean_cell=dict(K0=lc, K3=lc)), dict(cell="c1_0", measured=False)])
+        tab = N.nominal_table(pred)
+        self.assertEqual(list(tab), ["c2_0"])
+        self.assertEqual(N.nominal_words(tab), {"2/0/0": "sssFF", "2/0/1": "ssFF"})
 
     def test_unmeasured(self):
         self.assertEqual(N.budget_rows([dict(cell="c1_0", measured=False)], 0, 0), [dict(cell="c1_0", measured=False)])

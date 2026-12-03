@@ -23,6 +23,7 @@ rate; C.4.1 conformity to the K0 seal (paired table, McNemar, per-run shares); C
 """
 from fractions import Fraction
 import json
+import math
 from math import comb
 from pathlib import Path
 import sys
@@ -256,7 +257,7 @@ def letters_vs_outputs(facts, top_cell):
 
 # ================================================================================================ the whole
 
-def analyse_facts(facts, n_pairs=N_PAIRS, top_cell="c3_0", eps_steps=None, tau_steps=None, nominal_words=None):
+def analyse_facts(facts, n_pairs=N_PAIRS, top_cell="c3_0", eps_steps=None, tau_steps=None, nominal_words=None, p14=None):
     """FACTS: {seed: {arm: facts}} over EVERY drawn seed (a seed without records has empty facts: a failure).
     EPS_STEPS, TAU_STEPS (D.2) and NOMINAL_WORDS (C.5) come from the completed text; None: reported not computed."""
     import naive
@@ -308,7 +309,8 @@ def analyse_facts(facts, n_pairs=N_PAIRS, top_cell="c3_0", eps_steps=None, tau_s
             [dict(seed=s, arm=arm, run=n, obs=r["obs"], sham_seal=facts[s]["sham"].get("sealed_prediction"))
              for s in seeds for arm in ARMS for n, r in facts[s][arm].get("runs", {}).items()
              if completed(r) and r.get("obs") is not None], nominal_words),
-        budget={str(s): {arm: naive.budget_rows(facts[s][arm].get("sealed_cells") or [], eps_steps, tau_steps)
+        budget={str(s): {arm: naive.budget_rows(facts[s][arm].get("sealed_cells") or [], eps_steps, tau_steps, p14,
+                                                facts[s][arm].get("measured_ln"))
                          for arm in ARMS} for s in seeds} if eps_steps is not None and tau_steps is not None
         else "not computed: eps and tau are placeholders (P-1, P-2)",
         rows={str(s): rows[s] for s in seeds})
@@ -410,6 +412,9 @@ def facts_of(pair_dir, spec, boundary=None):
             v5 = (pred or {}).get("v5") or {}
             f.update(eligible=bool((v5.get("eligibility") or {}).get("eligible")), room=bool((pred or {}).get("room_K3")),
                      sealed_cells=(pred or {}).get("cells"), sealed_prediction=(pred or {}).get("prediction"))
+        if plan:
+            f["measured_ln"] = {k: math.log(r["crossings"][r["n"] - 1] / r["crossings"][r["n"]])
+                                for k, r in plan["groups"].items() if r.get("n") and len(r.get("crossings", [])) > r["n"]}
         if arm == "selftrim" and plan:
             f["trim_refused"] = [f"{k}: {r['refused']}" for k, r in sorted(plan["groups"].items()) if "refused" in r]
             f["trim_refused"] += trim_lean_conditions(pred, plan)
