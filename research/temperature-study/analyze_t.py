@@ -29,6 +29,12 @@ u every slot records 35 us before its gates are set. A write counts when |du| >=
 fifth of the measured dose per write of the v6 cells, 2.7 mV for NOT1_47121; well above the 0.1 uV read resolution).
 Reported: the number of counting writes, and for each its slot index, slot date T (ns), cell, port, du (mV).
 
+TIME BASE (every arm): the frozen calendar's dates (`timebase`): the preset ends at 2.1 us, the first slot follows,
+slots 440 us apart (22 tu); for C (and A) the lesson calendar's span and the delay from the last lesson to the first
+test read, and the write rate (writes per second of calendar). The u drift per second over the read-only (test)
+slots (`u_drift_rate_mV_per_s`). PER PASS (B with passes > 1): agreement, outputs, minimum margin and u for each
+read-only pass, so the first and last pass can be read apart (shift at transfer against drift during the run).
+
 A MISSING or failed run is reported as such (status, reason), never compared.
 Output: JSON on stdout (and --json OUT): per test read the predicted and observed cell bits and output, `agree`,
 the margins, the u drift, and a summary {agree, n_reads, n_disagree, differences: [...]}.
@@ -114,6 +120,57 @@ def direction(predicted, observed):
     return "not comparable"
 
 
+SLOT_WATCH_NS = 12 * 20000                             # config.json calendar watch_tu = 12 tu after T
+
+
+def per_pass(rows):
+    """The test reads grouped by read-only pass (B: info.readonly_pass; A and C: one pass). Each pass: its slots'
+    dates, agreement, outputs in pattern order, minimum margin, and u at its first slot."""
+    groups = {}
+    for r in rows:
+        groups.setdefault(r["info"].get("readonly_pass", 0), []).append(r)
+    out = []
+    for k in sorted(groups):
+        g = groups[k]
+        mm = [r["min_margin_ns"] for r in g if r["min_margin_ns"] is not None]
+        out.append(dict(pass_=k, T_first_ns=g[0]["T"], T_last_ns=g[-1]["T"], agree=all(r["agree"] for r in g),
+                        outputs=[r["output"] for r in g], min_margin_ns=min(mm) if mm else None, u_first=g[0]["u"]))
+    return out
+
+
+def timebase(rec):
+    """The run's dates as the frozen calendar sets them (ns of simulated time from t = 0, the preset ending at
+    2.1 us): first slot, last lesson, first and last test, the slot spacing, the end of the last slot's watch;
+    calendar_s = the lesson calendar's span (first lesson T to last lesson T + one slot), test_after_last_lesson_ns."""
+    s = rec["slots"]
+    T = [x["T"] for x in s]
+    les = [x["T"] for x in s if x["kind"] == "lesson"]
+    tst = [s[i]["T"] for i in rec["tests"]]
+    out = dict(preset_end_ns=2101, first_slot_ns=T[0] if T else None, first_read_after_preset_ns=(T[0] - 2101) if T else None,
+               slot_spacing_ns=sorted({b - a for a, b in zip(T, T[1:])}), n_slots=len(s), n_lessons=len(les),
+               n_tests=len(tst), first_test_ns=tst[0] if tst else None, last_test_ns=tst[-1] if tst else None,
+               end_ns=(T[-1] + SLOT_WATCH_NS) if T else None)
+    if les:
+        spacing = (T[1] - T[0]) if len(T) > 1 else 0
+        out.update(first_lesson_ns=les[0], last_lesson_ns=les[-1],
+                   calendar_s=(les[-1] - les[0] + spacing) * 1e-9,
+                   test_after_last_lesson_ns=(tst[0] - les[-1]) if tst else None)
+    return out
+
+
+def drift_rate(rec):
+    """u drift per second on each port between consecutive slots with no write gate open (test slots), and its mean
+    over the run's first to last test slot. u is printed to 0.1 uV, so over one 440 us spacing the resolution is
+    about 0.23 mV/s."""
+    tests = [rec["slots"][i] for i in rec["tests"]]
+    if len(tests) < 2 or not all(x.get("u") for x in tests):
+        return None
+    a, b = tests[0], tests[-1]
+    dt = (b["T"] - a["T"]) * 1e-9
+    return {c: [round((b["u"][c][i] - a["u"][c][i]) * 1e3 / dt, 6) for i in range(2)] for c in a["u"]} | \
+        dict(over_s=dt)
+
+
 def compare(arm, spec, pred, rec, ref=None, write_mV=0.5):
     p = pred["prediction"]
     reads = test_reads(spec, rec)
@@ -149,6 +206,12 @@ def compare(arm, spec, pred, rec, ref=None, write_mV=0.5):
         out["ref_margins_ns"] = [m["min_margin_ns"] for m in test_reads(spec, ref)]
     if arm in ("A", "C"):
         out["writes"] = lesson_writes(rec, write_mV)
+    out["passes"] = per_pass(rows)
+    out["timebase"] = timebase(rec)
+    out["u_drift_rate_mV_per_s"] = drift_rate(rec)
+    if "writes" in out:
+        cal = out["timebase"].get("calendar_s")
+        out["writes"]["writes_per_s_of_calendar"] = (out["writes"]["n_writes"] / cal) if cal else None
     mm = [r["min_margin_ns"] for r in rows if r["min_margin_ns"] is not None]
     out["summary"] = dict(agree=not diffs and rec.get("status") == "done", n_reads=len(rows),
                           n_disagree=sum(1 for r in rows if not r["agree"]), differences=diffs,
@@ -223,6 +286,18 @@ def selftest():
     short = _synthetic([True, False])
     short["tests"] = short["tests"][:1]
     res["missing read"] = any(d["what"] == "read count" for d in compare("B", spec, pred, short)["summary"]["differences"])
+    two = _synthetic([True, False])
+    extra = [dict(s, info=dict(s["info"], readonly_pass=1), T=s["T"] + 30000) for s in (two["slots"][i] for i in two["tests"])]
+    for s in two["slots"]:
+        if s["kind"] == "test":
+            s["info"]["readonly_pass"] = 0
+    two["slots"] += extra
+    two["tests"] = two["tests"] + [len(two["slots"]) - 2, len(two["slots"]) - 1]
+    two["passes"] = 2
+    pp = compare("B", spec, pred, two)
+    res["per-pass summary"] = [x["pass_"] for x in pp["passes"]] == [0, 1] and all(x["agree"] for x in pp["passes"])
+    res["timebase and write rate"] = a["timebase"]["n_lessons"] == 3 and a["writes"]["writes_per_s_of_calendar"] > 0 \
+        and a["timebase"]["test_after_last_lesson_ns"] == 10000 - 1002
     print(json.dumps(res, indent=1))
     return all(res.values())
 

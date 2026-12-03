@@ -53,7 +53,10 @@ b.xc1_0.x1.bleak xc1_0.x1.sum 0 i = v(xc1_0.x1.sum)*v(glc1_01)      (imposed lea
 ```
 So cf is not alone on the node: what the physics conserves when the temperature changes is the node's total charge
 `Q = cf (v(sum) - v(vmem)) + qg(xop.xm1) + qs(xmsi)`, not u. The op-amp input gate dominates the extra term
-(qg about 86 fC at 27 °C; qs about 1e-20 C).
+(qg about 86 fC at 27 °C; qs about 1e-20 C). ngspice's BSIM4 `qs` is the intrinsic terminal charge: it does not include
+the source-bulk junction charge of xmsi. From `capbs` (0.558 fF at 27 °C, 0.573 fF at 125 °C, at V(sum) about
+0.40 V), that charge is about 0.22 fC. Its change from 27 to 125 °C, about 6.4 aC, is 8e-5 of one dose
+(cf x 2.71 mV = 81 fC), or 0.2 uV of u. It is left out.
 
 ### The two variants
 
@@ -82,6 +85,44 @@ At high temperature the SKY130 models leak on `sum` even with gl = 0 (pilot: u d
 and +193 uV per slot at 125 °C, toward a weaker cell). This is part of the v6 circuit at that temperature, not an
 added leak. An imposed leak (e.g. rlk = 1e11 as in research/circuit) would be a separate arm on a different circuit,
 and is not part of this tooling.
+
+## Time base (as the tooling runs it; NOT1_47121, simulated time)
+
+Every run starts from t = 0. The cell's preset ends at 2.1 us. The first slot is at T = 160.1 us, and slots follow
+every 440 us (22 tu). At T - 60 us the write gates are set, and u is the mean over the 35 us before that. A read
+watches until T + 240 us (12 tu).
+- **B:** the transfer is the final run's own preset (the probe and the correction are separate, earlier runs). The
+  first read slot comes 158 us after the preset ends. One pass presents every input pattern once, one slot each
+  (NOT1: 2 slots). `passes` (`arms_bc.sh` 6th argument, default 1) repeats them. Every test read counts, and
+  `analyze_t.py` reports each pass apart (first against last pass). NOT1: 1 pass ends at 0.84 ms (about 23 s wall);
+  3 passes end at 2.6 ms (41.5 s).
+- **C:** the v6 lesson calendar from the first slot, then the test reads one slot (440 us) after the last lesson.
+  `analyze_t.py` reports the calendar span and the writes per second of calendar (NOT1 at 85 °C: 3 lessons,
+  1.32 ms, 1 write, 758 writes/s).
+- **A:** as v6. NOT1_47121: stage D simulates 15.5 / 19.9 / 16.8 ms at 27 / 0 / 60 °C (30 / 41 / 33 scan slots;
+  wall 172 / 207 / 178 s); N0 ends at 2.6 / 2.16 / 2.6 ms (wall 75–81 s).
+- **u drift** is reported per second over the read-only slots (`u_drift_rate_mV_per_s`). u is printed to 0.1 uV,
+  so the resolution over one spacing is 0.23 mV/s. Measured with gl = 0 (both ports): 0.2 mV/s or less up to
+  60 °C; 4.5 mV/s at 70 °C; 17.7 mV/s at 85 °C; 64 mV/s at 100 °C; 440 mV/s at 125 °C. At 125 °C the xmsi
+  junction current `ibs` (13.2 pA, against 1.25 fA at 27 °C) over cf accounts for it: 13.2 pA / 30 pF = 0.44 V/s.
+
+## The seal at T (arm A)
+
+`tchain.py barrier OUT REPO COMMIT RELDIR` checks that the seal of OUT (stage D at T) is published: COMMIT is fetched
+from the remote by its hash, and every seal file is byte-identical to `COMMIT:RELDIR/<file>`. `tchain.py n0 ...
+require_barrier=1` refuses to start a network run at T unless that check passed and the seal has not changed since.
+Committing and pushing the seal is the worker's step, outside this tooling.
+
+## Simulator failures
+
+A run whose simulator output contains one of the frozen session's fatal messages (`session.py` FATAL, "singular
+matrix" included) is failed. It is recorded and not rerun; no option, stop point or input is changed. Pilot case:
+variant (i) at -20 °C. The initial operating point's dynamic gmin stepping printed "singular matrix" warnings, then
+true gmin stepping converged. The operating point is the same smooth function of vinit as its neighbours, and
+vinit +/- 1 uV or +/- 10 uV gives no warning: it is a solver-path event at one exact input, not a bad operating point
+made by the correction. 2 of the pilot's 71 sessions, the same deck, met it. The message "Too many iterations without
+convergence / tran simulation interrupted" that follows every `stop when` is ngspice's normal stop notice, present
+in successful runs too.
 
 ## Usage (one instance)
 

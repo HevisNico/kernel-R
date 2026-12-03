@@ -8,6 +8,11 @@ subprocess, with the time and status of every step recorded. Development only, n
   tchain.py readonly CFG.json OUT TEMP preset=P.json [name=B] [passes=1]
                                                arm B: read-only test reads from a memory preset (readonly.py)
   tchain.py check   OUT TEMP                   every deck under OUT carries exactly one `.option temp=TEMP` line
+  tchain.py barrier OUT REPO COMMIT RELDIR      the seal at T is public: COMMIT is fetched from REPO's origin by its
+                                               hash (so it is on the remote), and every file of OUT/seal is
+                                               byte-identical to COMMIT:RELDIR/<file>; writes OUT/BARRIER.json,
+                                               exit 1 otherwise. `n0 ... require_barrier=1` refuses to start
+                                               unless OUT/BARRIER.json is ok and OUT/seal is unchanged since.
 
 CFG.json: {"spec": "specs/not1.json", "seed": 47121, "freeze": DIR, "noise": DIR, "kit": DIR,
            "kernel_build": DIR, "env_sha256": <the value given to LAYERED_ENV_SHA256>, "seal_log": <40-hex>,
@@ -164,9 +169,46 @@ def cmd_chain(cfgp, out, temp):
     print(json.dumps(check_decks(out, temp)))
 
 
+def cmd_barrier(out, repo, commit, reldir):
+    out = Path(out).resolve()
+    f = subprocess.run(["git", "-C", str(repo), "fetch", "-q", "origin", commit], capture_output=True, text=True)
+    rows, ok = [], f.returncode == 0
+    for p in sorted((out / "seal").iterdir()) if (out / "seal").is_dir() else []:
+        g = subprocess.run(["git", "-C", str(repo), "show", f"{commit}:{reldir.rstrip('/')}/{p.name}"],
+                           capture_output=True)
+        same = g.returncode == 0 and g.stdout == p.read_bytes()
+        rows.append(dict(file=p.name, sha256=sha(p), published=g.returncode == 0, identical=same))
+        ok = ok and same
+    ok = ok and bool(rows)
+    res = dict(ok=ok, commit=commit, reldir=reldir, fetched=f.returncode == 0, fetch_err=f.stderr.strip()[-300:],
+               files=rows, at=now())
+    (out / "BARRIER.json").write_text(json.dumps(res, indent=1) + "\n")
+    print(json.dumps(res))
+    return 0 if ok else 1
+
+
+def barrier_ok(out):
+    b = Path(out) / "BARRIER.json"
+    if not b.exists():
+        return False, "no BARRIER.json"
+    r = json.loads(b.read_text())
+    if not r.get("ok"):
+        return False, "BARRIER.json not ok"
+    for row in r["files"]:
+        p = Path(out) / "seal" / row["file"]
+        if not p.exists() or sha(p) != row["sha256"]:
+            return False, f"seal/{row['file']} changed since the barrier"
+    return True, None
+
+
 def cmd_n0(cfgp, out, temp, *opts):
     c, out = load_cfg(cfgp), Path(out).resolve()
     kw = dict(o.split("=", 1) for o in opts)
+    if kw.get("require_barrier") == "1":
+        ok, why = barrier_ok(out)
+        if not ok:
+            print(json.dumps(dict(step=kw.get("name", "N0"), status="refused", why=f"barrier: {why}")))
+            return
     name = kw.get("name", "N0")
     preset = str(Path(kw["preset"]).resolve()) if "preset" in kw else None
     N = c["noise"] / "research" / "layered-networks"
@@ -203,6 +245,8 @@ if __name__ == "__main__":
         cmd_n0(*a)
     elif cmd == "readonly":
         cmd_readonly(*a)
+    elif cmd == "barrier":
+        sys.exit(cmd_barrier(*a))
     elif cmd == "check":
         print(json.dumps(check_decks(Path(a[0]), a[1])))
     else:
