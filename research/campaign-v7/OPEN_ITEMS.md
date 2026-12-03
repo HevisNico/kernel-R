@@ -31,7 +31,8 @@ Each is frozen with the rest before the rehearsal (§9).
    check (A.8).
 3. **The sham arm**: the same sessions with every trim write gate closed (A.4).
 4. **The two-arm analysis**: the paired tables, the exact McNemar tests, the Clopper–Pearson bound, the conformity
-   secondary, the naive predictors, the proof-budget report (C.3–C.5, D.2), and the text check of C.10.
+   secondary, the letters-against-outputs classes and tables (C.4.3), the naive predictors, the proof-budget report
+   (C.3–C.5, D.2), and the text check of C.10.
 5. **The controller-boundary check** (A.8).
 6. **The public-beacon draw**: the announce-commit rule, the drand quicknet verification and the seed formula with
    j = 0 to 4 (E.2), reusing `beacon_chain.py` and `beacon_verify.py`.
@@ -95,3 +96,6 @@ Retired: P-6 to P-10 (the network is v6's; no new deck, schedule, patterns or wi
 9. **The timing family and 60 / 60.** If P-35 shows the trim does not rescue the timing family, about 10 of 69
    seeds (about 9 of 60) are expected to fail the self-trim arm, and 60 / 60 is then not expected. §5a says the claim
    depends on it; the owner may want that consequence written in numbers once P-35 is known.
+10. **C.4.3 classes** (approved by the owner). The order makes the classes exclusive; the reviewer reproduced v6's split
+    with it (with room 166 class 1; without room 200 / 21 / 0 / 4 / 1). Terms confirmed against the v6 record:
+    letters are training letters; cell bits and outputs come from the test slots, the output being the top cell's bit.

@@ -139,6 +139,9 @@ and named one by one, after the one mandatory rerun of a platform interruption (
    sealed without noise.
 2. **Restricted comparison** (descriptive, no test): the primary comparison restricted to the seeds sealed in both
    arms, with per-round agreement there. It conditions on a quantity the trim itself changes (C.4).
+3. **Letters against outputs** (descriptive, no verdict): every completed run of both arms classed against the arm's
+   K0 trajectory (letters only, a lower-layer cell bit, a wrong output with or without a letter), with the first
+   difference and its direction, with and without room (C.4.3).
 
 **Naive predictors**, fixed in advance and scored per letter and per cell bit on the same runs: the nominal-write
 prediction, "always F", and the untrimmed (sham) seal used as a predictor of the trimmed arm. Outputs taken from the

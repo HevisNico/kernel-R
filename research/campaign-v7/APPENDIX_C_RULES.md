@@ -53,6 +53,42 @@ Every failure is named with exactly one category, the first that applies:
 concerned: the paired table, and per-round agreement. Selecting on "sealed in both arms" conditions on an effect of
 the trim, so it carries no verdict.
 
+**C.4.3 Letters against outputs** (descriptive, no new simulation, no verdict).
+- **Terms**, as in the v6 record. A **letter** is a training letter: one letter per lesson of a group, the letters of a
+  group forming its training word. A **cell bit** is whether that cell's read has an emission at a test pattern, in a
+  test slot. The **output** is the top-layer cell's bit. So a wrong output is always also a wrong cell bit (the top
+  cell's). Skew slots (control S) are outside these classes.
+- **Runs**: every completed run (N0 and each of N1–N3) of both arms, on every seed that has a K0 seal in that arm,
+  compared with that arm's sealed noiseless (K0) trajectory.
+- **Classes**, one per run, exclusive, assigned in this order:
+  1. all agree;
+  2. training letters differ only (every cell bit, so every output, right);
+  3. a lower-layer cell bit is wrong while the top cell's bit (the output) is right;
+  4. an output is wrong and a training letter differs;
+  5. an output is wrong and no training letter differs.
+- **For each deviating run**:
+  - classes 2 and 4: the first differing letter (cell, layer, lesson slot index) and its **direction**: "sealed F,
+    observed s" (one write more) or "sealed s, observed F" (one write fewer);
+  - classes 3 and 5: the first wrong cell bit (test slot, pattern, cell);
+  - whether a wrong output occurs in that run.
+  The direction is descriptive and recorded per deviating run only.
+- **Tabulated separately** per arm for runs **with room at K3**, where the noisy round is a prediction, and **without
+  room**, where the K0 trajectory is only a reference and a deviation refutes nothing.
+- **Expected, stated now**: deviations in the sham arm; none in the self-trim arm. In v6, post hoc, on the published
+  record and results branches (recounted by an independent reviewer):
+  - with room: 166 noisy rounds, all class 1;
+  - without room: 226 noisy rounds, 200 class 1, 21 class 2, 0 class 3, 4 class 4, 1 class 5;
+  - direction of the first differing letter in the 25 rounds of classes 2 and 4: "F → s" in 16 rounds, 1 of them with
+    a wrong output; "s → F" in 9 rounds, 3 of them with a wrong output. These are small numbers found after the fact.
+- **Limits, written with it**:
+  - letters are training-phase events, so this is not an early warning in operation unless lessons continue in
+    service;
+  - as an alarm for wrong outputs it is weak on v6: 21 of 25 letter alarms had no consequence on the outputs, and 1
+    of 5 wrong outputs had no letter alarm;
+  - it measures departure from the predicted execution, which an output test cannot see;
+  - letters are read by the trace analysis, not by a checker circuit;
+  - v6's 26 rounds come from instances without room, identified after the fact.
+
 ## C.5 Naive predictors
 
 Fixed now, scored per letter (every read of every training word and test) and per cell bit, on the same runs, for
