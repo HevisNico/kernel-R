@@ -5,11 +5,26 @@
 
 **Current release** [v1.2.1](https://github.com/HevisNico/kernel-R/releases/tag/v1.2.1) · **Zenodo archive (all versions)** [10.5281/zenodo.23884521](https://doi.org/10.5281/zenodo.23884521)
 
+**Learning that ends by itself, with a machine-checked proof, in a state
+computed before the run.**
+
 > In an analog network that learns in closed loop, learning stops by itself:
 > while every read has room for its error budget, every memory settles after
 > finitely many writes, whatever the order of the pulses and even while they
 > keep arriving. Its final value is computed before the network is run, from
 > measurements made cell by cell.
+
+Learning that stops once a unit answers correctly is a classical idea
+(perceptron convergence, stop-learning synapses, adaptive resonance), and
+an end state that does not depend on the order of events is known for
+abelian networks. What is specific here is the combination. The stop comes
+from the cell itself, with no comparison to a target inside the cell. The
+end is proved in Lean, for the cell model and for closed-loop networks of
+any size in the network model. The final memory is computed before the run
+from measurements of each cell alone, and was then observed in
+transistor-level simulation on new instances. To our knowledge no earlier
+work has all three; the search was not exhaustive
+([related work](docs/RELATED_WORK.md)).
 
 Kernel R is a small analog learning cell, and networks of such cells. Their
 behaviour is proved in Lean 4 and tested in transistor-level simulation
