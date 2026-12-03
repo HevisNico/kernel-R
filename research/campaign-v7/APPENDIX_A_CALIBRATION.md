@@ -88,7 +88,8 @@ there is no separate trim session.
   u < τ_min. With the skip rule the phase lies in [T − ε, T + ε + τ_min]; this target centres that band in the step
   (`native_skip_needIs_bound`).
 - **τ_min is a parameter of the frozen controller** (P-2). The rehearsal runs with the default τ_min = 1/64
-  (T = 63/128); the campaign runs with the value measured in the rehearsal and written in the completed text.
+  (T = 63/128). The campaign runs with **τ_min := max(measured τ_min, k_min)**, k_min = 1/64 (A.6); both the value
+  measured in the rehearsal and the value used are printed in the completed text.
 - **No maxWrites variant** (decided). Its target, step − ε − max(trainError, testError) (`target_maxWrites_iff`),
   would need the error budget as an algorithm constant. A cell whose centred target leaves its stop above maxWrites
   is a failure of the self-trim arm (A.6; `PREDICTION.md` §5a).
@@ -104,7 +105,7 @@ counted per network. Conformity (C.4.1) is unchanged.
   - a crossing outside the probe range;
   - a fraction k outside the level box;
   - a fraction k below the write path's minimum k_min = 1/64, a frozen constant. With the clamp (k ≥ u) and the
-    skip rule (no write when u < τ_min, with τ_min ≥ 1/64) it cannot occur; it is kept as a check.
+    skip rule (no write when u < τ_min, and τ_min ≥ k_min by A.5) it cannot fire; it is kept as a check.
 - **Decided by the analysis** after stage D, from the sealed Lean record:
   - a group whose start is within one step of its threshold (the precondition `s0 + target ≤ thr` fails);
   - a both cell for which the equal split breaks a single-port silent clause or the rail (no greedy split with one

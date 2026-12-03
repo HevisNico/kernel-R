@@ -45,7 +45,7 @@ Each is frozen with the rest before the rehearsal (§9).
 | Id | Where | Value |
 |---|---|---|
 | P-1 (a–f) | D.1, §8 | **calibration error ε**: probe, interpolation, write, reset and noise components, and the combination rule |
-| P-2 | A.5, D.1, §8 | **minimum dose τ_min**: a controller parameter; default 1/64 (T = 63/128) in the rehearsal, the measured value in the campaign |
+| P-2 | A.5, D.1, §8 | **minimum dose τ_min**: a controller parameter; default 1/64 (T = 63/128) in the rehearsal; in the campaign max(measured, k_min = 1/64), both values printed |
 | P-3 | §4, §8 | compute budget: about 4 h per XOR3 arm, about 500 machine-hours, about 1 day on 20 machines; confirm in rehearsal |
 | P-4 | A.2 | bisection range and number of reads (14 in the feasibility study) |
 | P-5 | A.3 | whether the dose(k) law uses more than k = 1/4 and k = 1 |

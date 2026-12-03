@@ -67,7 +67,7 @@ under a strict boundary (Appendix A, A.1):
    with the two dose levels switched for that write only and the write gate open on that port only. A both cell is
    trimmed by one group write that splits the shift equally. A computed write below the minimum usable dose τ_min is
    skipped (the skip rule). The target phase is **(step − τ_min)/2** (A.5); there is no maxWrites variant. τ_min is a
-   parameter of the frozen controller: 1/64 in the rehearsal, the measured value in the campaign.
+   parameter of the frozen controller: 1/64 in the rehearsal, max(measured value, 1/64) in the campaign.
 3. The controller's commands are **sealed**, and replayed at the preset at the start of every network run, N0 and
    every noisy round; the controller is never run again (A.7). *Training* then proceeds with the nominal levels.
 
