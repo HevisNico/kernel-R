@@ -67,7 +67,7 @@ Each is frozen with the rest before the rehearsal (§9).
 | P-28 | §5a, B.1 | v6 XOR3 deck SHA-256 and cell count by gate type (5 trainable cells expected) |
 | P-29 | §5a, C.9 | share of cells with a stop above maxWrites at the centred target, from the rehearsal |
 | P-34 | E.5 | ordering of the v7 and crypto/PUF draws and exclusion lists |
-| P-35 | §5a, §8 | result of the timing-family test on XOR3_60616, XOR3_29811 and XOR3_33202 |
+| P-35 | §5a, §8 | **filled** with the development result on XOR3_60616, XOR3_29811 and XOR3_33202 (not a test; N1–N3 not run) |
 | P-36 | C.5, C.9 | pinned lean_cell table of the nominal (zero-mismatch) stage D: file name and SHA-256 |
 
 Retired: P-6 to P-10 (the network is v6's; no new deck, schedule, patterns or windows), P-17, P-18, P-30 to P-33
@@ -96,9 +96,9 @@ Retired: P-6 to P-10 (the network is v6's; no new deck, schedule, patterns or wi
    close. "Replicates v6 on new seeds" holds up to that.
 8. **Expected sham count.** 6/69 × 60 ≈ 5.2; a binomial at rate 6/69 gives roughly 1 to 10 for a central 95 % range
    on 60 seeds. Only the point value is stated in §5a; the range could be added.
-9. **The timing family and 60 / 60.** If P-35 shows the trim does not rescue the timing family, about 10 of 69
-   seeds (about 9 of 60) are expected to fail the self-trim arm, and 60 / 60 is then not expected. §5a says the claim
-   depends on it; the owner may want that consequence written in numbers once P-35 is known.
+9. **The timing family and 60 / 60.** The development result (§5a) rescued all 3 tested instances (noise-off), 2 of
+   them also with noise-on calibration, with N0 only. It is three of ten instances and no noisy round; the rehearsal's
+   p (P-23) is the estimate that counts.
 10. **C.4.3 classes** (approved by the owner). The order makes the classes exclusive; the reviewer reproduced v6's split
     with it (with room 166 class 1; without room 200 / 21 / 0 / 4 / 1). Terms confirmed against the v6 record:
     letters are training letters; cell bits and outputs come from the test slots, the output being the top cell's bit.

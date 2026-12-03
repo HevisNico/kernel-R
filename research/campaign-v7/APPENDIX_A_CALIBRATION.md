@@ -25,7 +25,8 @@ dose or a gate.
 **One algorithm.** The same frozen code, with the same constants, calibrates every cell of every network in both
 arms. It holds no per-cell, per-group or per-seed constant other than what it measures through its inputs. Its only
 cell-type inputs are the gate type (copy, both, either) and the declared schedule, both part of the declared
-schematic. It holds no other constant: nothing that is not measured at the cell's terminals.
+schematic. Its only other constants are frozen controller parameters, the same for every cell (τ_min, A.5; k_min,
+A.6); nothing else that is not measured at the cell's terminals.
 
 **Bench criterion.** A cell on a bench with the same declared signals (input amplitudes, levels, gates, reset,
 preset, latch output) could be calibrated by the same code. In a network this requires **test access** to each
@@ -50,8 +51,11 @@ Per cell, per read group, from the preset, under the calibration noise seed (C.6
    s* = (n − 1) + ln(X_{n−1} / A_train) / ln(X_{n−1} / X_n).
    Only the last step's local dose ln(X_{n−1}/X_n) enters, so its error is not multiplied by the number of steps.
 4. **Fractional dose.** One write at fraction **k = 1/4** (the levels switched for that write only), then the
-   crossing; with the nominal write (k = 1), this fixes the normalised dose law dose(k) = A·k + B, in steps, from the
-   two measured points ⟨P-5: whether more points are used⟩.
+   crossing; with the nominal write (k = 1), this fixes the normalised dose law dose(k) = A·k + B, in steps
+   (dose(1) = 1 step), from the two measured points ⟨P-5: whether more points are used⟩. **The offset is then
+   clamped**: B := min(B_est, 0), A := 1 − B. Under calibration noise the fitted offset is noisy in both directions
+   while the physical offset is slightly negative (about −0.007 step); a positive estimate would command a fraction too
+   small to be realised (seen in development: k = 0.007 commanded for a 0.033 step shift, 0.002 step realised).
 5. **Reset, then preset**: the cell returns to its pre-calibration state, up to the reset reproducibility, which is
    part of ε (D.1).
 
@@ -68,7 +72,7 @@ applied by replaying the sealed plan at the preset, before training, at the star
 there is no separate trim session.
 - **Shift**, in steps: u = (s* − T) mod 1, with T the target phase in steps (A.5).
 - **Minimum write (skip rule).** If u < τ_min (in steps), no write. Otherwise one write.
-- **Realisation.** The fraction k solves dose(k) = u (A.3, step 4). The write is at **half X_0** (sub-threshold); the
+- **Realisation.** The fraction is k = (u − B)/A (A.3, step 4); with the clamp, k ≥ u. The skip rule is unchanged. The write is at **half X_0** (sub-threshold); the
   dose levels are switched to encode k for that write only; the write gate is open on the trimmed port only; then the
   levels return to nominal.
 - **Gate types.**
@@ -98,7 +102,9 @@ arm only. A skipped write (u < τ_min, A.4) is not such a condition and does not
 counted per network. Conformity (C.4.1) is unchanged.
 - **Recorded by the controller** during the calibration session or the computation of the plan:
   - a crossing outside the probe range;
-  - a fraction k outside the level box.
+  - a fraction k outside the level box;
+  - a fraction k below the write path's minimum k_min = 1/64, a frozen constant. With the clamp (k ≥ u) and the
+    skip rule (no write when u < τ_min, with τ_min ≥ 1/64) it cannot occur; it is kept as a check.
 - **Decided by the analysis** after stage D, from the sealed Lean record:
   - a group whose start is within one step of its threshold (the precondition `s0 + target ≤ thr` fails);
   - a both cell for which the equal split breaks a single-port silent clause or the rail (no greedy split with one

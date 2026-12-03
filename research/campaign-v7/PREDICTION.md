@@ -168,7 +168,12 @@ in the training words, the cell bits and the arrival dates (C.5).
   - **rescued in development**, one instance each: the measurement family (XOR3_36892) and the maxWrites family
     (XOR3_34461);
   - **the largest family, timing** (10 instances, A.2 margin between 350 and 1 434 ns, below the 1 580 ns rule), is
-    being tested now on XOR3_60616, XOR3_29811 and XOR3_33202: result ⟨P-35⟩;
+    tested in development on XOR3_60616, XOR3_29811 and XOR3_33202 (**a development result, not a test**):
+    - with noise-off calibration, all three rescued: A.2 margins 350–896 ns became 3 417–3 437 ns, each eligible with
+      room at K3, N0 agreeing with the trimmed seal;
+    - with noise-on calibration at 10 S + 4, the two smallest (XOR3_60616, XOR3_33202) again: margins 3 354–3 638 ns,
+      N0 agreeing;
+    - noisy rounds N1–N3 not run; phase after the trim 0.45–0.56 of a step under noise (target 63/128);
   - any other family (a silent clause, the rail) is not addressed by the trim; every such seed is a failure of the
     self-trim arm.
 - **maxWrites.** There is no maxWrites variant: a cell whose centred target (step − τ_min)/2 leaves its stop above
@@ -201,7 +206,7 @@ and the run still counts.
 | v6's XOR3 deck and rules | **frozen in v6**; reused unchanged |
 | The terminal-only controller code | **validated in the feasibility study** (branch to be named) — to be frozen |
 | The code still to write (OPEN_ITEMS) | **not written**: replay of sealed commands, sham arm, two-arm analysis, controller-boundary check, public-beacon draw |
-| The timing-family test (XOR3_60616, XOR3_29811, XOR3_33202) | **running** — ⟨P-35⟩ |
+| The timing-family test (XOR3_60616, XOR3_29811, XOR3_33202) | **done in development** (§5a); N1–N3 not run |
 | ε and τ_min measured under the injected noise, with sources (Appendix D) | **not measured** — ⟨P-1⟩, ⟨P-2⟩ |
 | Compute budget | **estimated** about 500 machine-hours, about 1 day on 20 machines — ⟨P-3⟩ |
 | The freeze of the code | **not done** |
