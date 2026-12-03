@@ -21,7 +21,7 @@ Anything else is a failure of the arm. "Completed" is judged after the mandatory
 
 Every failure is named with exactly one category, the first that applies:
 `not eligible` · `no room at K3` · `trim not applicable` (A.6, including a stop above maxWrites) · `stage D failed` · `interrupted twice` (C.8) ·
-`simulator failure` · `timeout` · `stopped by its own check` · `arrival out of window` (with the boundary and round) ·
+`simulator failure` · `timeout` · `stopped by its own check` · `arrival out of range` (with the port and round) ·
 `differs` (with the first differing letter, bit or output, and the round) · `check failed`.
 
 ## C.3 Primary outcome and test

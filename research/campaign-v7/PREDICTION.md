@@ -223,6 +223,6 @@ As in v6:
 Before any summary, the report follows **one seed end to end**, the first in draw order: for each cell, the
 comparator responses of the calibration session (each probe and its fire / no-fire answer), the computed and chosen
 trim, the dose obtained (verified from internal voltages), both arms' sealed predictions, and the observed
-trajectories at K0 and in each K3 round, with the arrival dates at every layer boundary. Then the four-cell table
+trajectories at K0 and in each K3 round, with the arrival date at every port against its sealed range. Then the four-cell table
 over the 60 seeds, the McNemar tests, the secondary outcomes, the sham arm against its expected 5 of 60, the naive
 predictors, the proof budget against its conditions, the calibration cost, and every failure by name.
