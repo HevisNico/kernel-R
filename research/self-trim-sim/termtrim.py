@@ -23,6 +23,17 @@ cell's two groups one after the other):
   A = 1 - B;  k = (ds - B) / A, skipped when below 1/16.
   The trim write: one slot per group at k, the group's gates open, the pulse at half X0 (both: one group write on both
   ports: the equal split).
+
+DECLARED SIGNALS (the full set the controller drives or reads; everything else is verification only):
+  driven:  each cell port's input pulse, at an amplitude the controller chooses (amp is a declared input);
+           the two global dose levels vhi and vlo (nominal, or vlo + k (vhi - vlo) during a trim write);
+           each port's write gate (open or closed for one slot);
+           the reset / preset of the network (a calibration session and the trim session each start from a preset).
+  read:    each cell's FIRE at its terminal (one bit per slot).
+  ASSUMPTION: these are reachable through a test-access path (a bench test mux) that selects one cell's ports and
+  terminal; the mux itself is not modelled. Internal voltages (u) are never read by a decision.
+  The both cell's split between its two ports cannot be observed at the terminal: the equal split is used, and the
+  single-port silent clauses (each port alone stays silent) are checked afterwards as verification.
 """
 import json
 import math
