@@ -1,0 +1,8 @@
+{"tag": "XNOR3", "inputs": ["x0", "x1"], "front": true, "function": "not (x0 xor x1)",
+ "expect": [true, false, false, true],
+ "layers": [
+  {"nodes": [{"name": "andL", "gate": "both", "source": [0, 1], "stimulus": [[0, 1], null]},
+             {"name": "andR", "gate": "both", "source": [2, 3], "stimulus": [[2, 3], null]}]},
+  {"nodes": [{"name": "or", "gate": "either", "source": [0, 1], "stimulus": [[0, 1], [2, 3]]}]},
+  {"nodes": [{"name": "out", "gate": "copy", "source": [0, null], "stimulus": [[0, 1], null]}]}
+ ]}

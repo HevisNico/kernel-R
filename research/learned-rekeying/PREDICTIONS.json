@@ -1,0 +1,1627 @@
+{
+ "what": "predictions from campaign v6 calibration only, before any variant run",
+ "model": "Predictions, from each instance's campaign calibration only (stage D), written before any variant run.\n\n  python3 -I predict.py OUT.json INSTANCE...\n\nPer cell: gap = u[port 1] - u[port 2] (u = v(vmem) - v(sum)); a write on port p lowers u[p] by its dose D_p.\n  final gap = gap0 - n1*D1 + n2*D2\ngap0 = D/record.json scans.u0, D_p = scans.D, n_p = number of silent reads (s) of the calibration words on the units\nthat write port p (both: ports 1 and 2; either: group 0 -> port 1, group 1 -> port 2; copy: port 1). This linear model\nreproduces the calibration's own end gap on all 492 cells of campaign v6 within 1.2 uV, sign always right.\nVariants: ref, rev, rr, xnor keep every unit (order and wiring change, not which ports write); mask_or_g1 drops the\ngroup-1 unit of c2_0; mask_out drops c3_0's unit.\nNoisy runs: a sign is predicted only where |final gap| > NOISY_MARGIN (else: abstain).\n",
+ "noisy_margin_mV": 0.5,
+ "instances": [
+  {
+   "instance": "XOR3_87342",
+   "machine": "K01",
+   "files": {
+    "D/record.json": {
+     "source": "origin/evidence/campaign-v6-K01:research/layered-networks/campaign-v6/results/K01/XOR3_87342/D/record.json",
+     "sha256": "a1cdf11eae973d544f37a1c4c0978366ba3ff884f15179f38b1de945bc0e24a4"
+    },
+    "D/fit_d.json": {
+     "source": "origin/evidence/campaign-v6-K01:research/layered-networks/campaign-v6/results/K01/XOR3_87342/D/fit_d.json",
+     "sha256": "da3945796f9ea892b89d3e38fed528e03653f61d8c3fea7f3a9aa8306fc05a21"
+    },
+    "N0/noisy_record.json": {
+     "source": "origin/evidence/campaign-v6-K01:research/layered-networks/campaign-v6/results/K01/XOR3_87342/N0/noisy_record.json",
+     "sha256": "279c54cae718803760cc87761abf105e6f242da49de3595a2c2cd4deb8c42fdd"
+    }
+   },
+   "gates": {
+    "c1_0": "both",
+    "c1_1": "both",
+    "c2_0": "either",
+    "c3_0": "copy"
+   },
+   "u0_mV": {
+    "c1_0": [
+     -5.6962999999999875,
+     -3.1665999999999084
+    ],
+    "c1_1": [
+     -11.687099999999951,
+     -8.008000000000015
+    ],
+    "c2_0": [
+     -14.995000000000037,
+     -16.857599999999973
+    ],
+    "c3_0": [
+     -4.7024000000000505,
+     -8.112699999999972
+    ]
+   },
+   "dose_mV": {
+    "c1_0/1": 2.7089499999999878,
+    "c1_0/2": 2.7166500000000706,
+    "c1_1/1": 2.7113000000000276,
+    "c1_1/2": 2.704799999999979,
+    "c2_0/1": 2.7138999999999913,
+    "c3_0/1": 2.7061999999999644,
+    "c2_0/2": 2.704299999999993
+   },
+   "campaign_N0_u0": {
+    "c1_0": [
+     -0.0056962999999999875,
+     -0.0031665999999999084
+    ],
+    "c1_1": [
+     -0.01168709999999995,
+     -0.008008000000000015
+    ],
+    "c2_0": [
+     -0.014995000000000036,
+     -0.016857599999999973
+    ],
+    "c3_0": [
+     -0.004702400000000051,
+     -0.008112699999999973
+    ]
+   },
+   "calibration_words": {
+    "c1_0/0": "ssFF",
+    "c1_1/0": "ssFF",
+    "c2_0/0": "ssFF",
+    "c3_0/0": "ssFF",
+    "c2_0/1": "sssFF"
+   },
+   "variants": {
+    "ref": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -2.514299999999914,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -3.6921000000000315,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "sssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 3
+      },
+      "final_gap_mV": 4.547699999999932,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 0
+      },
+      "final_gap_mV": -2.0021000000000067,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "rev": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -2.514299999999914,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -3.6921000000000315,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "sssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 3
+      },
+      "final_gap_mV": 4.547699999999932,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 0
+      },
+      "final_gap_mV": -2.0021000000000067,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "rr": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -2.514299999999914,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -3.6921000000000315,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "sssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 3
+      },
+      "final_gap_mV": 4.547699999999932,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 0
+      },
+      "final_gap_mV": -2.0021000000000067,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "xnor": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -2.514299999999914,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -3.6921000000000315,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "sssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 3
+      },
+      "final_gap_mV": 4.547699999999932,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 0
+      },
+      "final_gap_mV": -2.0021000000000067,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "mask_or_g1": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -2.514299999999914,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -3.6921000000000315,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 0
+      },
+      "final_gap_mV": -3.565200000000046,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": true
+     },
+     "c3_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 0
+      },
+      "final_gap_mV": -2.0021000000000067,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "mask_out": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -2.514299999999914,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -3.6921000000000315,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "sssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 3
+      },
+      "final_gap_mV": 4.547699999999932,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {},
+      "writes": {
+       "1": 0,
+       "2": 0
+      },
+      "final_gap_mV": 3.4102999999999217,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": true
+     }
+    }
+   }
+  },
+  {
+   "instance": "XOR3_63563",
+   "machine": "K05",
+   "files": {
+    "D/record.json": {
+     "source": "origin/evidence/campaign-v6-K05:research/layered-networks/campaign-v6/results/K05/XOR3_63563/D/record.json",
+     "sha256": "c63c0548858198ef3a81c3fff1bd12155716b49801cc7e4fc5166ff012ebd43c"
+    },
+    "D/fit_d.json": {
+     "source": "origin/evidence/campaign-v6-K05:research/layered-networks/campaign-v6/results/K05/XOR3_63563/D/fit_d.json",
+     "sha256": "1a9b01fad79708a9371953df9952e5f89c6686b69a5b44d977e354d11359bf69"
+    },
+    "N0/noisy_record.json": {
+     "source": "origin/evidence/campaign-v6-K05:research/layered-networks/campaign-v6/results/K05/XOR3_63563/N0/noisy_record.json",
+     "sha256": "ec7b182ad67b25247f4f5080f9eead20314f0a32c9b925fd1cf6119b13c852f6"
+    }
+   },
+   "gates": {
+    "c1_0": "both",
+    "c1_1": "both",
+    "c2_0": "either",
+    "c3_0": "copy"
+   },
+   "u0_mV": {
+    "c1_0": [
+     -12.918899999999955,
+     -9.439300000000038
+    ],
+    "c1_1": [
+     -16.73029999999992,
+     -7.024900000000001
+    ],
+    "c2_0": [
+     -9.940199999999955,
+     -20.106100000000016
+    ],
+    "c3_0": [
+     -13.877499999999987,
+     -16.556199999999965
+    ]
+   },
+   "dose_mV": {
+    "c1_0/1": 2.6980000000000337,
+    "c1_0/2": 2.7041499999999608,
+    "c1_1/1": 2.705800000000008,
+    "c1_1/2": 2.7052499999999924,
+    "c2_0/1": 2.7100500000000194,
+    "c3_0/1": 2.709800000000012,
+    "c2_0/2": 2.6968999999999834
+   },
+   "campaign_N0_u0": {
+    "c1_0": [
+     -0.012918899999999955,
+     -0.00943930000000004
+    ],
+    "c1_1": [
+     -0.01673029999999992,
+     -0.007024900000000001
+    ],
+    "c2_0": [
+     -0.009940199999999955,
+     -0.020106100000000016
+    ],
+    "c3_0": [
+     -0.013877499999999987,
+     -0.016556199999999965
+    ]
+   },
+   "calibration_words": {
+    "c1_0/0": "ssFF",
+    "c1_1/0": "ssFF",
+    "c2_0/0": "ssFF",
+    "c3_0/0": "ssFF",
+    "c2_0/1": "sssFF"
+   },
+   "variants": {
+    "ref": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -3.467300000000062,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -9.706499999999952,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "sssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 3
+      },
+      "final_gap_mV": 12.836499999999972,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 0
+      },
+      "final_gap_mV": -2.740900000000046,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "rev": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -3.467300000000062,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -9.706499999999952,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "sssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 3
+      },
+      "final_gap_mV": 12.836499999999972,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 0
+      },
+      "final_gap_mV": -2.740900000000046,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "rr": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -3.467300000000062,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -9.706499999999952,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "sssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 3
+      },
+      "final_gap_mV": 12.836499999999972,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 0
+      },
+      "final_gap_mV": -2.740900000000046,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "xnor": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -3.467300000000062,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -9.706499999999952,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "sssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 3
+      },
+      "final_gap_mV": 12.836499999999972,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 0
+      },
+      "final_gap_mV": -2.740900000000046,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "mask_or_g1": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -3.467300000000062,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -9.706499999999952,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 0
+      },
+      "final_gap_mV": 4.745800000000022,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 0
+      },
+      "final_gap_mV": -2.740900000000046,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "mask_out": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -3.467300000000062,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -9.706499999999952,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "sssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 3
+      },
+      "final_gap_mV": 12.836499999999972,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {},
+      "writes": {
+       "1": 0,
+       "2": 0
+      },
+      "final_gap_mV": 2.6786999999999783,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": true
+     }
+    }
+   }
+  },
+  {
+   "instance": "XOR3_15785",
+   "machine": "K12",
+   "files": {
+    "D/record.json": {
+     "source": "origin/evidence/campaign-v6-K12:research/layered-networks/campaign-v6/results/K12/XOR3_15785/D/record.json",
+     "sha256": "4d3008dce2039e9fe615c916396f89204544df3a49f19d48a378428edc199b13"
+    },
+    "D/fit_d.json": {
+     "source": "origin/evidence/campaign-v6-K12:research/layered-networks/campaign-v6/results/K12/XOR3_15785/D/fit_d.json",
+     "sha256": "fd34abceac67588b6fb3fc03783ccb00b4e88c9ac47d3ea8870140979fe0d10e"
+    },
+    "N0/noisy_record.json": {
+     "source": "origin/evidence/campaign-v6-K12:research/layered-networks/campaign-v6/results/K12/XOR3_15785/N0/noisy_record.json",
+     "sha256": "ab49e2be7e9ab7d714cefd55f7ae15779af664a9fad720aa0024ec2c45f7b29c"
+    }
+   },
+   "gates": {
+    "c1_0": "both",
+    "c1_1": "both",
+    "c2_0": "either",
+    "c3_0": "copy"
+   },
+   "u0_mV": {
+    "c1_0": [
+     -9.93369999999999,
+     -16.650100000000002
+    ],
+    "c1_1": [
+     -11.530400000000052,
+     -6.362800000000002
+    ],
+    "c2_0": [
+     -8.16840000000002,
+     -9.733200000000053
+    ],
+    "c3_0": [
+     -8.509799999999956,
+     -3.462500000000035
+    ]
+   },
+   "dose_mV": {
+    "c1_0/1": 2.713233333333324,
+    "c1_0/2": 2.6942333333333326,
+    "c1_1/1": 2.700799999999975,
+    "c1_1/2": 2.7138999999999913,
+    "c2_0/1": 2.7122499999999716,
+    "c3_0/1": 2.7067666666666748,
+    "c2_0/2": 2.695833333333323
+   },
+   "campaign_N0_u0": {
+    "c1_0": [
+     -0.00993369999999999,
+     -0.0166501
+    ],
+    "c1_1": [
+     -0.011530400000000052,
+     -0.006362800000000002
+    ],
+    "c2_0": [
+     -0.00816840000000002,
+     -0.009733200000000053
+    ],
+    "c3_0": [
+     -0.008509799999999956,
+     -0.003462500000000035
+    ]
+   },
+   "calibration_words": {
+    "c1_1/0": "ssFF",
+    "c2_0/0": "ssFF",
+    "c1_0/0": "sssFF",
+    "c3_0/0": "sssFF",
+    "c2_0/1": "sssFF"
+   },
+   "variants": {
+    "ref": {
+     "c1_0": {
+      "words": {
+       "0": "sssFF"
+      },
+      "writes": {
+       "1": 3,
+       "2": 3
+      },
+      "final_gap_mV": 6.659400000000037,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -5.141400000000019,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "sssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 3
+      },
+      "final_gap_mV": 4.227800000000059,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "sssFF"
+      },
+      "writes": {
+       "1": 3,
+       "2": 0
+      },
+      "final_gap_mV": -13.167599999999947,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "rev": {
+     "c1_0": {
+      "words": {
+       "0": "sssFF"
+      },
+      "writes": {
+       "1": 3,
+       "2": 3
+      },
+      "final_gap_mV": 6.659400000000037,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -5.141400000000019,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "sssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 3
+      },
+      "final_gap_mV": 4.227800000000059,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "sssFF"
+      },
+      "writes": {
+       "1": 3,
+       "2": 0
+      },
+      "final_gap_mV": -13.167599999999947,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "rr": {
+     "c1_0": {
+      "words": {
+       "0": "sssFF"
+      },
+      "writes": {
+       "1": 3,
+       "2": 3
+      },
+      "final_gap_mV": 6.659400000000037,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -5.141400000000019,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "sssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 3
+      },
+      "final_gap_mV": 4.227800000000059,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "sssFF"
+      },
+      "writes": {
+       "1": 3,
+       "2": 0
+      },
+      "final_gap_mV": -13.167599999999947,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "xnor": {
+     "c1_0": {
+      "words": {
+       "0": "sssFF"
+      },
+      "writes": {
+       "1": 3,
+       "2": 3
+      },
+      "final_gap_mV": 6.659400000000037,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -5.141400000000019,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "sssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 3
+      },
+      "final_gap_mV": 4.227800000000059,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "sssFF"
+      },
+      "writes": {
+       "1": 3,
+       "2": 0
+      },
+      "final_gap_mV": -13.167599999999947,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "mask_or_g1": {
+     "c1_0": {
+      "words": {
+       "0": "sssFF"
+      },
+      "writes": {
+       "1": 3,
+       "2": 3
+      },
+      "final_gap_mV": 6.659400000000037,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -5.141400000000019,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 0
+      },
+      "final_gap_mV": -3.8596999999999104,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": true
+     },
+     "c3_0": {
+      "words": {
+       "0": "sssFF"
+      },
+      "writes": {
+       "1": 3,
+       "2": 0
+      },
+      "final_gap_mV": -13.167599999999947,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "mask_out": {
+     "c1_0": {
+      "words": {
+       "0": "sssFF"
+      },
+      "writes": {
+       "1": 3,
+       "2": 3
+      },
+      "final_gap_mV": 6.659400000000037,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -5.141400000000019,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "sssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 3
+      },
+      "final_gap_mV": 4.227800000000059,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {},
+      "writes": {
+       "1": 0,
+       "2": 0
+      },
+      "final_gap_mV": -5.047299999999922,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    }
+   }
+  },
+  {
+   "instance": "XOR3_10738",
+   "machine": "K09",
+   "files": {
+    "D/record.json": {
+     "source": "origin/evidence/campaign-v6-K09:research/layered-networks/campaign-v6/results/K09/XOR3_10738/D/record.json",
+     "sha256": "68be9220eee56d62168f418d11843f62d95c0aba08f88aadb84dc7ea3deeafe7"
+    },
+    "D/fit_d.json": {
+     "source": "origin/evidence/campaign-v6-K09:research/layered-networks/campaign-v6/results/K09/XOR3_10738/D/fit_d.json",
+     "sha256": "3825ee76ff52dca53df3dbbd7e25889c48f224820e326d59ca963501ecc43b37"
+    },
+    "N0/noisy_record.json": {
+     "source": "origin/evidence/campaign-v6-K09:research/layered-networks/campaign-v6/results/K09/XOR3_10738/N0/noisy_record.json",
+     "sha256": "1928889a008ea499fb016e5656c43f7eddc189a29d4d6e2ddd72c4ad26e94b77"
+    }
+   },
+   "gates": {
+    "c1_0": "both",
+    "c1_1": "both",
+    "c2_0": "either",
+    "c3_0": "copy"
+   },
+   "u0_mV": {
+    "c1_0": [
+     -4.326599999999958,
+     -15.389199999999992
+    ],
+    "c1_1": [
+     -17.962899999999948,
+     -12.897400000000003
+    ],
+    "c2_0": [
+     0.879099999999966,
+     -15.76559999999999
+    ],
+    "c3_0": [
+     -16.513200000000005,
+     -8.747599999999967
+    ]
+   },
+   "dose_mV": {
+    "c1_0/1": 2.723900000000029,
+    "c1_0/2": 2.693799999999996,
+    "c1_1/1": 2.6968500000000004,
+    "c1_1/2": 2.71305000000005,
+    "c2_0/1": 2.717499999999956,
+    "c3_0/1": 2.7075000000000107,
+    "c2_0/2": 2.7139499999999925
+   },
+   "campaign_N0_u0": {
+    "c1_0": [
+     -0.004326599999999958,
+     -0.015389199999999992
+    ],
+    "c1_1": [
+     -0.01796289999999995,
+     -0.012897400000000003
+    ],
+    "c2_0": [
+     0.000879099999999966,
+     -0.01576559999999999
+    ],
+    "c3_0": [
+     -0.016513200000000006,
+     -0.008747599999999967
+    ]
+   },
+   "calibration_words": {
+    "c1_0/0": "ssFF",
+    "c1_1/0": "ssFF",
+    "c2_0/0": "ssFF",
+    "c3_0/0": "sssFF",
+    "c2_0/1": "ssFF"
+   },
+   "variants": {
+    "ref": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": 11.002399999999968,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -5.0330999999998465,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": 16.63760000000003,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "sssFF"
+      },
+      "writes": {
+       "1": 3,
+       "2": 0
+      },
+      "final_gap_mV": -15.888100000000072,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "rev": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": 11.002399999999968,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -5.0330999999998465,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": 16.63760000000003,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "sssFF"
+      },
+      "writes": {
+       "1": 3,
+       "2": 0
+      },
+      "final_gap_mV": -15.888100000000072,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "rr": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": 11.002399999999968,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -5.0330999999998465,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": 16.63760000000003,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "sssFF"
+      },
+      "writes": {
+       "1": 3,
+       "2": 0
+      },
+      "final_gap_mV": -15.888100000000072,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "xnor": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": 11.002399999999968,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -5.0330999999998465,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": 16.63760000000003,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "sssFF"
+      },
+      "writes": {
+       "1": 3,
+       "2": 0
+      },
+      "final_gap_mV": -15.888100000000072,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "mask_or_g1": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": 11.002399999999968,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -5.0330999999998465,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 0
+      },
+      "final_gap_mV": 11.209700000000044,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {
+       "0": "sssFF"
+      },
+      "writes": {
+       "1": 3,
+       "2": 0
+      },
+      "final_gap_mV": -15.888100000000072,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    },
+    "mask_out": {
+     "c1_0": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": 11.002399999999968,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c1_1": {
+      "words": {
+       "0": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": -5.0330999999998465,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     },
+     "c2_0": {
+      "words": {
+       "0": "ssFF",
+       "1": "ssFF"
+      },
+      "writes": {
+       "1": 2,
+       "2": 2
+      },
+      "final_gap_mV": 16.63760000000003,
+      "sign": "+",
+      "noisy_sign": "+",
+      "differs_from_ref": false
+     },
+     "c3_0": {
+      "words": {},
+      "writes": {
+       "1": 0,
+       "2": 0
+      },
+      "final_gap_mV": -7.765600000000039,
+      "sign": "-",
+      "noisy_sign": "-",
+      "differs_from_ref": false
+     }
+    }
+   }
+  }
+ ]
+}
