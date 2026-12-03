@@ -88,7 +88,7 @@ def stage_d_files(pair_dir, arm):
     return out
 
 
-def record(mode, machine, base, plan_sha256, pairs):
+def record(mode, machine, base, plan_sha256, pairs, preflight_sha256=None):
     """RECORD.json. PAIRS: [dict(seed, dir, arms={arm: dict(stage_d_done, cause, prediction)})] for EVERY seed drawn
     for the machine; PREDICTION: the arm's sealed V5/prediction.json, or None."""
     rows = []
@@ -107,14 +107,16 @@ def record(mode, machine, base, plan_sha256, pairs):
                          plan_sha256=json.loads((d / "calib" / "PLAN.json").read_text()).get("sha256")
                          if (d / "calib" / "PLAN.json").is_file() else None))
     return dict(format=FORMAT, mode=mode, machine=machine, base=base, plan_sha256=plan_sha256,
-                seeds=sorted(rows, key=lambda r: r["seed"]))
+                preflight_sha256=preflight_sha256, seeds=sorted(rows, key=lambda r: r["seed"]))
 
 
-def record_files(rec, pair_dirs):
-    """{path in the record commit: source}: RECORD.json; per seed, its sealed commands; per done arm, its seal/ folder
-    and its stage-D trim log."""
+def record_files(rec, pair_dirs, preflight=None):
+    """{path in the record commit: source}: RECORD.json; the machine's recorded preflight (PREFLIGHT.json, C.8); per
+    seed, its sealed commands; per done arm, its seal/ folder and its stage-D trim log."""
     top = record_dir(rec["machine"])
     files = {f"{top}/{RECORD}": dumps(rec).encode()}
+    if preflight is not None:
+        files[f"{top}/PREFLIGHT.json"] = Path(preflight)
     for r in rec["seeds"]:
         d = Path(pair_dirs[r["pair"]])
         for f in r["sealed_commands"]:
@@ -129,13 +131,13 @@ def record_files(rec, pair_dirs):
     return files
 
 
-def push_record(remote, branch, base, rec, pair_dirs, out):
+def push_record(remote, branch, base, rec, pair_dirs, out, preflight=None):
     """The record commit (records_v6.push_record's rule, v7's files): one commit above BASE, only adding, pushed once;
     a branch already there is accepted only if it is this record (the crash window)."""
     out = Path(out)
     if out.exists():
         raise SystemExit(f"refused: {out} exists: the record commit was already pushed")
-    files = record_files(rec, pair_dirs)
+    files = record_files(rec, pair_dirs, preflight)
     rec_sha = hashlib.sha256(dumps(rec).encode()).hexdigest()
     tip = RV.remote_tip(remote, branch)
     if tip is not None:

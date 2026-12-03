@@ -38,6 +38,7 @@ sys.path.insert(0, str(LN))
 sys.path.insert(0, str(HERE))
 import campaign as V6  # noqa: E402
 import draw_v7  # noqa: E402
+import preflight  # noqa: E402
 
 PY = sys.executable
 ARMS = ("selftrim", "sham")
@@ -255,6 +256,9 @@ class LocalPublisher:
                  for f in sorted((p.dir / arm / "seal").glob("*")) if f.is_file()}
         files |= {f"{p.dir.name}/calib/PLAN.json": p.dir / "calib" / "PLAN.json" for p in pairs
                   if (p.dir / "calib" / "PLAN.json").is_file()}
+        pf = self.top.parent / preflight.PREFLIGHT
+        if pf.is_file():
+            files[preflight.PREFLIGHT] = pf
         self.publish("record", files)
         return dict(commit="0" * 40, branch="TEST")
 
@@ -295,12 +299,15 @@ class GitPublisher:
                                      prediction=json.loads(f.read_text()) if done and f.is_file() else None)
                 rows.append(dict(seed=p.seed, dir=p.dir, arms=arms))
             plan_sha = V6.sha_bytes(V6.dumps(self.plan.raw).encode())
+            pf = self.root / preflight.PREFLIGHT
             self.rec_f.write_text(V6.dumps(self.RC.record(self.plan.raw["mode"], self.plan.machine, self.plan.base,
-                                                          plan_sha, rows)))
+                                                          plan_sha, rows,
+                                                          V6.sha_bytes(pf.read_bytes()) if pf.is_file() else None)))
         rec = json.loads(self.rec_f.read_text())
         dirs = {p.dir.name: p.dir for p in pairs}
         if not self.push_f.exists():
-            self.RC.push_record(self.plan.remote, self.plan.record_branch, self.plan.base, rec, dirs, self.push_f)
+            self.RC.push_record(self.plan.remote, self.plan.record_branch, self.plan.base, rec, dirs, self.push_f,
+                                pf if (pf := self.root / preflight.PREFLIGHT).is_file() else None)
         self.publish("stage_d", {f"{r['pair']}/{rel}": dirs[r["pair"]] / rel for r in rec["seeds"]
                                  for rel in sorted(set(r["sealed_commands"]) | {x for a in ARMS for x in r["arms"][a]["files"]})})
         self.rec = rec
@@ -388,7 +395,7 @@ def cmd_steps(mode, plan_path, root):
 def cmd_run(mode, plan_path, root):
     plan = Plan(json.loads(Path(plan_path).read_text()), mode)
     root = Path(root).resolve()
-    root.mkdir(parents=True, exist_ok=True)
+    preflight.run(plan.raw, root)                                   # C.8: blocking; a failure stops here, nothing run
     V6.write_once(root / "PLAN.json", V6.dumps(plan.raw).encode())
     env_sha = V6.set_env(dict(plan.raw, rounds=len(ROUNDS)), root, plan.campaign)
     build = V6.build_kernel(root)
