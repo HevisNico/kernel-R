@@ -8,7 +8,7 @@ Part of the campaign-v7 draft preregistration (`PREDICTION.md`). "v6" is
 - **The function and the network**: XOR3, y = x0 ⊕ x1, three R-cell layers with the inverter front end (v6 "In one
   page", §2), at 27 °C, typical corner, the family design point.
 - **The deck, the schedule and the test patterns** of v6's XOR3 group, as frozen in v6 (v6 §7, A.15), with the
-  self-trim's calibration and trim sessions added before training (Appendix A) and nothing else changed. The deck's
+  self-trim's shared calibration session and the replayed trim plan added before training (Appendix A) and nothing else changed. The deck's
   SHA-256 and the cell count by gate type are ⟨P-28⟩.
 - **Stage D, the gates and the seal** (v6 §2): every R cell measured alone, fitted and gated at K0 and K3 with the
   Lean kernel as the last word; the inverters gated in the network deck; the K3-budget refusal.

@@ -114,7 +114,8 @@ As in v6 A.12–A.14, adapted:
 - the launcher compares nothing; one analysis assigns every verdict;
 - **noise**: the v6 injected model, unchanged. Noise seeds of seed S, identical in both arms:
   - 10 S + n for round Nn, n = 1, 2, 3 (v6); stage D and N0 are noiseless (10 S + 0 stays reserved, as in v6);
-  - **10 S + 4 for the calibration and trim sessions**;
+  - **10 S + 4 for the calibration session**, shared by both arms; the replayed trim write takes the noise of the run
+    it is replayed in (none in stage D and N0, 10 S + n in Nn);
   - the exclusion test covers 10 S + j for **j = 0 to 4** (E.2).
 
 ## C.7 D4

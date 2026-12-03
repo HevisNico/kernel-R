@@ -13,7 +13,7 @@ freeze.
 | D-4 | A.5, §5a | **Decided**: no maxWrites variant; no algorithm constant beyond terminal measurements, gate type and declared schedule. |
 | D-5 | C.8 | **Decided**: one automatic, mandatory deterministic rerun of a mechanically defined platform interruption. |
 | D-6 | A.3 | **Decided as a rule**: single-port crossings for both cells iff the rehearsal shows them measurable (P-25). |
-| D-7 | C.6, E.2 | **Decided**: calibration and trim under noise seed 10 S + 4; exclusion test j = 0 to 4. |
+| D-7 | C.6, E.2 | **Decided**: the calibration session, once per seed and shared by both arms, under noise seed 10 S + 4; exclusion test j = 0 to 4. |
 | D-8 | D.1 | **Decided**: per read group of each cell, summarised per gate type and per layer. |
 | D-9 | D.2 | **Decided**: the one-unit rounding condition for both cells. |
 | D-10 | E.2 | **Decided**: the announce-commit rule. |
@@ -29,7 +29,7 @@ Each is frozen with the rest before the rehearsal (§9).
    switch (A.3) and the η_K3 parameter (D.4).
 2. **The replay of sealed commands** at the preset at the start of stage D, N0 and N1–N3 (A.7), with its equality
    check (A.8).
-3. **The sham arm**: the same sessions with every trim write gate closed (A.4).
+3. **The sham arm**: the shared calibration session and the same sealed plan, with every trim write gate closed (A.4, A.7).
 4. **The two-arm analysis**: the paired tables, the exact McNemar tests, the Clopper–Pearson bound, the conformity
    secondary, the letters-against-outputs classes and tables (C.4.3), the naive predictors, the proof-budget report
    (C.3–C.5, D.2), and the text check of C.10.
@@ -43,7 +43,7 @@ Each is frozen with the rest before the rehearsal (§9).
 | Id | Where | Value |
 |---|---|---|
 | P-1 (a–f) | D.1, §8 | **calibration error ε**: probe, interpolation, write, reset and noise components, and the combination rule |
-| P-2 | D.1, §8 | **minimum dose τ_min** |
+| P-2 | A.5, D.1, §8 | **minimum dose τ_min**: a controller parameter; default 1/64 (T = 63/128) in the rehearsal, the measured value in the campaign |
 | P-3 | §4, §8 | compute budget: about 4 h per XOR3 arm, about 500 machine-hours, about 1 day on 20 machines; confirm in rehearsal |
 | P-4 | A.2 | bisection range and number of reads (14 in the feasibility study) |
 | P-5 | A.3 | whether the dose(k) law uses more than k = 1/4 and k = 1 |

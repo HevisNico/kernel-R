@@ -62,10 +62,12 @@ under a strict boundary (Appendix A, A.1):
    repeated until the crossing falls below the training amplitude; the fractional stop is found by local
    interpolation between the last silent and the first firing state, which does not multiply the dose error by the
    number of steps. One write at k = 1/4 calibrates the fractional dose. Then reset and preset.
-2. *Trim session*, at the preset, before training: one fractional write per port, at half the initial crossing,
+   The session runs once per seed and is shared by both arms.
+2. *Trim write*, at the preset, before training: one fractional write per port, at half the initial crossing,
    with the two dose levels switched for that write only and the write gate open on that port only. A both cell is
    trimmed by one group write that splits the shift equally. A computed write below the minimum usable dose τ_min is
-   skipped (the skip rule). The target phase is **(step − τ_min)/2** (A.5); there is no maxWrites variant.
+   skipped (the skip rule). The target phase is **(step − τ_min)/2** (A.5); there is no maxWrites variant. τ_min is a
+   parameter of the frozen controller: 1/64 in the rehearsal, the measured value in the campaign.
 3. The controller's commands are **sealed**, and replayed at the preset at the start of every network run, N0 and
    every noisy round; the controller is never run again (A.7). *Training* then proceeds with the nominal levels.
 
@@ -85,11 +87,12 @@ enter the main count [OPEN D-14].
 
 ## 4. The design
 
-- **N = 60 fresh seeds**, each run in **two arms on the same mismatch draw and the same noise draws** (the calibration
-  session's included):
-  - **self-trim arm**: calibration session, reset, trim session with the write gates open as computed;
-  - **sham arm**: the same probes, sessions and slots, with every write gate of the trim session **closed** (a sham
-    trim). The two arms differ only by the fractional writes.
+- **N = 60 fresh seeds**, each run in **two arms on the same mismatch draw and the same noise draws**. The
+  calibration session runs **once per seed** and is shared by both arms; the trim plan computed from it is sealed and
+  replayed at the preset at the start of stage D, N0 and each of N1–N3:
+  - **self-trim arm**: the plan replayed with the trim write gates as computed;
+  - **sham arm**: the same plan, slots and level commands, with every trim write gate **closed** (a sham trim). The
+    two arms differ only by the fractional writes.
 - **The sham arm replicates v6 on new seeds**: it is v6's XOR3 network, untrimmed, with the calibration probes
   added. It is the real "before" of this campaign, on the same seeds as the self-trim arm.
 - **Levels** as in v6: **K0** (one noiseless run, N0) and **K3** (three noisy rounds N1–N3, each judged alone, rule
