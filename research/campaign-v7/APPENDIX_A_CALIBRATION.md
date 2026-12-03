@@ -101,18 +101,25 @@ the category `trim not applicable` (C.2), **even if the arm has a seal and its r
 acquired their margin through their own reads and writes. The conditions concern the trim and apply to the self-trim
 arm only. A skipped write (u < τ_min, A.4) is not such a condition and does not fail the arm; skipped writes are
 counted per network. Conformity (C.4.1) is unchanged.
-- **Recorded by the controller** during the calibration session or the computation of the plan:
+- **Recorded by the controller** during the calibration session or the computation of the plan, on terminal data,
+  before any trim write:
+  - the cell fires at the preset (n = 0: the initial crossing is already below the training amplitude);
+  - **the trim would cross the threshold: s* < T**. This is possible only with n = 1, when the first nominal write
+    already fires at A_train with a fractional stop below T; then u = s* + 1 − T > s*, and the trimmed cell would fire
+    at the first training read. Known in advance: 0 of 70 development group plans and 0 of 334 v6 XOR3 sealed groups
+    have s* < T (smallest s* 0.654);
   - a crossing outside the probe range;
   - a fraction k outside the level box;
   - a fraction k below the write path's minimum k_min = 1/64, a frozen constant. With the clamp (k ≥ u) and the
     skip rule (no write when u < τ_min, and τ_min ≥ k_min by A.5) it cannot fire; it is kept as a check.
 - **Decided by the analysis** after stage D, from the sealed Lean record:
-  - a group whose start is within one step of its threshold (the precondition `s0 + target ≤ thr` fails);
   - a both cell for which the equal split breaks a single-port silent clause or the rail (no greedy split with one
     group write);
   - a stop above maxWrites at the centred target.
 
-The controller does not adapt to any of these.
+The controller does not adapt to any of these. The precondition `s0 + target ≤ thr` of the theorems is enforced by the
+controller's s* < T refusal, not tested on the post-trim record: after a correct trim every stop-1 group sits about T
+below its threshold by construction, so a post-trim test would flag correct trims (found in the end-to-end test).
 
 ## A.7 How the trim reaches the network runs
 
