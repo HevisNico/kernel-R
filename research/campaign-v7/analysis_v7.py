@@ -330,8 +330,8 @@ def trim_lean_conditions(pred, plan):
     - a stop above maxWrites at the centred target (clause "0 < stop <= maxWrites");
     - a both cell whose equal split breaks a single-port silent clause or the rail (clauses "silent mask (1,)",
       "silent mask (2,)", "rail port q");
-    - a group whose start is within one step of its threshold (threshold - s0 < step: the precondition fails).
-    Returns [reasons]; a cell not measured is left to stage D's own categories."""
+    The trim crossing the threshold (s* < T) is a controller refusal decided on terminal data before any write
+    (controller.plan), not judged here. Returns [reasons]; a cell not measured is left to stage D's own categories."""
     sys.path.insert(0, str(LN))
     import fit
     trimmed = {w["group"].split("/")[0] for w in plan.get("writes", [])}
@@ -348,11 +348,6 @@ def trim_lean_conditions(pred, plan):
                 out.append(f"{c['cell']}: stop above maxWrites at the centred target ({name})")
             elif p["gate"] == "both" and (name in ("silent mask (1,)", "silent mask (2,)") or name.startswith("rail port")):
                 out.append(f"{c['cell']}: the equal split breaks {name}")
-        for g, m in enumerate(fit.specmod.GROUP_MASK[p["gate"]]):
-            ports = [q for q in (1, 2) if m[q - 1]]
-            s0 = p["help"] + sum(p["gain"][q] for q in ports)
-            if fit.THETA - s0 < p["dose"] * len(ports):
-                out.append(f"{c['cell']}/g{g}: start within one step of the threshold")
     return out
 
 

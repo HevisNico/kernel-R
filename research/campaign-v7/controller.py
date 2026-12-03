@@ -36,11 +36,11 @@ port 2 in a second phase):
     open, the pulse at half the lower end of X0's bracket; a both cell's two ports in ONE group write (the equal split).
 
 A group is REFUSED (A.6; no write, recorded with its reason) when a crossing lies outside the probe range (the
-bisection never fired, or always fired), when a write pulse fired, when it fires at the preset (n = 0), when it is
-still above A_train after MAX_WRITES writes, or when its k lies outside the level box (0, 1]. Refusals and skips are
-part of the plan, which is sealed. The A.6 conditions that need the sealed Lean record (a stop above maxWrites, the
-equal split against a silent clause or the rail, the start within one step of the threshold) are judged after stage D,
-by the analysis.
+bisection never fired, or always fired), when a write pulse fired, when it fires at the preset (n = 0), when the
+trim would cross the threshold (s* < T, possible only at n = 1: the move u = s* + 1 - T, which only adds, exceeds s*),
+when it is still above A_train after MAX_WRITES writes, or when its k lies outside the level box (0, 1]. Refusals and
+skips are part of the plan, which is sealed. The A.6 conditions that need the sealed Lean record (a stop above
+maxWrites, the equal split against a silent clause or the rail) are judged after stage D, by the analysis.
 
 SINGLE-PORT SWITCH (A.3): with single_port=True the calibration session also measures, for every both cell, the
 crossing of each port alone (after X0 and after X_q). The measures are recorded; they change no command of the plan.
@@ -260,6 +260,11 @@ def plan(calib, tau_min=TAU_MIN):
         step = math.log(X[n - 1] / X[n])
         s_star = (n - 1) + math.log(X[n - 1] / r["A_train"]) / step
         phi = s_star - (n - 1)
+        if s_star < (1 - tau_min) / 2:
+            row.update(s_star=s_star, phi=phi)
+            row["refused"] = f"the trim would cross the threshold: s* {s_star:.6f} < T {(1 - tau_min) / 2:.6f}"
+            rows[key] = row
+            continue
         ds, skip = trim_ds(phi, tau_min)
         ratio = math.log(X[n] / X[n + 1]) / step
         B_est = (ratio - K_Q) / (1 - K_Q)

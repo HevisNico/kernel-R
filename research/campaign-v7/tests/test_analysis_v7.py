@@ -100,16 +100,17 @@ class TrimLean(unittest.TestCase):
         self.assertTrue(any("stop above maxWrites" in x for x in r), r)
         self.assertEqual(A.trim_lean_conditions(pred, self.plan("c3_0")), [])     # not trimmed: not judged here
 
-    def test_start_within_one_step(self):
-        pred = dict(cells=[self.cell("c2_0", "copy", 0, 80000, 0, 30000, 4)])
-        self.assertTrue(any("within one step" in x for x in A.trim_lean_conditions(pred, self.plan("c2_0"))))
+    def test_post_trim_start_near_threshold_not_judged(self):
+        # a stop-1 group after a centred trim sits about T steps below the threshold: not a condition here (the
+        # crossing case s* < T is a controller refusal before any write)
+        pred = dict(cells=[self.cell("c2_0", "copy", 0, 85000, 0, 30000, 4)])
+        self.assertEqual(A.trim_lean_conditions(pred, self.plan("c2_0")), [])
 
     def test_both_single_port_silent(self):
         # both cell: each port alone must stay silent; a port gain this high fires alone after its writes
         pred = dict(cells=[self.cell("c1_0", "both", 0, 90000, -40000, 10000, 4)])   # stop 3; port 1 alone 120 000
         r = A.trim_lean_conditions(pred, self.plan("c1_0"))
         self.assertTrue(any("equal split breaks silent mask (1,)" in x for x in r), r)
-        self.assertFalse(any("within one step" in x for x in r), r)
 
 
 class Statistics(unittest.TestCase):

@@ -178,6 +178,30 @@ class DraftA(unittest.TestCase):
         self.assertNotIn("refused", row)
         self.assertAlmostEqual((0.0328 - row["B_est"]) / (1 - row["B_est"]), 0.0070, places=4)   # the old k
 
+    def test_trim_would_cross_threshold_refused(self):
+        # n = 1 and s* < T: the move u = s* + 1 - T exceeds s*, the write would carry the cell past its threshold
+        row = C.plan(self.one_group(C.TARGET - 0.01, 0.25))["groups"]["c2_0/g0"]
+        self.assertTrue(row["refused"].startswith("the trim would cross the threshold: s* "), row)
+        self.assertNotIn("k", row)
+        p = C.plan(self.one_group(C.TARGET - 0.01, 0.25))
+        self.assertEqual(p["writes"], [])
+        row = C.plan(self.one_group(C.TARGET + 1e-9, 0.25))["groups"]["c2_0/g0"]   # s* = T + tiny: allowed
+        self.assertNotIn("refused", row)
+        self.assertIn("skipped", row)                                             # ds = 1e-9 < tau_min
+        row = C.plan(self.one_group(C.TARGET + 0.1, 0.25))["groups"]["c2_0/g0"]
+        self.assertNotIn("refused", row)
+        self.assertAlmostEqual(row["k"], 0.1)
+
+    def test_e2e_c1_0_passes(self):
+        # XOR3_36892's calibration of c1_0/g0 (the e2e): n = 2, s* = 1.19
+        X = [0.547300205364851, 0.4989256646339792, 0.4539761006091006, 0.44329737546092074]
+        cal = dict(groups={"c1_0/g0": dict(cell="c1_0", group=0, ports=[1, 2], A_train=0.49, phase=0,
+                                           X=[dict(lo=x, hi=x) for x in X],
+                                           writes=[dict(k=1.0, amp=0.27, fired=False)] * 2 + [dict(k=0.25, amp=0.27, fired=False)])})
+        row = C.plan(cal)["groups"]["c1_0/g0"]
+        self.assertAlmostEqual(row["s_star"], 1.19, places=2)
+        self.assertNotIn("refused", row)
+
     def test_k_min_guard(self):
         # cannot occur with the clamp and tau_min >= k_min: a synthetic small ds that is not skipped
         saved = C.trim_ds
