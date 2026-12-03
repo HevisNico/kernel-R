@@ -17,9 +17,9 @@ freeze.
 | D-8 | D.1 | **Decided**: per read group of each cell, summarised per gate type and per layer. |
 | D-9 | D.2 | **Decided**: the one-unit rounding condition (`self_both_group_window`) for both cells. |
 | D-10 | E.2 | **Decided**: the announce-commit rule (first round ≥ 600 s after the announce push). |
-| D-11 | §1, §4, §5, C.3, E.2 | **OPEN, for the owner**: N, the number of seed pairs (60 in the earlier drafts). |
-| D-12 | §4, C.1, C.6 | **OPEN, for the owner**: noisy rounds per arm, N0 + 3 noisy rounds (as in v6) or N0 + 1 noisy round. |
-| D-13 | §4, C.9 | **OPEN, for the owner**: 2×2-thread scheduling (two 2-thread runs side by side), only if the rehearsal shows it byte-identical. |
+| D-11 | §1, §4, §5, C.3, E.2 | **Decided**: N = 60 paired seeds (self-trim and sham arms on the same seed, same mismatch and noise). |
+| D-12 | §4, C.1, C.6 | **Decided**: each arm N0 + three noisy rounds N1–N3, as in v6. |
+| D-13 | §4, C.9 | **OPEN, to be verified in the rehearsal**: 2×2-thread scheduling (two 2-thread runs side by side), only if the rehearsal shows it byte-identical. |
 
 ## Placeholders
 
@@ -27,7 +27,7 @@ freeze.
 |---|---|---|
 | P-1 (a–f) | D.1, §8 | ε and its components; the combination rule |
 | P-2 | D.1, §8 | τ_min |
-| P-3 | §4, §8 | compute budget, from the design runs and the rehearsal (§8a) |
+| P-3 | §4, §8 | compute budget: estimated about 4 000 machine-hours, about 5 days on 20 machines with 2×2 scheduling; confirm in rehearsal |
 | P-4 | A.2 | bisection range and number of reads (14 in the feasibility study) |
 | P-5 | A.3 | whether the dose(k) law uses more than the two points k = 1/4 and k = 1 |
 | P-6 | — | retired (depth fixed: five R-cell layers) |
@@ -86,6 +86,5 @@ reruns after snapshot restores; P-23 printed with its uncertainty). Still open:
 9. **Timing variant A vs. the validated separation.** The early data give 2.0 µs of port separation at the layer-4
    AND cell with the default A, against 3.2 µs with A′ and a validated 2.4 µs. If 2.4 µs is a required minimum, the
    default A is below it on seed 56047; please confirm what "validated 2.4 µs" means before the choice (P-30).
-10. **N and the rounds are open.** Every count that depended on 60 is now written for N (the bound 1 − 0.05^(1/N),
-    P(N / N) = p^N), with N = 60 kept as the worked example. Under one noisy round, "K3" rests on a single round per
-    arm; the v6 comparison (26 of 226 rounds) then compares one round to three.
+10. **Budget and 2×2 scheduling.** The 4 000 machine-hour estimate assumes 2×2-thread scheduling (D-13); if the
+    rehearsal does not show it byte-identical, the duration estimate must be redone for 4-thread runs only.

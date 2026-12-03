@@ -24,7 +24,7 @@ v7 tests one sentence. If, and only if, the results give it (section 5), the rep
 > by an external controller; the trajectory announced before the first network run was then realised, up to the
 > tested depth."
 
-Here N is the number of seed pairs [OPEN D-11], "fresh" means drawn from a public random beacon after the plan is dated and outside an exclusion list
+Here N = 60 seed pairs, "fresh" means drawn from a public random beacon after the plan is dated and outside an exclusion list
 built by construction (section 6), "their own reads and writes" means the cells' own latch outputs and their own
 write paths, the computation being done by the external controller (section 2), and "the tested depth" is the depth
 of the fixed network of section 3.
@@ -80,19 +80,21 @@ wrong word can be told from a late one. There is no XOR3-alone reference group.
 
 ## 4. The design
 
-- **N fresh seeds** [OPEN D-11: the number of pairs], each run in **two arms on the same mismatch draw and the same noise draws** (the calibration
+- **N = 60 fresh seeds**, each run in **two arms on the same mismatch draw and the same noise draws** (the calibration
   session's included):
   - **self-trim arm**: calibration session, reset, trim session with the write gates open as computed;
   - **control arm**: the same probes, sessions and slots, with every write gate of the trim session **closed**
     (a sham trim). The two arms differ only by the fractional writes.
 - **Levels** as in v6: **K0** (one noiseless run, N0) and **K3** (the noisy rounds, each judged alone, rule R1).
-  The number of noisy rounds per arm is [OPEN D-12: N0 + 3 noisy rounds, as in v6, or N0 + 1 noisy round].
+  Each arm runs N0 and **three noisy rounds N1–N3**, as in v6. The claim therefore needs every counted noisy round
+  of the self-trim arm to hold, on every seed.
 - Each arm of each seed has its own stage D and its own seal, committed and public before any network run of that
   seed (the barrier, C.6).
 - **The trim write under noise.** The sealed trim write, replayed in each noisy round, sees that round's noise. The
   sealed K3 budget includes this write error as an explicit term, measured in the rehearsal; as a fallback, the
   rehearsal shows it negligible by a criterion fixed in advance. Which applies is decided before the freeze (D.4).
-- **Compute budget**: ⟨P-3⟩, fixed from the design runs and the rehearsal; costs measured so far in section 8a.
+- **Compute budget**: about 4 000 machine-hours, about 5 days on 20 machines with 2×2-thread scheduling, to be
+  confirmed in the rehearsal ⟨P-3⟩; costs measured so far in section 8a.
   Running two 2-thread runs side by side on a 4-thread machine is [OPEN D-13], adopted only if the rehearsal shows
   it byte-identical to the 4-thread runs.
 
@@ -111,7 +113,7 @@ and named one by one, after the one mandatory rerun of a platform interruption (
 | **self-trim holds** | both hold | trim only |
 | **self-trim fails** | control only | neither |
 
-- **The claim of section 1** is established **iff the self-trim arm holds on N / N**. With 0 failures in N, the
+- **The claim of section 1** is established **iff the self-trim arm holds on 60 / 60**. With 0 failures in N, the
   one-sided 95 % upper bound on the self-trim failure rate is 1 − 0.05^(1/N), for independent and representative
   seeds: about 4.9 % for N = 60; a bound below 1 % would need 299 seeds. One failure in the self-trim arm refutes "each of
   the N"; the report then gives the table and the failure, nothing softer.
@@ -139,10 +141,10 @@ training words, the cell bits and the arrival dates (C.5).
 
 ## 5a. Known in advance
 
-- **The criterion is all or nothing.** If each seed succeeds independently with probability p, P(N / N) = p^N; for
-  N = 60, p = 0.99 gives 55 %, p = 0.98 gives 30 %, p = 0.95 gives 5 %. The self-trim arm's per-seed success rate on
-  the five-layer network, estimated in the rehearsal, is ⟨P-23⟩ (printed with its uncertainty), giving
-  P(N / N) ≈ ⟨P-23⟩^N.
+- **The criterion is all or nothing.** Let p be the probability that one network, in the self-trim arm, holds N0
+  **and all three noisy rounds N1–N3**. If networks succeed independently, P(60 / 60) = p^60: p = 0.99 gives 55 %,
+  p = 0.98 gives 30 %, p = 0.95 gives 5 %. p on the five-layer network, estimated in the rehearsal, is ⟨P-23⟩
+  (printed with its uncertainty), giving P(60 / 60) ≈ ⟨P-23⟩^60.
 - **Per cell.** With 13 trainable cells per network and independent cell failures at rate q, p ≈ (1 − q)^13 before
   any network effect: p = 0.98 needs q ≈ 0.16 %, p = 0.99 needs q ≈ 0.08 %.
 - **The known risk** is eligibility, not the trim. In v6, 28 of 69 XOR3 instances were ineligible: 18 by the
@@ -152,7 +154,7 @@ training words, the cell bits and the arrival dates (C.5).
 - **maxWrites.** There is no maxWrites variant: a cell whose centred target (step − τ_min)/2 leaves its stop above
   maxWrites fails the self-trim arm. In v6, 3 of 69 XOR3 blocks had a stop above maxWrites untrimmed, and 1 of 69
   after the centred trim in the model. The rehearsal's estimate on the five-layer network is ⟨P-29⟩.
-- **The criterion stays N / N** whatever the rehearsal estimate.
+- **The criterion stays 60 / 60** whatever the rehearsal estimate.
 
 ## 6. Integrity, each measure with the guarantee it gives
 
@@ -179,7 +181,7 @@ counts.
 | The five-layer deck DEEP5A (13 R cells, about 3 200 transistors) and its design-point validation | **in design runs**; timing variant A or A′ — ⟨P-28⟩, ⟨P-30⟩ |
 | The terminal-only controller code | **validated in the feasibility study** (branch to be named) — to be frozen |
 | ε and τ_min measured under the injected noise, with sources (Appendix D) | **not measured** — ⟨P-1⟩, ⟨P-2⟩ |
-| Compute budget | **to be fixed** from the design runs and the rehearsal (section 8a) — ⟨P-3⟩ |
+| Compute budget | **estimated** about 4 000 machine-hours, about 5 days on 20 machines with 2×2-thread scheduling; to confirm in the rehearsal (section 8a) — ⟨P-3⟩ |
 | The freeze of the code | **not done** |
 | The rehearsal, on the frozen code (C.9) | **not run** |
 | The completed text and its OSF timestamp | **not done** |

@@ -11,8 +11,8 @@ An arm holds on a seed iff all of the following:
    includes the trim write's noise term, D.4);
 2. N0 completed, and every training word, cell bit and output equals the seal, and every arrival at every layer
    boundary lies in its sealed window (B.3);
-3. each noisy round completed and conforms in the same way (R1: each round judged alone, v6 A.4); the number of
-   noisy rounds is D-12 (N1–N3, or N1 alone);
+3. each of the three noisy rounds N1, N2, N3 completed and conforms in the same way (R1: each round judged alone,
+   v6 A.4);
 4. no blocking check of the analysis failed for that arm (C.10).
 
 Anything else is a failure of the arm. "Completed" is judged after the mandatory rerun of C.8, where it applies.
@@ -28,7 +28,7 @@ Every failure is named with exactly one category, the first that applies:
 
 - The four-cell table of `PREDICTION.md` §5, over the N drawn seeds, both levels together ("holds" needs K0 and K3).
 - Also reported, as descriptions under it: the same table at K0 alone and at K3 alone.
-- **Claim**: established iff the self-trim arm holds on N / N; otherwise not established, with the table.
+- **Claim**: established iff the self-trim arm holds on 60 / 60; otherwise not established, with the table.
 - **Exact one-sided McNemar test**, H0: P(trim only) = P(control only); H1: P(trim only) > P(control only). With
   b = trim only and c = control only, p = Σ_{k=b}^{b+c} C(b+c, k) / 2^(b+c). Significant at α = 0.05. With c = 0, the
   smallest significant b is 5 (p = 0.031). With b + c = 0 the test is "not defined" and so reported.
@@ -77,8 +77,7 @@ As in v6 A.12–A.14, adapted:
 - both arms of a seed are sealed in the same record commit, before either arm's first network run;
 - the launcher compares nothing; one analysis assigns every verdict;
 - **noise**: the v6 injected model, unchanged. Noise seeds of seed S, identical in both arms:
-  - 10 S + n for round Nn, n = 1, 2, 3 (v6; n = 1 only under the one-round option of D-12, 10 S + 2 and 10 S + 3
-    staying reserved); stage D and N0 are noiseless (10 S + 0 stays reserved, as in v6);
+  - 10 S + n for round Nn, n = 1, 2, 3 (v6); stage D and N0 are noiseless (10 S + 0 stays reserved, as in v6);
   - **10 S + 4 for the calibration and trim sessions**;
   - the exclusion test covers 10 S + j for **j = 0 to 4** (E.2).
 

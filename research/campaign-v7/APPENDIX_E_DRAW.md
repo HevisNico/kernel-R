@@ -21,7 +21,7 @@ visible. The OSF registration identifier and its time are ⟨P-15⟩.
 - **Seeds**: for k = 0, 1, 2, …, H = SHA-256(randomness + "|" + round + "|" + "NET7" + "|" + k) as a big-endian
   integer, candidate S = 10 000 + (H mod 90 000) (the formula of `draw_seeds.draw`, with the randomness in place of
   the beacon); a candidate is kept if neither S nor any of **10 S + j, j = 0 to 4**, is in the exclusion list, and S
-  is not already kept. The first N kept seeds (D-11) are the campaign's, in draw order. The split across machines is
+  is not already kept. The first N = 60 kept seeds are the campaign's, in draw order. The split across machines is
   ⟨P-19⟩.
 - **Guarantee**: the seeds could not be known when the plan was dated; the draw is recomputable by anyone from the
   public round.
