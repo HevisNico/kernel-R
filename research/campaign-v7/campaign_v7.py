@@ -6,8 +6,9 @@ happened; it compares nothing (analysis_v7.py does).
   campaign_v7.py steps MODE PLAN.json OUTROOT      every step of every pair, as JSON lines (no run)
   campaign_v7.py run   MODE PLAN.json OUTROOT      the run, in the foreground
 
-MODE is campaign or test. Campaign mode refuses while PLACEHOLDERS.json holds a null, and until the record commit and
-barrier of v7 (records_v7, after the draft) exist; test mode publishes into OUTROOT/PUBLISHED only.
+MODE is campaign or test. Campaign mode refuses while PLACEHOLDERS.json holds a null; it publishes through
+records_v7 (the record commit, the barrier, one results publication per stage, C.6). Test mode publishes into
+OUTROOT/PUBLISHED only, or, with publish=git in the plan's mode "rehearsal", through records_v7 to the plan's remote.
 
 ONE PAIR (one seed S; XOR3): deck and inverters (v6 steps, shared by the arms); the calibration (arms.py calib, noise
 seed 10 S + 4) and the sealed plan; then, for each arm (selftrim, sham), stage D of the arm's network (arms.py stage_d:
@@ -43,7 +44,7 @@ ARMS = ("selftrim", "sham")
 ROUNDS = (1, 2, 3)
 PLACEHOLDERS = HERE / "PLACEHOLDERS.json"
 PLAN_KEYS = {"mode", "machine", "seeds", "draw_sha256", "overlay", "testError_rule", "kit_tree", "noise_tree",
-             "kit_commit", "noise_commit", "threads", "cores", "disk_guard_gb", "time_limits_s"}
+             "kit_commit", "noise_commit", "threads", "cores", "disk_guard_gb", "time_limits_s", "remote", "base"}
 KINDS = ("deck", "inverters", "calib", "D", "v5", "seal", "N")
 
 
@@ -81,7 +82,6 @@ class Plan:
             miss = placeholders_missing()
             if miss:
                 raise Refused(f"refused: placeholders not set: {miss}")
-            raise Refused("refused: campaign mode needs the v7 record commit and barrier (records_v7), not written yet")
         self.raw, self.mode = p, mode
         self.campaign = dict(mode=p["mode"])
         self.cores = int(p["cores"])
@@ -94,6 +94,8 @@ class Plan:
         self.budget = self.nz / "noise4_budget.json"
         self.threads = p["threads"]
         self.seeds = [int(s) for s in p["seeds"]]
+        self.remote, self.base, self.machine = p["remote"], p["base"], p["machine"]
+        self.record_branch, self.results_branch = __import__("records_v7").branches(p["mode"], p["machine"])
 
 
 class Machine(V6.Machine):
@@ -194,6 +196,14 @@ class Pair(V6.Instance):
         return (name, argv, [f"{arm}/N{n}/noisy_record.json", f"{arm}/N{n}/trace.digest.json",
                              f"{arm}/N{n}/TRIM_ACTIONS.json"], "N", p.nz, self.cores_of())
 
+    def arm_cause(self, arm):
+        for n, *_ in self.steps_chain():
+            if n in ("deck", "inverters", "calib") or n.endswith(f"_{arm}"):
+                st = self.status["steps"].get(n)
+                if not st or st["status"] != "done":
+                    return f"{n} {st['status'] if st else 'not run'}" + (f": {st.get('why')}" if st and st.get("why") else "")
+        return None
+
     def arm_sealed(self, arm):
         return all(self.done(n) for n, *_ in self.steps_chain() if n in ("deck", "inverters", "calib")
                    or n.endswith(f"_{arm}"))
@@ -241,6 +251,55 @@ class LocalPublisher:
         return (self.top / "record").is_dir(), None
 
 
+class GitPublisher:
+    """records_v7: the record commit (once), the barrier (at every start), one results publication per stage."""
+
+    def __init__(self, plan, root):
+        import records_v7
+        self.RC, self.plan, self.root = records_v7, plan, Path(root)
+        self.log = self.root / "results_log.json"
+        self.push_f = self.root / "record_push.json"
+        self.rec_f = self.root / "RECORD.json"
+        self.pairs = []
+
+    def published(self, kind):
+        log = json.loads(self.log.read_text()) if self.log.exists() else []
+        return any(x["kind"] == kind for x in log)
+
+    def publish(self, kind, files):
+        if not self.published(kind):
+            self.RC.push_results(self.plan.remote, self.plan.results_branch, self.plan.base, self.plan.machine, kind,
+                                 files, self.log)
+
+    def record(self, pairs):
+        self.pairs = pairs
+        if not self.rec_f.exists():
+            rows = []
+            for p in pairs:
+                arms = {}
+                for arm in ARMS:
+                    done = p.arm_sealed(arm)
+                    f = p.dir / arm / "V5" / "prediction.json"
+                    arms[arm] = dict(stage_d_done=done, cause=None if done else p.arm_cause(arm),
+                                     prediction=json.loads(f.read_text()) if done and f.is_file() else None)
+                rows.append(dict(seed=p.seed, dir=p.dir, arms=arms))
+            plan_sha = V6.sha_bytes(V6.dumps(self.plan.raw).encode())
+            self.rec_f.write_text(V6.dumps(self.RC.record(self.plan.raw["mode"], self.plan.machine, self.plan.base,
+                                                          plan_sha, rows)))
+        rec = json.loads(self.rec_f.read_text())
+        dirs = {p.dir.name: p.dir for p in pairs}
+        if not self.push_f.exists():
+            self.RC.push_record(self.plan.remote, self.plan.record_branch, self.plan.base, rec, dirs, self.push_f)
+        self.publish("stage_d", {f"{r['pair']}/{rel}": dirs[r["pair"]] / rel for r in rec["seeds"]
+                                 for rel in sorted(set(r["sealed_commands"]) | {x for a in ARMS for x in r["arms"][a]["files"]})})
+        self.rec = rec
+        return dict(commit=json.loads(self.push_f.read_text())["commit"], branch=self.plan.record_branch)
+
+    def barrier(self):
+        return self.RC.barrier(self.plan.remote, self.plan.record_branch, self.push_f, self.rec,
+                               {p.dir.name: p.dir for p in self.pairs}, self.log)
+
+
 def all_of(fn, items, errors, what):
     with cf.ThreadPoolExecutor(max_workers=64) as ex:
         futs = {ex.submit(fn, x): x for x in items}
@@ -252,14 +311,18 @@ def all_of(fn, items, errors, what):
 
 
 def stage_files(pairs, name):
+    """Per pair: its status as of the stage; per arm, the run's record, trace digest, trim log and extract sums, and
+    the same files of a first attempt (<run>.interrupted1, C.8: both attempts are published)."""
     files = {}
     for p in pairs:
         files[f"{p.dir.name}/status/{name}.json"] = p.status_path
         for arm in ARMS:
-            for f in ("noisy_record.json", "trace.digest.json", "TRIM_ACTIONS.json"):
-                src = p.dir / arm / name / f
-                if src.is_file():
-                    files[f"{p.dir.name}/{arm}/{name}/{f}"] = src
+            for run in (name, f"{name}.interrupted1"):
+                for f in ("noisy_record.json", "trace.digest.json", "TRIM_ACTIONS.json", "TRIM_VERIFY.json",
+                          "extract/SHA256SUMS"):
+                    src = p.dir / arm / run / f
+                    if src.is_file():
+                        files[f"{p.dir.name}/{arm}/{run}/{f}"] = src
     return files
 
 
@@ -310,8 +373,6 @@ def cmd_steps(mode, plan_path, root):
 
 
 def cmd_run(mode, plan_path, root):
-    if mode != "test":
-        Plan(json.loads(Path(plan_path).read_text()), mode)           # refuses
     plan = Plan(json.loads(Path(plan_path).read_text()), mode)
     root = Path(root).resolve()
     root.mkdir(parents=True, exist_ok=True)
@@ -320,7 +381,8 @@ def cmd_run(mode, plan_path, root):
     build = V6.build_kernel(root)
     env_add = dict(LAYERED_ENV_SHA256=env_sha, LAYERED_KERNEL_BUILD=str(build))
     os.environ.update(env_add)
-    run_pairs(plan, root, env_add, LocalPublisher(root))
+    pub = LocalPublisher(root) if mode == "test" and plan.raw["mode"] == "test" else GitPublisher(plan, root)
+    run_pairs(plan, root, env_add, pub)
     (root / "DONE").write_text(f"{V6.now()} {plan.campaign['mode']}\n")
     return 0
 

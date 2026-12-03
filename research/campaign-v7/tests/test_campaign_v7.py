@@ -18,7 +18,7 @@ LIMITS = {k: 60 for k in R.KINDS}
 def plan(**kw):
     p = dict(mode="test", machine="K01", seeds=[11111, 22222], draw_sha256="0" * 64, overlay="config_inverter_c5.json",
              testError_rule="one-port", kit_tree="/kit", noise_tree="/noise", kit_commit="k", noise_commit="n",
-             threads=1, cores=4, disk_guard_gb=0, time_limits_s=dict(LIMITS))
+             threads=1, cores=4, disk_guard_gb=0, time_limits_s=dict(LIMITS), remote="/remote.git", base="0" * 40)
     p.update(kw)
     return p
 
@@ -37,11 +37,11 @@ class FakeChildren:
         pair = Path(log).parent
         for o in self.outputs[(pair.name, name)]:
             (pair / o).parent.mkdir(parents=True, exist_ok=True)
-            (pair / o).write_text(f"{name}\n")
+            (pair / o).write_text("{}\n" if o.endswith(".json") else f"{name}\n")
         return 0, 0.0, False
 
 
-def run(tmp, p, fake):
+def run(tmp, p, fake, publisher=None):
     pl = R.Plan(p, "test")
     root = Path(tmp)
     m = R.Machine(pl, root, dict(LAYERED_ENV_SHA256="e"))
@@ -54,7 +54,7 @@ def run(tmp, p, fake):
     saved = R.V6.run_child
     R.V6.run_child = fake
     try:
-        return R.run_pairs(pl, root, dict(LAYERED_ENV_SHA256="e"), R.LocalPublisher(root))
+        return R.run_pairs(pl, root, dict(LAYERED_ENV_SHA256="e"), (publisher or R.LocalPublisher)(*((pl, root) if publisher else (root,))))
     finally:
         R.V6.run_child = saved
 
@@ -153,6 +153,35 @@ class Runs(unittest.TestCase):
             res = run(t, plan(seeds=[11111]), fake)
             self.assertEqual(res["pairs"][0]["steps"]["N1_selftrim"], "interrupted")
             self.assertEqual(fake.calls, [])
+
+
+class GitRuns(unittest.TestCase):
+    def test_record_barrier_publications(self):
+        import os
+        import subprocess
+        env = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+        os.environ.update(env)
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            g = lambda *a, cwd: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+            g("init", "-q", "--bare", str(t / "r.git"), cwd=t)
+            g("init", "-q", str(t / "s"), cwd=t)
+            (t / "s" / "README").write_text("x")
+            g("add", "README", cwd=t / "s")
+            g("commit", "-q", "-m", "base", cwd=t / "s")
+            g("push", "-q", str(t / "r.git"), "HEAD:refs/heads/main", cwd=t / "s")
+            base = g("rev-parse", "HEAD", cwd=t / "s")
+            res = run(t / "out", plan(mode="rehearsal", seeds=[11111], remote=str(t / "r.git"), base=base),
+                      FakeChildren(fail={"D_sham"}), publisher=R.GitPublisher)
+            self.assertEqual(res["job_errors"], [])
+            log = json.loads((t / "out" / "results_log.json").read_text())
+            self.assertEqual([x["kind"] for x in log], ["stage_d", "N0", "N1", "N2", "N3", "result"])
+            rec = json.loads((t / "out" / "RECORD.json").read_text())
+            self.assertEqual(rec["seeds"][0]["arms"]["sham"]["status"], "failed")
+            self.assertTrue(rec["seeds"][0]["arms"]["sham"]["cause"].startswith("D_sham failed"))
+            refs = g("ls-remote", str(t / "r.git"), cwd=t)
+            self.assertIn("evidence/campaign-v7-rehearsal-records-K01", refs)
+            self.assertIn("evidence/campaign-v7-rehearsal-K01", refs)
 
 
 if __name__ == "__main__":
