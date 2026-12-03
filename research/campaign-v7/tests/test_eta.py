@@ -56,7 +56,10 @@ class Eta(unittest.TestCase):
         v6 = self.predict("v6", contextlib.nullcontext())
         self.assertEqual(self.predict("zero", eta.k3(0, ["c1_0", "c1_1", "c2_0", "c3_0"])), v6)
         self.assertEqual(self.predict("sham", eta.k3("0.5", [])), v6)
-        big = self.predict("big", eta.k3("0.5", ["c1_0"]))
+        import fit
+        ms = fit.model_score
+        audit = []
+        big = self.predict("big", eta.k3("1/8", ["c1_0"], audit))
         self.assertNotEqual(big, v6)
         a, b = json.loads(v6[0]), json.loads(big[0])
         ca, cb = ({c["cell"]: c for c in x["cells"]} for x in (a, b))
@@ -64,10 +67,26 @@ class Eta(unittest.TestCase):
         self.assertEqual(cb["c1_0"]["lean_cell"]["K0"], ca["c1_0"]["lean_cell"]["K0"])
         for c in ("c1_1", "c2_0", "c3_0"):
             self.assertEqual(cb[c]["lean_cell"], ca[c]["lean_cell"])
+        # the conversion (Q7): per port eta_mV = eta_steps * D_mV, and each K3 term = ceil(eta_steps * dose * ports)
+        from fractions import Fraction
+        self.assertEqual([x["cell"] for x in audit], ["c1_0"])
+        row = audit[0]
+        dose = Fraction(row["dose"])
+        self.assertEqual(dose, cb["c1_0"]["lean_cell"]["K0"]["dose"])
+        for q, d in row["D_mV"].items():
+            self.assertEqual(Fraction(row["eta_mV"][q]), Fraction(1, 8) * Fraction(d))
+        self.assertTrue(row["terms"])
+        for x in row["terms"]:
+            self.assertEqual(x["term"], -(-Fraction(1, 8) * dose * len(x["ports"]) // 1))
+        both_terms = [x["term"] for x in row["terms"] if x["ports"] == [1, 2]]
+        self.assertTrue(both_terms)                                     # c1_0 is a both cell: two-port budgets
+        b3, a3 = cb["c1_0"]["lean_cell"]["K3"], ca["c1_0"]["lean_cell"]["K3"]
+        self.assertEqual(b3["testError"] - a3["testError"], both_terms[-1])
         import fit
         import fit3
         self.assertIs(fit.read_budget, fit3._read_budget)              # restored
         self.assertIs(fit.cell_fit, fit3._cell_fit)
+        self.assertIs(fit.model_score, ms)
 
     def test_negative_refused(self):
         with self.assertRaises(ValueError):

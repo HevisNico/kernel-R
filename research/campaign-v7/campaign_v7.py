@@ -190,7 +190,7 @@ class Pair(V6.Instance):
             out.append((f"D_{arm}", self.threaded([PY, "-B", HERE / "arms.py", "stage_d", arm, d / "calib" / "PLAN.json",
                                                    sp, a / "D", seed, f"eta_k3={p.eta_k3}", f"overlay={p.overlay}",
                                                    f"rule={p.rule}", *inv]),
-                        [f"{arm}/D/record.json", f"{arm}/D/prediction.json", f"{arm}/D/TRIM_ACTIONS.json"], "D", LN,
+                        [f"{arm}/D/record.json", f"{arm}/D/prediction.json", f"{arm}/D/TRIM_ACTIONS.json", f"{arm}/D/ETA_K3.json"], "D", LN,
                         self.cores_of()))
             out.append((f"v5_{arm}", [PY, "-B", LN / "stage_d7.py", "augment", sp, a / "D", a / "V5", *inv],
                         [f"{arm}/V5/prediction.json"], "v5", LN, 1))

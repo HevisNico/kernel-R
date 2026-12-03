@@ -2,7 +2,7 @@
 
   arms.py calib  SPEC SEED OUTDIR overlay=FILE tau_min=1/64 single_port=0|1
                                                                  the calibration session and the sealed plan
-  arms.py stage_d ARM PLAN.json SPEC OUT SEED eta_k3=MV [stage_d6 flags]
+  arms.py stage_d ARM PLAN.json SPEC OUT SEED eta_k3=STEPS [stage_d6 flags]
                                                                  stage D of ARM's network (the trim session's writes,
                                                                  then stage_d6 unchanged, its K3 budget with the
                                                                  trim write's noise term eta_k3, eta.py): the arm's seal
@@ -159,8 +159,12 @@ def cmd_stage_d(arm, plan_path, spec_path, out, seed, *flags):
             trim_session(self, arm, plan, out_)
     stage_d.StageDNetwork = TrimmedNetwork
     try:
-        with eta.k3(eta_k3[0], eta.trimmed_cells(plan) if arm == "selftrim" else ()):
-            return 0 if stage_d6.main(["run", spec_path, out, seed, *flags]) else 1
+        cells = eta.trimmed_cells(plan) if arm == "selftrim" else []
+        with eta.k3(eta_k3[0], cells) as audit:
+            ok = stage_d6.main(["run", spec_path, out, seed, *flags])
+        write(Path(out) / "ETA_K3.json", dict(eta_k3_steps=eta_k3[0], arm=arm, trimmed_cells=cells,
+                                              rule="K3 term = ceil(sum_q eta_steps * D_mV[q] * sens[q])", cells=audit))
+        return 0 if ok else 1
     finally:
         stage_d.StageDNetwork = base
 
