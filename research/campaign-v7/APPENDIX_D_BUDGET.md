@@ -18,7 +18,7 @@ sources (file and commit). Units: steps (one nominal dose = 1), unless stated.
 | ε_noise | spread of the crossing under the calibration noise | ⟨P-1e⟩ | |
 | **ε** | the total, by a rule fixed before the measurement ⟨P-1f: sum or other⟩ | ⟨P-1⟩ | |
 | **τ_min** | the smallest fractional dose the write path realises within ε_write | ⟨P-2⟩ | |
-| η_K3 | error of the replayed trim write under one round's noise (D.4) | ⟨P-26⟩ | |
+| η_K3 | error of the replayed trim write under one round's noise (D.4); stated in steps, and converted per port to mV (stored voltage) inside the fit; both recorded | ⟨P-26⟩ | |
 
 **Granularity**: each quantity is measured **per read group of each cell**, and summarised (maximum, and
 distribution) **per gate type** (copy, both, either) and **per layer**.
@@ -35,8 +35,15 @@ network, in both arms (the sham arm's values say what the trim would have needed
   `T + ε + (τ − 1) + 1 + max(trainError, testError) ≤ D` with D = 2·dose; with equal errors, `2(E + ε) + τ + 1 < D`.
 - **Native** (skip rule, rest-charge band; `native_skip_needIs_bound`): `ε + τ/2 < d/2 − E − 1/8000`, at exactly the
   chosen target `(d − τ)/2`.
-- Units: E and D in the guarded integer scale of each cell's sealed Lean record; ε and τ converted from steps by
-  ⟨P-14⟩; d, E in ln units for the native form.
+- **Units and sources, per read group.**
+  - Guarded form: E and D in the integer scale of each cell's sealed Lean record; ε and τ converted from steps by
+    ⟨P-14⟩.
+  - Native form, in ln units: **d** is the port's nominal dose from the sealed Lean record, converted by P-14; **E**
+    is the cell's sealed error bound at K3, max(trainError, testError), from the same record, converted by P-14.
+  - Cross-check: in the native model a read fires at the rest charge iff the stored log-gain reaches the firing
+    log-gain (`pulseFires_rest_iff`), so a shift of ln(crossing) is a shift of log-gain. The calibration's local dose
+    ln(X_{n−1}/X_n) (A.3) is therefore d measured directly in ln units; it is reported beside the converted d, and a
+    difference beyond ε is listed. The sealed record stays the source used in the condition.
 
 ## D.3 What the budget does and does not decide
 

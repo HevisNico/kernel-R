@@ -31,7 +31,8 @@ Each is frozen with the rest before the rehearsal (§9).
    check (A.8).
 3. **The sham arm**: the shared calibration session and the same sealed plan, with every trim write gate closed (A.4, A.7).
 4. **The two-arm analysis**: the paired tables, the exact McNemar tests, the Clopper–Pearson bound, the conformity
-   secondary, the letters-against-outputs classes and tables (C.4.3), the naive predictors, the proof-budget report
+   secondary, the letters-against-outputs classes and tables (C.4.3), the naive predictors (with the nominal
+   stage D table, P-36), the proof-budget report
    (C.3–C.5, D.2), and the text check of C.10.
 5. **The controller-boundary check** (A.8).
 6. **The public-beacon draw**: the announce-commit rule, the drand quicknet verification and the seed formula with
@@ -66,6 +67,7 @@ Each is frozen with the rest before the rehearsal (§9).
 | P-29 | §5a, C.9 | share of cells with a stop above maxWrites at the centred target, from the rehearsal |
 | P-34 | E.5 | ordering of the v7 and crypto/PUF draws and exclusion lists |
 | P-35 | §5a, §8 | result of the timing-family test on XOR3_60616, XOR3_29811 and XOR3_33202 |
+| P-36 | C.5, C.9 | pinned lean_cell table of the nominal (zero-mismatch) stage D: file name and SHA-256 |
 
 Retired: P-6 to P-10 (the network is v6's; no new deck, schedule, patterns or windows), P-17, P-18, P-30 to P-33
 (five-layer timing variant and costs).

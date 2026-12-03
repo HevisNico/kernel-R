@@ -96,8 +96,11 @@ the trim, so it carries no verdict.
 
 Fixed now, scored per letter (every read of every training word and test) and per cell bit, on the same runs, for
 each arm and level:
-1. **Nominal writes**: each cell's training word computed from the nominal dose and the nominal threshold, ignoring
-   mismatch and trim.
+1. **Nominal writes**: each cell's training word predicted from the nominal model, ignoring mismatch and trim. The
+   nominal model is the v6 XOR3 deck's mismatch-free instance: one stage D on that zero-mismatch instance runs in the
+   rehearsal on the frozen code, and its fitted lean_cell table (nominal dose, threshold and initial state per cell
+   and group) is written to a pinned file named in the completed text ⟨P-36: file and SHA-256⟩. Each cell's predicted
+   word is computed from that table with the same lean_cell machinery as the seals.
 2. **Always F**: every letter F, every cell bit 1.
 3. **Untrimmed seal as a predictor of the trimmed arm**: the sham arm's seal, scored on the self-trim arm's runs.
    It measures how much the trim changes the trajectory (in step 2 of the margin-trim simulation, 43 of 91 training
@@ -151,6 +154,7 @@ exceedance rechecks margins, never refutes).
   new rehearsal (C.8).
 - **Seeds**: ⟨P-12: number, and the source named in the freeze commit: a drand round fixed by the announce-commit rule,
   or the freeze commit's hash with the v6 rule⟩; all of them, with 10 S + 0..4, join the campaign's exclusion list.
+- **It runs** the nominal (zero-mismatch) stage D of C.5 and pins its lean_cell table (P-36).
 - **It measures**: ε and its components, τ_min, the trim write's noise term in the K3 budget (D.4), the
   measurability of single-port crossings in both cells (A.3), the share of cells whose stop exceeds maxWrites at the
   centred target (⟨P-29⟩), the self-trim arm's per-seed success rate with its uncertainty (⟨P-23⟩,
