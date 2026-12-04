@@ -1,0 +1,62 @@
+# Adversary test 2: traffic sent with every write gate open (development, not preregistered)
+
+Written before any adversary run finished, while the tooling pilot on XOR3_63563 was running.
+
+## The adversary
+
+In normal use the write gates are closed. A read writes nothing, so an adversary who only drives the inputs
+cannot change a memory. This is by design, and there is nothing to test.
+
+The adversary tested here can trigger training. After the campaign's training it sends input patterns with the
+write gate of every cell open, every layer routed (`variant_run.py`).
+
+| Variant | Traffic after training |
+|---|---|
+| `adv_replay` | the two training patterns, 10 and 01, alternated, 5 times each |
+| `adv_off_a` | the two other patterns, 00 and 11, 10 times each, in a random order (seed 1) |
+| `adv_off_b` | the same, in another random order (seed 2) |
+
+The tests then show whether the network still computes XOR.
+
+## Predictions, from the cell laws and the network theorem
+
+A silent read writes one dose on the port that received a pulse. A read that fires writes nothing. Writes only
+lower a port's memory.
+
+1. **`adv_replay`: no write at all.** Every cell fires on the patterns it was trained on. No bit changes and the
+   function is kept.
+2. **`adv_off_a` and `adv_off_b`:**
+   - **Writes only where a single port receives a pulse:** the two `both` cells, c1_0 and c1_1. Pattern 11 pulses
+     c1_0's port 1 and c1_1's port 2. Pattern 00 pulses c1_0's port 2 and c1_1's port 1.
+   - **Each write lowers that port's memory by about one dose (2.7 mV).** No memory goes up.
+   - **The writes stop by themselves.** A port stops writing once it fires alone, so there are finitely many writes,
+     provided the traffic is long enough.
+   - **The end state is the same in both orders**, within a few µV, once both have stopped writing.
+   - Not predicted in number: how many writes each port takes before it fires alone. The bits of c1_0 and c1_1 move
+     by (writes on port 2 − writes on port 1) × one dose. A `both` cell that fires on a single port no longer
+     detects a coincidence, so the function is expected to change.
+3. **Downstream cells (`or`, `out`)** are trained to fire on what reaches them. They are expected to write little or
+   nothing; any write they make is reported.
+
+## What is measured, and how it is read
+
+For each run ([`compare_adv.py`](compare_adv.py)):
+- every write (drop of u > 1 mV between two slots) during the adversary's slots, with its slot and pattern;
+- the last slot in which each pattern still wrote;
+- each cell's bit after the adversary, against its bit before and against the reference (`PREDICTIONS_P1.json`, ref);
+- the tests;
+- between the two orders, the largest difference of any memory.
+
+**How the outcome reads:**
+- **The adversary cannot rewrite the key** if `adv_replay` writes nothing and `adv_off` changes no bit.
+- **It can, in one direction only,** if `adv_off` flips bits. The flip then leaves a trace a legitimate holder can
+  check, since the function changes.
+- **The order-independence claim is refuted** if the two orders end in different states after both have stopped
+  writing.
+
+## Plan
+
+1. The pilot on XOR3_63563, as a tooling check, not counted.
+2. If the tooling works: the 17 phase-1 instances × 3 variants, without noise, as a phase between phases 1 and 2, on
+   the same workers. That is 51 runs of about 1.2 h, roughly 1 h of wall time on 16 workers. It runs only with the
+   repository owner's go.
