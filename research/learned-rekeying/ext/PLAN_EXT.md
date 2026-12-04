@@ -187,3 +187,12 @@ trained at one temperature and read at another (the temperature study's arm B); 
     fixed rule; reported apart.
   - The rerun of P2_XOR3_14328_Tm40_tt (the overload victim, run plain as declared) stays with W01. If that rerun fails
     in step D, its group joins the supplementary run like any other step-D failure.
+- **Supplementary run trimmed (owner's choice, 2026-12-04 about 18:30 UTC, "option 2"), before any of its fix groups
+  ran.** It keeps:
+  - every step-D failure at -40 °C (both corners), the condition with the least data;
+  - for each other condition, one failed group by a fixed rule: the smallest instance number among the failures known
+    when the condition first enters the list;
+  - the 7 controls.
+  That is 30 fix groups and 7 controls, instead of 48 and 7. The other failures are listed under `not_selected` in
+  [`JOBS_P2F.json`](JOBS_P2F.json). Dealing order: controls, then -40 °C, then the others. The three controls already
+  dealt to W13 are unchanged.

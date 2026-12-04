@@ -14,6 +14,12 @@ Controls (<id>_C1, same jobs, same "wrap": "fix"): for each condition (temperatu
 failure, the group of that condition whose chain was done in phase 2, with the smallest instance number. The fix must
 not change them: their records must equal phase 2's in every simulated value.
 
+Selection (owner's choice, 2026-12-04 about 18:30 UTC, option 2): of the step-D failures, the run takes every group at
+-40 °C (both corners), and for each other condition one group: the failed group with the smallest instance number
+among the failures known when that condition first enters the file (later failures at that condition are not added).
+The other failures are listed under "not_selected". Controls are unchanged. Dealing order: controls, then -40 °C
+groups, then the others.
+
 Waves. The run is dealt in waves, as workers end phase 2. JOBS_P2F.json is cumulative: if it exists, its groups and
 their workers are kept unchanged; each call adds the step-D failures seen since (and a control for any new condition),
 then deals N unassigned groups to each listed worker (controls first, so that the check that the fix
@@ -56,9 +62,12 @@ def main(argv):
         format="learned-rekeying-ext-jobs/1",
         phase="2, supplementary run with the corrected start (PLAN_EXT.md section 7)",
         phase1=[], phase2=[], skipped_not_step_D=[], workers={})
-    have = {g.get("fix_of") or g.get("control_of") for g in plan["phase2"]}
+    plan.setdefault("not_selected", [])
+    plan.setdefault("one_per_condition", {})
+    have = {g.get("fix_of") or g.get("control_of") for g in plan["phase2"]} | set(plan["not_selected"])
     added = []
-    for row in res["phase2"]:
+    rows = sorted(res["phase2"], key=lambda row: (row["instance"], row["group"]))
+    for row in rows:
         gid = row["group"]
         if gid in have or row["jobs"].get(f"{gid}_chain") != "failed":
             continue
@@ -67,9 +76,15 @@ def main(argv):
             if gid not in plan["skipped_not_step_D"]:
                 plan["skipped_not_step_D"].append(gid)
             continue
+        have.add(gid)
+        cond = f"{base[gid]['temp']}_{base[gid]['corner']}"
+        if base[gid]["temp"] != -40:
+            if cond in plan["one_per_condition"]:
+                plan["not_selected"].append(gid)
+                continue
+            plan["one_per_condition"][cond] = gid
         plan["phase2"].append(group_copy(base[gid], "_F1", fix_of=gid, original_D_status=why))
         added.append(gid + "_F1")
-        have.add(gid)
     covered = {(base[g["control_of"]]["temp"], base[g["control_of"]]["corner"]) for g in plan["phase2"] if "control_of" in g}
     conds = sorted({(base[g["fix_of"]]["temp"], base[g["fix_of"]]["corner"]) for g in plan["phase2"] if "fix_of" in g})
     for temp, corner in conds:
@@ -83,7 +98,9 @@ def main(argv):
             added.append(done[0][1] + "_C1")
     dealt = {i for w in plan["workers"].values() for i in w["p2"]}
     free = [g["id"] for g in plan["phase2"] if g["id"] not in dealt]
-    free.sort(key=lambda i: (not i.endswith("_C1"), [g["id"] for g in plan["phase2"]].index(i)))   # controls first
+    temp_of = {g["id"]: g["temp"] for g in plan["phase2"]}
+    order = [g["id"] for g in plan["phase2"]]
+    free.sort(key=lambda i: (not i.endswith("_C1"), temp_of[i] != -40, order.index(i)))   # controls, -40 °C, others
     for w, n in asks:
         mine = plan["workers"].setdefault(w, dict(p2=[]))
         for _ in range(int(n)):
@@ -93,7 +110,8 @@ def main(argv):
     out.write_text(json.dumps(plan, indent=1) + "\n")
     print(f"added {len(added)}: {added}")
     print(f"{sum('fix_of' in g for g in plan['phase2'])} fix groups, {sum('control_of' in g for g in plan['phase2'])} "
-          f"controls, {len(free)} not dealt; skipped (not step D): {plan['skipped_not_step_D']}")
+          f"controls, {len(free)} not dealt; not selected {len(plan['not_selected'])}; "
+          f"skipped (not step D): {plan['skipped_not_step_D']}")
     print({w: v["p2"] for w, v in plan["workers"].items()})
     return 0
 
