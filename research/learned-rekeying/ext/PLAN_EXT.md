@@ -175,3 +175,15 @@ trained at one temperature and read at another (the temperature study's arm B); 
   variant `mask_or_g0` (the `or` cell trained only on its port 2), one per instance, dealt with the adversary runs in
   [`JOBS_P3.json`](JOBS_P3.json). The predictions were committed before any run
   ([`REKEY_TEST.md`](REKEY_TEST.md)); [`compare_p4.py`](compare_p4.py) judges the runs.
+- **Dealing in waves (2026-12-04 about 18:00 UTC, before any of it runs).** Phase 2 ends at very different times on
+  the workers. Measured at 17:50 UTC: W13 and W15 in under an hour, W08 in about 10 h.
+  - So phase 3 and the supplementary run are dealt in waves. A worker gets its share when its own phase 2 has ended
+    (p2end.py): phase-3 jobs first, then supplementary groups.
+  - [`JOBS_P3.json`](JOBS_P3.json) becomes a pool, dealt by `jobs_p3.py deal`.
+  - [`JOBS_P2F.json`](JOBS_P2F.json) is cumulative, built by `jobs_p2f.py`. Each wave adds every step-D failure seen
+    since and a control for any new condition. Controls go first.
+  - A worker's list only grows, and nothing it has started is moved.
+  - Every rule of the supplementary run is unchanged: every step-D failure, none chosen by hand; controls by the same
+    fixed rule; reported apart.
+  - The rerun of P2_XOR3_14328_Tm40_tt (the overload victim, run plain as declared) stays with W01. If that rerun fails
+    in step D, its group joins the supplementary run like any other step-D failure.

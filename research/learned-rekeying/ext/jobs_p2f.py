@@ -1,7 +1,7 @@
 """Coordinator side: the supplementary run with the corrected start (declared apart, see PLAN_EXT.md section 7).
 Development only, not preregistered.
 
-  python3 -I jobs_p2f.py RESULTS.json DEST OUT.json [WORKERS=W01,...,W16]
+  python3 -I jobs_p2f.py RESULTS.json DEST JOBS_P2F.json [W<nn>:N ...]
 
 RESULTS.json is compare_ext.py's output and DEST the ingest folder. Every phase-2 group whose chain failed in step D
 becomes group <id>_F1: the same jobs (chain, predict, ref, mask_or_g1, mask_out), renamed with the suffix, each with
@@ -14,7 +14,11 @@ Controls (<id>_C1, same jobs, same "wrap": "fix"): for each condition (temperatu
 failure, the group of that condition whose chain was done in phase 2, with the smallest instance number. The fix must
 not change them: their records must equal phase 2's in every simulated value.
 
-Groups are dealt to the workers in turn, the least loaded first.
+Waves. The run is dealt in waves, as workers end phase 2. JOBS_P2F.json is cumulative: if it exists, its groups and
+their workers are kept unchanged; each call adds the step-D failures seen since (and a control for any new condition),
+then deals N unassigned groups to each listed worker (controls first, so that the check that the fix
+changes nothing arrives early; then fix groups, oldest first). A worker's list only grows.
+Groups not yet dealt stay in the file with no worker. Every step-D failure is taken, none is chosen by hand.
 """
 import json
 from pathlib import Path
@@ -34,52 +38,63 @@ def failed_in_d(dest, gid):
     return None
 
 
+def group_copy(g, suffix, **extra):
+    gid, r = g["id"], g["id"] + suffix
+    jobs = [dict(j, id=j["id"].replace(gid, r, 1), group=r, wrap="fix",
+                 after=[a.replace(gid, r, 1) for a in j.get("after", [])]) for j in g["jobs"]]
+    return dict(g, id=r, jobs=jobs, **extra)
+
+
 def main(argv):
     if len(argv) < 3:
         print(__doc__)
         return 2
     res, dest, out = json.loads(Path(argv[0]).read_text()), Path(argv[1]), Path(argv[2])
-    workers = argv[3].split(",") if len(argv) > 3 else [f"W{i:02d}" for i in range(1, 17)]
+    asks = [a.split(":") for a in argv[3:]]
     base = {g["id"]: g for g in json.loads((HERE / "JOBS_P2C2.json").read_text())["phase2"]}
-    groups, skipped = [], []
+    plan = json.loads(out.read_text()) if out.exists() else dict(
+        format="learned-rekeying-ext-jobs/1",
+        phase="2, supplementary run with the corrected start (PLAN_EXT.md section 7)",
+        phase1=[], phase2=[], skipped_not_step_D=[], workers={})
+    have = {g.get("fix_of") or g.get("control_of") for g in plan["phase2"]}
+    added = []
     for row in res["phase2"]:
         gid = row["group"]
-        if row["jobs"].get(f"{gid}_chain") != "failed":
+        if gid in have or row["jobs"].get(f"{gid}_chain") != "failed":
             continue
         why = failed_in_d(dest, gid)
         if why is None:
-            skipped.append(gid)
+            if gid not in plan["skipped_not_step_D"]:
+                plan["skipped_not_step_D"].append(gid)
             continue
-        g, r = base[gid], gid + "_F1"
-        jobs = [dict(j, id=j["id"].replace(gid, r, 1), group=r, wrap="fix",
-                     after=[a.replace(gid, r, 1) for a in j.get("after", [])]) for j in g["jobs"]]
-        groups.append(dict(g, id=r, jobs=jobs, fix_of=gid, original_D_status=why))
-    conds = sorted({(base[g["fix_of"]]["temp"], base[g["fix_of"]]["corner"]) for g in groups})
+        plan["phase2"].append(group_copy(base[gid], "_F1", fix_of=gid, original_D_status=why))
+        added.append(gid + "_F1")
+        have.add(gid)
+    covered = {(base[g["control_of"]]["temp"], base[g["control_of"]]["corner"]) for g in plan["phase2"] if "control_of" in g}
+    conds = sorted({(base[g["fix_of"]]["temp"], base[g["fix_of"]]["corner"]) for g in plan["phase2"] if "fix_of" in g})
     for temp, corner in conds:
+        if (temp, corner) in covered:
+            continue
         done = sorted((row["instance"], row["group"]) for row in res["phase2"]
                       if row["temp"] == temp and row["corner"] == corner
                       and row["jobs"].get(f"{row['group']}_chain") == "done")
-        if not done:
-            continue
-        gid = done[0][1]
-        g, r = base[gid], gid + "_C1"
-        jobs = [dict(j, id=j["id"].replace(gid, r, 1), group=r, wrap="fix",
-                     after=[a.replace(gid, r, 1) for a in j.get("after", [])]) for j in g["jobs"]]
-        groups.append(dict(g, id=r, jobs=jobs, control_of=gid))
-    load = {w: 0.0 for w in workers}
-    assign = {w: [] for w in workers}
-    for g in groups:
-        w = min(workers, key=lambda x: (load[x], workers.index(x)))
-        assign[w].append(g["id"])
-        load[w] += sum(j["est_h"] for j in g["jobs"])
-    plan = dict(format="learned-rekeying-ext-jobs/1",
-                phase="2, supplementary run with the corrected start (PLAN_EXT.md section 7)",
-                phase1=[], phase2=groups, skipped_not_step_D=skipped,
-                workers={w: dict(p2=ids) for w, ids in assign.items() if ids})
+        if done:
+            plan["phase2"].append(group_copy(base[done[0][1]], "_C1", control_of=done[0][1]))
+            added.append(done[0][1] + "_C1")
+    dealt = {i for w in plan["workers"].values() for i in w["p2"]}
+    free = [g["id"] for g in plan["phase2"] if g["id"] not in dealt]
+    free.sort(key=lambda i: (not i.endswith("_C1"), [g["id"] for g in plan["phase2"]].index(i)))   # controls first
+    for w, n in asks:
+        mine = plan["workers"].setdefault(w, dict(p2=[]))
+        for _ in range(int(n)):
+            if free:
+                mine["p2"].append(free.pop(0))
+    plan["unassigned"] = free
     out.write_text(json.dumps(plan, indent=1) + "\n")
-    print(f"{sum('fix_of' in g for g in groups)} fix groups, {sum('control_of' in g for g in groups)} controls "
-          f"({len(skipped)} skipped: {skipped}); per worker: "
-          + ", ".join(f"{w}:{len(ids)}" for w, ids in assign.items() if ids))
+    print(f"added {len(added)}: {added}")
+    print(f"{sum('fix_of' in g for g in plan['phase2'])} fix groups, {sum('control_of' in g for g in plan['phase2'])} "
+          f"controls, {len(free)} not dealt; skipped (not step D): {plan['skipped_not_step_D']}")
+    print({w: v["p2"] for w, v in plan["workers"].items()})
     return 0
 
 

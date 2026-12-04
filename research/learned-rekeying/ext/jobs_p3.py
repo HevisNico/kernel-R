@@ -5,6 +5,12 @@
                                                      without noise, split over the workers
   python3 -I jobs_p3.py p2r OUT.json WORKER          JOBS_P2R.json: the rerun group of P2_XOR3_14328_Tm40_tt, as
                                                      group P2_XOR3_14328_Tm40_tt_R1, on WORKER
+  python3 -I jobs_p3.py pool OUT.json                the same 68 phase-3 jobs, dealt to no worker yet
+  python3 -I jobs_p3.py deal JOBS_P3.json W<nn>:N ... deal N more unassigned jobs to each listed worker (longest
+                                                     first); a worker's earlier jobs are kept, never moved
+
+Phase 3 is dealt in waves: a worker gets its jobs when its phase 2 has ended (p2end.py), so that early workers take
+more. A worker's list only grows; the coordinator commits JOBS_P3.json after each deal and the worker fetches it.
 
 A phase-3 job is a phase-1-like run (runner.py phase 3, unwrapped, 27 °C, tt): the campaign's training, then the
 adversary's slots with every write gate open, then the tests (variant_run.py). Measured on the pilot: 1.5 to 1.6 h.
@@ -54,10 +60,38 @@ def p2r(worker):
                 phase1=[], phase2=groups, workers={worker: dict(p2=[g["id"] for g in groups])})
 
 
+def deal(plan, asks):
+    taken = {i for w in plan["workers"].values() for i in w.get("p3", [])}
+    free = sorted((j for j in plan["phase3"] if j["id"] not in taken), key=lambda j: (-j["est_h"], j["id"]))
+    for ask in asks:
+        w, n = ask.split(":")
+        mine = plan["workers"].setdefault(w, dict(p3=[], p3_core_h=0.0))
+        for _ in range(int(n)):
+            if not free:
+                break
+            j = free.pop(0)
+            mine["p3"].append(j["id"])
+            mine["p3_core_h"] = round(mine["p3_core_h"] + j["est_h"], 3)
+    plan["totals"]["unassigned"] = len(free)
+    return plan
+
+
 def main(argv):
-    if len(argv) < 2 or argv[0] not in ("p3", "p2r"):
+    if len(argv) < 2 or argv[0] not in ("p3", "p2r", "pool", "deal"):
         print(__doc__)
         return 2
+    if argv[0] == "deal":
+        res = deal(json.loads(Path(argv[1]).read_text()), argv[2:])
+        Path(argv[1]).write_text(json.dumps(res, indent=1) + "\n")
+        print({w: v["p3"] for w, v in res["workers"].items()}, "unassigned", res["totals"]["unassigned"])
+        return 0
+    if argv[0] == "pool":
+        res = p3(16)
+        res["workers"] = {}
+        res["totals"]["unassigned"] = len(res["phase3"])
+        Path(argv[1]).write_text(json.dumps(res, indent=1) + "\n")
+        print(json.dumps(res["totals"]))
+        return 0
     res = p3(int(argv[2]) if len(argv) > 2 else 16) if argv[0] == "p3" else p2r(argv[2])
     Path(argv[1]).write_text(json.dumps(res, indent=1) + "\n")
     if argv[0] == "p3":
