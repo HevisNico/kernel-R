@@ -100,9 +100,9 @@ def make_train(variant):
                     while st_:
                         one_round(net, s, k, u, st_, lessons, words, calc, log)
         if variant in ADVERSARY:
-            every = {f"c{k}_{i}" for k, layer in enumerate(s["layers"], 1) for i in range(len(layer["nodes"]))}
+            every = {f"c{k}_{i}" for k, nodes in enumerate(s["layers"], 1) for i in range(len(nodes))}  # spec.load: lists
             for n, pat in enumerate(adversary_sequence(variant)):
-                net.slot("adversary", specmod.rails(s, pat), len(s["layers"]), {}, every,
+                net.slot("adversary", specmod.rails(s, tuple(bool(b) for b in pat)), len(s["layers"]), {}, every,
                          dict(pattern=list(pat), adversary=variant, order=n))
                 log(f"adversary {variant} slot {n}: pattern {''.join(map(str, pat))}")
         for x in specmod.patterns(s["m"]):

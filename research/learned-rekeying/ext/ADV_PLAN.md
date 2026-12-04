@@ -60,3 +60,19 @@ For each run ([`compare_adv.py`](compare_adv.py)):
 2. If the tooling works: the 17 phase-1 instances × 3 variants, without noise, as a phase between phases 1 and 2, on
    the same workers. That is 51 runs of about 1.2 h, roughly 1 h of wall time on 16 workers. It runs only with the
    repository owner's go.
+
+## Pilot log
+
+- **07:36 UTC, first attempt.** The container restarted at 08:08 while the three runs were in training. The runs were
+  kept as `<variant>.interrupted1`, not analysed.
+- **08:40 UTC, second attempt.** All three runs completed the campaign's training (21 lesson slots; in the three runs, the
+  words predicted for `ref` in `PREDICTIONS_P1.json`). Then, at the first adversary slot, they stopped on a code error in `variant_run.py`: the list of
+  cells was built as `layer["nodes"]`, the raw JSON's shape, while `spec.load` gives each layer as a plain list of
+  nodes. No adversary slot and no test was simulated. The records (status `failed: ...`) are kept as
+  `<variant>.failed1`; their traces were deleted.
+- **Fix.** The cells are taken from `spec.load`'s lists, and the adversary's patterns are passed as booleans, as the
+  tests' are. Only the adversary branch of `variant_run.py` changed; `ref` and the other variants run the same code.
+  [`adv_dry.py`](adv_dry.py) runs the whole calendar against a fake network, without SPICE. It checks every slot's
+  arguments: 10 adversary slots for `adv_replay` and 20 for each `adv_off`, every layer routed, the four cells' write
+  gates open, then the four tests.
+- **09:28 UTC, third attempt**, with the fix, on XOR3_63563.
