@@ -153,7 +153,7 @@ node by node.
 **In short.** 48 of the 51 failed calibrations belong to the two start problems that the fixes address. Two are real
 ngspice aborts that the fixes do not cover. One chain failed at the inverters under overload. Counted by
 [`../summarize_ext.py`](../summarize_ext.py) from each chain's records (`failure_classes` in
-`../RESULTS_EXT.json` (committed with the final results)).
+[`../RESULTS_EXT.json`](../RESULTS_EXT.json)).
 
 | What happened | Chains | Fix |
 |---|---|---|
@@ -189,7 +189,7 @@ fails, and then one of three things happens:
 predicted. It is always one more, never one fewer. It shows at 0, 60 and 85 °C and at 27 °C in the sf and ff corners. It
 changed one key bit out of 296 compared (XOR3_37912 at 85 °C, ff, a cell already at −1.1 mV at 27 °C).
 
-**Details (phase 2 final: 80 groups with runs, 240 runs judged; `../RESULTS_EXT.json` (committed with the final results)).**
+**Details (phase 2 final: 80 groups with runs, 240 runs judged; [`../RESULTS_EXT.json`](../RESULTS_EXT.json)).**
 - 37 word mispredictions in 33 refuted runs. 33 of them are "one more write": 85 °C tt (8), 60 °C tt (8), 27 °C sf
   (6), 85 °C ff (5), 0 °C tt (3) and 27 °C ff (3).
 - The other four:

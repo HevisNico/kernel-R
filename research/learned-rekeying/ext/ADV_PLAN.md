@@ -101,3 +101,29 @@ phase 2, on the same workers.
   writes, `adv_off_a`, on the 17 instances. The `adv_off_b` runs already dealt to two workers (5 instances) run as
   dealt, which keeps a check of order independence. `adv_replay` (no write in the pilot) and the 12 other `adv_off_b`
   runs are cancelled; [`JOBS_P3.json`](JOBS_P3.json) lists them.
+
+## Phase 3 result (2026-12-04, all 22 runs)
+
+**In short.** Every predicted pattern held: writes only on the two `both` cells, one dose each, none upward, a stop by
+themselves, the same end state in both orders, and the function broken. The number of writes per port, which was not
+predicted, decided the bits: of the 68 bits of the 17 instances, 1 flipped, 2 ended inside the 0.5 mV margin, and 65
+kept their sign. By the reading rule above, the attacker can rewrite the key, and the flip leaves a trace, since the
+function changes.
+
+All numbers: [`summarize_ext.py`](summarize_ext.py) → `phase3` in [`RESULTS_EXT.json`](RESULTS_EXT.json), from the
+records in [`records/`](records/README.md) (`W*/P3_*`).
+- **Runs:** 22 without noise, at 27 °C, tt: `adv_off_a` on the 17 instances, `adv_off_b` on 5 (XOR3_14328, 15273,
+  15785, 32449, 36320). None failed or was interrupted.
+- **Writes:** only c1_0 and c1_1, on the single-pulsed port, one dose per write; no memory went up. c2_0 and c3_0
+  moved by at most 2.5 µV. Each port stopped after 7 (14 ports), 8 (72) or 9 (2) writes.
+- **Order independence:** in the 5 instances run in both orders, the end memories agree within 0.7 µV, with the same
+  bits.
+- **Function:** all four tests fire in all 22 runs.
+- **Bits:**
+  - 25 of the 34 `both` cells took the same number of writes on both ports; their gap moved by less than 0.2 mV.
+  - 9 took different numbers (by one or two writes), and their gap moved by that many doses.
+  - Flipped: XOR3_42193 c1_0, −1.73 → +1.02 mV (7 and 8 writes).
+  - Into the margin: XOR3_87342 c1_0, −2.51 → +0.26 mV (sign changed); XOR3_15273 c1_0, −3.07 → −0.33 mV.
+  - Toward zero, still outside the margin: XOR3_58940 c1_1, −4.67 → −1.89 mV. Away from zero: 5 cells.
+- **Not tested:** `adv_replay` and 12 of the 17 `adv_off_b` runs (cancelled), noise, other temperatures, and an
+  attacker who also sends the training patterns or chooses the number of repetitions.

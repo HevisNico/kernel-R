@@ -209,3 +209,7 @@ trained at one temperature and read at another (the temperature study's arm B); 
     dealt to W13 and W15 run as dealt (they include some `adv_off_b`). `adv_replay` (0 writes in the pilot) and the
     other `adv_off_b` runs are cancelled.
   - The declared rerun of P2_XOR3_14328_Tm40_tt (W01) is cancelled too.
+- **End of the campaign (2026-12-04, about 21:00 UTC).** Phase 3 ended on its five workers (W01, W11, W12, W13, W15):
+  22 runs, none failed or interrupted. All 16 workers have stopped. The records are committed in
+  [`records/`](records/README.md), every number of the report in [`RESULTS_EXT.json`](RESULTS_EXT.json), and the results
+  in the [REPORT](../REPORT.md), Part 4.
