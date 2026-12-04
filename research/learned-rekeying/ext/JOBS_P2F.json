@@ -3436,6 +3436,99 @@
    "core_h": 3.206,
    "fix_of": "P2_XOR3_94875_Tm40_ss",
    "original_D_status": "failed: fatal simulator message during: tran 1u 0.30632 0 200n"
+  },
+  {
+   "id": "P2_XOR3_80993_Tm40_ss_F1",
+   "instance": "XOR3_80993",
+   "temp": -40,
+   "corner": "ss",
+   "jobs": [
+    {
+     "id": "P2_XOR3_80993_Tm40_ss_F1_chain",
+     "group": "P2_XOR3_80993_Tm40_ss_F1",
+     "phase": 2,
+     "kind": "chain",
+     "instance": "XOR3_80993",
+     "temp": -40,
+     "corner": "ss",
+     "est_h": 1.0,
+     "cores": 2,
+     "after": [],
+     "wrap": "fix"
+    },
+    {
+     "id": "P2_XOR3_80993_Tm40_ss_F1_predict",
+     "group": "P2_XOR3_80993_Tm40_ss_F1",
+     "phase": 2,
+     "kind": "predict",
+     "instance": "XOR3_80993",
+     "temp": -40,
+     "corner": "ss",
+     "est_h": 0.01,
+     "cores": 1,
+     "after": [
+      "P2_XOR3_80993_Tm40_ss_F1_chain"
+     ],
+     "wrap": "fix"
+    },
+    {
+     "id": "P2_XOR3_80993_Tm40_ss_F1_ref",
+     "group": "P2_XOR3_80993_Tm40_ss_F1",
+     "phase": 2,
+     "kind": "run",
+     "instance": "XOR3_80993",
+     "variant": "ref",
+     "round": 0,
+     "ns": null,
+     "temp": -40,
+     "corner": "ss",
+     "est_h": 0.84,
+     "cores": 1,
+     "after": [
+      "P2_XOR3_80993_Tm40_ss_F1_predict"
+     ],
+     "wrap": "fix"
+    },
+    {
+     "id": "P2_XOR3_80993_Tm40_ss_F1_mask_or_g1",
+     "group": "P2_XOR3_80993_Tm40_ss_F1",
+     "phase": 2,
+     "kind": "run",
+     "instance": "XOR3_80993",
+     "variant": "mask_or_g1",
+     "round": 0,
+     "ns": null,
+     "temp": -40,
+     "corner": "ss",
+     "est_h": 0.684,
+     "cores": 1,
+     "after": [
+      "P2_XOR3_80993_Tm40_ss_F1_predict"
+     ],
+     "wrap": "fix"
+    },
+    {
+     "id": "P2_XOR3_80993_Tm40_ss_F1_mask_out",
+     "group": "P2_XOR3_80993_Tm40_ss_F1",
+     "phase": 2,
+     "kind": "run",
+     "instance": "XOR3_80993",
+     "variant": "mask_out",
+     "round": 0,
+     "ns": null,
+     "temp": -40,
+     "corner": "ss",
+     "est_h": 0.672,
+     "cores": 1,
+     "after": [
+      "P2_XOR3_80993_Tm40_ss_F1_predict"
+     ],
+     "wrap": "fix"
+    }
+   ],
+   "core_h": 3.206,
+   "fix_of": "P2_XOR3_80993_Tm40_ss",
+   "original_D_status": "failed: fatal simulator message during: tran 1u 0.30632 0 200n"
   }
  ],
  "skipped_not_step_D": [
@@ -3447,6 +3540,13 @@
     "P2_XOR3_14328_Tm40_ss_C1",
     "P2_XOR3_14328_T27_fs_C1",
     "P2_XOR3_14328_T27_sf_C1"
+   ]
+  },
+  "W15": {
+   "p2": [
+    "P2_XOR3_14328_T27_ss_C1",
+    "P2_XOR3_14328_T60_tt_C1",
+    "P2_XOR3_14328_T85_ff_C1"
    ]
   }
  },
@@ -3468,7 +3568,8 @@
   "P2_XOR3_68226_T27_sf",
   "P2_XOR3_68226_T85_tt",
   "P2_XOR3_77665_T27_sf",
-  "P2_XOR3_87342_T27_sf"
+  "P2_XOR3_87342_T27_sf",
+  "P2_XOR3_80993_T27_fs"
  ],
  "one_per_condition": {
   "85_tt": "P2_XOR3_14328_T85_tt",
@@ -3479,9 +3580,6 @@
   "85_ff": "P2_XOR3_42193_T85_ff"
  },
  "unassigned": [
-  "P2_XOR3_14328_T27_ss_C1",
-  "P2_XOR3_14328_T60_tt_C1",
-  "P2_XOR3_14328_T85_ff_C1",
   "P2_XOR3_15273_T85_tt_C1",
   "P2_XOR3_15273_Tm40_ss_F1",
   "P2_XOR3_15273_Tm40_tt_F1",
@@ -3507,6 +3605,7 @@
   "P2_XOR3_80993_Tm40_tt_F1",
   "P2_XOR3_87342_Tm40_ss_F1",
   "P2_XOR3_94875_Tm40_ss_F1",
+  "P2_XOR3_80993_Tm40_ss_F1",
   "P2_XOR3_14328_T85_tt_F1",
   "P2_XOR3_15785_T27_fs_F1",
   "P2_XOR3_15785_T27_sf_F1",
