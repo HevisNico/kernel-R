@@ -21,6 +21,16 @@ named in your first message. Report to it with `send_message`. You talk to no on
 - Never write the repository owner's e-mail address anywhere. `bundle.py push` reads the commit identity from the
   kernel-R history itself.
 
+## Stay in the foreground
+
+Never end your turn while a phase is running, or while you wait for the coordinator's phase-2 message.
+- Run the runner in the background.
+- Wait in the foreground with Bash loops of at most about 570 s per call, for example
+  `end=$((SECONDS+560)); until [ $SECONDS -ge $end ] || <a job has ended>; do sleep 20; done`. A job has ended when
+  `runner.py show` shows a new "done", "failed" or "not completed".
+- After each wait: deliver what is finished, check that the runner still runs, and start it again if it has returned
+  with `all_ended` false.
+
 ## Steps
 
 Your first message gives you `EXT_COMMIT` (the pinned commit of the extension) and your worker name.
