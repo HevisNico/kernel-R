@@ -206,3 +206,30 @@ The same mismatch with placement in voltage units, at the same mean hazard: 0.54
   race, but it raises the tie share.
 - Not modelled: slow noise (correlated reads), the holder's choice of the start point within d, a real counter, the
   AND cell's errors. White noise only.
+
+## Added analysis (not in the plan): second abstract Monte Carlo, and the read-to-read correlation (4 December 2026, 21:50 UTC)
+
+[`race_mc2.py`](race_mc2.py): about 6000 races per row, races simulated read by read, 95 % binomial intervals
+(±0.013 to ±0.014 on P).
+
+- **Noise mismatch (σ_B/σ_A = 0.9, 1.0, 1.1), white noise, random start offsets:** P(A first | decisive) from
+  0.492 to 0.507, every row within its interval of 0.5. Upper bound on the bias at 95 %: about 2 % (|P − 0.5| plus
+  the interval). The 0.6 % of the first Monte Carlo is not resolved at this sample size.
+- **Adversarial start offsets** (grid 0, d/3, 2d/3 for each cell, worst pair kept): worst P = 0.513 ± 0.014 (d = σ/32)
+  and 0.511 ± 0.013 (d = σ/8), with σ_B/σ_A = 1.0 or 1.1. Not resolved from 0.5 either; bound about 2.5 %.
+- **Ties against n** (d = σ/32): 21 % at n = 20, 14 % at n = 100, 12 % at n = 400.
+- **AR(1) slow noise, same correlation in both cells** (ρ = 0.3, 0.6, 0.9 between consecutive reads): P from 0.484
+  to 0.518, at most about 1.6 % from 0.5.
+- **AR(1) with different correlations in the two cells (ρ = 0.3 against 0.6, or 0.6 against 0.9): P = 0.535 to 0.570,
+  well resolved.** A difference in noise correlation time between the two cells biases the race by 4 to 7 %. The
+  placement in probability units does not cancel it.
+
+**The correlation measured in T1 and T2** (residuals of `vq_min` of the silent reads 0 to 3, around their trend
+with Δ, 230 runs): 0.53, 0.57 and 0.53 between consecutive reads, and still 0.48 between reads 0 and 3. That is not
+an AR(1) decay (0.53³ ≈ 0.15): about half of the noise variance is quasi-static over a run of a few ms (the injected
+flicker starts at 100 Hz). Consequences:
+- self-placement absorbs that half (the cell is placed against threshold plus the current slow offset), so only the
+  faster half decides the outcome;
+- across generations on one chip, the slow half would correlate successive outcomes;
+- for a race, the two cells' slow noises must have the same spectrum, or the read spacing must exceed their
+  correlation time. In this injected model that time is longer than the 440 µs read period.
