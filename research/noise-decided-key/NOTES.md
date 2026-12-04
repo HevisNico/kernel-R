@@ -280,7 +280,7 @@ run.
 - **Cost:** a single-cell run is short (to be timed on one run before asking for the go); about 9×20 + 50 + 4 ≈ 240
   runs.
 
-## 9. Kill criteria (draft; to be committed in their own commit before any run)
+## 9. Kill criteria (draft; superseded by [PLAN.md](PLAN.md), which fixes the final ones)
 
 The direction stops if any of these holds:
 1. **Noise does not decide.** In T1, the transition from count k to k+1 is a step (no `vinit` point with
