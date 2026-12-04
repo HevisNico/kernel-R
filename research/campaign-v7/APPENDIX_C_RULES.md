@@ -115,7 +115,8 @@ predictors; it is reported only as the network's output accuracy.
 As in v6 A.12–A.14, adapted:
 - one record commit per machine, append-only, listing every seed and arm drawn for it, with status, eligibility,
   room_K3, the controller's sealed commands (A.7) and the SHA-256 of every stage D file, the passed preflight record,
-  the reruns block and the ENV_RESUMES entries (C.8);
+  the reruns block of stage D and the ENV_RESUMES entries up to that point (C.8). The record commit is written once,
+  after stage D; reruns in N0–N3 are recorded on the results branch (C.8);
 - **the barrier**: no network run of a seed starts until its record commit is public and its files match their hashes;
 - both arms of a seed are sealed in the same record commit, before either arm's first network run;
 - the launcher compares nothing; one analysis assigns every verdict;
@@ -149,6 +150,9 @@ exceedance rechecks margins, never refutes).
   - The driver reruns the step **once**, automatically, from the same sealed inputs and the same noise seed; it is
     never optional and never skipped.
   - Both attempts are published (the first with its partial files and status). The rerun's record is the one judged.
+  - **Where a rerun is recorded.** A stage D rerun is in the reruns block of the record commit (C.6). A rerun in
+    N0–N3 happens after the record commit; it is recorded in that stage's published status file and in its
+    `*.interrupted1` files on the results branch, with any later ENV_RESUMES entry.
   - A second platform interruption of the same step is a failure (`interrupted twice`); there is no third attempt.
   - **A simulator failure is never rerun.** A timeout is never rerun.
   - **Environment on resume.** On a resume after a platform interruption, a difference in the static environment
