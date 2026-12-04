@@ -19,7 +19,15 @@ runs its four rounds in both arms, whatever stage D gave, as long as the arm's s
 D-5, ONE AUTOMATIC RERUN: a step found "interrupted" (it was running when the driver or the machine stopped: the
 mechanical definition of v6's resume rule) is rerun once, automatically; its first attempt is kept in the status
 (`reruns`, written before the rerun starts) and its output folder renamed <folder>.interrupted1. A second
-interruption, a failure or a timeout is final.
+interruption, a failure or a timeout is final. The rerun is noted as rerun 1 in `reruns`, and RECORD.json carries
+every pair's `reruns` block.
+
+D-5, A RESUME ON ANOTHER HOST KERNEL: a platform interruption can bring the machine back on another kernel build.
+On a RESUME (OUTROOT already holds ENV.json and at least one step of a pair is stale in "running"), a static ENV
+difference limited to os/kernel is accepted: ENV.json stays as first written (the environment the earlier steps ran
+under), and ENV_RESUMES.json gets an entry with the old and new kernel, the time, both static sha256 values and the
+stale steps; RECORD.json carries ENV_RESUMES.json. Any other difference, or any difference outside a resume, is
+refused as in v6.
 
 D-13, THREADS: plan key `threads` = 1 (one job per core) or "2x2" (two jobs of 2 OpenMP threads each on a 4-core
 machine: each network or stage D job takes 2 cores and runs with OMP_NUM_THREADS=2). "2x2" is used only once the
@@ -159,7 +167,7 @@ class Pair(V6.Instance):
                         raise Refused(f"refused: {dst} exists: a second rerun of {name}")
                     src.rename(dst)
                     moved.append(str(dst.relative_to(self.dir)))
-            reruns[name] = dict(first_attempt=st, moved_to=moved, rerun_at=V6.now())    # saved BEFORE the rerun starts
+            reruns[name] = dict(rerun=1, first_attempt=st, moved_to=moved, rerun_at=V6.now())    # saved BEFORE the rerun starts
             del self.status["steps"][name]
             self.save()
         return super().step(name, argv, outputs, kind, cwd, cores)
@@ -297,12 +305,14 @@ class GitPublisher:
                     f = p.dir / arm / "V5" / "prediction.json"
                     arms[arm] = dict(stage_d_done=done, cause=None if done else p.arm_cause(arm),
                                      prediction=json.loads(f.read_text()) if done and f.is_file() else None)
-                rows.append(dict(seed=p.seed, dir=p.dir, arms=arms))
+                rows.append(dict(seed=p.seed, dir=p.dir, arms=arms, reruns=p.status.get("reruns", {})))
             plan_sha = V6.sha_bytes(V6.dumps(self.plan.raw).encode())
             pf = self.root / preflight.PREFLIGHT
+            rs = self.root / "ENV_RESUMES.json"
             self.rec_f.write_text(V6.dumps(self.RC.record(self.plan.raw["mode"], self.plan.machine, self.plan.base,
                                                           plan_sha, rows,
-                                                          V6.sha_bytes(pf.read_bytes()) if pf.is_file() else None)))
+                                                          V6.sha_bytes(pf.read_bytes()) if pf.is_file() else None,
+                                                          json.loads(rs.read_text()) if rs.is_file() else [])))
         rec = json.loads(self.rec_f.read_text())
         dirs = {p.dir.name: p.dir for p in pairs}
         if not self.push_f.exists():
@@ -392,12 +402,56 @@ def cmd_steps(mode, plan_path, root):
     return 0
 
 
+def static_diff(a, b, pre=""):
+    """The sorted field paths where two ENV static blocks differ."""
+    out = []
+    for k in sorted(set(a) | set(b)):
+        x, y = a.get(k), b.get(k)
+        if isinstance(x, dict) and isinstance(y, dict):
+            out += static_diff(x, y, f"{pre}{k}/")
+        elif x != y:
+            out.append(f"{pre}{k}")
+    return out
+
+
+def stale_steps(root):
+    """['<pair>/<step>', ...]: the steps of OUTROOT's pairs found in "running" (the driver or the machine stopped)."""
+    out = []
+    for f in sorted(Path(root).glob("*/status.json")):
+        st = json.loads(f.read_text())
+        out += [f"{f.parent.name}/{k}" for k, v in sorted(st.get("steps", {}).items()) if v.get("status") == "running"]
+    return out
+
+
+def set_env(plan_raw, root, campaign):
+    """V6.set_env, but on a resume a static difference limited to os/kernel is accepted and logged (D-5)."""
+    f = Path(root) / "ENV.json"
+    if f.exists():
+        old = json.loads(f.read_text())
+        bad = [k for k, v in V6.E4.checks().items() if not v["ok"]]
+        if bad:
+            raise Refused("refused: envcheck_layered4 fails: " + ", ".join(bad))
+        e = V6.E3.env(plan_raw)
+        if old["static_sha256"] != e["static_sha256"] and old.get("campaign") == campaign:
+            diff, stale = static_diff(old["static"], e["static"]), stale_steps(root)
+            if diff == ["os/kernel"] and stale:
+                rs = Path(root) / "ENV_RESUMES.json"
+                log = json.loads(rs.read_text()) if rs.exists() else []
+                log.append(dict(uptime_s=e["uptime_s"], static_sha256=e["static_sha256"], at=V6.now(),
+                                kernel_change=dict(old=old["static"]["os"]["kernel"], new=e["static"]["os"]["kernel"],
+                                                   static_sha256_old=old["static_sha256"],
+                                                   static_sha256_new=e["static_sha256"], stale_steps=stale)))
+                rs.write_text(json.dumps(log, indent=1) + "\n")
+                return V6.sha(f)
+    return V6.set_env(plan_raw, root, campaign)
+
+
 def cmd_run(mode, plan_path, root):
     plan = Plan(json.loads(Path(plan_path).read_text()), mode)
     root = Path(root).resolve()
     preflight.run(plan.raw, root)                                   # C.8: blocking; a failure stops here, nothing run
     V6.write_once(root / "PLAN.json", V6.dumps(plan.raw).encode())
-    env_sha = V6.set_env(dict(plan.raw, rounds=len(ROUNDS)), root, plan.campaign)
+    env_sha = set_env(dict(plan.raw, rounds=len(ROUNDS)), root, plan.campaign)
     build = V6.build_kernel(root)
     env_add = dict(LAYERED_ENV_SHA256=env_sha, LAYERED_KERNEL_BUILD=str(build))
     os.environ.update(env_add)

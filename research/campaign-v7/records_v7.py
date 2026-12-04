@@ -6,7 +6,8 @@ unchanged; the v7 layout and branch names are here.
   RECORD.json lists every seed drawn for the machine and, for each of its two arms, the status, the cause, the
   eligibility, room_K3 and the SHA-256 of every stage D file; with it, per seed, the controller's sealed records
   (calib/PLAN.json, CALIB.json, CALIB_ACTIONS.json, CELLS.json: A.7) and, per arm, its seal/ folder and the stage-D
-  trim log. Both arms of a seed are in the same record commit.
+  trim log. Both arms of a seed are in the same record commit. RECORD.json also carries each pair's D-5 reruns and
+  the machine's ENV_RESUMES.json entries, so an interruption before the record shows in the record commit itself.
 - THE BARRIER, checked at every driver start: the record branch is at the pushed record commit, one commit above its
   base, only adding files; its RECORD.json is this machine's; the stage D files are published (the first publication
   of the results log is stage_d); every stage D file on disk matches its SHA-256 in the record. No network run of the
@@ -88,9 +89,10 @@ def stage_d_files(pair_dir, arm):
     return out
 
 
-def record(mode, machine, base, plan_sha256, pairs, preflight_sha256=None):
-    """RECORD.json. PAIRS: [dict(seed, dir, arms={arm: dict(stage_d_done, cause, prediction)})] for EVERY seed drawn
-    for the machine; PREDICTION: the arm's sealed V5/prediction.json, or None."""
+def record(mode, machine, base, plan_sha256, pairs, preflight_sha256=None, env_resumes=None):
+    """RECORD.json. PAIRS: [dict(seed, dir, arms={arm: dict(stage_d_done, cause, prediction)}, reruns)] for EVERY seed
+    drawn for the machine; PREDICTION: the arm's sealed V5/prediction.json, or None; RERUNS: the pair's D-5 reruns
+    (status.json `reruns`); ENV_RESUMES: OUTROOT's ENV_RESUMES.json entries (a resume, a kernel change)."""
     rows = []
     for p in pairs:
         arms = {}
@@ -102,12 +104,12 @@ def record(mode, machine, base, plan_sha256, pairs, preflight_sha256=None):
                              eligible=(v5.get("eligibility") or {}).get("eligible") if pr else None,
                              room_K3=pr.get("room_K3") if pr else None, files=stage_d_files(p["dir"], arm))
         d = Path(p["dir"])
-        rows.append(dict(seed=int(p["seed"]), pair=d.name, arms=arms,
+        rows.append(dict(seed=int(p["seed"]), pair=d.name, arms=arms, reruns=p.get("reruns", {}),
                          sealed_commands={f: sha(d / f) for f in SEALED_COMMANDS if (d / f).is_file()},
                          plan_sha256=json.loads((d / "calib" / "PLAN.json").read_text()).get("sha256")
                          if (d / "calib" / "PLAN.json").is_file() else None))
     return dict(format=FORMAT, mode=mode, machine=machine, base=base, plan_sha256=plan_sha256,
-                preflight_sha256=preflight_sha256, seeds=sorted(rows, key=lambda r: r["seed"]))
+                preflight_sha256=preflight_sha256, env_resumes=list(env_resumes or []), seeds=sorted(rows, key=lambda r: r["seed"]))
 
 
 def record_files(rec, pair_dirs, preflight=None):

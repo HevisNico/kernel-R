@@ -154,6 +154,7 @@ class Runs(unittest.TestCase):
             self.assertEqual(fake.calls, ["N1_selftrim"])
             st = json.loads(sp.read_text())
             self.assertEqual(st["reruns"]["N1_selftrim"]["first_attempt"]["status"], "interrupted")
+            self.assertEqual(st["reruns"]["N1_selftrim"]["rerun"], 1)
             self.assertTrue((Path(t) / "XOR3_11111" / "selftrim" / "N1.interrupted1").is_dir())
             # a second interruption is final
             st["steps"]["N1_selftrim"]["status"] = "running"
@@ -162,6 +163,71 @@ class Runs(unittest.TestCase):
             res = run(t, plan(seeds=[11111]), fake)
             self.assertEqual(res["pairs"][0]["steps"]["N1_selftrim"], "interrupted")
             self.assertEqual(fake.calls, [])
+
+
+def fake_env(kernel="k1", ngspice="n1"):
+    static = dict(os=dict(kernel=kernel, pretty_name="u"), ngspice=dict(sha256=ngspice), pdk_commit="p")
+    return dict(static=static, static_sha256=R.V6.sha_bytes(json.dumps([kernel, ngspice]).encode()), uptime_s=1.0)
+
+
+class KernelResume(unittest.TestCase):
+    """D-5: a resume on another host kernel (campaign_v7.set_env)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.camp = dict(mode="rehearsal")
+        self.saved = (R.V6.E3.env, R.V6.E4.checks)
+        R.V6.E4.checks = lambda: {}
+        self.use(fake_env())
+        R.set_env({}, self.root, self.camp)                            # the first start writes ENV.json
+        self.env_bytes = (self.root / "ENV.json").read_bytes()
+
+    def tearDown(self):
+        R.V6.E3.env, R.V6.E4.checks = self.saved
+        self.tmp.cleanup()
+
+    def use(self, e):
+        R.V6.E3.env = lambda plan_raw: dict(e, campaign=None)
+
+    def stale(self, status="running"):
+        d = self.root / "XOR3_11111"
+        d.mkdir(exist_ok=True)
+        (d / "status.json").write_text(json.dumps(dict(steps=dict(calib=dict(status="done"),
+                                                                  D_sham=dict(status=status)))))
+
+    def test_kernel_only_on_resume_accepted_and_recorded(self):
+        self.stale()
+        self.use(fake_env(kernel="k2"))
+        sha = R.set_env({}, self.root, self.camp)
+        self.assertEqual(sha, R.V6.sha(self.root / "ENV.json"))
+        self.assertEqual((self.root / "ENV.json").read_bytes(), self.env_bytes)          # left as first written
+        log = json.loads((self.root / "ENV_RESUMES.json").read_text())
+        kc = log[-1]["kernel_change"]
+        self.assertEqual((kc["old"], kc["new"], kc["stale_steps"]), ("k1", "k2", ["XOR3_11111/D_sham"]))
+        self.assertEqual(kc["static_sha256_old"], fake_env()["static_sha256"])
+        self.assertEqual(kc["static_sha256_new"], fake_env(kernel="k2")["static_sha256"])
+        self.assertIn("at", log[-1])
+
+    def test_kernel_only_without_stale_step_refused(self):
+        self.stale(status="done")
+        self.use(fake_env(kernel="k2"))
+        with self.assertRaises(SystemExit) as e:
+            R.set_env({}, self.root, self.camp)
+        self.assertIn("mixed environment", str(e.exception))
+        self.assertFalse((self.root / "ENV_RESUMES.json").exists())
+
+    def test_kernel_and_other_field_refused(self):
+        self.stale()
+        self.use(fake_env(kernel="k2", ngspice="n2"))
+        with self.assertRaises(SystemExit) as e:
+            R.set_env({}, self.root, self.camp)
+        self.assertIn("mixed environment", str(e.exception))
+        self.assertFalse((self.root / "ENV_RESUMES.json").exists())
+
+    def test_static_diff(self):
+        self.assertEqual(R.static_diff(fake_env()["static"], fake_env(kernel="k2", ngspice="n2")["static"]),
+                         ["ngspice/sha256", "os/kernel"])
 
 
 class GitRuns(unittest.TestCase):
@@ -188,6 +254,8 @@ class GitRuns(unittest.TestCase):
             rec = json.loads((t / "out" / "RECORD.json").read_text())
             self.assertEqual(rec["seeds"][0]["arms"]["sham"]["status"], "failed")
             self.assertTrue(rec["seeds"][0]["arms"]["sham"]["cause"].startswith("D_sham failed"))
+            self.assertEqual(rec["seeds"][0]["reruns"], {})
+            self.assertEqual(rec["env_resumes"], [])
             refs = g("ls-remote", str(t / "r.git"), cwd=t)
             self.assertIn("evidence/campaign-v7-rehearsal-records-K01", refs)
             self.assertIn("evidence/campaign-v7-rehearsal-K01", refs)
