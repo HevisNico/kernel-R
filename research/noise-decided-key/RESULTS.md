@@ -161,3 +161,23 @@ converted to k+1 be told apart from an honest k+1? From T3a (no new run), after 
 The two groups overlap completely in latency and stored voltage. **Whoever can drive learning reads after a toss can
 turn a k into a k+1 with no trace.** A single-cell coin is therefore biasable at will towards k+1 by the operator,
 and a dose ledger cannot see it.
+
+## Added analysis (not in the plan): is the zero-reserve state memoryless? (4 December 2026, about 21:30 UTC)
+
+For a "race" coin, the k state after the first fire is read as a coin still in the air: each further learning read
+either fires (state unchanged) or is silent and lands it (one write, irreversible). If the landing is memoryless,
+the hazard (probability of landing at read j, given no landing before) is the same at every j. From the runs that
+entered that state (first fire after exactly 4 writes), reads after the first fire:
+
+| Runs | Entries | Hazard at j = 1, 2, 3, 4 (landed / at risk) | Pooled |
+|---|---|---|---|
+| T2, one placement | 27 | 0.26 (7/27), 0.20 (4/20), 0.12 (2/16), 0.29 (4/14) | 0.22 |
+| T1, all nine placements | 95 | 0.23 (22/95), 0.10 (7/73), 0.14 (9/66), 0.11 (6/57) | 0.15 |
+
+- At one placement (T2) the hazard is compatible with a constant (expected landings 6.0, 4.4, 3.5, 3.1 against 7, 4,
+  2, 4). The numbers are small.
+- Pooled over placements (T1) it falls after the first read. That is expected from mixing cells with different
+  margins (the ones with more margin survive longer), and also what slow noise would do: a cell that survived its
+  first read is more likely in a favourable slow-noise excursion. These data cannot separate the two.
+- So memorylessness is **not refuted, not established**. A dedicated test needs long in-air sequences at one
+  placement, with the read spacing varied against the noise correlation time.
