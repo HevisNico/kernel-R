@@ -18,6 +18,10 @@
 - **Checked for both fixes:** the rescued simulations ran to the end, with results that agree with the
   neighbouring conditions (fix 1: 85 °C and 60 °C; fix 2: 27 °C, sf).
 - **Not a simulator problem:** a separate effect in the circuit itself at high temperature, see the last section.
+- **At the end of phase 2**, 51 calibrations had failed: 35 of the first kind, 13 of the second, 2 real simulator
+  aborts and 1 timeout under overload ([table](#all-step-d-failures-at-the-end-of-phase-2)). A rerun of the failed
+  calibrations with both fixes was prepared, then cancelled before it ran, when the repository owner cut the
+  campaign's compute ([PLAN_EXT](../PLAN_EXT.md), section 7). So every failure stays a failure in the report.
 
 The details follow.
 
@@ -144,25 +148,30 @@ node by node.
   run draws its own mismatch. An early comparison made that way had suggested the fix was not neutral. It was
   meaningless, so only seeded comparisons count.
 
-## All step-D failures so far (16:20 UTC, 33 failed chains)
+## All step-D failures at the end of phase 2
 
-**In short.** 30 of the 32 step-D failures belong to the two start problems that the fixes address. Two are real
-ngspice aborts that the fixes do not cover. One chain failed at the inverters under overload (its rerun was decided
-earlier).
+**In short.** 48 of the 51 failed calibrations belong to the two start problems that the fixes address. Two are real
+ngspice aborts that the fixes do not cover. One chain failed at the inverters under overload. Counted by
+[`../summarize_ext.py`](../summarize_ext.py) from each chain's records (`failure_classes` in
+[`../RESULTS_EXT.json`](../RESULTS_EXT.json)).
 
 | What happened | Chains | Fix |
 |---|---|---|
-| Warning at the start, ngspice recovered, the frozen code stopped | 22 | fix 1 (confirmed by F1, F2) |
-| A neuron's latch fired at the start (`xc1_0.p`, `xc1_1.p`) | 8 | fix 2 (O1 running) |
+| Warning at the start, ngspice recovered, the frozen code stopped | 35 | fix 1 (confirmed by F1, F2, F3) |
+| A neuron's latch fired at the start (`xc1_0.p`, `xc1_1.p`) | 13 | fix 2 (confirmed by O1) |
 | "Timestep too small" right at the first time point (XOR3_36320, 85 °C, tt) | 1 | not covered |
 | "Timestep too small" in the middle of step D, on stimulus node `ksc1_12` (XOR3_57347, -40 °C, ss) | 1 | not covered |
-| Inverter step timed out under overload (XOR3_14328, -40 °C, tt) | 1 | the declared rerun |
+| Inverter step timed out under overload (XOR3_14328, -40 °C, tt) | 1 | the declared rerun (cancelled) |
 
-How the 22 are known to be the warning case: the record keeps only the last 2000 characters of ngspice's output. In
-all 22, those characters end with ngspice's normal stop notice ("tran simulation interrupted" after `stop when`), and
+By condition: -40 °C tt 15, -40 °C ss 11, 27 °C sf 10, 27 °C fs 7, 60 °C tt 3, 85 °C tt 3, 27 °C ss 1, 85 °C ff 1; none
+at 0 °C tt or 27 °C ff.
+
+How the 35 are known to be the warning case: the record keeps only the last 2000 characters of ngspice's output. In
+all 35, those characters end with ngspice's normal stop notice ("tran simulation interrupted" after `stop when`), and
 contain no other fatal message. The warning sits earlier in the same output, as F1's and F2's logs show.
 
-The supplementary run takes every step-D failure, the two uncovered ones included, and reports what happens to them.
+The rerun with the fixes would have taken every step-D failure at -40 °C and one per other condition, with 7 control
+groups ([`../JOBS_P2F.json`](../JOBS_P2F.json)). It was cancelled before any of it ran.
 
 ## One picture for both classes
 
@@ -170,32 +179,33 @@ At 27 °C, tt, the transient's start converges at once (dynamic gmin stepping). 
 fails, and then one of three things happens:
 - true gmin stepping completes without a warning: the run goes on (e.g. XOR3_63563 at -40 °C, ss);
 - true gmin stepping completes, but a "singular matrix" warning was printed on the way: the frozen session aborts (the
-  15 "fatal simulator message" chains). ngspice's hint names stimulus-control nodes (`ksc2_01`, `vtsc2_01#branch`,
+  "fatal simulator message" chains). ngspice's hint names stimulus-control nodes (`ksc2_01`, `vtsc2_01#branch`,
   `vampc2_01#branch`), not the cell's transistors;
-- everything fails: the 10 us fallback leaves c1_0 fired (the 4 "xc1_0.p" chains).
+- everything fails: the 10 us fallback leaves c1_0 fired (the "xc1_0.p" chains).
 
 ## A separate finding, not a simulator problem: one more write for cells at the limit
 
 **In short.** A neuron that sits right at its limit can need one more write in the network than its calibration
-predicted. It is always one more, never one fewer. It shows mostly at 60–85 °C, and also at 0 °C and at 27 °C in the
-sf corner. It changed one key bit out of 256 compared (XOR3_37912 at 85 °C, ff, a cell already at −1.1 mV at 27 °C).
+predicted. It is always one more, never one fewer. It shows at 0, 60 and 85 °C and at 27 °C in the sf and ff corners. It
+changed one key bit out of 296 compared (XOR3_37912 at 85 °C, ff, a cell already at −1.1 mV at 27 °C).
 
-**Details (phase 2 at 18:10 UTC: 76 groups predicted, 193 runs judged).**
-- 31 word mispredictions in 27 refuted runs. 28 of them are "one more write": 85 °C tt (8), 85 °C ff (5), 27 °C sf (6),
-  60 °C tt (5) and 0 °C tt (3).
-- The other three:
-  - XOR3_36320 at 85 °C, ff: ssFsFF predicted, sssFF observed;
-  - XOR3_37912 at 85 °C, ff: c3_0 never fires (ssssssssss). Its upstream cell c2_0 flipped sign and stopped sending
-    it pulses.
-- None at 27 °C, tt (phase 1: 68 of 68 runs held), 27 °C ss, 27 °C ff or −40 °C ss.
+**Details (phase 2 final: 80 groups with runs, 240 runs judged; [`../RESULTS_EXT.json`](../RESULTS_EXT.json)).**
+- 37 word mispredictions in 33 refuted runs. 33 of them are "one more write": 85 °C tt (8), 60 °C tt (8), 27 °C sf
+  (6), 85 °C ff (5), 0 °C tt (3) and 27 °C ff (3).
+- The other four:
+  - XOR3_36320 at 85 °C, ff, cell c1_0, in the group's three runs: ssFsFF predicted, sssFF observed (a fire expected at
+    the third read did not happen);
+  - XOR3_37912 at 85 °C, ff: c3_0 never fires (ssssssssss). Its upstream cell c2_0 took one more write, flipped sign
+    and stopped sending it pulses.
+- None at 27 °C, tt (phase 1: 68 of 68 runs held), 27 °C ss, 27 °C fs or −40 °C ss.
 - In every case examined, stage D put the number of writes the cell needs just under a whole number: 1.9966, 1.9859,
   2.9608 and 1.8916 writes. Cells just above a whole number always matched.
 - So in the network the firing threshold sits slightly higher than in calibration. The amount depends on the cell and
   the condition: from at least 0.003 write to at least 0.1 write (about 0.3 mV).
 - A likely cause: in stage D, the pulses arrive 2.4 µs after the start of the slot; in the network, after routing,
-  30 to 55 µs after.
+  30 to 55 µs after. Not tested.
 - The memories do not drift before training: at most 0.1 µV.
-- End bits against 27 °C, tt (the observed ref runs): 232 the same, 23 within the 0.5 mV margin at either condition,
-  1 flipped (the case above).
-- **For a key:** cells within about 0.1 write of a whole number need a safety margin, or a calibration done with the
-  network's own timing.
+- End bits against 27 °C, tt (the observed `ref` runs, 64 distinct cells at 9 conditions): 295 the same, 24 within the
+  0.5 mV margin at either condition, 1 flipped (the case above).
+- **For a key:** cells within about 0.1 write of a whole number need a safety margin of about one dose, or a
+  calibration done with the network's own timing.

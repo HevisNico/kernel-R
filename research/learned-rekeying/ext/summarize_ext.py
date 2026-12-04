@@ -17,6 +17,11 @@ sys.path.insert(0, str(HERE))
 import compare_adv  # noqa: E402
 
 MARGIN = 0.5
+PILOT = "W00"                  # the pilot's test archive (tooling check, not counted) is never read, as in compare_ext
+
+
+def records(dest, pattern):
+    return [f for f in sorted(Path(dest).glob(pattern)) if f.relative_to(dest).parts[0] != PILOT]
 
 
 def phase1(rows):
@@ -54,7 +59,7 @@ def phase1(rows):
 
 
 def classify_failure(dest, gid):
-    for steps in sorted(Path(dest).glob(f"W*/{gid}/chain/steps.json")):
+    for steps in records(dest, f"W*/{gid}/chain/steps.json"):
         s = json.loads(steps.read_text())
         for name in ("deck", "inverters", "D", "v5", "seal"):
             if s.get(name, {}).get("status") == "failed":
@@ -79,7 +84,7 @@ def classify_failure(dest, gid):
 def phase2(groups, dest, p1):
     out = dict(groups=len(groups), chains=Counter(), failure_classes=Counter(), runs=Counter(),
                word_mispredictions=Counter(), sign_refutations=[], stability=defaultdict(Counter),
-               distinct_cells_compared=0)
+               distinct_cells_compared=0, chains_by_condition=defaultdict(Counter))
     cells = set()
     for g in groups:
         chain = g["jobs"].get(g["group"] + "_chain", "not received")
@@ -88,6 +93,7 @@ def phase2(groups, dest, p1):
         if chain == "failed":
             out["failure_classes"][classify_failure(dest, g["group"])] += 1
         cond = f"{g['temp']}_{g['corner']}"
+        out["chains_by_condition"][cond][state] += 1
         for v, run in g.get("runs", {}).items():
             out["runs"]["held" if run["held"] else "refuted"] += 1
             for c, x in run["cells"].items():
@@ -114,20 +120,61 @@ def phase2(groups, dest, p1):
     out["stability_total"] = dict(sum((Counter(v) for v in out["stability"].values()), Counter()))
     for k in ("chains", "failure_classes", "runs", "word_mispredictions"):
         out[k] = dict(out[k])
-    out["stability"] = {k: dict(v) for k, v in sorted(out["stability"].items(),
-                                                      key=lambda kv: (int(kv[0].split("_")[0]), kv[0]))}
+    for k in ("stability", "chains_by_condition"):
+        out[k] = {c: dict(v) for c, v in sorted(out[k].items(), key=lambda kv: (int(kv[0].split("_")[0]), kv[0]))}
     return out
 
 
-def phase3(dest):
-    recs = sorted(Path(dest).glob("W*/P3_*/noisy_record.json"))
+def phase3(dest, p1):
+    """compare_adv.analyse on every phase-3 record, each cell's bit against the instance's ref prediction, the
+    order-independence check between adv_off_a and adv_off_b, and the counts the report quotes."""
+    recs = records(dest, "W*/P3_*/noisy_record.json")
     runs = []
     for f in recs:
-        jid = f.parent.name
         a = compare_adv.analyse(json.loads(f.read_text()))
-        a["job"] = jid
+        a["job"] = f.parent.name
+        ref = p1[a["instance"]]["variants"]["ref"]
+        for c, x in a["cells"].items():
+            x["bit_ref"] = ref[c]["sign"]
+            x["flipped_vs_ref"] = x["bit_after"] != ref[c]["sign"]
         runs.append(a)
-    return dict(records=len(runs), runs=runs)
+    pairs = defaultdict(dict)
+    for r in runs:
+        pairs[r["instance"]][r["adversary"]] = r
+    order = {}
+    for inst, d in sorted(pairs.items()):
+        if len(d) == 2:
+            a, b = d["adv_off_a"]["end_u"], d["adv_off_b"]["end_u"]
+            order[inst] = dict(max_abs_diff_uV=round(max(abs(x - y) for c in a for x, y in zip(a[c], b[c])) * 1e6, 3),
+                               same_bits=all(d["adv_off_a"]["cells"][c]["bit_after"] ==
+                                             d["adv_off_b"]["cells"][c]["bit_after"] for c in a))
+    moved = []
+    for r in runs:
+        for c, x in r["cells"].items():
+            if x["writes"]["1"] != x["writes"]["2"]:
+                moved.append(dict(job=r["job"], cell=c, writes=x["writes"], gap_before_mV=x["gap_before_mV"],
+                                  gap_after_mV=x["gap_after_mV"],
+                                  toward_zero=abs(x["gap_after_mV"]) < abs(x["gap_before_mV"]),
+                                  ends_within_margin=abs(x["gap_after_mV"]) <= MARGIN))
+    cells_written = Counter(c for r in runs for c, x in r["cells"].items() if x["writes"]["1"] or x["writes"]["2"])
+    summary = dict(
+        runs=len(runs), by_variant=dict(Counter(r["adversary"] for r in runs)),
+        instances=len(pairs), function_kept=sum(r["function_kept"] for r in runs),
+        tests_all_fire=sum(r["tests"] == ["FIRE"] * 4 for r in runs),
+        upward_changes=sum(r["upward_changes"] for r in runs),
+        bits_changed_by_adversary=sum(x["bit_after"] != x["bit_before"] for r in runs for x in r["cells"].values()),
+        bits_flipped_vs_ref=sum(x["flipped_vs_ref"] for r in runs for x in r["cells"].values()),
+        cells_written=dict(cells_written),
+        max_abs_change_unwritten_cells_mV=round(max([abs(x["gap_after_mV"] - x["gap_before_mV"]) for r in runs
+                                                     for x in r["cells"].values()
+                                                     if not (x["writes"]["1"] or x["writes"]["2"])] or [0]), 4),
+        writes_per_port=dict(Counter(n for r in runs for x in r["cells"].values() for n in x["writes"].values()
+                                     if n)),
+        unequal_write_counts=moved,
+        order_pairs=len(order), order_max_abs_diff_uV=max([o["max_abs_diff_uV"] for o in order.values()] or [None]),
+        order_same_bits=sum(o["same_bits"] for o in order.values()))
+    return dict(summary=summary, order_independence=order,
+                runs=[{k: v for k, v in r.items() if k != "end_u"} for r in runs])
 
 
 def main(argv):
@@ -136,11 +183,13 @@ def main(argv):
         return 2
     dest, res, outp = Path(argv[0]), json.loads(Path(argv[1]).read_text()), Path(argv[2])
     p1 = {p["instance"]: p for p in json.loads((HERE / "PREDICTIONS_P1.json").read_text())["instances"]}
-    out = dict(phase1=phase1(res["phase1"]), phase2=phase2(res["phase2"], dest, p1), phase3=phase3(dest))
+    out = dict(phase1=phase1(res["phase1"]), phase2=phase2(res["phase2"], dest, p1), phase3=phase3(dest, p1))
     outp.write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(dict(phase1=out["phase1"], phase2={k: v for k, v in out["phase2"].items()
-                                                         if k not in ("stability", "sign_refutations")},
-                          phase3_records=out["phase3"]["records"]), indent=1))
+                                                         if k not in ("stability", "sign_refutations",
+                                                                      "chains_by_condition")},
+                          phase3={k: v for k, v in out["phase3"]["summary"].items() if k != "unequal_write_counts"}),
+                     indent=1))
     return 0
 
 

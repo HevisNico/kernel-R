@@ -96,3 +96,8 @@ phase 2, on the same workers.
   in `PREDICTIONS_P1.json`.
 - **Tooling check:** the pipeline was checked without SPICE, on copies of the pilot's records: runner commands and
   folders, `bundle.py pack`, `ingest.py unpack`, `compare_adv.py`.
+- **Cut (owner's decision, 2026-12-04 about 18:40 UTC, before any phase-3 run had finished).** With the rest of the
+  campaign's compute cut ([PLAN_EXT](PLAN_EXT.md), section 7, last entry), phase 3 keeps the variant that actually
+  writes, `adv_off_a`, on the 17 instances. The `adv_off_b` runs already dealt to two workers (5 instances) run as
+  dealt, which keeps a check of order independence. `adv_replay` (no write in the pilot) and the 12 other `adv_off_b`
+  runs are cancelled; [`JOBS_P3.json`](JOBS_P3.json) lists them.
