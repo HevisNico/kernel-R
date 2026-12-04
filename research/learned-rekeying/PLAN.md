@@ -1,8 +1,9 @@
 # Learned re-keying: plan of the 25 runs
 
 Written in French at launch (17:32:46 UTC on 3 December 2026), after the predictions were written and hashed
-(17:31:27 UTC) and before any run finished (the first ended at 18:06 UTC). Translated here; the original text is
-[`PLAN_FR.md`](PLAN_FR.md). The binding record is [`PREDICTIONS.json`](PREDICTIONS.json) (sha256 `a7298cf6…`).
+(17:31:27 UTC) and before any run finished (the first ended at 18:06 UTC). Translated here. The French original was
+`PLAN_FR.md` in commit 1f9e6e06 (sha256 `2642ce33ef0f8140…`); it is no longer in the folder, which is in English. The
+binding record is [`PREDICTIONS.json`](PREDICTIONS.json) (sha256 `a7298cf6…`).
 The driver was then called `exp_driver.py`; it is [`variant_run.py`](variant_run.py) here, with only its paths
 made relative to the repository.
 
