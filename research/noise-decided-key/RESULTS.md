@@ -115,3 +115,16 @@ Not shown:
   84 µV). The ±1σ placement window for 0.5 bit is therefore about two such steps; a min-entropy near 0.9 bit
   (±0.07σ, about ±6 µV) is far below that resolution. On a chip the temperature moves the crossing by much more, so a
   placement loop at keying time is needed.
+
+## Added analysis (not in the plan): does a firing read reveal the outcome? (4 December 2026, about 20:55 UTC)
+
+Asked by the learned-rekeying coordinator while weighing a "read-destructive key" built on the asymmetric freeze.
+A firing read writes nothing. Over T1 and T2, the latency of every firing read after the lesson's end:
+- count 4 (k): 433 reads, median 0.979 time unit, range 0.813 to 1.0015, sd 0.042. The low tail comes from runs
+  that later took their fifth write within the 9 pulses;
+- count 5 (k+1): 519 reads, median 0.836, range 0.812 to 0.864, sd 0.009.
+
+The medians are 0.14 time unit apart, about 16 times the k+1 spread. So **one non-writing read reveals the outcome
+through its latency.** A key built on the freeze cannot be read-proof against anyone who can drive a read and watch
+its timing. At most it can be read-evident, behind a read path that outside pins cannot drive, and that is an
+architectural choice, not a property of the learning rule.
