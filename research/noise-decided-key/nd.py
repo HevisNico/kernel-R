@@ -1,6 +1,7 @@
 """Driver of the single-cell test of PLAN.md. Runs ../circuit/run.py in refresh mode, keeps each result CSV.
 
-  nd.py run NAME VINIT N [fakepid=J] [rlk=R]     one run (J: noise on with FAKEPID = 560470000 + J; none: noiseless)
+  nd.py run NAME VINIT N [fakepid=J] [rlk=R] [tper=T]   one run (J: noise on with FAKEPID = 560470000 + J; none:
+                                                 noiseless; T: pulse period in s, through run_tper.py)
   nd.py batch FILE [cores=4]                     runs every line "NAME VINIT N [opts]" of FILE not yet done
   nd.py count NAME                               the count of a run: silent pulses before the first two fires in a row
 
@@ -24,13 +25,16 @@ def shim():
     return so
 
 
-def run(name, vinit, n, fakepid=None, rlk=None):
+def run(name, vinit, n, fakepid=None, rlk=None, tper=None):
     RUNS.mkdir(exist_ok=True)
     (CIRCUIT / "ndk").mkdir(exist_ok=True)
     if not (CIRCUIT / ".spiceinit").exists():
         shutil.copy(CIRCUIT / "spiceinit.txt", CIRCUIT / ".spiceinit")
-    args = [sys.executable, "-I", "run.py", "refresh", name, "tt_mm", str(n), f"seed={SEED}", "dir=ndk", f"vinit={vinit}"]
+    script = "run.py" if tper is None else str(HERE / "run_tper.py")
+    args = [sys.executable, "-I", script, "refresh", name, "tt_mm", str(n), f"seed={SEED}", "dir=ndk", f"vinit={vinit}"]
     env = dict(os.environ)
+    if tper is not None:
+        env["ND_TPER"] = str(tper)
     if fakepid is not None:
         args.append("nz=1")
         env.update(LD_PRELOAD=str(shim()), FAKEPID=str(BASE + int(fakepid)))
@@ -62,7 +66,7 @@ def count(name):
 def parse(line):
     parts = line.split()
     kw = dict(p.split("=") for p in parts[3:])
-    return parts[0], parts[1], int(parts[2]), kw.get("fakepid"), kw.get("rlk")
+    return parts[0], parts[1], int(parts[2]), kw.get("fakepid"), kw.get("rlk"), kw.get("tper")
 
 
 if __name__ == "__main__":
