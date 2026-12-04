@@ -21,3 +21,5 @@ coordinator owns the protocol, receives the results and commits them. Workers ne
 | [`PREDICTIONS_P1.json`](PREDICTIONS_P1.json), `.sha256`, `.written_at` | | phase 1's predictions, from the v6 calibration, hashed before any run |
 
 The first-phase runs use [`../variant_run.py`](../variant_run.py), which now takes `ns=` (the noise seed, FAKEPID).
+
+The [pilot](pilot/README.md), a tooling check that is not counted, ran every step on XOR3_63563 before any counted run.

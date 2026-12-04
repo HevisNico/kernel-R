@@ -1,0 +1,296 @@
+{
+ "format": "learned-rekeying-ext-bundle/1",
+ "worker": "W01",
+ "phase": 2,
+ "jobs": [
+  "P2_XOR3_63563_T27_ss_chain",
+  "P2_XOR3_63563_T27_ss_predict",
+  "P2_XOR3_63563_T27_ss_ref",
+  "P2_XOR3_63563_T60_tt_chain",
+  "P2_XOR3_63563_T60_tt_mask_or_g1",
+  "P2_XOR3_63563_T60_tt_mask_out",
+  "P2_XOR3_63563_T60_tt_predict",
+  "P2_XOR3_63563_T60_tt_ref"
+ ],
+ "status": {
+  "P2_XOR3_63563_T27_ss_chain": {
+   "status": "done",
+   "attempt": 1,
+   "rc": 0,
+   "note": "pilot chain run by condchain.py directly, moved here",
+   "outputs": {
+    "P2_XOR3_63563_T27_ss/chain/D/record.json": "8a3453f4d52ae6a0c31ad1d0ea8fb4ed522c412ad216cef0ea462edf4d4d25cf",
+    "P2_XOR3_63563_T27_ss/chain/D/fit_d.json": "8f47c0cc68fe61f42ed7c75cf86ec1fbccb54d9bcbe3d7935eb8833acaadfcb4",
+    "P2_XOR3_63563_T27_ss/chain/V5/prediction.json": "ac572ce65846c7a4e4773fd3cafc35dab61b8c650df2e0322dce7752024769f1",
+    "P2_XOR3_63563_T27_ss/chain/seal/SHA256SUMS": "e8d33506139b32759b90cfc13c9096bdab98da1249fae82e7b0db309c9f55a7f"
+   },
+   "ended": "2026-12-03T23:48:23Z"
+  },
+  "P2_XOR3_63563_T27_ss_predict": {
+   "status": "done",
+   "attempt": 1,
+   "pid": 24048,
+   "started": "2026-12-03T23:48:23Z",
+   "argv": [
+    "/usr/local/bin/python3",
+    "-I",
+    "/home/user/kernel-r/research/learned-rekeying/ext/predict_cond.py",
+    "/home/user/work/pilot_out/P2_XOR3_63563_T27_ss/chain",
+    "XOR3_63563",
+    "27",
+    "ss",
+    "/home/user/work/pilot_out/P2_XOR3_63563_T27_ss/PREDICTIONS.json"
+   ],
+   "rc": 0,
+   "ended": "2026-12-03T23:48:28Z",
+   "missing": [],
+   "outputs": {
+    "P2_XOR3_63563_T27_ss/PREDICTIONS.json": "d4365244b45e4fcb26be3f9c1941eb1736b108384f53fdc97eb98dfd48f521f3"
+   },
+   "history": [
+    {
+     "attempt": 1,
+     "status": "done",
+     "started": "2026-12-03T23:48:23Z",
+     "ended": "2026-12-03T23:48:28Z",
+     "rc": 0
+    }
+   ]
+  },
+  "P2_XOR3_63563_T27_ss_ref": {
+   "status": "done",
+   "attempt": 1,
+   "pid": 24108,
+   "started": "2026-12-03T23:49:53Z",
+   "argv": [
+    "/usr/local/bin/python3",
+    "-B",
+    "/home/user/kernel-r/research/learned-rekeying/ext/condwrap.py",
+    "temp=27",
+    "corner=ss",
+    "log=/home/user/work/pilot_out/P2_XOR3_63563_T27_ss/ref.WRAP_LOG.jsonl",
+    "--",
+    "/home/user/kernel-r/research/learned-rekeying/variant_run.py",
+    "ref",
+    "XOR3_63563",
+    "/home/user/work/pilot_out/P2_XOR3_63563_T27_ss/ref",
+    "0"
+   ],
+   "rc": 0,
+   "ended": "2026-12-04T00:30:39Z",
+   "missing": [],
+   "outputs": {
+    "P2_XOR3_63563_T27_ss/ref/noisy_record.json": "65e46e033723accef63404a95febb24c39e878cd5e413c3b712dbff08e540872",
+    "P2_XOR3_63563_T27_ss/ref/trace.digest.json": "bef2668263a2898649abf28ef8699876f662390256f4bb4ffdd6eb1c949a4701"
+   },
+   "history": [
+    {
+     "attempt": 1,
+     "status": "done",
+     "started": "2026-12-03T23:49:53Z",
+     "ended": "2026-12-04T00:30:39Z",
+     "rc": 0
+    }
+   ],
+   "trace_raw_bytes_removed": 1684888537
+  },
+  "P2_XOR3_63563_T60_tt_chain": {
+   "status": "done",
+   "attempt": 1,
+   "rc": 0,
+   "note": "pilot chain run by condchain.py directly, moved here",
+   "outputs": {
+    "P2_XOR3_63563_T60_tt/chain/D/record.json": "d579b629e7f09bf27d8166ff8aada46025aa7914d5559cb5ca583cea2004d283",
+    "P2_XOR3_63563_T60_tt/chain/D/fit_d.json": "c3ae201f7632b98f3c3ebeaa0684d2f2e1d0e758906886b06a00a7deb214be88",
+    "P2_XOR3_63563_T60_tt/chain/V5/prediction.json": "c155be6b5b335b1d6d7f3c5e4a30e4bd08c0973f6fafad1850edca4f3db2565d",
+    "P2_XOR3_63563_T60_tt/chain/seal/SHA256SUMS": "112f6ab029dbf40220b883b77732d01dd03e427e0340d56a3f80117edf776bc5"
+   },
+   "ended": "2026-12-03T23:48:23Z"
+  },
+  "P2_XOR3_63563_T60_tt_mask_or_g1": {
+   "status": "done",
+   "attempt": 1,
+   "pid": 24106,
+   "started": "2026-12-03T23:49:53Z",
+   "argv": [
+    "/usr/local/bin/python3",
+    "-B",
+    "/home/user/kernel-r/research/learned-rekeying/ext/condwrap.py",
+    "temp=60",
+    "corner=tt",
+    "log=/home/user/work/pilot_out/P2_XOR3_63563_T60_tt/mask_or_g1.WRAP_LOG.jsonl",
+    "--",
+    "/home/user/kernel-r/research/learned-rekeying/variant_run.py",
+    "mask_or_g1",
+    "XOR3_63563",
+    "/home/user/work/pilot_out/P2_XOR3_63563_T60_tt/mask_or_g1",
+    "0"
+   ],
+   "rc": 0,
+   "ended": "2026-12-04T00:23:38Z",
+   "missing": [],
+   "outputs": {
+    "P2_XOR3_63563_T60_tt/mask_or_g1/noisy_record.json": "a4a64f8d89db75af577cc1ccd782ce62dbba5d86477731f90a334545f8cdbede",
+    "P2_XOR3_63563_T60_tt/mask_or_g1/trace.digest.json": "9ec1a7d41604aa2f4939bc0d6609da89feb18a123d405b3b9d719896a98a4038"
+   },
+   "history": [
+    {
+     "attempt": 1,
+     "status": "done",
+     "started": "2026-12-03T23:49:53Z",
+     "ended": "2026-12-04T00:23:38Z",
+     "rc": 0
+    }
+   ],
+   "trace_raw_bytes_removed": 1186211821
+  },
+  "P2_XOR3_63563_T60_tt_mask_out": {
+   "status": "done",
+   "attempt": 1,
+   "pid": 24107,
+   "started": "2026-12-03T23:49:53Z",
+   "argv": [
+    "/usr/local/bin/python3",
+    "-B",
+    "/home/user/kernel-r/research/learned-rekeying/ext/condwrap.py",
+    "temp=60",
+    "corner=tt",
+    "log=/home/user/work/pilot_out/P2_XOR3_63563_T60_tt/mask_out.WRAP_LOG.jsonl",
+    "--",
+    "/home/user/kernel-r/research/learned-rekeying/variant_run.py",
+    "mask_out",
+    "XOR3_63563",
+    "/home/user/work/pilot_out/P2_XOR3_63563_T60_tt/mask_out",
+    "0"
+   ],
+   "rc": 0,
+   "ended": "2026-12-04T00:24:53Z",
+   "missing": [],
+   "outputs": {
+    "P2_XOR3_63563_T60_tt/mask_out/noisy_record.json": "71273a347a29a4793901b601b85f25d8986c115fae9b7829c9bf5237da8926e0",
+    "P2_XOR3_63563_T60_tt/mask_out/trace.digest.json": "2b9d83e05f518273e5ab1c0fc698a310a0c4eb6abcb6e0c15e40ab10536da776"
+   },
+   "history": [
+    {
+     "attempt": 1,
+     "status": "done",
+     "started": "2026-12-03T23:49:53Z",
+     "ended": "2026-12-04T00:24:53Z",
+     "rc": 0
+    }
+   ],
+   "trace_raw_bytes_removed": 1339692109
+  },
+  "P2_XOR3_63563_T60_tt_predict": {
+   "status": "done",
+   "attempt": 1,
+   "pid": 24047,
+   "started": "2026-12-03T23:48:23Z",
+   "argv": [
+    "/usr/local/bin/python3",
+    "-I",
+    "/home/user/kernel-r/research/learned-rekeying/ext/predict_cond.py",
+    "/home/user/work/pilot_out/P2_XOR3_63563_T60_tt/chain",
+    "XOR3_63563",
+    "60",
+    "tt",
+    "/home/user/work/pilot_out/P2_XOR3_63563_T60_tt/PREDICTIONS.json"
+   ],
+   "rc": 0,
+   "ended": "2026-12-03T23:48:28Z",
+   "missing": [],
+   "outputs": {
+    "P2_XOR3_63563_T60_tt/PREDICTIONS.json": "1417231a7f279ca826ba9f5ecc9e52d2d51a05f1d970ab9dcc827234c5533342"
+   },
+   "history": [
+    {
+     "attempt": 1,
+     "status": "done",
+     "started": "2026-12-03T23:48:23Z",
+     "ended": "2026-12-03T23:48:28Z",
+     "rc": 0
+    }
+   ]
+  },
+  "P2_XOR3_63563_T60_tt_ref": {
+   "status": "done",
+   "attempt": 1,
+   "pid": 24049,
+   "started": "2026-12-03T23:48:28Z",
+   "argv": [
+    "/usr/local/bin/python3",
+    "-B",
+    "/home/user/kernel-r/research/learned-rekeying/ext/condwrap.py",
+    "temp=60",
+    "corner=tt",
+    "log=/home/user/work/pilot_out/P2_XOR3_63563_T60_tt/ref.WRAP_LOG.jsonl",
+    "--",
+    "/home/user/kernel-r/research/learned-rekeying/variant_run.py",
+    "ref",
+    "XOR3_63563",
+    "/home/user/work/pilot_out/P2_XOR3_63563_T60_tt/ref",
+    "0"
+   ],
+   "rc": null,
+   "ended": "2026-12-04T00:31:49Z",
+   "adopted": true,
+   "missing": [],
+   "outputs": {
+    "P2_XOR3_63563_T60_tt/ref/noisy_record.json": "6c7306644c9a8e88226ccc7cd938518ae27e9b77ec87fab39776fc0a37e821c2",
+    "P2_XOR3_63563_T60_tt/ref/trace.digest.json": "971cd924941bb2a7c53320c4df2dff2e62db615e3d173b899e9c9f176ba1fb83"
+   },
+   "trace_raw_bytes_removed": 1911042885
+  }
+ },
+ "packed_at": "2026-12-04T00:38:14Z",
+ "files": {
+  "P2_XOR3_63563_T27_ss/chain/steps.json": "b721d2c300062f865a978d79bc77ea38c7fd2d06764b24ebbf96855cef4159d5",
+  "P2_XOR3_63563_T27_ss/chain/D/record.json": "8a3453f4d52ae6a0c31ad1d0ea8fb4ed522c412ad216cef0ea462edf4d4d25cf",
+  "P2_XOR3_63563_T27_ss/chain/D/fit_d.json": "8f47c0cc68fe61f42ed7c75cf86ec1fbccb54d9bcbe3d7935eb8833acaadfcb4",
+  "P2_XOR3_63563_T27_ss/chain/D/prediction.json": "8cc5bc3e13dc85c309582eebf4967ab8977af79ec4a4d2236a4a4d0f8cc7d9cf",
+  "P2_XOR3_63563_T27_ss/chain/V5/prediction.json": "ac572ce65846c7a4e4773fd3cafc35dab61b8c650df2e0322dce7752024769f1",
+  "P2_XOR3_63563_T27_ss/chain/inv/inverter_gate.json": "53d082425ea2f6c59c19ef3de863203791a8ce61d845505f79be5ee16df1151d",
+  "P2_XOR3_63563_T27_ss/chain/inv/K3_BUDGET.json": "51e20ed9817012d2a66814d97829708cf203ee6651da77ee1d4d9866e93c2165",
+  "P2_XOR3_63563_T27_ss/chain/inv/SHA256SUMS": "7ecca6ac1821de8f3909ed22bb4f52b6cda044dac1396921d0e3b49145f5f1b7",
+  "P2_XOR3_63563_T27_ss/chain/COND_CHECK.json": "7f26d7a5fd9dead5d3b7a4ae0b228e9a437f2eae6c42c00cc864c0d69afedb06",
+  "P2_XOR3_63563_T27_ss/chain/WRAP_LOG.jsonl": "33ceea61c70871c05b7fe96fee5a5c53be3c0e60fd689087b0dd0a8c8c4b21c4",
+  "P2_XOR3_63563_T27_ss/chain/seal/MANIFEST.json": "a6db70300fe2e1acc05408d64072dac8866b8dd3659671822504f3e420dccb54",
+  "P2_XOR3_63563_T27_ss/chain/seal/SHA256SUMS": "e8d33506139b32759b90cfc13c9096bdab98da1249fae82e7b0db309c9f55a7f",
+  "P2_XOR3_63563_T27_ss/chain/seal/XOR3_63563.json": "ac572ce65846c7a4e4773fd3cafc35dab61b8c650df2e0322dce7752024769f1",
+  "logs/P2_XOR3_63563_T27_ss_predict.log": "8426f2acf5b394f14ec0fcf39ca1f6a6b1fecdf3cebddb06538ef5d15f80cf19",
+  "P2_XOR3_63563_T27_ss/PREDICTIONS.json": "d4365244b45e4fcb26be3f9c1941eb1736b108384f53fdc97eb98dfd48f521f3",
+  "P2_XOR3_63563_T27_ss/PREDICTIONS.json.sha256": "82d8df97d6f7251636b12dfcbe9610150e6b9623f43c1fb31476d368eaf5a2cf",
+  "logs/P2_XOR3_63563_T27_ss_ref.log": "149050ab5d81278d434641392f6a30426c54d21f41c20557e21f2bd36f423d8d",
+  "P2_XOR3_63563_T27_ss/ref/noisy_record.json": "65e46e033723accef63404a95febb24c39e878cd5e413c3b712dbff08e540872",
+  "P2_XOR3_63563_T27_ss/ref/trace.digest.json": "bef2668263a2898649abf28ef8699876f662390256f4bb4ffdd6eb1c949a4701",
+  "P2_XOR3_63563_T27_ss/ref.WRAP_LOG.jsonl": "2267fbecbf081104815629edc3c275ae64efeceba146924296e08e7f527f880e",
+  "P2_XOR3_63563_T60_tt/chain/steps.json": "d584ba3da20e7a3510b579dce68857a090c3311c9f6f254762e3c67073018770",
+  "P2_XOR3_63563_T60_tt/chain/D/record.json": "d579b629e7f09bf27d8166ff8aada46025aa7914d5559cb5ca583cea2004d283",
+  "P2_XOR3_63563_T60_tt/chain/D/fit_d.json": "c3ae201f7632b98f3c3ebeaa0684d2f2e1d0e758906886b06a00a7deb214be88",
+  "P2_XOR3_63563_T60_tt/chain/D/prediction.json": "0edd4598ccb291856882e75d1df0b70cdbd2656fc746550f813a8ae9d3085ca6",
+  "P2_XOR3_63563_T60_tt/chain/V5/prediction.json": "c155be6b5b335b1d6d7f3c5e4a30e4bd08c0973f6fafad1850edca4f3db2565d",
+  "P2_XOR3_63563_T60_tt/chain/inv/inverter_gate.json": "d62401de85ffdc857029a91464a66036d72e94df87f2c950bd3acac86f241be9",
+  "P2_XOR3_63563_T60_tt/chain/inv/K3_BUDGET.json": "51e20ed9817012d2a66814d97829708cf203ee6651da77ee1d4d9866e93c2165",
+  "P2_XOR3_63563_T60_tt/chain/inv/SHA256SUMS": "13d0fe9dadf0875600302f7954178a8952c89ac15c84c7a5362e6ebbda5642a6",
+  "P2_XOR3_63563_T60_tt/chain/COND_CHECK.json": "76a81e0206b5e8a74ed2f1c5b465fed55d4374c2b63a8d5cb33e341dbf5c980d",
+  "P2_XOR3_63563_T60_tt/chain/WRAP_LOG.jsonl": "243b3295ac57b055fb5af9f3a5b5e98e53a8cbc0db3b2878a00844e2929d22fc",
+  "P2_XOR3_63563_T60_tt/chain/seal/MANIFEST.json": "33b428fb090810a0952a6790b05ae773a5aa2ce4c7668b080d06c7e6dd11793d",
+  "P2_XOR3_63563_T60_tt/chain/seal/SHA256SUMS": "112f6ab029dbf40220b883b77732d01dd03e427e0340d56a3f80117edf776bc5",
+  "P2_XOR3_63563_T60_tt/chain/seal/XOR3_63563.json": "c155be6b5b335b1d6d7f3c5e4a30e4bd08c0973f6fafad1850edca4f3db2565d",
+  "logs/P2_XOR3_63563_T60_tt_mask_or_g1.log": "3046a897280fd596d1dd474fc0cb2e1c05c5d8c2430c5fbd5ea3da77efea7836",
+  "P2_XOR3_63563_T60_tt/mask_or_g1/noisy_record.json": "a4a64f8d89db75af577cc1ccd782ce62dbba5d86477731f90a334545f8cdbede",
+  "P2_XOR3_63563_T60_tt/mask_or_g1/trace.digest.json": "9ec1a7d41604aa2f4939bc0d6609da89feb18a123d405b3b9d719896a98a4038",
+  "P2_XOR3_63563_T60_tt/mask_or_g1.WRAP_LOG.jsonl": "a339232735561595d16917036e20dd64af4648762f37adc1cdab351807bac0c9",
+  "logs/P2_XOR3_63563_T60_tt_mask_out.log": "32b38aef2bc32953117177845b7dd765f936160831c166aef9aa95dca15769d4",
+  "P2_XOR3_63563_T60_tt/mask_out/noisy_record.json": "71273a347a29a4793901b601b85f25d8986c115fae9b7829c9bf5237da8926e0",
+  "P2_XOR3_63563_T60_tt/mask_out/trace.digest.json": "2b9d83e05f518273e5ab1c0fc698a310a0c4eb6abcb6e0c15e40ab10536da776",
+  "P2_XOR3_63563_T60_tt/mask_out.WRAP_LOG.jsonl": "59f2ff4e5719a05cdc787e4b35e4292341b62f27282b4520f812006d328f352b",
+  "logs/P2_XOR3_63563_T60_tt_predict.log": "8426f2acf5b394f14ec0fcf39ca1f6a6b1fecdf3cebddb06538ef5d15f80cf19",
+  "P2_XOR3_63563_T60_tt/PREDICTIONS.json": "1417231a7f279ca826ba9f5ecc9e52d2d51a05f1d970ab9dcc827234c5533342",
+  "P2_XOR3_63563_T60_tt/PREDICTIONS.json.sha256": "8a65bcbf922de2f16150c54ee75833e9e00a28c81fbad7c0889d6688e948ffc1",
+  "logs/P2_XOR3_63563_T60_tt_ref.log": "261381a5d293eb7942d295dfc50eb1e91de714fcfc617b419061617d4ac28363",
+  "P2_XOR3_63563_T60_tt/ref/noisy_record.json": "6c7306644c9a8e88226ccc7cd938518ae27e9b77ec87fab39776fc0a37e821c2",
+  "P2_XOR3_63563_T60_tt/ref/trace.digest.json": "971cd924941bb2a7c53320c4df2dff2e62db615e3d173b899e9c9f176ba1fb83",
+  "P2_XOR3_63563_T60_tt/ref.WRAP_LOG.jsonl": "b876d1bbd8d2c368f1f55347e566079913feb69d0133a68c6956f9321970af89"
+ }
+}

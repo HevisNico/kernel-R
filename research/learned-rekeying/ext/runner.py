@@ -162,6 +162,9 @@ def cmd_run(jobsp, worker, phase, out, deadline_s=6300, cores=4, work="/home/use
             s.update(status="done" if not missing else "failed", rc=None, ended=now(), adopted=True,
                      missing=[str(Path(o).relative_to(out)) for o in missing],
                      outputs={str(Path(o).relative_to(out)): sha(o) for o in outs if Path(o).exists()})
+            s["history"] = s.get("history", []) + [dict(attempt=s["attempt"], status=s["status"],
+                                                         started=s.get("started"), ended=s["ended"], rc=None,
+                                                         adopted=True)]
             raw = folder(out, j) / "trace.raw"
             if j["kind"] == "run" and raw.exists():
                 s["trace_raw_bytes_removed"] = raw.stat().st_size
