@@ -7,9 +7,14 @@ RESULTS.json is compare_ext.py's output and DEST the ingest folder. Every phase-
 becomes group <id>_F1: the same jobs (chain, predict, ref, mask_or_g1, mask_out), renamed with the suffix, each with
 "wrap": "fix" (runner.py then runs the chain through fixchain.py and the runs through diag_solver/optranwrap.py).
 Groups whose chain failed at another step (e.g. the inverters, under overload) are left out: they are not the start
-problem. Each group records the original group and its step-D status. Groups are dealt to the workers in turn, the
-least loaded first. Nothing is ever judged against the original group's results: a _F1 group has its own stage D and
-its own predictions.
+problem. Each group records the original group and its step-D status. A _F1 group has its own stage D and its own
+predictions; it is never judged against the original group's results.
+
+Controls (<id>_C1, same jobs, same "wrap": "fix"): for each condition (temperature, corner) with at least one such
+failure, the group of that condition whose chain was done in phase 2, with the smallest instance number. The fix must
+not change them: their records must equal phase 2's in every simulated value.
+
+Groups are dealt to the workers in turn, the least loaded first.
 """
 import json
 from pathlib import Path
@@ -49,6 +54,18 @@ def main(argv):
         jobs = [dict(j, id=j["id"].replace(gid, r, 1), group=r, wrap="fix",
                      after=[a.replace(gid, r, 1) for a in j.get("after", [])]) for j in g["jobs"]]
         groups.append(dict(g, id=r, jobs=jobs, fix_of=gid, original_D_status=why))
+    conds = sorted({(base[g["fix_of"]]["temp"], base[g["fix_of"]]["corner"]) for g in groups})
+    for temp, corner in conds:
+        done = sorted((row["instance"], row["group"]) for row in res["phase2"]
+                      if row["temp"] == temp and row["corner"] == corner
+                      and row["jobs"].get(f"{row['group']}_chain") == "done")
+        if not done:
+            continue
+        gid = done[0][1]
+        g, r = base[gid], gid + "_C1"
+        jobs = [dict(j, id=j["id"].replace(gid, r, 1), group=r, wrap="fix",
+                     after=[a.replace(gid, r, 1) for a in j.get("after", [])]) for j in g["jobs"]]
+        groups.append(dict(g, id=r, jobs=jobs, control_of=gid))
     load = {w: 0.0 for w in workers}
     assign = {w: [] for w in workers}
     for g in groups:
@@ -60,7 +77,8 @@ def main(argv):
                 phase1=[], phase2=groups, skipped_not_step_D=skipped,
                 workers={w: dict(p2=ids) for w, ids in assign.items() if ids})
     out.write_text(json.dumps(plan, indent=1) + "\n")
-    print(f"{len(groups)} groups ({len(skipped)} skipped: {skipped}); per worker: "
+    print(f"{sum('fix_of' in g for g in groups)} fix groups, {sum('control_of' in g for g in groups)} controls "
+          f"({len(skipped)} skipped: {skipped}); per worker: "
           + ", ".join(f"{w}:{len(ids)}" for w, ids in assign.items() if ids))
     return 0
 

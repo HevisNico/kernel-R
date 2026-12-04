@@ -153,7 +153,19 @@ trained at one temperature and read at another (the temperature study's arm B); 
     session aborts on the words alone;
   - "failed: xc1_0.p": every operating-point method fails; ngspice's transient-op fallback (10 us) is too short for vq
     (40 us), and cell c1_0 starts fired. With a 400 us fallback it starts at rest.
-- **Supplementary run with the corrected start: prepared, NOT launched; it needs the owner's decision.**
+- **Supplementary run with the corrected start: the owner agreed on 2026-12-04 at about 15:20 UTC, provided it is
+  rigorous ("si c'est rigoureux quand même on relance"). It is launched only once the diagnostic runs have reached
+  the end of step D.** The safeguards, fixed before any of it runs:
+  - every group whose chain failed in step D is rerun, none chosen by hand (the list is made by `jobs_p2f.py` at the
+    end of phase 2);
+  - the fix is shown to change nothing on a simulation that starts normally: by ngspice's source code and by a
+    bit-for-bit test ([`diag_solver/README.md`](diag_solver/README.md), "Is the fix neutral?");
+  - controls: per condition with a failure, one group that passed in phase 2 is rerun with the fix, and must give
+    exactly the same records;
+  - each rerun group makes its own predictions before its network runs, as in phase 2;
+  - results are reported apart ("with the corrected start"), next to phase 2 as it ran; a phase-2 failure stays one.
+
+  The tools:
   - [`fixchain.py`](fixchain.py), [`jobs_p2f.py`](jobs_p2f.py) and the `"wrap": "fix"` switch in
     [`runner.py`](runner.py).
   - Each group whose chain failed in step D would be run again as <group>_F1, chain and runs through

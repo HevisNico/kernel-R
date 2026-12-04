@@ -14,7 +14,7 @@
   1. Ignore the warning when ngspice recovered: the three cases rerun now get past the start.
   2. Make the fallback longer (400 µs instead of 10 µs): the neuron starts at rest.
 
-  Neither fix changes a simulation that already worked.
+  Neither fix changes a simulation that already worked (checked, see "Is the fix neutral?").
 - **Still to check:** that the fixed simulations run to the end (results below when known).
 - **Not a simulator problem:** a separate effect in the circuit itself at high temperature, see the last section.
 
@@ -101,6 +101,22 @@ So these four failures come from how the simulator finds its starting point, not
 [`optranwrap.py`](optranwrap.py) is `fatalwrap.py` plus that one `optran` command, sent once, right before the first
 `tran`. The pseudo-transient runs only when every other operating-point method has failed, so a run whose operating
 point converges is unchanged. O1: XOR3_15785 at 27 °C, sf, the full step D with W11's inverters.
+
+## Is the fix neutral?
+
+**In short: yes.** On a simulation that starts normally, the starting point is identical with and without the fix,
+node by node.
+
+- **Fix 1 (the warning).** It only acts when the output contains "singular matrix" together with ngspice's recovery
+  notices. Otherwise the frozen code runs as it is.
+- **Fix 2 (the fallback).** ngspice 42's built-in default is `optran 1 1 1 100n 10u 0` (source code: `init.c`). The fix
+  sends `optran 1 1 1 100n 400u 0`, so the only change is the fallback's length. The fallback runs only after every
+  other method has failed (`cktop.c`).
+- **Test.** The same deck at tt, with the session's seed and `.spiceinit`, starts normally. Its 963 node voltages at
+  the start are bit-for-bit identical with and without the fix ([`latch_evidence/NEUTRALITY.json`](latch_evidence/NEUTRALITY.json)).
+- **A pitfall found on the way.** Without `setseed`, the same deck gives a different start on every run, because each
+  run draws its own mismatch. An early comparison made that way had suggested the fix was not neutral. It was
+  meaningless, so only seeded comparisons count.
 
 ## One picture for both classes
 
