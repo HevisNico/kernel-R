@@ -116,3 +116,31 @@ Before any counted run, on this coordinator's machine:
 
 Silicon; supply voltage; ageing; transistor noise (the injected model only); temperatures above 85 °C; a network
 trained at one temperature and read at another (the temperature study's arm B); the security of a key.
+
+## 7. Changes during phase 2 (written as they were decided)
+
+- **Chains declared as 2 cores** ([`JOBS_P2C2.json`](JOBS_P2C2.json), from about 11:35 UTC).
+  - The cause: a chain's inverter step runs two ngspice jobs at once, with a 1800 s limit each. Declared as one core,
+    a worker ran four chains, eight ngspice processes on four cores.
+  - The effect: W01's first runner call was the only call run this way. One chain there,
+    P2_XOR3_14328_Tm40_tt, failed at the inverter step by timeout.
+  - Every other worker started phase 2 with the corrected list.
+- **End of phase.** A group whose chain failed leaves its predict and runs pending forever. A worker has ended when no
+  job runs and every pending job depends on a failed chain ([`p2end.py`](p2end.py)).
+- **Runner launched detached** (`setsid nohup`, no deadline), from each worker's next runner call on.
+  - The cause: a background task that reaches the platform's time limit has its whole process tree killed, jobs
+    included. A -40 °C chain that passes takes about 1 h 50. The deadline guard that avoided this also left half the
+    cores idle.
+  - Simulations, seeds and stop points are unchanged.
+- **Chain failures at step D are results, never rerun.** At the condition, ngspice stops converging, or the cell
+  output `xc1_0.p` has no rising edge. A control at 27 °C, tt through the same wrapper reproduces campaign v6
+  exactly ([`diag_cond/`](diag_cond/README.md)), and such a failure reproduces on another machine. Such a group is
+  reported "not completed (simulator failure at the condition)".
+- **One rerun, decided by the repository owner on 2026-12-04 at about 14:00 UTC, before it ran.**
+  - The rule: every chain that failed by timeout during an overloaded runner call, and only those, is rerun once at
+    the end of phase 2, with whatever outcome.
+  - The rerun set: P2_XOR3_14328_Tm40_tt. It is the only chain failed for that cause; the 14 other failed chains
+    failed at step D.
+  - Both attempts are kept and reported.
+- **Adversary test 2 on the 17 instances** ([`ADV_PLAN.md`](ADV_PLAN.md)) runs after phase 2 on the same workers, as
+  a phase 3: 51 runs without noise. The owner decided this at the same time.
