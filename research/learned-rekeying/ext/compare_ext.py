@@ -39,11 +39,18 @@ def find(dest, rel):
     return hits[0] if hits else None
 
 
+def packed_at(status_file):
+    m = status_file.parent / "MANIFEST.json"
+    return json.loads(m.read_text()).get("packed_at", "") if m.exists() else ""
+
+
 def status_of(dest):
+    """Each job's status as the worker's latest bundle has it. Bundles are read in the order they were packed (the
+    manifest's packed_at), not by name: by name, W01_p1_10 sorts before W01_p1_2, and an older bundle's "running"
+    would overwrite a newer "done"."""
     st = {}
-    for f in sorted(Path(dest).glob("W*/bundles/*/STATUS.json")):
-        if f.relative_to(dest).parts[0] == PILOT:
-            continue
+    files = [f for f in Path(dest).glob("W*/bundles/*/STATUS.json") if f.relative_to(dest).parts[0] != PILOT]
+    for f in sorted(files, key=lambda f: (f.relative_to(dest).parts[0], packed_at(f), str(f))):
         for k, v in json.loads(f.read_text()).items():
             if not k.startswith("_"):
                 st[k] = v
