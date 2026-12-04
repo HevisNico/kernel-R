@@ -128,3 +128,18 @@ The medians are 0.14 time unit apart, about 16 times the k+1 spread. So **one no
 through its latency.** A key built on the freeze cannot be read-proof against anyone who can drive a read and watch
 its timing. At most it can be read-evident, behind a read path that outside pins cannot drive, and that is an
 architectural choice, not a property of the learning rule.
+
+## Added analysis (not in the plan): the deciding noise is already visible one read earlier (4 December 2026, 21:05 UTC)
+
+The read just before the decisive one (pulse index 3, always silent) records `vq_min`, the lowest point of the charge
+node. Over T1 and T2 (230 runs), `vq_min` of that read rises with Δ by 15.0 µV per µV of `vinit`, and its residual
+around that line has sd 1.26 mV, i.e. **84 µV in `vinit` units, the same size as σ (85 µV)**. That residual predicts
+the outcome. Within each Δ, the runs whose residual is below the median take count 4 more often: at the sweet spot
+(T2, 50 runs) P(4) = 0.6 with a low residual against 0.2 with a high one; at Δ = −40 µV, 0.7 against 0.2.
+
+Reading: the noise that decides is slow, correlated over at least one period (440 µs). It is mostly the integrator's
+low-frequency noise on the stored voltage, not the comparator's noise at the instant of decision. Two consequences:
+- min-entropy must be counted against an observer of the analog trace of the previous reads, not only of the
+  outcome; such an observer predicts the bit better than chance;
+- the injected model overstates exactly this low-frequency part (flicker and folding, factor study). So the physical
+  σ relevant here may be smaller than the injected one by more than the factor 4 in rms.
