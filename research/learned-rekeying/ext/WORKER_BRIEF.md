@@ -5,42 +5,48 @@ named in your first message. Report to it with `send_message`. You talk to no on
 
 ## Rules
 
-- **Never commit, push, open a pull request, merge, force-push or delete a branch.** Your results reach the
-  coordinator through `bundle.py` only; the coordinator alone commits.
-- Change no file of the repository; everything you produce goes under `WORK` (below).
+- **The only commits you make** are those of `bundle.py push`: one commit per archive, on branch `transfer/W<nn>` of
+  the private transfer repository HevisNico/Kernel-R-Cryptography, authored as the repository owner, with no
+  trailer.
+  - The owner confirms this in your thread himself. Make no push before his confirmation is in your thread; until
+    then, keep running jobs and say in your reports that delivery waits for it.
+  - Never commit or push anything else, anywhere: not in HevisNico/kernel-R, not on another branch. Never open a
+    pull request, merge, force-push or delete a branch.
+- Change no file of the kernel-R checkout; everything you produce goes under `WORK` (below).
 - No `nohup`, `setsid` or detached process: run the runner with the Bash tool's background option (timeout
   7 000 000 ms); it returns by itself before 2 h.
 - Never kill a process to get past a refusal or an error; report it. Never rerun a failed job, and never change a
   simulator option, a seed or a stop point. `runner.py` reruns once, by itself, a job interrupted by a container
   restart; that is the only rerun.
-- Never write the repository owner's e-mail address anywhere.
+- Never write the repository owner's e-mail address anywhere. `bundle.py push` reads the commit identity from the
+  kernel-R history itself.
 
 ## Steps
 
-The coordinator's first message gives you:
-- `EXT_COMMIT`, the pinned commit of the extension;
-- your worker name;
-- the delivery channel: `RELEASE_ID=<n>`, or `summary`.
+Your first message gives you `EXT_COMMIT` (the pinned commit of the extension) and your worker name.
 
 1. **Set-up.**
-   - `git -C kernel-r fetch -q --depth 1 origin EXT_COMMIT && git -C kernel-r checkout -q EXT_COMMIT`, and check
-     that `git -C kernel-r rev-parse HEAD` prints EXT_COMMIT.
-   - `bash kernel-r/research/learned-rekeying/ext/setup_worker.sh kernel-r WORK`, with `WORK=$HOME/lrk`. It must
-     end with `SETUP_OK`; if it does not, report the last lines and stop.
-   - Record `uptime -s` and `df -h $HOME`.
+   - **kernel-R.** Find your kernel-R checkout (`KR`, normally `/home/user/kernel-r`), then
+     `git -C $KR fetch -q --depth 1 origin EXT_COMMIT && git -C $KR checkout -q EXT_COMMIT`. Check that
+     `git -C $KR rev-parse HEAD` prints EXT_COMMIT.
+   - **Transfer repository.** Attach HevisNico/Kernel-R-Cryptography with `add_repo` (access `push`) and clone it to
+     `$WORK/transfer`, with `WORK=$HOME/lrk`.
+   - **Install.** `bash $KR/research/learned-rekeying/ext/setup_worker.sh $KR $WORK`. It must end with `SETUP_OK`; if
+     it does not, report the last lines and stop.
+   - Record `uptime -s` and `df -h $HOME`, then report.
 2. **Phase 1.**
-   - From `kernel-r/research/learned-rekeying/ext`, run in the background:
+   - From `$KR/research/learned-rekeying/ext`, run in the background:
      `python3 -I runner.py run JOBS.json W<nn> 1 $WORK/out1`.
    - When it returns, read its last line. If `all_ended` is false, run it again.
-   - Between two runner calls, deliver what is finished (step 4).
+   - Deliver (step 4) whenever jobs have finished, also while the runner is running; at least once per runner call.
 3. **When phase 1 has ended:** deliver the rest, send the coordinator the counts (`runner.py show $WORK/out1`), then
    wait for its message before phase 2. Phase 2 runs the same way, with `2` and `$WORK/out2`.
-4. **Delivery.**
-   - With `RELEASE_ID`: `python3 -I bundle.py pack $WORK/out1 W<nn> 1 $WORK/W<nn>_p1_<k>.tar.xz`, then
-     `python3 -I bundle.py upload $WORK/W<nn>_p1_<k>.tar.xz RELEASE_ID`. k counts 1, 2, 3, …
-   - With `summary`: `python3 -I bundle.py summary $WORK/out1 W<nn> 1`, then send its output as a message
-     (60 KB at most per message; repeat for the rest).
-   - Tell the coordinator in one line what you delivered: archive name and sha256, or the number of lines.
+4. **Delivery.** k counts 1, 2, 3, …
+   - `python3 -I bundle.py pack $WORK/out1 W<nn> 1 $WORK/W<nn>_p1_<k>.tar.xz`
+   - `python3 -I bundle.py push $WORK/transfer W<nn> $WORK/W<nn>_p1_<k>.tar.xz $KR`
+   - Tell the coordinator in one line what you delivered: archive name, sha256, commit. If `pack` prints
+     `"packed": 0`, there is nothing new.
+   - If the push is refused, report the error and keep the archive; do not try another channel.
 5. **If your container restarted** (no runner or ngspice process, files still there), run the runner again. It
    records the interruption. Say so in your next report, with `uptime -s`.
 

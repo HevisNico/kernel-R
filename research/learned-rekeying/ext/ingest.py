@@ -1,6 +1,8 @@
 """Coordinator side: fetch the workers' bundles and check them. Development only.
 
-  python3 -I ingest.py fetch  RELEASE_ID DEST   download every asset of the draft release not in DEST/INGESTED.json
+  python3 -I ingest.py pull   TRANSFER DEST     every archive on the transfer/* branches of the private transfer
+                                                 repository (clone TRANSFER) not yet in DEST/INGESTED.json
+  python3 -I ingest.py fetch  RELEASE_ID DEST   the same from a draft release's assets (not permitted from sessions)
   python3 -I ingest.py unpack ARCHIVE DEST      check and unpack one archive (also used by fetch)
 
 An archive is accepted when its sha256 matches the 16 hex digits in its name and every file listed in its
@@ -82,6 +84,29 @@ def cmd_fetch(release_id, dest):
     return 0 if all(r["ok"] for r in rows) else 1
 
 
+def cmd_pull(transfer, dest):
+    def git(*a, binary=False):
+        return subprocess.run(["git", "-C", str(transfer), *a], check=True, capture_output=True,
+                              text=not binary).stdout
+    git("fetch", "-q", "origin", "+refs/heads/transfer/*:refs/remotes/origin/transfer/*")
+    done_f = Path(dest) / "INGESTED.json"
+    done = json.loads(done_f.read_text()) if done_f.exists() else {}
+    rows = []
+    for ref in git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin/transfer/").split():
+        for path in git("ls-tree", "-r", "--name-only", ref).split():
+            name = Path(path).name
+            if not name.endswith(".tar.xz") or name in done:
+                continue
+            res = unpack(git("show", f"{ref}:{path}", binary=True), name, dest)
+            if res["ok"]:
+                record(dest, name, dict(res, branch=ref, path=path))
+                done[name] = True
+            rows.append(dict(archive=name, branch=ref, **{k: res[k] for k in ("ok", "why", "worker") if k in res},
+                             jobs=len(res.get("jobs", []))))
+    print(json.dumps(rows, indent=1))
+    return 0 if all(r["ok"] for r in rows) else 1
+
+
 def cmd_unpack(archive, dest):
     res = unpack(Path(archive).read_bytes(), Path(archive).name, dest)
     if res["ok"]:
@@ -91,10 +116,10 @@ def cmd_unpack(archive, dest):
 
 
 def main(argv):
-    if not argv or argv[0] not in ("fetch", "unpack"):
+    if not argv or argv[0] not in ("pull", "fetch", "unpack"):
         print(__doc__)
         return 2
-    return cmd_fetch(*argv[1:]) if argv[0] == "fetch" else cmd_unpack(*argv[1:])
+    return {"pull": cmd_pull, "fetch": cmd_fetch, "unpack": cmd_unpack}[argv[0]](*argv[1:])
 
 
 if __name__ == "__main__":

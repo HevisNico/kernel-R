@@ -75,12 +75,15 @@ Per (instance, condition), one group of jobs on one worker:
 - **Interruptions.** A job found running after a container restart is recorded "interrupted", its folder kept, and
   it is run once more from scratch. The simulation is deterministic given its seeds, so a second attempt cannot
   select an outcome. A second interruption leaves it "not completed". A failed job is never retried.
-- **No commit by workers.**
-  - Each worker packs its finished jobs ([`bundle.py`](bundle.py): records, logs, manifest of sha256) and hands
-    them to the coordinator.
-  - The coordinator checks and unpacks them ([`ingest.py`](ingest.py)) and is the only one to commit.
-  - Two channels are prepared: assets of a draft release of the repository (visible to its collaborators only), or,
-    if none is used, compact summaries by message, with the full records kept on the workers.
+- **Transfer of results.**
+  - Each worker packs its finished jobs ([`bundle.py`](bundle.py): records, logs, manifest of sha256) and pushes
+    each archive as one commit onto its own branch `transfer/W<nn>` of a private transfer repository
+    (HevisNico/Kernel-R-Cryptography). The commits are authored as the repository owner with no trailer, which the
+    owner confirms in each worker's thread.
+  - Workers commit nothing else, and nothing in kernel-R.
+  - The coordinator pulls the archives, checks each against its manifest ([`ingest.py`](ingest.py) `pull`), and
+    commits their contents to kernel-R.
+  - Draft-release assets, the first channel considered, are not permitted from Claude sessions.
 - **Set-up:** [`setup_worker.sh`](setup_worker.sh) (about 1.5 min and 7.3 GB on a fresh clone), as an environment
   set-up script or run by the worker.
 - **Roles:** one coordinator (protocol owner), 16 workers ([`WORKER_BRIEF.md`](WORKER_BRIEF.md)), and an

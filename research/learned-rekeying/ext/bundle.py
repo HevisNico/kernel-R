@@ -1,7 +1,10 @@
 """Worker side: hand finished jobs to the coordinator, without any git commit. Development only.
 
   python3 -I bundle.py pack    OUTROOT WORKER PHASE DEST.tar.xz   the finished jobs not packed yet, with a manifest
-  python3 -I bundle.py upload  DEST.tar.xz RELEASE_ID             as an asset of the study's draft release
+  python3 -I bundle.py push    TRANSFER WORKER DEST.tar.xz REPO    onto branch transfer/WORKER of the private transfer
+                                                                  repository (clone TRANSFER), as one commit
+  python3 -I bundle.py upload  DEST.tar.xz RELEASE_ID             as an asset of a draft release (not permitted from
+                                                                  Claude sessions; kept for reference)
   python3 -I bundle.py summary OUTROOT WORKER PHASE [MAX_BYTES]   compact lines to paste into a message
 
 pack: per run, noisy_record.json, trace.digest.json and its log; per chain, steps.json, D/{record,fit_d,prediction}
@@ -9,6 +12,10 @@ pack: per run, noisy_record.json, trace.digest.json and its log; per chain, step
 and its log; per group, PREDICTIONS.json and its .sha256; always STATUS.json. MANIFEST.json lists the sha256 of every
 file; the archive's own sha256 is printed and also goes into the asset name. OUTROOT/PACKED.json remembers what was
 packed, so a job is packed once (a job that ended "failed" or "not completed" is packed too, with its log).
+push: the archive goes to TRANSFER/WORKER/<name>_<sha256[:16]>.tar.xz on branch transfer/WORKER (created from the
+transfer repository's main the first time), as one commit authored and committed as the repository owner, with no
+trailer: the name and address are read from the owner's last commit in REPO (the kernel-R clone), so no address is
+written in any file. Pushed with up to 4 retries (2, 4, 8, 16 s). The commit's hash is printed.
 upload: `gh api` POST to uploads.github.com (REST; GraphQL is not available from sessions).
 summary: one JSON line per finished job (status, words, each cell's first and last gap in uV, the record's sha256),
 for when no upload channel is used; the full records then stay on the worker.
@@ -93,6 +100,47 @@ def cmd_pack(out, worker, phase, dest):
     return 0
 
 
+def git(d, *a, env=None, check=True):
+    return subprocess.run(["git", "-C", str(d), *a], capture_output=True, text=True, env=env, check=check)
+
+
+def owner_identity(repo):
+    for line in git(repo, "log", "-60", "--format=%an|%ae").stdout.splitlines():
+        name, mail = line.split("|", 1)
+        if name == "Nicolas Breuillaud" and mail.endswith("@users.noreply.github.com"):
+            return name, mail
+    raise SystemExit("no commit of the repository owner with a GitHub noreply address in REPO's history")
+
+
+def cmd_push(transfer, worker, path, repo):
+    import os
+    transfer, data = Path(transfer), Path(path).read_bytes()
+    name = f"{Path(path).name.split('.')[0]}_{sha_b(data)[:16]}.tar.xz"
+    branch = f"transfer/{worker}"
+    have = git(transfer, "ls-remote", "--heads", "origin", branch).stdout.strip()
+    if have:
+        git(transfer, "fetch", "-q", "--depth", "1", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
+        git(transfer, "checkout", "-q", "-B", branch, f"origin/{branch}")
+    elif git(transfer, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() != branch:
+        git(transfer, "checkout", "-q", "-B", branch, "origin/main")
+    dest = transfer / worker / name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(data)
+    git(transfer, "add", str(dest.relative_to(transfer)))
+    n, m = owner_identity(repo)
+    env = dict(os.environ, GIT_AUTHOR_NAME=n, GIT_AUTHOR_EMAIL=m, GIT_COMMITTER_NAME=n, GIT_COMMITTER_EMAIL=m)
+    git(transfer, "commit", "-q", "-m", f"{worker}: {name}", env=env)
+    for wait in (0, 2, 4, 8, 16):
+        time.sleep(wait)
+        r = git(transfer, "-c", "push.negotiate=true", "push", "-q", "origin", f"HEAD:refs/heads/{branch}", check=False)
+        if r.returncode == 0:
+            print(json.dumps(dict(pushed=name, branch=branch, commit=git(transfer, "rev-parse", "HEAD").stdout.strip(),
+                                  sha256=sha_b(data), bytes=len(data))))
+            return 0
+    print(r.stderr.strip()[-500:])
+    return 1
+
+
 def cmd_upload(path, release_id):
     data = Path(path).read_bytes()
     name = f"{Path(path).name.split('.')[0]}_{sha_b(data)[:16]}.tar.xz"
@@ -130,10 +178,10 @@ def cmd_summary(out, worker, phase, max_bytes=60000):
 
 
 def main(argv):
-    if not argv or argv[0] not in ("pack", "upload", "summary"):
+    if not argv or argv[0] not in ("pack", "push", "upload", "summary"):
         print(__doc__)
         return 2
-    return {"pack": cmd_pack, "upload": cmd_upload, "summary": cmd_summary}[argv[0]](*argv[1:])
+    return {"pack": cmd_pack, "push": cmd_push, "upload": cmd_upload, "summary": cmd_summary}[argv[0]](*argv[1:])
 
 
 if __name__ == "__main__":

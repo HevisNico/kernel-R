@@ -14,8 +14,8 @@ coordinator owns the protocol, receives the results and commits them. Workers ne
 | [`condwrap.py`](condwrap.py) | runner | a script run with the deck's temperature and corner overridden (method of `temperature-study/krwrap.py`) |
 | [`condchain.py`](condchain.py) | runner | stage D at a condition: `temperature-study/tchain.py`'s chain through `condwrap.py`, decks checked |
 | [`predict_cond.py`](predict_cond.py) | runner | the predictions at a condition, from that condition's stage D only |
-| [`bundle.py`](bundle.py) | worker | packs finished jobs with a manifest; uploads them as a draft-release asset, or prints summaries |
-| [`ingest.py`](ingest.py) | coordinator | downloads and checks the bundles, unpacks them |
+| [`bundle.py`](bundle.py) | worker | packs finished jobs with a manifest; pushes each archive to the worker's branch of the private transfer repository |
+| [`ingest.py`](ingest.py) | coordinator | pulls the archives from the transfer repository, checks and unpacks them |
 | [`compare_ext.py`](compare_ext.py) | coordinator | every run against its prediction; stability of the bit against 27 °C, tt |
 | [`cornercheck.py`](cornercheck.py) → [`CORNER_CHECK_XOR3_10738.json`](CORNER_CHECK_XOR3_10738.json) | | the mismatch draw is the same in the five corners |
 | [`PREDICTIONS_P1.json`](PREDICTIONS_P1.json), `.sha256`, `.written_at` | | phase 1's predictions, from the v6 calibration, hashed before any run |
