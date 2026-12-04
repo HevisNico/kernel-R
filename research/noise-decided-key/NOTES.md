@@ -10,8 +10,10 @@ been simulated. The only computation is [`window.py`](window.py), a few lines of
   two outcomes differ by a whole dose (2.7 mV), far above the noise, so the result itself is robust.
 - **The window is narrow.** To get close to one bit per re-training, the margin must be held within about 0.15 σ of
   a sweet spot (min-entropy ≥ 0.9), or within 0.9 σ for half a bit, where σ is the decision noise of one read. σ is
-  not measured; a rough bracket is 0.01 to 0.05 write. A cell placed at random therefore gives 0.01 to 0.06 bit of
-  min-entropy on average: natural noise-decided cells are rare.
+  not measured; a rough bracket is 0.01 to 0.05 write. Phase 1 of the extension confirms the effect: under noise, 6 of
+  85 units changed their write count, in both directions, all within 0.06 write of a whole number, which puts σ of
+  the injected model near 0.02 to 0.04 write. A cell placed at random gives 0.01 to 0.06 bit of min-entropy on
+  average: natural noise-decided cells are rare.
 - **Placement cannot be open-loop.** The network's threshold sits up to 0.1 write away from stage D's, and the
   temperature moves the crossing by roughly 0.01 to 0.03 write per °C (rough, from phase 2). Both are larger than
   the window. Placement needs an on-chip feedback loop, as every metastability-based generator has. A calibration is
@@ -64,8 +66,29 @@ patterns of the k+1 branch (`…sFF` and `…FsFF`) end with the same memory.
 - [BRIDGE_APPLICATION.md](../circuit/BRIDGE_APPLICATION.md): the observed count differs from the predicted one on 10
   of 200 ports.
 - Extension, phase 1 (17 XOR3 instances, 272 runs): under noise, 21 end signs changed, all where |gap| ≤ 0.24 mV.
-  That is noise on the gap, not on the count. **Open question for the coordinator:** did any *word* (count) change
-  under noise in phase 1? That number is the best existing estimate of the natural noise-decided fraction.
+  That is noise on the gap, not on the count. The coordinator's answer on the counts themselves (from the workers'
+  archives, not yet in this repository) is the next item.
+- **Extension, phase 1, words under noise** (coordinator, message of 4 December 2026, 18:34 UTC). 204 noisy runs,
+  918 trained unit-runs, 85 distinct units; the 68 noiseless runs had no word mismatch. Under noise, 19 unit-runs on
+  6 units had a word other than predicted. The four units not downstream of another changed unit:
+
+  | Unit | s* (stage D) | Distance to the integer | Predicted | Observed | Changed (rounds 1, 2, 3) |
+  |---|---|---|---|---|---|
+  | XOR3_39913 c2_0 g1 | 1.9771 | 0.023 below | ssFF | sssFF, ssFsFF | 0/3, 0/3, 3/3 |
+  | XOR3_32449 c3_0 g0 | 2.0298 | 0.030 above | sssFF | ssFF (one fewer) | 2/3, 0/3, 2/3 |
+  | XOR3_57347 c2_0 g0 | 2.0342 | 0.034 above | sssFF | ssFF, ssFsFF | 4/4, 0/4, 1/4 |
+  | XOR3_80993 c2_0 g0 | 0.9434 | 0.057 below | sFF | sFsFF | 1/4, 0/4, 0/4 |
+
+  Two more (XOR3_57347 c3_0, XOR3_80993 c3_0) changed in the same rounds as their upstream c2_0, probably a cascade.
+  Over the 85 units the distance of s* to the nearest integer has minimum 0.023, 4 units below 0.05, median 0.26.
+  Variants of one round share the noise draw, so there are only 3 independent draws per instance.
+
+  Reading against the model of this note: noise moves the count **in both directions** (one fewer write when s* is
+  just above an integer: a margin x slightly negative after k writes, two lucky fires), unlike the phase-2 offset,
+  which only adds one. That is what P(k) = Φ(x/σ)² predicts on both sides of the threshold. `ssFsFF` patterns appear,
+  as predicted for a marginal read. Noise acts out to about 0.03 to 0.06 write from the integer, so under the
+  injected model σ is of the order of 0.02 to 0.04 write (a rough reading from very few draws, not a fit). With the
+  device model, perhaps 2 to 4 times less.
 - Extension, phase 2: cells with s* just under a whole number (1.9966, 1.9859, 2.9608, 1.8916) took one more write in
   the network than predicted. This is **not** noise: it is always one more, reproducible, and shifts the threshold by
   0.003 to 0.1 write between stage D and the network (likely the later pulse arrival after routing, 30–55 µs against
@@ -90,6 +113,7 @@ The sweet spot is z = 0.545 (p = 0.707, p² = 1/2), not z = 0: the two-fire stop
   so it is only an indication;
 - the injected model is about 4 times the device model in rms, and about 2 times in 10 ms drift
   ([factor study](../network-noise-study/factor/REPORT.md));
+- phase 1's word changes (section 1) put σ of the injected model at roughly 0.02 to 0.04 write;
 - so a bracket of σ ≈ 0.01 to 0.05 write, i.e. 0.03 to 0.13 mV on the 2.7 mV dose. With σ = 0.026 write, the 0.9-bit
   window is 0.004 write (about 10 µV); the half-bit window 0.023 write (about 60 µV).
 
@@ -273,6 +297,8 @@ The direction stops if any of these holds:
 
 ## 10. Open questions
 
-- For the coordinator: in phase 1, how many words (counts) changed under noise, on which cells, and at what s*?
+- Answered by the coordinator (section 1): 19 of 918 noisy unit-runs, on 6 of 85 units. Open: those archives are in
+  the private transfer repository; an excerpt of the six units' noisy records would let section 2 fit σ instead of
+  reading it roughly.
 - Does a non-lesson read in the network ever open the write path? (needed for the freeze of the k branch).
 - Is there a knob with fine enough steps for a servo in the existing cell (vfire trim, write duration)?
