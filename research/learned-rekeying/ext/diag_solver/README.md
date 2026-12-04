@@ -15,8 +15,8 @@
   2. Make the fallback longer (400 µs instead of 10 µs): the neuron starts at rest.
 
   Neither fix changes a simulation that already worked (checked, see "Is the fix neutral?").
-- **Checked for fix 1:** the two rescued simulations ran to the end (85 °C and 60 °C, 1 h 30 each), with results
-  that agree with the neighbouring conditions. Fix 2 (the fallback): result below when known.
+- **Checked for both fixes:** the rescued simulations ran to the end, with results that agree with the
+  neighbouring conditions (fix 1: 85 °C and 60 °C; fix 2: 27 °C, sf).
 - **Not a simulator problem:** a separate effect in the circuit itself at high temperature, see the last section.
 
 The details follow.
@@ -115,6 +115,14 @@ So these four failures come from how the simulator finds its starting point, not
 [`optranwrap.py`](optranwrap.py) is `fatalwrap.py` plus that one `optran` command, sent once, right before the first
 `tran`. The pseudo-transient runs only when every other operating-point method has failed, so a run whose operating
 point converges is unchanged. O1: XOR3_15785 at 27 °C, sf, the full step D with W11's inverters.
+
+**Result (16:31 UTC): O1 ran to the end.**
+- At the start every operating-point method failed as before. The 400 us fallback was used, and c1_0 started at
+  rest.
+- Step D is done, with words 1/0/0 sssFF, 1/1/0 ssFF, 2/0/0 ssFF, 2/0/1 sssFF, 3/0/0 ssFF. Its prediction and kernel
+  check passed: 114 theorems, the kernel agrees everywhere.
+- The cells' starting gaps are those of 27 °C, tt to within 0.1 mV: c1_0 +6.72 mV (27 °C, tt: +6.72), c1_1 -5.22
+  (-5.17), c2_0 +1.60 (+1.56), c3_0 -4.95 (-5.05). That is expected: sf is a skewed corner close to nominal.
 
 ## Is the fix neutral?
 
