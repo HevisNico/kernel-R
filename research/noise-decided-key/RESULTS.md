@@ -143,3 +143,21 @@ low-frequency noise on the stored voltage, not the comparator's noise at the ins
   outcome; such an observer predicts the bit better than chance;
 - the injected model overstates exactly this low-frequency part (flicker and folding, factor study). So the physical
   σ relevant here may be smaller than the injected one by more than the factor 4 in rms.
+
+## Added analysis (not in the plan): a converted k is an honest k+1 (4 December 2026, about 21:20 UTC)
+
+The learned-rekeying coordinator's kill check for a "toss-once coin": can a k outcome that further learning reads
+converted to k+1 be told apart from an honest k+1? From T3a (no new run), after each run's last write:
+
+| Run | Origin | Writes | Fire latency after the last write, median (sd) | `vmem1`, median |
+|---|---|---|---|---|
+| t3a_r00 | k, converted | 5 | 0.8300 (0.0083) | 0.38355 V |
+| t3a_r01 | k, converted | 5 | 0.8242 (0.0057) | 0.38343 V |
+| t3a_r05 | k, converted | 5 | 0.8245 (0.0070) | 0.38346 V |
+| t3a_r02 | honest k+1 | 5 | 0.8253 (0.0064) | 0.38345 V |
+| t3a_r03 | honest k+1 | 5 | 0.8300 (0.0071) | 0.38349 V |
+| t3a_r08 | honest k+1 | 5 | 0.8350 (0.0076) | 0.38353 V |
+
+The two groups overlap completely in latency and stored voltage. **Whoever can drive learning reads after a toss can
+turn a k into a k+1 with no trace.** A single-cell coin is therefore biasable at will towards k+1 by the operator,
+and a dose ledger cannot see it.
