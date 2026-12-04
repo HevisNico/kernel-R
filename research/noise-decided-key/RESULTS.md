@@ -1,0 +1,103 @@
+# Single-cell test of a noise-decided write count: results (development, not preregistered)
+
+4 December 2026. Plan, predictions and kill criteria: [PLAN.md](PLAN.md), committed and pushed (0920d018) before any
+run of T1 to T3. Paper analysis: [NOTES.md](NOTES.md). All runs: `runs/`. Scripts: [`nd.py`](nd.py) (driver),
+[`s0.py`](s0.py), [`t1sum.py`](t1sum.py), [`fit.py`](fit.py), [`t2sum.py`](t2sum.py), [`t3sum.py`](t3sum.py).
+
+## Summary
+
+- **The noise decides the count, as predicted.** One SKY130 cell (tt with mismatch, seed 56047, 27 °C, the
+  repository's injected noise): the count goes from 4 to 5 writes over about ±100 µV of `vinit` around the noiseless
+  step, smoothly. 180 runs, none failed, none undecided.
+- **σ = 85 µV (95 % profile interval 67 to 114 µV), i.e. 0.063 write** with the two-read model. That is a little
+  *above* the predicted range (0.01 to 0.05 write): the prediction on σ fails on the high side. A wider σ makes
+  placement easier, not harder.
+- **50 re-trainings at the fitted sweet spot:** count 4 in 20, count 5 in 30. P(k) = 0.40 (95 % Wilson 0.28 to
+  0.54), min-entropy 0.74 bit (95 % interval 0.47 to 1.0). Predicted: P(k) between 0.3 and 0.7. Holds.
+- **The k+1 result is stable; the k result is not.** Over 40 pulses with no leak, the 3 runs that took 5 writes never
+  fell silent again (stored voltage within 0.27 mV). The 3 runs that took 4 writes each fell silent once more and
+  took the missing write. Both as predicted: learning must be sealed after the key lesson.
+- **(B) not tested.** With the leak on from the start, both T3b runs took 5 writes: the leak shifted the margin
+  during the first pulses, so no k / k+1 pair formed. Kill criterion 5 could not be evaluated.
+- **No kill criterion is met** (1 to 4). Criterion 5 is open.
+
+## S0, calibration (noiseless)
+
+Bisection on `vinit`, 7 pulses: the count is 4 up to 0.3896690 V and 5 from 0.3896699 V; `v_c` = 0.3896695 V
+([`S0.json`](S0.json)). The dose is 1.343 to 1.344 mV. At 0.3896695 V itself the noiseless run gives `ssssFsF`: a
+firing read moves the stored voltage by about 1 µV and the next read is silent. The k state has no reserve even
+without noise. In the k branch the cell fires at the very end of the pulse (latency 0.94 to 1.00 time unit); in the
+k+1 branch at 0.83 to 0.86.
+
+## T1, the S-curve
+
+20 noisy runs per point, N = 9 pulses, `FAKEPID` = 560470001 to 560470180.
+
+| Δ = vinit − v_c | −120 | −80 | −40 | −20 | 0 | +20 | +40 | +80 | +120 µV |
+|---|---|---|---|---|---|---|---|---|---|
+| count 4 | 19 | 17 | 9 | 10 | 8 | 4 | 4 | 1 | 1 |
+| count 5 | 1 | 3 | 11 | 10 | 12 | 16 | 16 | 19 | 19 |
+
+Fit ([`FIT_t1.json`](FIT_t1.json)):
+- two-read model P(4) = Φ((x0 − Δ)/σ)²: x0 = +23 µV, σ = 85 µV (67 to 114), log-likelihood −83.61; sweet spot
+  Δ* = −23 µV;
+- one-read model Φ((x0 − Δ)/σ): σ = 69 µV (54 to 92), log-likelihood −83.40.
+
+The two shapes cannot be told apart with 180 runs. The tails are wide: 1 run in 20 still changes at ±120 µV
+(0.09 write).
+
+Kill criteria 1 (noise does not decide) and 2 (σ below 0.005 write): not met.
+
+## T2, entropy across re-trainings
+
+50 noisy runs at `vinit` = 0.3896461 V (Δ* = −23.3 µV), `FAKEPID` = 560471001 to 560471050
+([`T2.json`](T2.json)): count 4 in 20, count 5 in 30, none undecided. P(4) = 0.40 (0.28 to 0.54), min-entropy
+0.74 bit (0.47 to 1.0). Kill criterion 3 (upper end below 0.5 bit): not met.
+
+As stated in the plan, the correlation between successive re-trainings cannot be measured here: each run is its own
+simulation with its own noise draw.
+
+## T3, stability
+
+[`T3.json`](T3.json).
+
+**Departure from the plan: the noise does not repeat when the run is longer.** With the same `FAKEPID` and N = 40
+instead of 9, none of the 6 runs repeated its T2 prefix; the noise sequence depends on the length of the run. As
+the plan provides, each run is treated as a new draw and classified by its own count.
+
+**T3a, 40 pulses, no leak.**
+
+| Run | Count | Word | Silent reads after the first FF | Stored voltage, range after the first FF |
+|---|---|---|---|---|
+| t3a_r02 | 5 | `ssssFsFFFF…` | 0 | 0.25 mV |
+| t3a_r03 | 5 | `sssssFFFFF…` | 0 | 0.23 mV |
+| t3a_r08 | 5 | `ssssFsFFFF…` | 0 | 0.27 mV |
+| t3a_r00 | 4 | `ssssFFFFsF…` | 1 | 1.45 mV |
+| t3a_r01 | 4 | `ssssFFFFFsF…` | 1 | 1.50 mV |
+| t3a_r05 | 4 | `ssssFFsFFF…` | 1 | 1.61 mV |
+
+- k+1 runs: no silent read and at most 0.27 mV of noise on the stored voltage. Kill criterion 4: not met.
+- k runs: each took its fifth write later (after 2 to 4 more fires), then held. The predicted zero reserve.
+
+**T3b, 150 pulses with leak (`rlk=1e11`).** Both runs took 5 writes in their first lesson, so no k / k+1 pair formed.
+The leak, on from t = 0, lowers the margin during the first pulses. Both then maintain themselves: a silent read and
+a write every 22 to 26 pulses, at nearly the same pulses in both runs (19/20, 45/42, 67/67, 89/89, 113/110,
+137/132), with the stored voltage swinging over about 1.5 mV (one dose). The phase of maintenance is set by the leak
+and drifts by a few pulses through noise. This is consistent with the contraction argument of NOTES.md section 6,
+but it does not test it, since it lacks a k run. Kill criterion 5: **not evaluable**.
+
+A test of (B) would need the leak to start after the key lesson, or `vinit` recalibrated with the leak on. Both are
+changes to the plan and are left to the owner.
+
+## What this shows, and what it does not
+
+Shown, in transistor-level simulation of one cell under the repository's injected noise: a write count decided by
+noise, smoothly; a placement width of about ±1σ = ±85 µV for a min-entropy of 0.5 bit or more; 0.74 bit measured
+at the sweet spot; a frozen k+1 result; a k result that does not hold under further reads.
+
+Not shown:
+- **the physical σ:** the injected noise is about 4 times the device model in rms. With σ divided by 2 to 4 the
+  window shrinks in proportion;
+- temperature, supply or corner; a placement loop; the correlation between re-trainings; any attack;
+- a network: one cell, one mismatch sample;
+- (B).
