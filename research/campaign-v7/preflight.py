@@ -13,6 +13,8 @@ Items (each dict(ok, want, got)):
   <tree>.files      the files the steps read from the tree exist (the kit's inverter instances, the noise budget),
                     with their sha256 recorded;
   disk              free space at OUTROOT >= the plan's disk_guard_gb.
+No item names a local path (PREFLIGHT.json is published): a tree is named by its item and identified by its commit,
+the pdk link by `linked` and the commit of the checkout it resolves to.
 
 run(plan_raw, root): if an item fails, nothing is written but a line of OUTROOT/PREFLIGHT_LOG.jsonl, and the driver
 stops (Refused) naming the failing items: no step runs and nothing is published; the machine is fixed and relaunched.
@@ -92,14 +94,14 @@ def items(plan_raw, root, env=env_checks, want_pdk=None):
         tree = Path(plan_raw[key])
         head, clean = head_clean(tree)
         out[f"{name}.commit"] = dict(ok=head is not None and head == plan_raw[ck] and clean, want=plan_raw[ck],
-                                     got=head, clean=clean, path=str(tree))
+                                     got=head, clean=clean)
         link = tree / "research" / "circuit" / "pdk"
         real = link.resolve() if link.exists() else None
         ph, pclean = head_clean(real) if real else (None, False)
         if real is not None and ph == head:                          # a plain folder inside the tree, not a checkout
             ph = None
         out[f"{name}.pdk"] = dict(ok=ph == want_pdk and pclean, want=want_pdk, got=ph, clean=pclean,
-                                  resolves=str(real) if real else None)
+                                  linked=real is not None)
         files = {}
         for rel in TREE_FILES[key]:
             p = tree / rel

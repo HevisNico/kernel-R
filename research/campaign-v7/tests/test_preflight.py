@@ -76,7 +76,7 @@ class Items(Fixture):
         (self.t / "kit" / "research" / "circuit" / "pdk").unlink()
         its = PF.items(self.plan(), self.t / "out", env_ok, self.pdk)
         self.assertEqual(PF.failing(its), ["kit.pdk"])
-        self.assertIsNone(its["kit.pdk"]["resolves"])
+        self.assertFalse(its["kit.pdk"]["linked"])
         with self.assertRaises(PF.Refused) as e:
             PF.run(self.plan(), self.t / "out", env_ok, self.pdk)
         self.assertIn("kit.pdk", str(e.exception))

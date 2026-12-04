@@ -23,6 +23,12 @@ interruption, a failure or a timeout is final. A resume is refused, before the p
 of a stale step is still alive (a live process whose command line is the step's recorded argv: only the driver died). The rerun is noted as rerun 1 in `reruns`, and RECORD.json carries
 every pair's `reruns` block.
 
+NO LOCAL PATH IN WHAT IS PUBLISHED: status.json keeps the absolute argv (the orphan guard needs them), but the status
+published with each stage is a copy (PAIR/public/status.<stage>.json) in which neutral() replaces OUTROOT, the repo,
+the kit and noise trees and the interpreter by $OUTROOT, $REPO, $KIT_TREE, $NOISE_TREE and $PY; RECORD.json's
+`reruns` go through the same map, and PREFLIGHT.json names trees by item and commit only. Files written by the
+frozen v6 steps are published as written (their bytes are hashed into SHA256SUMS, the predictions and the seal).
+
 D-5, A RESUME ON ANOTHER HOST KERNEL: a platform interruption can bring the machine back on another kernel build.
 On a RESUME (OUTROOT already holds ENV.json and at least one step of a pair is stale in "running"), a static ENV
 difference limited to os/kernel is accepted: ENV.json stays as first written (the environment the earlier steps ran
@@ -39,6 +45,7 @@ import concurrent.futures as cf
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
 
@@ -340,7 +347,8 @@ class GitPublisher:
                     f = p.dir / arm / "V5" / "prediction.json"
                     arms[arm] = dict(stage_d_done=done, cause=None if done else p.arm_cause(arm),
                                      prediction=json.loads(f.read_text()) if done and f.is_file() else None)
-                rows.append(dict(seed=p.seed, dir=p.dir, arms=arms, reruns=p.status.get("reruns", {})))
+                rows.append(dict(seed=p.seed, dir=p.dir, arms=arms,
+                                 reruns=neutral(p.status.get("reruns", {}), local_roots(self.plan, self.root))))
             plan_sha = V6.sha_bytes(V6.dumps(self.plan.raw).encode())
             pf = self.root / preflight.PREFLIGHT
             rs = self.root / "ENV_RESUMES.json"
@@ -373,12 +381,53 @@ def all_of(fn, items, errors, what):
                 errors.append(dict(job=what, item=repr(futs[f])[:80], error=repr(e)))
 
 
+def local_roots(plan, root):
+    """[(prefix, label)]: the machine's own paths that a published file must not show, with the neutral label that
+    replaces each (OUTROOT, the repo, the kit and noise trees, the interpreter), as given and resolved."""
+    out = []
+    for p, lab in ((root, "$OUTROOT"), (HERE.parent.parent, "$REPO"), (plan.raw.get("kit_tree"), "$KIT_TREE"),
+                   (plan.raw.get("noise_tree"), "$NOISE_TREE"), (PY, "$PY")):
+        if p:
+            out += [(str(p), lab), (str(Path(p).resolve()), lab)]
+    return out
+
+
+def neutral(obj, roots):
+    """OBJ (JSON) with every local prefix of ROOTS replaced by its label in every string, at the start of a path only
+    (after nothing, '=', a quote or a blank): "$OUTROOT/XOR3_S/selftrim/D", "inverters=$OUTROOT/...", "$PY". The
+    driver keeps the absolute argv in status.json (the orphan guard matches live command lines against it); only
+    what is published goes through here."""
+    pats = [(re.compile(r"(?<![\w./$-])" + re.escape(pre.rstrip("/")) + r"(?![\w.-])"), lab)
+            for pre, lab in sorted(set(roots), key=lambda x: -len(x[0])) if pre.rstrip("/")]
+
+    def f(o):
+        if isinstance(o, str):
+            for rx, lab in pats:
+                o = rx.sub(lambda _m, lab=lab: lab, o)
+            return o
+        if isinstance(o, list):
+            return [f(x) for x in o]
+        if isinstance(o, dict):
+            return {k: f(v) for k, v in o.items()}
+        return o
+    return f(obj)
+
+
+def public_status(p, name):
+    """PAIR/public/status.<name>.json: the pair's status as of the stage, through neutral() (the published copy)."""
+    f = p.dir / "public" / f"status.{name}.json"
+    f.parent.mkdir(exist_ok=True)
+    f.write_text(V6.dumps(neutral(json.loads(p.status_path.read_text()), local_roots(p.plan, p.m.root))))
+    return f
+
+
 def stage_files(pairs, name):
-    """Per pair: its status as of the stage; per arm, the run's record, trace digest, trim log and extract sums, and
-    the same files of a first attempt (<run>.interrupted1, C.8: both attempts are published)."""
+    """Per pair: its status as of the stage (the neutral copy, public_status); per arm, the run's record, trace
+    digest, trim log and extract sums, and the same files of a first attempt (<run>.interrupted1, C.8: both
+    attempts are published)."""
     files = {}
     for p in pairs:
-        files[f"{p.dir.name}/status/{name}.json"] = p.status_path
+        files[f"{p.dir.name}/status/{name}.json"] = public_status(p, name)
         for arm in ARMS:
             for run in (name, f"{name}.interrupted1"):
                 for f in ("noisy_record.json", "trace.digest.json", "TRIM_ACTIONS.json", "TRIM_VERIFY.json",

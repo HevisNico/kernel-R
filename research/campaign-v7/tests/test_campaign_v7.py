@@ -352,5 +352,64 @@ class GitRuns(unittest.TestCase):
             self.assertIn("evidence/campaign-v7-rehearsal-K01", refs)
 
 
+LOCAL = __import__("re").compile(r"(?<![\w.$])/(tmp|home|root|opt|usr|var)/")
+
+
+class NoLocalPaths(unittest.TestCase):
+    def test_neutral(self):
+        roots = [("/x/out", "$OUTROOT"), ("/x/out", "$OUTROOT"), ("/kit", "$KIT_TREE"), ("/x", "$REPO")]
+        got = R.neutral(dict(a=["/x/out/P/D", "inverters=/x/out/i.json", "/kit", "research/kit", "/kitten", "/x/y"],
+                             b={"c": "/x/outside"}, n=3), roots)
+        self.assertEqual(got, dict(a=["$OUTROOT/P/D", "inverters=$OUTROOT/i.json", "$KIT_TREE", "research/kit",
+                                      "/kitten", "$REPO/y"], b={"c": "$REPO/outside"}, n=3))
+
+    def test_published_files_show_no_local_path(self):
+        """A fake-network e2e with a D-5 rerun (a first attempt's absolute argv in status and RECORD): no blob of the
+        record or results commits names OUTROOT, the repo, the interpreter or any /tmp, /home, /root, /opt, /usr,
+        /var path."""
+        import os
+        import subprocess
+        env = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+        os.environ.update(env)
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            g = lambda *a, cwd=t: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True).stdout
+            g("init", "-q", "--bare", str(t / "r.git"))
+            g("init", "-q", str(t / "s"))
+            (t / "s" / "README").write_text("x")
+            g("add", "README", cwd=t / "s")
+            g("commit", "-q", "-m", "base", cwd=t / "s")
+            g("push", "-q", str(t / "r.git"), "HEAD:refs/heads/main", cwd=t / "s")
+            base = g("rev-parse", "HEAD", cwd=t / "s").decode().strip()
+            pd = t / "out" / "XOR3_11111"
+            pd.mkdir(parents=True)
+            first = [R.PY, "-B", str(R.HERE / "arms.py"), "stage_d", "sham", str(pd / "calib" / "PLAN.json"),
+                     str(R.LN / "specs" / "xor3.json"), str(pd / "sham" / "D"), "11111", f"inverters={pd}/inv/x.json"]
+            (pd / "status.json").write_text(json.dumps(dict(tag="XOR3", seed=11111, group="XOR3", steps={
+                "D_sham": dict(argv=first, started="t0", status="running")})))
+            res = run(t / "out", plan(mode="rehearsal", seeds=[11111], remote=str(t / "r.git"), base=base,
+                                      kit_tree=str(t / "kit"), noise_tree=str(t / "noise")),
+                      FakeChildren(), publisher=R.GitPublisher)
+            self.assertEqual(res["job_errors"], [])
+            rec = json.loads((t / "out" / "RECORD.json").read_text())
+            fa = rec["seeds"][0]["reruns"]["D_sham"]["first_attempt"]["argv"]
+            self.assertEqual(fa[0], "$PY")
+            self.assertEqual(fa[2], "$REPO/research/campaign-v7/arms.py")
+            self.assertEqual(fa[-1], "inverters=$OUTROOT/XOR3_11111/inv/x.json")
+            self.assertEqual(json.loads((pd / "status.json").read_text())["reruns"]["D_sham"]["first_attempt"]["argv"],
+                             first)                                   # the local status keeps the absolute argv
+            bad = [str(t), str(t.resolve()), str(R.HERE.parent.parent), R.PY]
+            hits, n = [], 0
+            for ref in g("for-each-ref", "--format=%(refname)", "refs/heads/evidence", cwd=t / "r.git").decode().split():
+                for c in g("rev-list", ref, "^" + base, cwd=t / "r.git").decode().split():
+                    for f in g("diff-tree", "--no-commit-id", "-r", "--name-only", c, cwd=t / "r.git").decode().split():
+                        blob = g("show", f"{c}:{f}", cwd=t / "r.git").decode(errors="replace")
+                        n += 1
+                        if LOCAL.search(blob) or any(b in blob for b in bad):
+                            hits.append(f)
+            self.assertGreater(n, 20)
+            self.assertEqual(sorted(set(hits)), [])
+
+
 if __name__ == "__main__":
     unittest.main()
