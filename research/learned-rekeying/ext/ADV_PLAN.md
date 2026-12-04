@@ -76,3 +76,9 @@ For each run ([`compare_adv.py`](compare_adv.py)):
   arguments: 10 adversary slots for `adv_replay` and 20 for each `adv_off`, every layer routed, the four cells' write
   gates open, then the four tests.
 - **09:28 UTC, third attempt**, with the fix, on XOR3_63563.
+- **Third attempt, result** ([pilot_adv/](pilot_adv/README.md)). Every prediction above held on XOR3_63563.
+  - `adv_replay` wrote nothing.
+  - `adv_off` wrote only on the single-pulsed ports of the two `both` cells, one dose per write. Each port stopped
+    after its 8th write; the two orders ended within 0.7 uV.
+  - No bit changed: both ports of each `both` cell took 8 writes.
+  - The function changed: all four tests fire.
