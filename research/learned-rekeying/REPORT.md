@@ -16,6 +16,8 @@
   flipped where none was predicted. 4 of the runs were noisy.
 - **What the bit depends on.** Not on the order of the lessons, not on the function learned, only on which ports
   are trained and on how many writes each cell makes by itself.
+- **An outsider who watches every spike** learns nothing about the bits of the cells whose two ports are written
+  together, but does learn about the cells that write one port only, whose bits learning rewrites (Part 3).
 - **Not shown.** Simulation only, 27 °C, typical corner, injected noise; 4 instances chosen on their calibration;
   and the bit is computable by anyone who holds the calibration.
 
@@ -125,6 +127,51 @@ in `RESULTS.json`); that is expected.
 - Without noise (21 runs, 84 cells): observed minus predicted end gap, median 0.1 µV, max 1.0 µV.
 - Noisy (4 runs, 16 cells, a new noise seed): median 37 µV, max 211 µV. The smallest predicted margin was 2.68 mV;
   no cell was under the 0.5 mV abstention margin.
+
+## Part 3: an outsider who watches every spike
+
+[`leakage.py`](leakage.py) → [`LEAKAGE.json`](LEAKAGE.json), on campaign v6's noiseless network runs (N0): 39 ANDOR3,
+60 NOT1 and 62 XOR3 instances.
+
+**The adversary** sees every read of every cell: whether it fired and, if it fired, its latency to the nanosecond,
+and so every output. It never sees a memory. This is its best case: no noise, every internal spike line probed.
+
+**The test**, for each cell and for its end bit and its initial bit:
+- a classifier on all these observables (leave-one-out accuracy, permutation p-value), once with the cell's own reads
+  and once with every read of the network;
+- each observable alone (latency AUC, mutual information of the fired flag), Bonferroni-corrected.
+
+**Positive control.** The same classifier finds a quantity the spikes do carry, whether the cell's first training unit
+needed 3 writes or more: accuracy 0.98 to 1.00, p = 0.001, wherever that quantity varies enough to be tested. So the
+test can see a leak. With 39 to 62 instances, it detects one that lifts the accuracy by about 15 points above
+guessing; a smaller leak would go unseen.
+
+| Cell (gate) | End bit: share of +, min-entropy | What the spikes reveal |
+|---|---|---|
+| XOR3 c1_0, c1_1 (`both`) | 0.50, 1.00; 0.45, 0.87 | nothing: accuracy at the guessing level, no single observable significant |
+| ANDOR3 c1_0, c1_1 (`both`) | 0.36, 0.64; 0.31, 0.53 | nothing |
+| XOR3 c2_0 (`either`) | 0.47, 0.91 | nothing (0.58 against 0.53, p = 0.24) |
+| ANDOR3 c2_0 (`either`) | 0.46, 0.89 | some: end bit 0.74 against 0.54 (p = 0.011), from the latencies of its test reads; not significant once corrected over the 18 cell-bits tested |
+| XOR3 c3_0, ANDOR3 c3_0, NOT1 c1_0 (`copy`) | 0.19, 0.31; 0.10, 0.16; 0.18, 0.29 | a leak (below) |
+
+**Copy cells leak.**
+- Whether the written port needed 2 or 3 writes is visible in the cell's word, and it is tied to the bit, since the
+  end gap moves by one dose per write.
+- XOR3 c3_0's initial bit is predicted at 0.76 to 0.79 against 0.55 (p = 0.002, still significant once corrected over
+  the 18 cell-bits).
+- The fired flag of one training read (the second for ANDOR3, the third for XOR3 and NOT1) is significantly
+  informative about the end bit on all three copy cells (corrected p 0.014 to 0.02).
+- On top of that, their end bits are strongly biased.
+
+**Between the cells of one network**, no correlation of end bits is significant (|phi| ≤ 0.28, every p ≥ 0.086).
+
+**Reading.** The cells whose bit learning rewrites (`copy`) are the cells whose bit leaks through the spikes. The cells
+whose bit does not leak (`both`) are the cells learning leaves almost unchanged. A key from these networks would use
+the `both` cells (two per XOR3 or ANDOR3 network, 0.5 to 1 bit of min-entropy each) and exclude the `copy` cells.
+`either` cells need more instances.
+
+Not covered: supply-current side channels, noise (it can only blur the timings), an adversary who can preset or
+calibrate the cells (it computes the bits by construction), and an adversary who sends pulses of its own.
 
 ## What this establishes, and what it does not
 

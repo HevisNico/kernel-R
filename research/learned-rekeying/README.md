@@ -6,13 +6,15 @@ and are not used by them:
 - **the gap before writing**: the memory of port 1 minus that of port 2, before any write;
 - **the dose gap**: the dose of one write on port 1 minus that on port 2.
 
-This folder studies the sign of the first one, before and after training, as a per-cell bit. In two parts:
+This folder studies the sign of the first one, before and after training, as a per-cell bit. In three parts:
 
 1. **Campaign v6's own records**, with no new simulation ([`campaign_gaps.py`](campaign_gaps.py) →
    [`CAMPAIGN_GAPS.json`](CAMPAIGN_GAPS.json)).
 2. **25 new network runs** on 4 v6 instances, with the training calendar changed (order, function learned, ports
    trained). Every bit was predicted from the instance's v6 calibration only, and the predictions were hashed
    before the first run started ([`PLAN.md`](PLAN.md), [`PREDICTIONS.json`](PREDICTIONS.json)).
+3. **An adversary who watches every spike and its timing**, in the v6 records ([`leakage.py`](leakage.py) →
+   [`LEAKAGE.json`](LEAKAGE.json)).
 
 Results: [**REPORT.md**](REPORT.md). Nothing here is preregistered in the sense of the campaigns: there is no
 preregistration commit, and the four instances were chosen on their calibration.
@@ -22,6 +24,7 @@ preregistration commit, and the four instances were chosen on their calibration.
 | File | What it is |
 |---|---|
 | [`campaign_gaps.py`](campaign_gaps.py) | Part 1: reads every instance's stage D and N0 to N3 records from the `evidence/campaign-v6-K01` … `K15` branches and computes sections A to E of the report |
+| [`leakage.py`](leakage.py) | Part 3: what an outsider who sees every spike and its timing learns about the bits, from the v6 noiseless runs → [`LEAKAGE.json`](LEAKAGE.json) |
 | [`predict.py`](predict.py) | The prediction of each cell's final gap and sign, per variant, from the v6 calibration only (stage D: `scans.u0`, `scans.D`, the words) |
 | [`variant_run.py`](variant_run.py) | One network run: v6's stage N (`controls4.stagen`, unchanged), with `noise2.train_and_test` replaced in that process by a variant calendar |
 | [`batch.py`](batch.py) | The 25 runs, at most 4 at a time, resumable |
