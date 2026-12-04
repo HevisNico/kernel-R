@@ -101,3 +101,17 @@ Not shown:
 - temperature, supply or corner; a placement loop; the correlation between re-trainings; any attack;
 - a network: one cell, one mismatch sample;
 - (B).
+
+## Checks asked by the kernel-R audit session (added 4 December 2026, about 20:40 UTC)
+
+- **Is the extra write a systematic offset, as in the network's phase 2?** No. This is one cell with no routing; the
+  noiseless step is at `v_c` (S0), so every Δ < 0 point gives 4 writes without noise, and every Δ > 0 point gives 5.
+  With noise both outcomes appear on both sides of `v_c`, in both directions (Δ = −120 µV: 1 run of 20 with 5;
+  Δ = +120 µV: 1 of 20 with 4).
+- **Same `FAKEPID`, same run: identical noise.** T1's run at Δ = −40 µV, `FAKEPID` 560470003, replayed: the result file
+  is byte-identical (`runs/t1rep_d-40_r00.csv`). Distinct `FAKEPID`s at one Δ give both outcomes (T1, T2). With a
+  different number of pulses the same `FAKEPID` does not repeat the noise (T3).
+- **Trim resolution.** σ = 85 µV is about the smallest fractional write validated so far (1/16 of a dose, about
+  84 µV). The ±1σ placement window for 0.5 bit is therefore about two such steps; a min-entropy near 0.9 bit
+  (±0.07σ, about ±6 µV) is far below that resolution. On a chip the temperature moves the crossing by much more, so a
+  placement loop at keying time is needed.

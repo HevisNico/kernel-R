@@ -80,3 +80,15 @@ temperature or supply, a placement loop, the correlation between re-trainings, o
 
 About 53 s for a noiseless 8-pulse run on one core; noisy runs are expected to be slower. S0 about 12 runs; T1 180;
 T2 50; T3a up to 6; T3b 2 long runs. Four runs at a time. Expected total: about two to three hours.
+
+## Note added after the runs (4 December 2026, about 20:40 UTC): seeds
+
+- **Mismatch seeds used:** 56047 only (S0, T1, T2, T3 and the timing run). No other mismatch seed is planned.
+  **Noise seeds:** `FAKEPID` = 560470001 to 560470180 (T1, and one replay of 560470003) and 560471001 to 560471050
+  (T2, reused by T3).
+- **Where 56047 came from.** The brief that opened this session said: "Reserved for you: seeds 56047, 84439 and
+  91132." The kernel-R audit session then reported that these three are campaign v7's reserved seeds and asked for
+  the runs to be redone on another seed. The v7 coordinator answered, at the owner's request, that 56047 is not
+  reserved for v7: it is a five/seven-layer design seed that v7 already excludes from its draw and that had been
+  simulated before, so these runs have no impact on v7 and need not be redone. They were kept, and listed here for
+  v7's exclusion list. 84439 and 91132 were not used.
