@@ -2,13 +2,17 @@
 
 Development, not preregistered. Written on 4 December 2026 and committed **before any T4 run**, with the owner's
 agreement (he asked for the predictions to be committed). Context: [RESULTS.md](RESULTS.md), last sections (the
-"coin in the air" and the race). Only noiseless tooling checks were run before this commit (below).
+"coin in the air" and the race). Before T4, one earlier noisy run was replayed identically and two noiseless checks were made (below).
 
 ## Question
 
+**T4 asks whether having survived the first read changes the probability of landing afterwards.**
+
 After a cell's first fire at zero reserve ("in the air"), each further learning read either fires (state unchanged)
 or is silent and lands it (one write, irreversible). If landing is memoryless, the hazard per read is the same at
-every read, and an owner who chooses when a race starts learns nothing from waiting. Slow noise would break that:
+every read. T4 compares the hazard at the first read with the mean hazard of the following ones, at 440 and 1320 µs.
+An interval wholly above 1 would refute a constant hazard in that arm; an interval that contains 1 leaves the
+question open. T4 does not measure directly what an owner could infer from an analog signal. Slow noise would break that:
 the T1/T2 residuals of `vq_min` correlate at about 0.5 between consecutive reads, and still 0.48 three reads apart.
 
 ## Set-up
@@ -24,7 +28,7 @@ the T1/T2 residuals of `vq_min` correlate at about 0.5 between consecutive reads
   `T4_w5.jobs` (S3 53–90), run by three worker sessions on their own machines. Workers send back, per run, its name
   and its word (s/F per pulse); full CSVs stay with them.
 
-Checks before this commit (noiseless except the first):
+Checks before this commit:
 - `run_tper.py` at 440 µs reproduces T1's run at Δ = −40 µV (`FAKEPID` 560470003) byte for byte
   (`runs/chk_tper440.csv`);
 - noiseless at the T4 `vinit`: `ssssFFFFF` at both 440 µs and 1320 µs (fire latency 0.996 and 0.9965–0.997).
@@ -59,3 +63,12 @@ Checks before this commit (noiseless except the first):
 
 About 5.5 min per S1 run and about 16 min per S3 run, on one core (estimated from T1); about 2.5 h over four
 machines with four cores each.
+
+## Clarifications added after the T4 runs started (4 December 2026, about 22:15 UTC)
+
+Wording only, at the owner's review; the analysis, the predictions and the kill criteria above are unchanged:
+- the question is stated as "does surviving the first read change the probability of landing afterwards"; an
+  interval containing 1 leaves memorylessness open, it does not establish it;
+- the checks before T4 were one replay of an earlier noisy run and two noiseless runs;
+- `t4sum.py` now prints the number of entering runs next to each ratio and the verdict "inconclusive" below 40
+  entries, as the plan already required.

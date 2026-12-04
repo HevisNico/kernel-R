@@ -233,3 +233,26 @@ flicker starts at 100 Hz). Consequences:
 - across generations on one chip, the slow half would correlate successive outcomes;
 - for a race, the two cells' slow noises must have the same spectrum, or the read spacing must exceed their
   correlation time. In this injected model that time is longer than the 440 µs read period.
+
+## Added analysis (not in the plan): a common share of the slow noise (4 December 2026, about 21:45 UTC)
+
+Abstract model, no circuit: [`race_common.py`](race_common.py) and [`race_split.py`](race_split.py), 20,000 races
+per row, parallel placement (block stop, n = 100, f = 0.8, d = σ/32). Local slow noises differ (AR(1), ρ_A = 0.3,
+ρ_B = 0.6). A component C (AR(1), ρ_C) takes a fraction c of each branch's variance, with the total kept constant.
+
+| C | c | P(A first, decisive) | ties | decisive |
+|---|---|---|---|---|
+| none | 0 | 0.525 ± 0.007 | 12 % | 88 % |
+| common, ρ_C = 0.6 | 0.25 / 0.5 / 0.75 / 0.9 | 0.517 / 0.516 / 0.508 / 0.505 | 18 / 26 / 40 / 56 % | 82 / 74 / 60 / 44 % |
+| common, ρ_C = 0.9 | 0.25 / 0.5 / 0.75 / 0.9 | 0.528 / 0.528 / 0.533 / 0.520 | 18 / 27 / 37 / 50 % | |
+| independent copies, ρ_C = 0.6 (owner's control) | 0.5 / 0.9 | 0.514 ± 0.007 / 0.509 ± 0.007 | 12 / 12.5 % | 88 / 87.5 % |
+| control: equal local ρ (0.6, 0.6), common C | 0 / 0.5 | 0.500 / 0.501 | 13 / 27 % | |
+
+- Sharing a slow source with the same time scale lowers the bias, but mostly by turning decisions into ties; a much
+  slower common source does not lower it at all.
+- Giving A and B **independent** copies of that component (same variance and correlation, only the synchronisation
+  removed) keeps the bias as low as with the shared source (0.509 against 0.506 at c = 0.9) while the ties fall back
+  from 55 % to 12.5 %. What balances the race is that the two noises resemble each other, not that they move
+  together. The residual 0.9 point at c = 0.9 is about two standard errors.
+- This is why a shared integrator is set aside for now: it would pay in ties for a benefit that similar but
+  independent noise spectra give without that cost.

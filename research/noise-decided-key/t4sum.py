@@ -49,7 +49,10 @@ for arm in ("t4s1", "t4s3"):
     for j in range(1, 8):
         at = sum(1 for jj, ok in L if jj >= j); ld = sum(1 for jj, ok in L if ok and jj == j)
         if at: hz[j] = [ld, at, round(ld / at, 3)]
-    out[arm] = dict(runs=len(names), entering=len(L), h1=h1, h_ge2=h2, ratio=r, ratio95=[float(lo), float(hi)],
+    verdict = ("inconclusive (fewer than 40 entering runs)" if len(L) < 40 else
+               "constant hazard refuted" if lo > 1 else "open (interval contains 1)" if lo <= 1 <= hi else
+               "hazard rises after the first read")
+    out[arm] = dict(runs=len(names), entering=len(L), verdict=verdict, h1=h1, h_ge2=h2, ratio=r, ratio95=[float(lo), float(hi)],
                     pooled=(l1 + l2) / (at1 + at2), hazard_by_j=hz, censored=sum(1 for j, ok in L if not ok))
     print(arm, json.dumps(out[arm]))
 json.dump(out, open("T4.json", "w"), indent=1)
