@@ -22,6 +22,8 @@ Jobs:
   phase 2 predict:  ext/predict_cond.py OUTROOT/<group>/chain INSTANCE TEMP CORNER OUTROOT/<group>/PREDICTIONS.json
   phase 2 run:      ext/condwrap.py temp=TEMP corner=CORNER log=... -- variant_run.py VARIANT INSTANCE
                     OUTROOT/<group>/<variant> 0
+  A job with "wrap": "fix" (the supplementary run with the corrected start, JOBS_P2F.json) runs its chain through
+  ext/fixchain.py and its runs through ext/diag_solver/optranwrap.py instead of condchain.py and condwrap.py.
 A phase-2 run starts only after its group's predictions exist; their sha256 is recorded in STATUS.json first.
 After a run, its trace.raw (about 1.6 GB) is deleted; trace.digest.json keeps its sha256.
 """
@@ -87,12 +89,13 @@ def command(job, out, work):
         if job.get("ns"):
             argv.append(f"ns={job['ns']}")
         if job["phase"] == 2:
-            argv = [PY, "-B", HERE / "condwrap.py", f"temp={job['temp']}", f"corner={job['corner']}",
+            wrap = HERE / "diag_solver" / "optranwrap.py" if job.get("wrap") == "fix" else HERE / "condwrap.py"
+            argv = [PY, "-B", wrap, f"temp={job['temp']}", f"corner={job['corner']}",
                     f"log={d}.WRAP_LOG.jsonl", "--", *argv[2:]]
         return argv
     if job["kind"] == "chain":
-        return [PY, "-B", HERE / "condchain.py", "chain", out / "cfg" / f"{job['instance']}.json", d,
-                str(job["temp"]), job["corner"]]
+        chain = [HERE / "fixchain.py"] if job.get("wrap") == "fix" else [HERE / "condchain.py", "chain"]
+        return [PY, "-B", *chain, out / "cfg" / f"{job['instance']}.json", d, str(job["temp"]), job["corner"]]
     return [PY, "-I", HERE / "predict_cond.py", out / group_of(job) / "chain", job["instance"], str(job["temp"]),
             job["corner"], out / group_of(job) / "PREDICTIONS.json"]
 

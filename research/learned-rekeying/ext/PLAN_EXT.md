@@ -146,3 +146,16 @@ trained at one temperature and read at another (the temperature study's arm B); 
   - Both attempts are kept and reported.
 - **Adversary test 2 on the 17 instances** ([`ADV_PLAN.md`](ADV_PLAN.md)) runs after phase 2 on the same workers, as
   a phase 3: 51 runs without noise. The owner decided this at the same time.
+- **Diagnostic of the step-D failures (owner's request, 2026-12-04 about 14:15 UTC; coordinator's machine, not
+  counted, [`diag_solver/`](diag_solver/README.md)).** Both failure classes come from how ngspice finds the
+  starting point of the transient away from 27 °C, tt, not from the cell:
+  - "fatal simulator message": ngspice prints "singular matrix" on the way, then finds its starting point; the frozen
+    session aborts on the words alone;
+  - "failed: xc1_0.p": every operating-point method fails; ngspice's transient-op fallback (10 us) is too short for vq
+    (40 us), and cell c1_0 starts fired. With a 400 us fallback it starts at rest.
+- **Supplementary run with the corrected start: prepared, NOT launched; it needs the owner's decision.**
+  - [`fixchain.py`](fixchain.py), [`jobs_p2f.py`](jobs_p2f.py) and the `"wrap": "fix"` switch in
+    [`runner.py`](runner.py).
+  - Each group whose chain failed in step D would be run again as <group>_F1, chain and runs through
+    `diag_solver/optranwrap.py`. That wrapper acts only where the start needs it, and it logs each use.
+  - Reported apart from phase 2, as "with the corrected start": a phase-2 failure stays a phase-2 failure.
