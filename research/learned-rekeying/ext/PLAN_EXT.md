@@ -171,3 +171,7 @@ trained at one temperature and read at another (the temperature study's arm B); 
   - Each group whose chain failed in step D would be run again as <group>_F1, chain and runs through
     `diag_solver/optranwrap.py`. That wrapper acts only where the start needs it, and it logs each use.
   - Reported apart from phase 2, as "with the corrected start": a phase-2 failure stays a phase-2 failure.
+- **Re-keying test added to phase 3 (owner's go, 2026-12-04 about 15:45 UTC).** 17 runs without noise of the new
+  variant `mask_or_g0` (the `or` cell trained only on its port 2), one per instance, dealt with the adversary runs in
+  [`JOBS_P3.json`](JOBS_P3.json). The predictions were committed before any run
+  ([`REKEY_TEST.md`](REKEY_TEST.md)); [`compare_p4.py`](compare_p4.py) judges the runs.

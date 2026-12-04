@@ -1,7 +1,8 @@
 """Phase 3 (adversary test 2, ADV_PLAN.md) and the declared phase-2 rerun (PLAN_EXT.md section 7). Development only.
 
   python3 -I jobs_p3.py p3 OUT.json [WORKERS=16]     JOBS_P3.json: the 17 phase-1 instances x adv_replay, adv_off_a,
-                                                     adv_off_b, without noise, split over the workers
+                                                     adv_off_b, and x mask_or_g0 (the re-keying test, REKEY_TEST.md),
+                                                     without noise, split over the workers
   python3 -I jobs_p3.py p2r OUT.json WORKER          JOBS_P2R.json: the rerun group of P2_XOR3_14328_Tm40_tt, as
                                                      group P2_XOR3_14328_Tm40_tt_R1, on WORKER
 
@@ -17,19 +18,22 @@ import sys
 HERE = Path(__file__).resolve().parent
 ADV = ("adv_replay", "adv_off_a", "adv_off_b")
 ADV_EST_H = {"adv_replay": 1.45, "adv_off_a": 1.6, "adv_off_b": 1.6}     # pilot: 5707 s, 5707 s, 5623 s (one host)
+REKEY = ("mask_or_g0",)
+REKEY_EST_H = {"mask_or_g0": 0.74}      # as mask_or_g1 in phase 1 (JOBS.json)
 RERUN = ["P2_XOR3_14328_Tm40_tt"]
 
 
 def p3(n_workers):
     base = json.loads((HERE / "JOBS.json").read_text())
+    est = dict(ADV_EST_H, **REKEY_EST_H)
     jobs = [dict(id=f"P3_{inst}_{v}", phase=3, kind="run", instance=inst, variant=v, round=0, ns=None, temp=27,
-                 corner="tt", est_h=ADV_EST_H[v], cores=1) for inst in base["instances"] for v in ADV]
+                 corner="tt", est_h=est[v], cores=1) for inst in base["instances"] for v in ADV + REKEY]
     workers = {f"W{i + 1:02d}": dict(p3=[], p3_core_h=0.0) for i in range(n_workers)}
     for j in sorted(jobs, key=lambda j: -j["est_h"]):
         w = min(workers, key=lambda k: (workers[k]["p3_core_h"], k))
         workers[w]["p3"].append(j["id"])
         workers[w]["p3_core_h"] = round(workers[w]["p3_core_h"] + j["est_h"], 3)
-    return dict(format="learned-rekeying-ext-jobs/1", phase="3: adversary test 2 (ADV_PLAN.md)",
+    return dict(format="learned-rekeying-ext-jobs/1", phase="3: adversary test 2 (ADV_PLAN.md) and the re-keying test (REKEY_TEST.md)",
                 instances=base["instances"], phase1=[], phase2=[], phase3=jobs, workers=workers,
                 totals=dict(p3_jobs=len(jobs), p3_core_h=round(sum(j["est_h"] for j in jobs), 1)))
 
