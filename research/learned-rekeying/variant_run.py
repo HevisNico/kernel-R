@@ -10,6 +10,7 @@ VARIANT
   rev         in each layer, the training units in reverse order (groups reversed, cells reversed)
   rr          in each layer, the units interleaved round by round (one slot of each unit in turn)
   mask_or_g1  the `or` cell (layer 2) is never trained on its group 1: its port 2 is never written
+  mask_or_g0  the `or` cell (layer 2) is never trained on its group 0: its port 1 is never written
   mask_out    the `out` cell (layer 3) is never trained
   xnor        the same deck (same cells, same mismatch draw), trained for x0 xnor x1 (specs/xnor3.json)
   adv_replay  the campaign's calendar, then an adversary with every write gate open replays the two training
@@ -36,7 +37,7 @@ import noise2  # noqa: E402
 import spec as specmod  # noqa: E402
 
 OVERLAY = "config_inverter_c5.json"
-VARIANTS = ("ref", "rev", "rr", "mask_or_g1", "mask_out", "xnor", "adv_replay", "adv_off_a", "adv_off_b")
+VARIANTS = ("ref", "rev", "rr", "mask_or_g1", "mask_or_g0", "mask_out", "xnor", "adv_replay", "adv_off_a", "adv_off_b")
 # The adversary's traffic, after the campaign's training and before the tests: every cell's write gate open, every
 # layer routed, one input pattern per slot.
 ADVERSARY = {"adv_replay": dict(patterns=((1, 0), (0, 1)), rounds=5, seed=None),     # the training patterns, alternated
@@ -84,6 +85,8 @@ def make_train(variant):
             units = [(g, stim, members) for g in range(2) for stim, members in net.partitions(l, g)]
             if variant == "mask_or_g1":
                 units = [u for u in units if not (k == 2 and u[0] == 1)]
+            if variant == "mask_or_g0":
+                units = [u for u in units if not (k == 2 and u[0] == 0)]
             if variant == "mask_out":
                 units = [u for u in units if k != 3]
             if variant == "rev":
