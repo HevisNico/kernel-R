@@ -114,7 +114,8 @@ predictors; it is reported only as the network's output accuracy.
 
 As in v6 A.12–A.14, adapted:
 - one record commit per machine, append-only, listing every seed and arm drawn for it, with status, eligibility,
-  room_K3, the controller's sealed commands (A.7) and the SHA-256 of every stage D file;
+  room_K3, the controller's sealed commands (A.7) and the SHA-256 of every stage D file, the passed preflight record,
+  the reruns block and the ENV_RESUMES entries (C.8);
 - **the barrier**: no network run of a seed starts until its record commit is public and its files match their hashes;
 - both arms of a seed are sealed in the same record commit, before either arm's first network run;
 - the launcher compares nothing; one analysis assigns every verdict;
@@ -150,6 +151,11 @@ exceedance rechecks margins, never refutes).
   - Both attempts are published (the first with its partial files and status). The rerun's record is the one judged.
   - A second platform interruption of the same step is a failure (`interrupted twice`); there is no third attempt.
   - **A simulator failure is never rerun.** A timeout is never rerun.
+  - **Environment on resume.** On a resume after a platform interruption, a difference in the static environment
+    limited to the os/kernel field is accepted and recorded in ENV_RESUMES (old and new kernel, time, the static
+    SHA-256 values, the stale steps). Any other environment difference is refused. Outside a resume, the environment
+    check is unchanged. Reason: in the end-to-end test a container restart moved the run to a host with another kernel
+    build string, and the inherited v6 check refused to resume, so the rerun could never be reached.
 - **A difference in the rehearsal that requires a code change**: a new freeze and a new rehearsal. The old freeze
   stays public with the reason; every seed simulated under it joins the exclusion list.
 - **The round passes before the OSF timestamp, or the announce rule is broken**: the draw is void; a new announce
