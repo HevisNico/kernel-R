@@ -1,0 +1,57 @@
+{
+ "deck": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/kernel-R/research/learned-rekeying/ext/condwrap.py",
+   "temp=-40",
+   "corner=tt",
+   "log=/root/lrk/out2/P2_XOR3_14328_Tm40_tt/chain/WRAP_LOG.jsonl",
+   "--",
+   "/root/lrk/freeze/research/layered-networks/stage_d6.py",
+   "deck",
+   "/root/lrk/freeze/research/layered-networks/specs/xor3.json",
+   "/root/lrk/out2/P2_XOR3_14328_Tm40_tt/chain/deck.spice",
+   "overlay=config_inverter_c5.json"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 0.1,
+  "wall_s": 0.5,
+  "ended": "2026-12-04T10:56:52Z",
+  "missing": [],
+  "outputs": {
+   "deck.spice": "b116114ffaac8637a7d06f0e8e7294bf8692f34ce10d1e785db3dbb80da9b863"
+  }
+ },
+ "inverters": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/kernel-R/research/learned-rekeying/ext/condwrap.py",
+   "temp=-40",
+   "corner=tt",
+   "log=/root/lrk/out2/P2_XOR3_14328_Tm40_tt/chain/WRAP_LOG.jsonl",
+   "--",
+   "/root/lrk/freeze/research/layered-networks/indeck_noise4.py",
+   "/root/lrk/kit/research/circuit/inverter/instances",
+   "/root/lrk/noise/research/layered-networks/noise4_budget.json",
+   "/root/lrk/out2/P2_XOR3_14328_Tm40_tt/chain/inv",
+   "--deck",
+   "/root/lrk/out2/P2_XOR3_14328_Tm40_tt/chain/deck.spice",
+   "--seed",
+   "14328"
+  ],
+  "status": "failed",
+  "rc": 1,
+  "cpu_s": 1623.3,
+  "wall_s": 1872.1,
+  "ended": "2026-12-04T11:28:04Z",
+  "missing": [],
+  "outputs": {
+   "inv/inverter_gate.json": "3e38a24606660590e3ddd7adb4cfa34e1c71df04958f3f381773840b5af5ff80",
+   "inv/SHA256SUMS": "2c2007a506089caf7884d641649a725f0e5c1f8e21d6b378ea2adb47dffeb77a",
+   "inv/K3_BUDGET.json": "96a5bd3fe9517b543236cd2b542db1f74a24a6e1fdae9a23c72e3a953b81074f"
+  }
+ }
+}

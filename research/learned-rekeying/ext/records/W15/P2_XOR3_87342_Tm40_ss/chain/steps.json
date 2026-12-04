@@ -1,0 +1,86 @@
+{
+ "deck": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/kernel-R/research/learned-rekeying/ext/condwrap.py",
+   "temp=-40",
+   "corner=ss",
+   "log=/root/lrk/out2/P2_XOR3_87342_Tm40_ss/chain/WRAP_LOG.jsonl",
+   "--",
+   "/root/lrk/freeze/research/layered-networks/stage_d6.py",
+   "deck",
+   "/root/lrk/freeze/research/layered-networks/specs/xor3.json",
+   "/root/lrk/out2/P2_XOR3_87342_Tm40_ss/chain/deck.spice",
+   "overlay=config_inverter_c5.json"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 0.1,
+  "wall_s": 0.5,
+  "ended": "2026-12-04T16:57:15Z",
+  "missing": [],
+  "outputs": {
+   "deck.spice": "c00f76ce34f5065206104843e502bcfd2d08d27df69d5adb3d30a245eb5ccd97"
+  }
+ },
+ "inverters": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/kernel-R/research/learned-rekeying/ext/condwrap.py",
+   "temp=-40",
+   "corner=ss",
+   "log=/root/lrk/out2/P2_XOR3_87342_Tm40_ss/chain/WRAP_LOG.jsonl",
+   "--",
+   "/root/lrk/freeze/research/layered-networks/indeck_noise4.py",
+   "/root/lrk/kit/research/circuit/inverter/instances",
+   "/root/lrk/noise/research/layered-networks/noise4_budget.json",
+   "/root/lrk/out2/P2_XOR3_87342_Tm40_ss/chain/inv",
+   "--deck",
+   "/root/lrk/out2/P2_XOR3_87342_Tm40_ss/chain/deck.spice",
+   "--seed",
+   "87342"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 728.4,
+  "wall_s": 392.2,
+  "ended": "2026-12-04T17:03:47Z",
+  "missing": [],
+  "outputs": {
+   "inv/inverter_gate.json": "fcfa3899cb30e4c3aeeb8b1e8cadc5c6cba73574203c107caa9453fffb795e1f",
+   "inv/SHA256SUMS": "2c7eda95ec05bacf9384666b73acd9ac00744cfe78625e71e0097bc25dce2deb",
+   "inv/K3_BUDGET.json": "e0c09d08878cfa34e438c6971507f77c89f5e8c64d400005991c3e021dca1c79"
+  }
+ },
+ "D": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/kernel-R/research/learned-rekeying/ext/condwrap.py",
+   "temp=-40",
+   "corner=ss",
+   "log=/root/lrk/out2/P2_XOR3_87342_Tm40_ss/chain/WRAP_LOG.jsonl",
+   "--",
+   "/root/lrk/freeze/research/layered-networks/stage_d6.py",
+   "run",
+   "/root/lrk/freeze/research/layered-networks/specs/xor3.json",
+   "/root/lrk/out2/P2_XOR3_87342_Tm40_ss/chain/D",
+   "87342",
+   "overlay=config_inverter_c5.json",
+   "rule=one-port",
+   "inverters=/root/lrk/out2/P2_XOR3_87342_Tm40_ss/chain/inv/inverter_gate.json"
+  ],
+  "status": "failed",
+  "rc": 1,
+  "cpu_s": 22.2,
+  "wall_s": 22.5,
+  "ended": "2026-12-04T17:04:10Z",
+  "missing": [],
+  "outputs": {
+   "D/record.json": "103dde84ba4f22043534891baadc79e822334d4cbb567aeb31bf394fbd29bf9a",
+   "D/prediction.json": "91d8773569ce364ac1c28412b9c0fa2b6f99917e486afe6ca2d6dbdb0a0fbe38"
+  }
+ }
+}
