@@ -196,3 +196,16 @@ trained at one temperature and read at another (the temperature study's arm B); 
   That is 30 fix groups and 7 controls, instead of 48 and 7. The other failures are listed under `not_selected` in
   [`JOBS_P2F.json`](JOBS_P2F.json). Dealing order: controls, then -40 °C, then the others. The three controls already
   dealt to W13 are unchanged.
+- **Compute cut to what the new-key direction needs (owner's decision, 2026-12-04 about 18:40 UTC).** The owner opened
+  a separate direction: a key decided by noise, explored in its own session. This campaign now finishes cleanly with
+  the least compute.
+  - **Phase 2** stops gracefully. Runner calls already running end by themselves; no new call starts. Jobs not run are
+    reported as "not run (stopped by decision)", never as failures.
+  - **The supplementary run is cancelled** before any of its groups ran. The diagnostic already shows that the fix
+    works (4 cases) and changes nothing on a normal start. The tools stay in the repository.
+  - **The re-keying test (`mask_or_g0`) is not run.** Its predictions (`PREDICTIONS_P4.json`, committed before any
+    run) stay as written.
+  - **Phase 3** keeps the adversary variant that actually writes (`adv_off_a`) on the 17 instances. The jobs already
+    dealt to W13 and W15 run as dealt (they include some `adv_off_b`). `adv_replay` (0 writes in the pilot) and the
+    other `adv_off_b` runs are cancelled.
+  - The declared rerun of P2_XOR3_14328_Tm40_tt (W01) is cancelled too.

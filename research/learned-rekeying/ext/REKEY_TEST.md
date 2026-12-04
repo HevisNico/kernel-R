@@ -11,6 +11,10 @@
 - **The cost.** 17 runs without noise, at 27 °C, tt, one per instance, run with phase 3 on the workers.
 - **The decision.** The owner agreed on 2026-12-04 at about 15:45 UTC ("Yes pr la variante").
 
+**Not run.** On 2026-12-04 at about 18:40 UTC the owner cut this campaign's compute to what the new-key direction
+needs. Re-keying by a public training choice adds no entropy, so this test was dropped before any run. The predictions
+below stay as committed.
+
 ## What is predicted, before any run
 
 [`PREDICTIONS_P4.json`](PREDICTIONS_P4.json) (sha256 in [`PREDICTIONS_P4.sha256`](PREDICTIONS_P4.sha256), written at
