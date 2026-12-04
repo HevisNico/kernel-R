@@ -174,23 +174,28 @@ fails, and then one of three things happens:
   `vampc2_01#branch`), not the cell's transistors;
 - everything fails: the 10 us fallback leaves c1_0 fired (the 4 "xc1_0.p" chains).
 
-## A separate finding, not a simulator problem: one more write at high temperature
+## A separate finding, not a simulator problem: one more write for cells at the limit
 
-**In short.** At 60–85 °C, a neuron that sits right at its limit can need one more write than its calibration
-predicted. At 27 °C and below this was not seen. It changed the sign of one key bit (XOR3_37912 at 85 °C, ff).
+**In short.** A neuron that sits right at its limit can need one more write in the network than its calibration
+predicted. It is always one more, never one fewer. It shows mostly at 60–85 °C, and also at 0 °C and at 27 °C in the
+sf corner. It changed one key bit out of 256 compared (XOR3_37912 at 85 °C, ff, a cell already at −1.1 mV at 27 °C).
 
-**Details.**
-- Every word misprediction of phase 2 so far is of this kind. At its condition, stage D put the number of writes the
-  cell needs just under a whole number: 1.9966, 1.9859, 2.9608 and 1.8916 writes. The network run then needed one
-  write more.
-- Cells just above a whole number always matched.
-- Cells just below one matched too at 27 °C and colder.
-- So in the network the firing threshold sits slightly higher than in calibration at high temperature, by a cell-dependent
-  amount: at least 0.003 write at 60 °C, and up to at least 0.1 write (about 0.3 mV) at 85 °C, ff.
+**Details (phase 2 at 18:10 UTC: 76 groups predicted, 193 runs judged).**
+- 31 word mispredictions in 27 refuted runs. 28 of them are "one more write": 85 °C tt (8), 85 °C ff (5), 27 °C sf (6),
+  60 °C tt (5) and 0 °C tt (3).
+- The other three:
+  - XOR3_36320 at 85 °C, ff: ssFsFF predicted, sssFF observed;
+  - XOR3_37912 at 85 °C, ff: c3_0 never fires (ssssssssss). Its upstream cell c2_0 flipped sign and stopped sending
+    it pulses.
+- None at 27 °C, tt (phase 1: 68 of 68 runs held), 27 °C ss, 27 °C ff or −40 °C ss.
+- In every case examined, stage D put the number of writes the cell needs just under a whole number: 1.9966, 1.9859,
+  2.9608 and 1.8916 writes. Cells just above a whole number always matched.
+- So in the network the firing threshold sits slightly higher than in calibration. The amount depends on the cell and
+  the condition: from at least 0.003 write to at least 0.1 write (about 0.3 mV).
 - A likely cause: in stage D, the pulses arrive 2.4 µs after the start of the slot; in the network, after routing,
   30 to 55 µs after.
 - The memories do not drift before training: at most 0.1 µV.
-- XOR3_37912's c3_0, which never fired, follows from its upstream cell c2_0 flipping sign. c2_0 then stopped sending
-  it pulses.
-- **For a key:** cells within about 0.1 write of a whole number need a safety margin at high temperature, or a
-  calibration done with the network's own timing.
+- End bits against 27 °C, tt (the observed ref runs): 232 the same, 23 within the 0.5 mV margin at either condition,
+  1 flipped (the case above).
+- **For a key:** cells within about 0.1 write of a whole number need a safety margin, or a calibration done with the
+  network's own timing.
