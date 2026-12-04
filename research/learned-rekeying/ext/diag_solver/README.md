@@ -15,7 +15,8 @@
   2. Make the fallback longer (400 µs instead of 10 µs): the neuron starts at rest.
 
   Neither fix changes a simulation that already worked (checked, see "Is the fix neutral?").
-- **Still to check:** that the fixed simulations run to the end (results below when known).
+- **Checked for fix 1:** the two rescued simulations ran to the end (85 °C and 60 °C, 1 h 30 each), with results
+  that agree with the neighbouring conditions. Fix 2 (the fallback): result below when known.
 - **Not a simulator problem:** a separate effect in the circuit itself at high temperature, see the last section.
 
 The details follow.
@@ -63,7 +64,20 @@ only change is to the session's abort rule:
 Cases: F1 XOR3_14328 at 85 °C, tt; F2 XOR3_15785 at 60 °C, tt; F3 XOR3_36320 at -40 °C, ss.
 
 All three pass the start of the transient: the warning is logged with `recovered: true` and step D goes on, where it
-used to abort 30 to 60 s in. Whether D then completes is added below.
+used to abort 30 to 60 s in.
+
+**Result (16:11 UTC): F1 and F2 ran to the end.**
+- Every step is done: deck, inverters, D (5477 s and 5393 s), v5, seal. The deck check is ok (13 decks).
+- The warning occurred once in each run, at the start of the transient, with ngspice's recovery notices; nothing else
+  was relaxed.
+- The results agree with their neighbours:
+  - F1, XOR3_14328 at 85 °C, tt: the cells' starting gaps are within 0.6 mV of 27 °C, and close to the same instance at
+    85 °C, ff (phase 2, which passed).
+  - F2, XOR3_15785 at 60 °C, tt: the words are sssFF, between the same instance's ssFF at 0 °C and ssssFF at 85 °C
+    (phase 2).
+
+So the 15 "fatal simulator message" failures are the frozen code stopping on a warning, not a circuit that cannot be
+simulated. F3 (-40 °C, ss) is still running.
 
 ## The four "failed: xc1_0.p" chains: the initial operating point's fallback
 
