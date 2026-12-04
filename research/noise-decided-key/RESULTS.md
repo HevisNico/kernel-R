@@ -256,3 +256,11 @@ per row, parallel placement (block stop, n = 100, f = 0.8, d = σ/32). Local slo
   together. The residual 0.9 point at c = 0.9 is about two standard errors.
 - This is why a shared integrator is set aside for now: it would pay in ties for a benefit that similar but
   independent noise spectra give without that cost.
+
+## Race-order test: R keeps "same read" against "one before the other", winner included (4 December 2026)
+
+Plan committed before any noisy run ([order/PLAN_ORDER.md](order/PLAN_ORDER.md), 93822a08); full report
+[order/RESULTS_ORDER.md](order/RESULTS_ORDER.md). With A and B landed in both histories, a blind verifier using only
+the reads allowed after the freeze classed 17 of 17 natural ties and 21 of 21 late losers (winner included)
+correctly; 39 of 40 runs overall (run 339, an incomplete race, read as "intermediate"). Without the two runs re-run
+after a tooling defect (302, 304): 16 of 16 and 20 of 20. One mismatch sample, injected noise, ideal router.
