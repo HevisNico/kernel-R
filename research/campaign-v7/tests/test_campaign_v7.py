@@ -170,6 +170,97 @@ def fake_env(kernel="k1", ngspice="n1"):
     return dict(static=static, static_sha256=R.V6.sha_bytes(json.dumps([kernel, ngspice]).encode()), uptime_s=1.0)
 
 
+class OrphanGuard(unittest.TestCase):
+    def test_live_child_of_stale_step_refuses_resume(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as t:
+            run(t, plan(seeds=[11111]), FakeChildren())
+            sp = Path(t) / "XOR3_11111" / "status.json"
+            argv = [sys.executable, "-c", "import time; time.sleep(60)", "orphan-marker"]
+            child = subprocess.Popen(argv, start_new_session=True)
+            try:
+                st = json.loads(sp.read_text())
+                st["steps"]["N3_sham"].update(status="running", argv=argv)
+                sp.write_text(json.dumps(st))
+                before = sp.read_bytes()
+                with self.assertRaises(SystemExit) as e:
+                    run(t, plan(seeds=[11111]), FakeChildren())
+                self.assertIn(f"XOR3_11111/N3_sham pid {child.pid}", str(e.exception))
+                self.assertEqual(sp.read_bytes(), before)                # nothing changed
+            finally:
+                child.kill()
+                child.wait()
+            fake = FakeChildren()
+            run(t, plan(seeds=[11111]), fake)                            # the orphan gone: an ordinary D-5 rerun
+            self.assertEqual(fake.calls, ["N3_sham"])
+            self.assertEqual(json.loads(sp.read_text())["reruns"]["N3_sham"]["rerun"], 1)
+
+    def test_refused_resume_writes_nothing(self):
+        """A live child, a kernel-only difference: cmd_run refuses before the preflight and set_env."""
+        import subprocess
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t) / "out"
+            d = root / "XOR3_11111"
+            d.mkdir(parents=True)
+            argv = [sys.executable, "-c", "import time; time.sleep(60)", "orphan-marker-2"]
+            (d / "status.json").write_text(json.dumps(dict(steps=dict(D_sham=dict(status="running", argv=argv)))))
+            (root / "ENV.json").write_text("{}")
+            (root / "ENV_RESUMES.json").write_text("[]\n")
+            before = {f: f.read_bytes() for f in root.rglob("*") if f.is_file()}
+            (Path(t) / "PLAN.json").write_text(json.dumps(plan(seeds=[11111])))
+            called = []
+            saved = (R.preflight.run, R.V6.E3.env, R.V6.E4.checks)
+            R.preflight.run = lambda *a, **k: called.append("preflight")
+            R.V6.E3.env = lambda *a, **k: called.append("env") or fake_env(kernel="k2")
+            R.V6.E4.checks = lambda: {}
+            child = subprocess.Popen(argv, start_new_session=True)
+            try:
+                with self.assertRaises(SystemExit) as e:
+                    R.cmd_run("test", Path(t) / "PLAN.json", root)
+            finally:
+                child.kill()
+                child.wait()
+                R.preflight.run, R.V6.E3.env, R.V6.E4.checks = saved
+            self.assertIn("still alive", str(e.exception))
+            self.assertEqual(called, [])
+            self.assertEqual({f: f.read_bytes() for f in root.rglob("*") if f.is_file()}, before)
+
+    def test_live_pids(self):
+        self.assertEqual(R.live_pids(None), [])
+        self.assertEqual(R.live_pids(["no-such-command-xyz"]), [])
+
+
+class EnvResumesPublished(unittest.TestCase):
+    def test_no_resume_nothing_published(self):
+        with tempfile.TemporaryDirectory() as t:
+            run(t, plan(seeds=[11111]), FakeChildren())
+            pub = Path(t) / "PUBLISHED"
+            self.assertEqual(sorted(pub.glob("*/env/*")), [])
+
+    def test_resume_before_n2_published_with_n2(self):
+        with tempfile.TemporaryDirectory() as t:
+            run(t, plan(seeds=[11111]), FakeChildren())
+            pub, sp = Path(t) / "PUBLISHED", Path(t) / "XOR3_11111" / "status.json"
+            for k in ("N2", "N3", "result"):                            # as if the machine stopped during N2
+                R.shutil.rmtree(pub / k)
+            st = json.loads(sp.read_text())
+            st["steps"]["N2_selftrim"]["status"] = "running"
+            sp.write_text(json.dumps(st))
+            entry = dict(static_sha256="b" * 64, kernel_change=dict(old="k1", new="k2",
+                                                                    stale_steps=["XOR3_11111/N2_selftrim"]))
+            (Path(t) / "ENV_RESUMES.json").write_text(json.dumps([entry]))
+            fake = FakeChildren()
+            run(t, plan(seeds=[11111]), fake)
+            self.assertEqual(fake.calls, ["N2_selftrim"])
+            self.assertFalse((pub / "N1" / "env").exists())
+            for k in ("N2", "N3", "result"):
+                got = json.loads((pub / k / "env" / f"ENV_RESUMES.{k}.json").read_text())
+                self.assertEqual(got[-1]["kernel_change"]["new"], "k2")
+            st = json.loads(sp.read_text())
+            self.assertEqual(st["reruns"]["N2_selftrim"]["rerun"], 1)
+            self.assertTrue((pub / "N2" / "XOR3_11111" / "status" / "N2.json").is_file())
+
+
 class KernelResume(unittest.TestCase):
     """D-5: a resume on another host kernel (campaign_v7.set_env)."""
 

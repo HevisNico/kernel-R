@@ -19,14 +19,16 @@ runs its four rounds in both arms, whatever stage D gave, as long as the arm's s
 D-5, ONE AUTOMATIC RERUN: a step found "interrupted" (it was running when the driver or the machine stopped: the
 mechanical definition of v6's resume rule) is rerun once, automatically; its first attempt is kept in the status
 (`reruns`, written before the rerun starts) and its output folder renamed <folder>.interrupted1. A second
-interruption, a failure or a timeout is final. The rerun is noted as rerun 1 in `reruns`, and RECORD.json carries
+interruption, a failure or a timeout is final. A resume is refused, before the preflight and writing nothing, while a child
+of a stale step is still alive (a live process whose command line is the step's recorded argv: only the driver died). The rerun is noted as rerun 1 in `reruns`, and RECORD.json carries
 every pair's `reruns` block.
 
 D-5, A RESUME ON ANOTHER HOST KERNEL: a platform interruption can bring the machine back on another kernel build.
 On a RESUME (OUTROOT already holds ENV.json and at least one step of a pair is stale in "running"), a static ENV
 difference limited to os/kernel is accepted: ENV.json stays as first written (the environment the earlier steps ran
 under), and ENV_RESUMES.json gets an entry with the old and new kernel, the time, both static sha256 values and the
-stale steps; RECORD.json carries ENV_RESUMES.json. Any other difference, or any difference outside a resume, is
+stale steps; RECORD.json carries ENV_RESUMES.json, and every later results publication (N0-N3, result) carries it as
+env/ENV_RESUMES.<kind>.json. Any other difference, or any difference outside a resume, is
 refused as in v6.
 
 D-13, THREADS: plan key `threads` = 1 (one job per core) or "2x2" (two jobs of 2 OpenMP threads each on a 4-core
@@ -60,6 +62,38 @@ KINDS = ("deck", "inverters", "calib", "D", "v5", "seal", "N")
 
 class Refused(SystemExit):
     pass
+
+
+def orphan_check(root, files=None):
+    """Refused while a step stale in "running" (in OUTROOT's pair status files, read only) has a live child. The
+    driver's first check, before the preflight and set_env, so a refused resume writes nothing."""
+    alive = []
+    for f in files or sorted(Path(root).glob("*/status.json")):
+        steps = json.loads(Path(f).read_text()).get("steps", {}) if Path(f).is_file() else {}
+        alive += [(f"{Path(f).parent.name}/{n}", v) for n, st in sorted(steps.items())
+                  if st.get("status") == "running" and (v := live_pids(st.get("argv")))]
+    if alive:
+        raise Refused("refused: a stale step's child is still alive: "
+                      + "; ".join(f"{n} pid {', '.join(map(str, v))}" for n, v in alive)
+                      + ": only the driver stopped; stop that process group (kill -9 -- -PID) and relaunch "
+                        "(nothing was written)")
+
+
+def live_pids(argv):
+    """The live processes whose command line is exactly ARGV (a step's recorded argv): a child that outlived its
+    driver (the driver alone was killed: OOM, a crash). v6 starts each child in its own session, so it survives."""
+    if not argv:
+        return []
+    want, out = [str(a) for a in argv], []
+    for d in Path("/proc").iterdir():
+        if d.name.isdigit():
+            try:
+                cmd = (d / "cmdline").read_bytes().split(b"\0")[:-1]
+            except OSError:
+                continue
+            if [c.decode(errors="replace") for c in cmd] == want:
+                out.append(int(d.name))
+    return sorted(out)
 
 
 def nulls(x, path=""):
@@ -140,6 +174,7 @@ class Pair(V6.Instance):
         self.lock = threading.Lock()
         self.status = json.loads(self.status_path.read_text()) if self.status_path.exists() else dict(
             tag=self.s["tag"], seed=self.seed, group=self.group, steps={})
+        orphan_check(self.dir.parent, [self.status_path])            # cmd_run checks first; this keeps Pair safe alone
         for st in self.status["steps"].values():
             if st["status"] == "running":
                 st.update(status="interrupted", why="found running at a resume (the driver or the machine stopped)",
@@ -354,6 +389,14 @@ def stage_files(pairs, name):
     return files
 
 
+def env_resumes_file(root, kind):
+    """{env/ENV_RESUMES.<kind>.json: OUTROOT/ENV_RESUMES.json} if the machine has resumed, else {}: the resume log as
+    of this publication (publications only add files, hence one path per stage), so a resume after the record commit,
+    a kernel change included, is published with the next stage."""
+    rs = Path(root) / "ENV_RESUMES.json"
+    return {f"env/ENV_RESUMES.{kind}.json": rs} if rs.is_file() else {}
+
+
 def run_pairs(plan, root, env_add, publisher):
     m = Machine(plan, root, env_add)
     pairs = [Pair(m, s) for s in plan.seeds]
@@ -380,11 +423,11 @@ def run_pairs(plan, root, env_add, publisher):
     for n in (0, *ROUNDS):
         jobs = [(p, p.step_round(arm, n, record), retained(arm, n)) for p in pairs for arm in ARMS if p.arm_sealed(arm)]
         all_of(lambda j: j[0].run(j[1], j[2]), jobs, errors, f"N{n}")
-        publisher.publish(f"N{n}", stage_files(pairs, f"N{n}"))
+        publisher.publish(f"N{n}", stage_files(pairs, f"N{n}") | env_resumes_file(root, f"N{n}"))
     result = dict(pairs=[p.summary() for p in pairs], job_errors=errors, threads=plan.threads,
                   core_budget=dict(cores=m.budget.cores, peak_in_use=m.budget.peak))
     (root / "RESULT.json").write_text(V6.dumps(result))
-    publisher.publish("result", {"RESULT.json": root / "RESULT.json"})
+    publisher.publish("result", {"RESULT.json": root / "RESULT.json"} | env_resumes_file(root, "result"))
     return result
 
 
@@ -449,6 +492,7 @@ def set_env(plan_raw, root, campaign):
 def cmd_run(mode, plan_path, root):
     plan = Plan(json.loads(Path(plan_path).read_text()), mode)
     root = Path(root).resolve()
+    orphan_check(root)                                              # D-5: only the driver died? then nothing is written
     preflight.run(plan.raw, root)                                   # C.8: blocking; a failure stops here, nothing run
     V6.write_once(root / "PLAN.json", V6.dumps(plan.raw).encode())
     env_sha = set_env(dict(plan.raw, rounds=len(ROUNDS)), root, plan.campaign)
