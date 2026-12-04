@@ -127,7 +127,9 @@ trained at one temperature and read at another (the temperature study's arm B); 
   - Every other worker started phase 2 with the corrected list.
 - **End of phase.** A group whose chain failed leaves its predict and runs pending forever. A worker has ended when no
   job runs and every pending job depends on a failed chain ([`p2end.py`](p2end.py)).
-- **Runner launched detached** (`setsid nohup`, no deadline), from each worker's next runner call on.
+- **Runner launched detached** (`setsid nohup`, no deadline): proposed at about 13:57 UTC, **withdrawn at about 14:35**, because the workers' brief forbids detached processes and only the owner can lift that rule. Workers
+  keep the background runner with its deadline guard. A worker that had already launched a detached runner lets
+  it end, without starting a second one.
   - The cause: a background task that reaches the platform's time limit has its whole process tree killed, jobs
     included. A -40 °C chain that passes takes about 1 h 50. The deadline guard that avoided this also left half the
     cores idle.
