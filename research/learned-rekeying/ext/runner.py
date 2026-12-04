@@ -4,7 +4,7 @@ Development only, not preregistered.
   python3 -I runner.py run  JOBS.json WORKER PHASE OUTROOT [deadline_s=6300] [cores=4] [work=/home/user/work]
   python3 -I runner.py show OUTROOT
 
-`run` starts every job of WORKER in PHASE (1 or 2) whose prerequisites are done, as cores free up, but only if its
+`run` starts every job of WORKER in PHASE (1, 2 or 3) whose prerequisites are done, as cores free up, but only if its
 estimate (x 1.3) still fits before deadline_s (default 6300 s: the platform stops a background command at 7200 s).
 It returns when nothing more can start and nothing runs; call it again to go on. Each job is one subprocess in its
 own session, logged in OUTROOT/logs/<id>.log; OUTROOT/STATUS.json records each job's attempts, times, exit code and
@@ -17,6 +17,7 @@ interruption leaves it "not completed". A job that fails is never retried. Nothi
 
 Jobs:
   phase 1 run:      variant_run.py VARIANT INSTANCE OUTROOT/<id> ROUND [ns=FAKEPID]           (27 °C, tt: unwrapped)
+  phase 3 run:      variant_run.py ADV_VARIANT INSTANCE OUTROOT/<id> 0   (adversary test 2, JOBS_P3.json; unwrapped)
   phase 2 chain:    ext/condchain.py chain CFG OUTROOT/<group>/chain TEMP CORNER
   phase 2 predict:  ext/predict_cond.py OUTROOT/<group>/chain INSTANCE TEMP CORNER OUTROOT/<group>/PREDICTIONS.json
   phase 2 run:      ext/condwrap.py temp=TEMP corner=CORNER log=... -- variant_run.py VARIANT INSTANCE
@@ -73,7 +74,7 @@ def group_of(job):
 
 
 def folder(out, job):
-    if job["phase"] == 1:
+    if job["phase"] in (1, 3):                             # phase 3: adversary runs, laid out as phase 1
         return out / job["id"]
     g = out / group_of(job)
     return {"chain": g / "chain", "predict": g, "run": g / job.get("variant", "")}[job["kind"]]
@@ -115,6 +116,8 @@ def cmd_run(jobsp, worker, phase, out, deadline_s=6300, cores=4, work="/home/use
     plan = json.loads(Path(jobsp).read_text())
     if phase == 1:
         mine = [j for j in plan["phase1"] if j["id"] in set(plan["workers"][worker]["p1"])]
+    elif phase == 3:
+        mine = [j for j in plan["phase3"] if j["id"] in set(plan["workers"][worker].get("p3", []))]
     else:
         gs = set(plan["workers"][worker]["p2"])
         mine = [j for g in plan["phase2"] if g["id"] in gs for j in g["jobs"]]

@@ -43,13 +43,13 @@ def finished(out, worker, phase):
     st = json.loads((Path(out) / "STATUS.json").read_text())
     return st, {k: v for k, v in st.items() if not k.startswith("_") and v["status"] in
                 ("done", "failed", "not completed")
-                and (k.startswith("P1_") if int(phase) == 1 else k.startswith("P2_"))}
+                and k.startswith({1: "P1_", 2: "P2_", 3: "P3_"}[int(phase)])}
 
 
 def files_of(out, jid):
     out = Path(out)
     fs = [out / "logs" / f"{jid}.log"]
-    if jid.startswith("P1_"):
+    if jid.startswith(("P1_", "P3_")):                     # phase 3: adversary runs, laid out as phase 1
         d = out / jid
         fs += [d / f for f in RUN_FILES]
     else:

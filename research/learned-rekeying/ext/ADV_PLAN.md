@@ -82,3 +82,17 @@ For each run ([`compare_adv.py`](compare_adv.py)):
     after its 8th write; the two orders ended within 0.7 uV.
   - No bit changed: both ports of each `both` cell took 8 writes.
   - The function changed: all four tests fire.
+
+## Phase 3: the 17 instances
+
+The repository owner decided, on 2026-12-04 at about 14:00 UTC, to run the test on the 17 phase-1 instances after
+phase 2, on the same workers.
+- **Jobs:** [`JOBS_P3.json`](JOBS_P3.json), written by [`jobs_p3.py`](jobs_p3.py): 51 runs without noise (17
+  instances × `adv_replay`, `adv_off_a`, `adv_off_b`), 3 or 4 per worker.
+- **Runner:** `runner.py` phase 3, laid out as phase 1. Each worker checks out a commit that has the adversary fix of
+  `variant_run.py` (a2e9d678 or later) and phase-3 support in `runner.py` and `bundle.py`.
+- **Analysis:** `compare_adv.py` on every `P3_*/noisy_record.json`.
+- **Predictions:** those above, for every instance. The bits are additionally judged against each instance's `ref`
+  in `PREDICTIONS_P1.json`.
+- **Tooling check:** the pipeline was checked without SPICE, on copies of the pilot's records: runner commands and
+  folders, `bundle.py pack`, `ingest.py unpack`, `compare_adv.py`.
