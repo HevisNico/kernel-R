@@ -181,3 +181,28 @@ entered that state (first fire after exactly 4 writes), reads after the first fi
   first read is more likely in a favourable slow-noise excursion. These data cannot separate the two.
 - So memorylessness is **not refuted, not established**. A dedicated test needs long in-air sequences at one
   placement, with the read spacing varied against the noise correlation time.
+
+## Added analysis (not in the plan): placement in probability units, abstract Monte Carlo (4 December 2026, 21:40 UTC)
+
+No circuit: [`race_mc.py`](race_mc.py), white Gaussian noise, 4000 placements per row. Each cell approaches from
+1σ below threshold in fine writes d; it stops at the first block of n non-writing reads with at least m fires
+(target firing probability f = m/n = 0.8, landing hazard 0.2). Two cells then race; the cell whose noise is 10 %
+smaller or larger stands for a fabrication mismatch.
+
+| d/σ | n | σ_B/σ_A | hazard at stop (A, B) | P(A first, decisive) | tie share |
+|---|---|---|---|---|---|
+| 1/8 | 100 | 0.9 / 1.0 / 1.1 | 0.20, 0.20 | 0.506 / 0.502 / 0.496 | 0.11 |
+| 1/32 | 100 | 0.9 / 1.0 / 1.1 | 0.24, 0.24 | 0.504 / 0.501 / 0.496 | 0.13 |
+| 1/64 | 100 | 0.9 / 1.0 / 1.1 | 0.25, 0.25 | 0.503 / 0.500 / 0.496 | 0.14 |
+| 1/64 | 20 | 0.9 / 1.0 / 1.1 | 0.38, 0.38 | 0.505 / 0.500 / 0.497 | 0.23 |
+
+The same mismatch with placement in voltage units, at the same mean hazard: 0.541 and 0.467.
+
+- With a 10 % noise mismatch, placement in probability units leaves a race bias of at most about 0.6 %, against
+  about 4 % for placement in voltage units: **about 7 times smaller**. This is the coordinator's prediction that the
+  σ-dependence falls to a logarithmic one.
+- The one-sided stop overshoots its target (the "winner's curse"): the hazard at stop is 0.20 to 0.38 instead of
+  0.2, and the overshoot grows with smaller d and smaller n. It is the same for both cells, so it does not bias the
+  race, but it raises the tie share.
+- Not modelled: slow noise (correlated reads), the holder's choice of the start point within d, a real counter, the
+  AND cell's errors. White noise only.
