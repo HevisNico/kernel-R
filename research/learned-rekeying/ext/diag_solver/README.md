@@ -1,5 +1,25 @@
 # Phase 2: are the step-D failures numerical? (diagnostic, coordinator's machine, not counted)
 
+## In short
+
+- **The question.** In phase 2, 20 of the first 60 simulations crashed before the end. Was it the circuit or the
+  simulator?
+- **The answer: the simulator.** Away from 27 °C, ngspice has trouble finding where to start the simulation. It crashes
+  in one of two ways:
+  1. **It starts, but prints a warning on the way** ("singular matrix"). The frozen code stops as soon as it sees that
+     warning, even when ngspice recovered by itself. This is the case for 17 simulations.
+  2. **It cannot start.** ngspice then uses a fallback that is too short. That fallback leaves one neuron stuck
+     "fired" from the very start. This is the case for 4 simulations.
+- **Two fixes, tested on failed cases.**
+  1. Ignore the warning when ngspice recovered: the three cases rerun now get past the start.
+  2. Make the fallback longer (400 µs instead of 10 µs): the neuron starts at rest.
+
+  Neither fix changes a simulation that already worked.
+- **Still to check:** that the fixed simulations run to the end (results below when known).
+- **Not a simulator problem:** a separate effect in the circuit itself at high temperature, see the last section.
+
+The details follow.
+
 Decided by the repository owner on 2026-12-04 at about 14:15 UTC, before any of these runs.
 
 The protocol freezes the simulator settings. A failed chain is a result, and is never rerun with other settings.
@@ -91,3 +111,24 @@ fails, and then one of three things happens:
   15 "fatal simulator message" chains). ngspice's hint names stimulus-control nodes (`ksc2_01`, `vtsc2_01#branch`,
   `vampc2_01#branch`), not the cell's transistors;
 - everything fails: the 10 us fallback leaves c1_0 fired (the 4 "xc1_0.p" chains).
+
+## A separate finding, not a simulator problem: one more write at high temperature
+
+**In short.** At 60–85 °C, a neuron that sits right at its limit can need one more write than its calibration
+predicted. At 27 °C and below this was not seen. It changed the sign of one key bit (XOR3_37912 at 85 °C, ff).
+
+**Details.**
+- Every word misprediction of phase 2 so far is of this kind. At its condition, stage D put the number of writes the
+  cell needs just under a whole number: 1.9966, 1.9859, 2.9608 and 1.8916 writes. The network run then needed one
+  write more.
+- Cells just above a whole number always matched.
+- Cells just below one matched too at 27 °C and colder.
+- So in the network the firing threshold sits slightly higher than in calibration at high temperature, by a cell-dependent
+  amount: at least 0.003 write at 60 °C, and up to at least 0.1 write (about 0.3 mV) at 85 °C, ff.
+- A likely cause: in stage D, the pulses arrive 2.4 µs after the start of the slot; in the network, after routing,
+  30 to 55 µs after.
+- The memories do not drift before training: at most 0.1 µV.
+- XOR3_37912's c3_0, which never fired, follows from its upstream cell c2_0 flipping sign. c2_0 then stopped sending
+  it pulses.
+- **For a key:** cells within about 0.1 write of a whole number need a safety margin at high temperature, or a
+  calibration done with the network's own timing.
