@@ -12,7 +12,8 @@ This folder studies the sign of the first one, before and after training, as a p
    [`CAMPAIGN_GAPS.json`](CAMPAIGN_GAPS.json)).
 2. **25 new network runs** on 4 v6 instances, with the training calendar changed (order, function learned, ports
    trained). Every bit was predicted from the instance's v6 calibration only, and the predictions were hashed
-   before the first run started ([`PLAN.md`](PLAN.md), [`PREDICTIONS.json`](PREDICTIONS.json)).
+   before the runs ([`PLAN.md`](PLAN.md), [`PREDICTIONS.json`](PREDICTIONS.json)). The order rests on a declared
+   timestamp (`PREDICTIONS.written_at`): predictions and results were committed together, so git cannot show it.
 3. **An adversary who watches every spike and its timing**, in the v6 records ([`leakage.py`](leakage.py) →
    [`LEAKAGE.json`](LEAKAGE.json)).
 

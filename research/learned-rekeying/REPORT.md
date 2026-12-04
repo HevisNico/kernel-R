@@ -13,7 +13,9 @@
 - **25 new runs, 25 held.** On 4 XOR3 instances, every training word and every final sign (100 of each) was the one
   predicted from the v6 calibration alone, with no abstention: in reversed or interleaved lesson order, with the same
   circuit trained for XNOR, and with parts of the training removed. The 5 predicted flips all occurred, and no bit
-  flipped where none was predicted. 4 of the runs were noisy.
+  flipped where none was predicted. 21 runs are noiseless: in a deterministic simulator they show that the network
+  follows the calibration's arithmetic. Only the 4 noisy runs test robustness, and they come from 2 independent
+  noise draws (each noisy instance used one noise seed for both of its variants).
 - **What the bit depends on.** Not on the order of the lessons, not on the function learned, only on which ports
   are trained and on how many writes each cell makes by itself.
 - **An outsider who watches every spike** learns nothing about the bits of the cells whose two ports are written
@@ -92,12 +94,16 @@ gives the calibration's end gap within 1.2 µV (median 0.3 µV) on all 492 cells
 
 [`PLAN.md`](PLAN.md) gives the variants, the choice of the four instances and the rule for noisy runs. The
 predictions ([`PREDICTIONS.json`](PREDICTIONS.json), sha256 `a7298cf6…`) were written at 17:31:27 UTC and the first
-run started at 17:32:18 UTC. [`predict.py`](predict.py) regenerates the same bytes from a fresh clone.
+run started at 17:32:18 UTC, by the declared timestamp `PREDICTIONS.written_at`. That order cannot be checked in git:
+predictions and results were committed together. [`predict.py`](predict.py) regenerates the same bytes from a fresh
+clone.
 
 ### Verdicts
 
 **25 of 25 runs held.** In each run the memories before any write were v6's N0 values bit for bit (same mismatch
-draw), and every training word and final sign was the predicted one ([`RESULTS.json`](RESULTS.json)).
+draw), and every training word and final sign was the predicted one ([`RESULTS.json`](RESULTS.json)). What this
+covers: 21 runs are noiseless, so they show that the simulated network follows the calibration's arithmetic; only
+the 4 noisy runs, from 2 independent noise draws, test robustness.
 
 | Variant | Runs held | What it shows |
 |---|---|---|
@@ -179,10 +185,11 @@ Established, in SKY130 transistor-level simulation (27 °C, typical corner with 
 - each cell's bit after training is computed from that cell's calibration;
 - it does not depend on the order of the lessons, nor on the function learned;
 - it depends on which ports are trained, as predicted to the µV;
-- the four noisy runs kept every sign.
+- the four noisy runs (2 independent noise draws) kept every sign.
 
 Not established:
-- **Small numbers.** 4 instances, chosen on their calibration, and 4 noisy runs.
+- **Small numbers.** 4 instances, chosen on their calibration, and 4 noisy runs from 2 independent noise draws.
+- **Order of predictions and runs** rests on a declared timestamp, not on git (one commit holds both).
 - **Simulation only.** No silicon; no temperature, supply or process corner; no transistor noise (see the
   [noise study](../network-noise-study/README.md)).
 - **No security claim.**
