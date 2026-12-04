@@ -132,6 +132,26 @@ node by node.
   run draws its own mismatch. An early comparison made that way had suggested the fix was not neutral. It was
   meaningless, so only seeded comparisons count.
 
+## All step-D failures so far (16:20 UTC, 33 failed chains)
+
+**In short.** 30 of the 32 step-D failures belong to the two start problems that the fixes address. Two are real
+ngspice aborts that the fixes do not cover. One chain failed at the inverters under overload (its rerun was decided
+earlier).
+
+| What happened | Chains | Fix |
+|---|---|---|
+| Warning at the start, ngspice recovered, the frozen code stopped | 22 | fix 1 (confirmed by F1, F2) |
+| A neuron's latch fired at the start (`xc1_0.p`, `xc1_1.p`) | 8 | fix 2 (O1 running) |
+| "Timestep too small" right at the first time point (XOR3_36320, 85 °C, tt) | 1 | not covered |
+| "Timestep too small" in the middle of step D, on stimulus node `ksc1_12` (XOR3_57347, -40 °C, ss) | 1 | not covered |
+| Inverter step timed out under overload (XOR3_14328, -40 °C, tt) | 1 | the declared rerun |
+
+How the 22 are known to be the warning case: the record keeps only the last 2000 characters of ngspice's output. In
+all 22, those characters end with ngspice's normal stop notice ("tran simulation interrupted" after `stop when`), and
+contain no other fatal message. The warning sits earlier in the same output, as F1's and F2's logs show.
+
+The supplementary run takes every step-D failure, the two uncovered ones included, and reports what happens to them.
+
 ## One picture for both classes
 
 At 27 °C, tt, the transient's start converges at once (dynamic gmin stepping). Away from it, dynamic gmin stepping
