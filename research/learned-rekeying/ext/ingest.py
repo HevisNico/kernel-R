@@ -27,7 +27,7 @@ def unpack(data, name, dest):
         return dict(ok=False, why=f"sha256 {digest[:16]} does not match the name's {tag}")
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:xz") as tar:
         members = {m.name: tar.extractfile(m).read() for m in tar.getmembers() if m.isfile()}
-    mf = [k for k in members if k.endswith("/MANIFEST.json")]
+    mf = [k for k in members if k.count("/") == 1 and k.endswith("/MANIFEST.json")]   # the bundle's own manifest
     if len(mf) != 1:
         return dict(ok=False, why="no single MANIFEST.json")
     worker = mf[0].split("/")[0]
@@ -36,17 +36,18 @@ def unpack(data, name, dest):
            if hashlib.sha256(members.get(f"{worker}/{rel}", b"")).hexdigest() != h]
     if bad:
         return dict(ok=False, why=f"files differ from the manifest: {bad[:5]}")
+    top = {f"{worker}/STATUS.json", f"{worker}/MANIFEST.json"}      # the bundle's own: kept per bundle
     for path, b in members.items():
-        if ".." in Path(path).parts or Path(path).is_absolute():
+        if ".." in Path(path).parts or Path(path).is_absolute() or not path.startswith(f"{worker}/"):
             return dict(ok=False, why=f"unsafe path {path}")
         p = dest / path
-        if path.endswith(("STATUS.json", "MANIFEST.json")):
+        if path in top:
             p = dest / worker / "bundles" / name.replace(".tar.xz", "") / Path(path).name
         if p.exists() and p.read_bytes() != b:
             return dict(ok=False, why=f"{p} exists and differs")
     for path, b in members.items():
         p = dest / path
-        if path.endswith(("STATUS.json", "MANIFEST.json")):
+        if path in top:
             p = dest / worker / "bundles" / name.replace(".tar.xz", "") / Path(path).name
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(b)
