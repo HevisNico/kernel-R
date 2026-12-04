@@ -152,7 +152,8 @@ exceedance rechecks margins, never refutes).
   - Both attempts are published (the first with its partial files and status). The rerun's record is the one judged.
   - **Where a rerun is recorded.** A stage D rerun is in the reruns block of the record commit (C.6). A rerun in
     N0–N3 happens after the record commit; it is recorded in that stage's published status file and in its
-    `*.interrupted1` files on the results branch, with any later ENV_RESUMES entry.
+    `*.interrupted1` files on the results branch. Every results publication (N0–N3 and the result) also carries a
+    snapshot of the resume log, `env/ENV_RESUMES.<kind>.json`, so a later ENV_RESUMES entry is published there.
   - A second platform interruption of the same step is a failure (`interrupted twice`); there is no third attempt.
   - **A simulator failure is never rerun.** A timeout is never rerun.
   - **Environment on resume.** On a resume after a platform interruption, a difference in the static environment
