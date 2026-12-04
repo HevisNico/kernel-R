@@ -8,7 +8,8 @@ gap0 = D/record.json scans.u0, D_p = scans.D, n_p = number of silent reads (s) o
 that write port p (both: ports 1 and 2; either: group 0 -> port 1, group 1 -> port 2; copy: port 1). This linear model
 reproduces the calibration's own end gap on all 492 cells of campaign v6 within 1.2 uV, sign always right.
 Variants: ref, rev, rr, xnor keep every unit (order and wiring change, not which ports write); mask_or_g1 drops the
-group-1 unit of c2_0; mask_out drops c3_0's unit.
+group-1 unit of c2_0; mask_or_g0 drops the group-0 unit of c2_0 (added later, for the re-keying test of
+ext/REKEY_TEST.md; it assumes that dropping a unit changes no other unit's word); mask_out drops c3_0's unit.
 Noisy runs: a sign is predicted only where |final gap| > NOISY_MARGIN (else: abstain).
 """
 import hashlib
@@ -20,8 +21,8 @@ import sys
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 NOISY_MARGIN_V = 0.5e-3   # twice the largest noisy-vs-noiseless deviation of a gap seen in campaign v6 (0.23 mV)
-MASKS = {"mask_or_g1": {("c2_0", 1)}, "mask_out": {("c3_0", 0)}}   # (cell, group) units dropped
-VARIANTS = ("ref", "rev", "rr", "xnor", "mask_or_g1", "mask_out")
+MASKS = {"mask_or_g1": {("c2_0", 1)}, "mask_or_g0": {("c2_0", 0)}, "mask_out": {("c3_0", 0)}}   # (cell, group) dropped
+VARIANTS = ("ref", "rev", "rr", "xnor", "mask_or_g1", "mask_or_g0", "mask_out")
 
 
 ANALYSIS = ("origin/evidence/campaign-v6-analysis", "research/layered-networks/campaign-v6/analysis/RESULTS.json")

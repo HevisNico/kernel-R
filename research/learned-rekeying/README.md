@@ -17,7 +17,8 @@ This folder studies the sign of the first one, before and after training, as a p
 3. **An adversary who watches every spike and its timing**, in the v6 records ([`leakage.py`](leakage.py) →
    [`LEAKAGE.json`](LEAKAGE.json)).
 
-Results: [**REPORT.md**](REPORT.md). Nothing here is preregistered in the sense of the campaigns: there is no
+Results: [**REPORT.md**](REPORT.md). An extension to 17 instances, noise seeds, temperatures and process corners is
+prepared in [`ext/`](ext/README.md). Nothing here is preregistered in the sense of the campaigns: there is no
 preregistration commit, and the four instances were chosen on their calibration.
 
 ## Files

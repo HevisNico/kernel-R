@@ -1,0 +1,73 @@
+{
+ "question": "Does the corrected start (ngspice control command 'optran 1 1 1 100n 400u 0' before tran) change a simulation that starts normally?",
+ "source_code": "ngspice 42 (Debian source 42+ds), src/frontend/init.c: the built-in default is 'optran 1 1 1 100n 10u 0'. The command sets: plain operating-point iteration on, gmin stepping (1 = dynamic), source stepping (1 = gillespie), then the transient-op fallback's step, final time and ramp. So the corrected start changes only the fallback's final time, 10 us -> 400 us; src/spicelib/analysis/cktop.c runs the fallback only after every other method has failed.",
+ "seeded_normal_start": {
+  "deck": "L1 deck with the tt_mm section instead of sf_mm, setseed 15785 + reset, the session's .spiceinit",
+  "plain": {
+   "notes": [
+    "Note: Starting dynamic gmin stepping",
+    "Note: Dynamic gmin stepping completed"
+   ],
+   "initial_nodes": 963,
+   "initial_sha256": "574aa8caf531847b7c60104b002ebc73fe1e05145392949dd7e020199ac83c91",
+   "values": [
+    "v(xc1_0.p)[0] = 1.3359344273877690e-06",
+    "v(xc1_0.p)[length(time)-1] = 1.3359344274989647e-06",
+    "v(xc1_0.vq)[0] = 1.2499999786945215e+00",
+    "v(xc1_0.cmpm)[0] = 1.3890865967417108e-06"
+   ]
+  },
+  "corrected": {
+   "notes": [
+    "Note: Starting dynamic gmin stepping",
+    "Note: Dynamic gmin stepping completed"
+   ],
+   "initial_nodes": 963,
+   "initial_sha256": "574aa8caf531847b7c60104b002ebc73fe1e05145392949dd7e020199ac83c91",
+   "values": [
+    "v(xc1_0.p)[0] = 1.3359344273877690e-06",
+    "v(xc1_0.p)[length(time)-1] = 1.3359344274989647e-06",
+    "v(xc1_0.vq)[0] = 1.2499999786945215e+00",
+    "v(xc1_0.cmpm)[0] = 1.3890865967417108e-06"
+   ]
+  },
+  "identical": true
+ },
+ "unseeded_probes_are_not_reproducible": {
+  "note": "Without setseed, the same deck gave different starts on two runs (each run draws its own mismatch). An early plain-vs-corrected comparison made that way was therefore meaningless; only seeded comparisons count.",
+  "plain_run1": [
+   "Note: Starting dynamic gmin stepping",
+   "Warning: Dynamic gmin stepping failed",
+   "Note: Starting true gmin stepping",
+   "Warning: True gmin stepping failed",
+   "Note: Starting source stepping",
+   "Warning: source stepping failed",
+   "Note: Transient op started",
+   "Note: Transient op finished successfully"
+  ],
+  "plain_run2": [
+   "Note: Starting dynamic gmin stepping",
+   "Warning: Dynamic gmin stepping failed",
+   "Note: Starting true gmin stepping",
+   "Warning: True gmin stepping failed",
+   "Note: Starting source stepping",
+   "Warning: source stepping failed",
+   "Note: Transient op started",
+   "Note: Transient op finished successfully"
+  ],
+  "corrected_run1": [
+   "Note: Starting dynamic gmin stepping",
+   "Note: Dynamic gmin stepping completed"
+  ],
+  "corrected_run2": [
+   "Note: Starting dynamic gmin stepping",
+   "Warning: Dynamic gmin stepping failed",
+   "Note: Starting true gmin stepping",
+   "Warning: True gmin stepping failed",
+   "Note: Starting source stepping",
+   "Warning: source stepping failed",
+   "Note: Transient op started",
+   "Note: Transient op finished successfully"
+  ]
+ }
+}
