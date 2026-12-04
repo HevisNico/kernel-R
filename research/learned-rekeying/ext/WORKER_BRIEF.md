@@ -50,7 +50,10 @@ Your first message gives you `EXT_COMMIT` (the pinned commit of the extension) a
    - When it returns, read its last line. If `all_ended` is false, run it again.
    - Deliver (step 4) whenever jobs have finished, also while the runner is running; at least once per runner call.
 3. **When phase 1 has ended:** deliver the rest, send the coordinator the counts (`runner.py show $WORK/out1`), then
-   wait for its message before phase 2. Phase 2 runs the same way, with `2` and `$WORK/out2`.
+   wait for its message before phase 2. Phase 2 runs the same way, with `2`, `$WORK/out2` and `work=$WORK`:
+   `python3 -I runner.py run JOBS.json W<nn> 2 $WORK/out2 work=$WORK`. Without `work=$WORK` the runner looks for
+   the frozen trees in /home/user/work (the coordinator's layout) and every chain fails. The pinned briefs of
+   69e814b9 and 5bce44d3 omit it; the coordinator's phase-2 message gives it.
 4. **Delivery.** k counts 1, 2, 3, …
    - `python3 -I bundle.py pack $WORK/out1 W<nn> 1 $WORK/W<nn>_p1_<k>.tar.xz`
    - `python3 -I bundle.py push $WORK/transfer W<nn> $WORK/W<nn>_p1_<k>.tar.xz $KR`
