@@ -76,8 +76,12 @@ used to abort 30 to 60 s in.
   - F2, XOR3_15785 at 60 °C, tt: the words are sssFF, between the same instance's ssFF at 0 °C and ssssFF at 85 °C
     (phase 2).
 
-So the 15 "fatal simulator message" failures are the frozen code stopping on a warning, not a circuit that cannot be
-simulated. F3 (-40 °C, ss) is still running.
+**Result (16:42 UTC): F3, XOR3_36320 at -40 °C, ss, ran to the end too.**
+- Every step is done (D 6228 s); the deck check is ok; the warning was recovered once, at the start.
+- At this cold, slow corner every cell fires after one write (words sFF), against two or three at 27 °C.
+
+So the "fatal simulator message" failures are the frozen code stopping on a warning, not a circuit that cannot be
+simulated: 3 of 3 cases tested (85 °C tt, 60 °C tt, -40 °C ss) run to the end.
 
 ## The four "failed: xc1_0.p" chains: the initial operating point's fallback
 
