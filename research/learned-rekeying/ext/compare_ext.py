@@ -31,14 +31,19 @@ def sgn(x):
     return "+" if x > 0 else "-"
 
 
+PILOT = "W00"                  # the pilot's test archive (tooling check, not counted) is never read
+
+
 def find(dest, rel):
-    hits = sorted(Path(dest).glob(f"W*/{rel}"))
+    hits = [h for h in sorted(Path(dest).glob(f"W*/{rel}")) if h.relative_to(dest).parts[0] != PILOT]
     return hits[0] if hits else None
 
 
 def status_of(dest):
     st = {}
     for f in sorted(Path(dest).glob("W*/bundles/*/STATUS.json")):
+        if f.relative_to(dest).parts[0] == PILOT:
+            continue
         for k, v in json.loads(f.read_text()).items():
             if not k.startswith("_"):
                 st[k] = v

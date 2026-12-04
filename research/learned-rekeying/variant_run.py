@@ -12,6 +12,10 @@ VARIANT
   mask_or_g1  the `or` cell (layer 2) is never trained on its group 1: its port 2 is never written
   mask_out    the `out` cell (layer 3) is never trained
   xnor        the same deck (same cells, same mismatch draw), trained for x0 xnor x1 (specs/xnor3.json)
+  adv_replay  the campaign's calendar, then an adversary with every write gate open replays the two training
+              patterns (10, 01), alternated, 5 times each, before the tests
+  adv_off_a   the same, with the two other patterns (00, 11), 10 times each, in a random order (seed 1)
+  adv_off_b   the same as adv_off_a in another random order (seed 2)
 INSTANCE   XOR3_<seed>
 ROUND      0 = no noise (default); n > 0 = noise2/noise3 noise with noise seed 10*seed + n
 ns=N       with ROUND > 0: the noise seed (FAKEPID) is N instead of 10*seed + ROUND (noise2.noise_seed replaced in
@@ -32,7 +36,21 @@ import noise2  # noqa: E402
 import spec as specmod  # noqa: E402
 
 OVERLAY = "config_inverter_c5.json"
-VARIANTS = ("ref", "rev", "rr", "mask_or_g1", "mask_out", "xnor")
+VARIANTS = ("ref", "rev", "rr", "mask_or_g1", "mask_out", "xnor", "adv_replay", "adv_off_a", "adv_off_b")
+# The adversary's traffic, after the campaign's training and before the tests: every cell's write gate open, every
+# layer routed, one input pattern per slot.
+ADVERSARY = {"adv_replay": dict(patterns=((1, 0), (0, 1)), rounds=5, seed=None),     # the training patterns, alternated
+             "adv_off_a": dict(patterns=((0, 0), (1, 1)), rounds=10, seed=1),         # the other two, random order
+             "adv_off_b": dict(patterns=((0, 0), (1, 1)), rounds=10, seed=2)}         # the same, another order
+
+
+def adversary_sequence(variant):
+    import random
+    a = ADVERSARY[variant]
+    seq = [p for _ in range(a["rounds"]) for p in a["patterns"]]
+    if a["seed"] is not None:
+        random.Random(a["seed"]).shuffle(seq)
+    return seq
 
 
 def one_round(net, s, k, unit, state, lessons, words, calc, log):
@@ -81,6 +99,12 @@ def make_train(variant):
                 for u, st_ in zip(units, states):
                     while st_:
                         one_round(net, s, k, u, st_, lessons, words, calc, log)
+        if variant in ADVERSARY:
+            every = {f"c{k}_{i}" for k, layer in enumerate(s["layers"], 1) for i in range(len(layer["nodes"]))}
+            for n, pat in enumerate(adversary_sequence(variant)):
+                net.slot("adversary", specmod.rails(s, pat), len(s["layers"]), {}, every,
+                         dict(pattern=list(pat), adversary=variant, order=n))
+                log(f"adversary {variant} slot {n}: pattern {''.join(map(str, pat))}")
         for x in specmod.patterns(s["m"]):
             r_ = net.slot("test", specmod.rails(s, x), len(s["layers"]), {}, set(), dict(pattern=[int(b) for b in x]))
             tests.append(len(net.slots) - 1)
