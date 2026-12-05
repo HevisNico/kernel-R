@@ -107,3 +107,8 @@ case: 1,468 and 1,432 networks. Every final was unique and equal to the theorem'
   conservative check.
 - **Machine-checked in Lean** (`Lean/`, no `sorry`; see `Lean/README.md`). The bridge to the repository's guarded
   cell covers one cell with zero initial gains and zero bias.
+
+## Timed extension
+
+`timed/TIMED.md` extends the theorem to arrival timing within reads, for a timed abstraction. Native transfer is
+open, and is broken for b.
