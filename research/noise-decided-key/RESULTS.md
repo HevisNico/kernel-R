@@ -264,3 +264,10 @@ Plan committed before any noisy run ([order/PLAN_ORDER.md](order/PLAN_ORDER.md),
 the reads allowed after the freeze classed 17 of 17 natural ties and 21 of 21 late losers (winner included)
 correctly; 39 of 40 runs overall (run 339, an incomplete race, read as "intermediate"). Without the two runs re-run
 after a tooling defect (302, 304): 16 of 16 and 20 of 20. One mismatch sample, injected noise, ideal router.
+
+## T4: surviving the first read lowers the probability of landing afterwards (4–5 December 2026)
+
+Plan committed before the runs ([PLAN_T4.md](PLAN_T4.md), da85c46a); report [RESULTS_T4.md](RESULTS_T4.md). The
+hazard at the first read after entering the in-air state is about three times the mean hazard of the following reads:
+r = 3.32 (95 % bootstrap 2.07–5.12) at 440 µs, 2.72 (1.18–5.29) at 1320 µs; a constant hazard is refuted in both arms.
+This is about when a cell lands, not about who wins a race.
