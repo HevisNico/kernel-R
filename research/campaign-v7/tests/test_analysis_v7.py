@@ -16,8 +16,8 @@ LESSONS = [dict(layer=1, cell=0, group=0, round=j, slot=10 + j) for j in range(3
 TESTS = {"0": 30, "1": 31, "2": 32, "3": 33}
 
 
-def run(diffs=(), step="done", status="done", outside=(), own=False, twice=False):
-    return dict(step=step, record_status=status, own_check=own, outside=list(outside), interrupted_twice=twice,
+def run(diffs=(), step="done", status="done", outside=(), own=False, why=None):
+    return dict(step=step, record_status=status, own_check=own, outside=list(outside), why=why,
                 diffs=None if diffs is None else list(diffs), lessons=LESSONS, tests=TESTS)
 
 
@@ -45,9 +45,12 @@ class Categories(unittest.TestCase):
         self.assertEqual(A.category(arm(refused=["x"]), "sham"), (None, None))             # sham: not a trim
         self.assertEqual(A.category(arm(seal=False), "sham")[0], "stage D failed")
         runs = {n: run() for n in A.RUNS}
-        runs["N3"] = run(step="interrupted", twice=True)
+        runs["N3"] = run(None, step="rerun audit failed", status=None, why="attempt 1: x: bytes differ")
         runs["N1"] = run([LETTER])
-        self.assertEqual(A.category(arm(runs=runs), "sham")[0], "interrupted twice")      # category order wins
+        self.assertEqual(A.category(arm(runs=runs), "sham")[0], "rerun audit failed")     # category order wins
+        runs["N2"] = run(None, step="interrupted beyond the D-5 limit", status=None)
+        self.assertEqual(A.category(arm(runs=runs), "sham")[0], "interrupted beyond the D-5 limit")
+        runs["N2"] = run()
         runs["N3"] = run()
         c, d = A.category(arm(runs=runs), "sham")
         self.assertEqual((c, d["round"], d["detail"]["slot"]), ("differs", "N1", 11))

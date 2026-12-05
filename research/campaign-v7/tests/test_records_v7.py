@@ -67,12 +67,14 @@ class Setup(unittest.TestCase):
 
 class Records(Setup):
     def test_reruns_and_env_resumes_in_record(self):
-        rr = dict(D_sham=dict(rerun=1, first_attempt=dict(status="interrupted"), moved_to=["sham/D.interrupted1"]))
+        rr = dict(D_sham=dict(rerun=1, attempts=[dict(attempt=1, status="interrupted", moved_to=["sham/D.interrupted1"],
+                                                   audit=dict(ok=True, files=1, logs=1))], audited="t", audit_ok=True))
         er = [dict(static_sha256="b" * 64, kernel_change=dict(old="k1", new="k2", stale_steps=["XOR3_11111/D_sham"]))]
         rec = RC.record("rehearsal", "K01", self.base, "a" * 64, [dict(self.pairs[0], reruns=rr), self.pairs[1]],
                         None, er)
         r = {x["seed"]: x for x in rec["seeds"]}
         self.assertEqual(r[11111]["reruns"]["D_sham"]["rerun"], 1)
+        self.assertTrue(r[11111]["reruns"]["D_sham"]["attempts"][0]["audit"]["ok"])
         self.assertEqual(r[22222]["reruns"], {})
         self.assertEqual(rec["env_resumes"][0]["kernel_change"]["new"], "k2")
         self.assertIn("env_resumes", json.loads(RC.dumps(rec)))

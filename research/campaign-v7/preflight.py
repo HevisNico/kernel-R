@@ -20,7 +20,7 @@ run(plan_raw, root): if an item fails, nothing is written but a line of OUTROOT/
 stops (Refused) naming the failing items: no step runs and nothing is published; the machine is fixed and relaunched.
 The first passing preflight is written once to OUTROOT/PREFLIGHT.json and goes into the record commit (records_v7),
 so a resumed driver adds a log line but leaves the recorded preflight, and so the record, unchanged.
-After a passed preflight the rules stay as they were: a failed step is a result, the only rerun is D-5's.
+After a passed preflight the rules stay as they were: a failed step is a result, the only reruns are D-5's.
 """
 import hashlib
 import json

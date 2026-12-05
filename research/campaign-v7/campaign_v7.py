@@ -16,12 +16,24 @@ the trim session's writes, then stage_d6 unchanged), v5 (stage_d7 augment) and t
 barrier: N0 of both arms, then N1, N2, N3 of both arms (arms.py stagen, the sealed commands replayed, D-2). Every pair
 runs its four rounds in both arms, whatever stage D gave, as long as the arm's seal is done.
 
-D-5, ONE AUTOMATIC RERUN: a step found "interrupted" (it was running when the driver or the machine stopped: the
-mechanical definition of v6's resume rule) is rerun once, automatically; its first attempt is kept in the status
-(`reruns`, written before the rerun starts) and its output folder renamed <folder>.interrupted1. A second
-interruption, a failure or a timeout is final. A resume is refused, before the preflight and writing nothing, while a child
-of a stale step is still alive (a live process whose command line is the step's recorded argv: only the driver died). The rerun is noted as rerun 1 in `reruns`, and RECORD.json carries
-every pair's `reruns` block.
+D-5, UP TO THREE AUTOMATIC RERUNS: a step found "interrupted" (it was running when the driver or the machine stopped:
+the mechanical definition of v6's resume rule) is rerun automatically, at most MAX_RERUNS = 3 times. The k-th
+interruption of a step (k = 1, 2, 3) moves its output folders to <folder>.interrupted<k> and its log to
+<step>.interrupted<k>.log, and adds attempt k to the step's `reruns` entry (argv, started, found_at, why, moved_to,
+rerun_at), saved before rerun k starts. A 4th interruption is final: the step's status becomes "interrupted beyond
+the D-5 limit", a result; its partial output stays in place. A failure or a timeout is final at any attempt. A resume
+is refused, before the preflight and writing nothing, while a child of a stale step is still alive (a live process
+whose command line is the step's recorded argv: only the driver died).
+
+PREFIX AUDIT (prefix_audit): when a step with reruns completes, each interrupted attempt is compared, mechanically,
+with the completed one: (a) every file the attempt wrote is byte-identical to the completed attempt's file of the same
+path (a symbolic link: the same target), session.log excepted; (b) each session.log, normalised (CR and CR/LF read as
+line ends, trailing blanks dropped, ngspice's wall-clock progress lines - "Reference value" - removed), is a line
+prefix of the completed attempt's normalised log: every complete line equal, and a last line cut mid-write (no final
+line end) a prefix of the corresponding line. The result per attempt (ok, or the first mismatch) is written into the
+step's `reruns` entry, so it is in RECORD.json for calib and stage D and in status/<stage>.json for N0-N3. A failed
+audit makes the step's status "rerun audit failed", a result (its outputs are kept and recorded). A completed or
+failed step is never rerun. The audit runs once, also when the driver stopped between the completion and the audit.
 
 NO LOCAL PATH IN WHAT IS PUBLISHED: status.json keeps the absolute argv (the orphan guard needs them), but the status
 published with each stage is a copy (PAIR/public/status.<stage>.json) in which neutral() replaces OUTROOT, the repo,
@@ -58,6 +70,10 @@ import draw_v7  # noqa: E402
 import preflight  # noqa: E402
 
 PY = sys.executable
+MAX_RERUNS = 3                                                    # D-5: reruns per step
+BEYOND = "interrupted beyond the D-5 limit"
+AUDIT_FAILED = "rerun audit failed"
+PROGRESS = b"Reference value"                                     # ngspice's wall-clock progress lines
 ARMS = ("selftrim", "sham")
 ROUNDS = (1, 2, 3)
 PLACEHOLDERS = HERE / "PLACEHOLDERS.json"
@@ -196,23 +212,59 @@ class Pair(V6.Instance):
         self.save()
 
     # ---------------------------------------------------------------------------------------- D-5
+    @staticmethod
+    def out_paths(outputs):
+        """The paths a step's attempt is moved by: each output's folder, or the output itself at the pair's top."""
+        return sorted({str(Path(o).parent) if str(Path(o).parent) != "." else o for o in outputs})
+
     def step(self, name, argv, outputs, kind, cwd, cores=1):
         st = self.status["steps"].get(name)
         reruns = self.status.setdefault("reruns", {})
-        if st and st["status"] == "interrupted" and name not in reruns:
+        if st and st["status"] == "interrupted":
+            r = reruns.get(name, {})
+            k = len(r.get("attempts", [])) + 1
+            if k > MAX_RERUNS:
+                st.update(status=BEYOND, why=f"interruption {k}: D-5 allows {MAX_RERUNS} reruns")
+                self.save()
+                return False
             moved = []
-            for rel in sorted({str(Path(o).parent) if str(Path(o).parent) != "." else o for o in outputs}):
+            for rel in self.out_paths(outputs):
                 src = self.dir / rel
-                if src.exists():
-                    dst = src.with_name(src.name + ".interrupted1")
-                    if dst.exists():
-                        raise Refused(f"refused: {dst} exists: a second rerun of {name}")
+                if src.exists() or src.is_symlink():
+                    dst = src.with_name(f"{src.name}.interrupted{k}")
+                    if dst.exists() or dst.is_symlink():
+                        raise Refused(f"refused: {dst} exists: rerun {k} of {name} was already prepared")
                     src.rename(dst)
                     moved.append(str(dst.relative_to(self.dir)))
-            reruns[name] = dict(rerun=1, first_attempt=st, moved_to=moved, rerun_at=V6.now())    # saved BEFORE the rerun starts
+            log, kept = self.dir / f"{name}.log", None
+            if log.exists():
+                kept = f"{name}.interrupted{k}.log"
+                log.rename(self.dir / kept)
+            att = dict(attempt=k, status=st["status"], argv=st.get("argv"), started=st.get("started"),
+                       found_at=st.get("found_at"), why=st.get("why"), moved_to=moved, log=kept, rerun_at=V6.now())
+            reruns[name] = dict(rerun=k, attempts=r.get("attempts", []) + [att])   # saved BEFORE rerun k starts
             del self.status["steps"][name]
             self.save()
-        return super().step(name, argv, outputs, kind, cwd, cores)
+        ok = super().step(name, argv, outputs, kind, cwd, cores)
+        r = reruns.get(name)
+        if ok and r and not r.get("audited"):
+            return self.audit(name, outputs, r)
+        return ok
+
+    def audit(self, name, outputs, r):
+        """The prefix audit of every interrupted attempt of NAME against its completed attempt (module docstring)."""
+        bad = []
+        for a in r["attempts"]:
+            pairs = [(m, re.sub(r"\.interrupted\d+$", "", m)) for m in a["moved_to"]]
+            a["audit"] = prefix_audit(self.dir, pairs)
+            if not a["audit"]["ok"]:
+                bad.append(f"attempt {a['attempt']}: {a['audit']['first_mismatch']}")
+        r["audited"] = V6.now()
+        r["audit_ok"] = not bad
+        if bad:
+            self.status["steps"][name].update(status=AUDIT_FAILED, why="; ".join(bad))
+        self.save()
+        return not bad
 
     # ---------------------------------------------------------------------------------------- the step graph
     def cores_of(self):
@@ -381,6 +433,72 @@ def all_of(fn, items, errors, what):
                 errors.append(dict(job=what, item=repr(futs[f])[:80], error=repr(e)))
 
 
+def norm_log(data):
+    """(lines, cut): a session.log normalised for the prefix audit: CR and CR/LF read as line ends, trailing blanks
+    dropped, progress lines removed; CUT: the data ends without a line end (its last line was cut mid-write; a cut
+    line that may be the start of a progress line is dropped)."""
+    data = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    cut = bool(data) and not data.endswith(b"\n")
+    lines = data.split(b"\n")
+    if not cut:
+        lines = lines[:-1]
+    elif PROGRESS in lines[-1] or (lines[-1].strip() and PROGRESS.startswith(lines[-1].strip())):
+        lines, cut = lines[:-1], False
+    out = [ln if cut and i == len(lines) - 1 else ln.rstrip(b" \t") for i, ln in enumerate(lines) if PROGRESS not in ln]
+    return out, cut
+
+
+def log_prefix(a, b):
+    """None if session.log bytes A (an interrupted attempt) are a line prefix of B (the completed attempt), both
+    normalised; else the first mismatch."""
+    la, cut = norm_log(a)
+    lb, _ = norm_log(b)
+    for i, x in enumerate(la):
+        if i >= len(lb):
+            return f"line {i + 1} beyond the completed log's {len(lb)} lines"
+        last_cut = cut and i == len(la) - 1
+        if (x != lb[i]) and not (last_cut and lb[i].startswith(x)):
+            return f"line {i + 1} differs: {x[:60]!r} vs {lb[i][:60]!r}"
+    return None
+
+
+def prefix_audit(pair_dir, pairs):
+    """dict(ok, files, logs[, first_mismatch]): the prefix audit of one interrupted attempt. PAIRS: [(moved path,
+    completed path)] relative to PAIR_DIR (a folder, or a file at the pair's top)."""
+    pd = Path(pair_dir)
+    n_files = n_logs = 0
+
+    def walk(p):
+        if p.is_symlink() or p.is_file():
+            yield Path()
+            return
+        for dp, dns, fns in os.walk(p):
+            for x in sorted(fns) + sorted(d for d in dns if (Path(dp) / d).is_symlink()):
+                yield (Path(dp) / x).relative_to(p)
+            dns[:] = sorted(d for d in dns if not (Path(dp) / d).is_symlink())
+
+    for moved, done in pairs:
+        for rel in walk(pd / moved):
+            a, b = pd / moved / rel, pd / done / rel
+            shown = str(Path(done) / rel)
+            if not (b.exists() or b.is_symlink()):
+                return dict(ok=False, files=n_files, logs=n_logs, first_mismatch=f"{shown}: not in the completed attempt")
+            if a.is_symlink() or b.is_symlink():
+                if not (a.is_symlink() and b.is_symlink() and os.readlink(a) == os.readlink(b)):
+                    return dict(ok=False, files=n_files, logs=n_logs, first_mismatch=f"{shown}: link differs")
+                n_files += 1
+            elif a.name == "session.log":
+                why = log_prefix(a.read_bytes(), b.read_bytes())
+                if why:
+                    return dict(ok=False, files=n_files, logs=n_logs, first_mismatch=f"{shown}: {why}")
+                n_logs += 1
+            elif a.read_bytes() != b.read_bytes():
+                return dict(ok=False, files=n_files, logs=n_logs, first_mismatch=f"{shown}: bytes differ")
+            else:
+                n_files += 1
+    return dict(ok=True, files=n_files, logs=n_logs)
+
+
 def local_roots(plan, root):
     """[(prefix, label)]: the machine's own paths that a published file must not show, with the neutral label that
     replaces each (OUTROOT, the repo, the kit and noise trees, the interpreter), as given and resolved."""
@@ -423,13 +541,13 @@ def public_status(p, name):
 
 def stage_files(pairs, name):
     """Per pair: its status as of the stage (the neutral copy, public_status); per arm, the run's record, trace
-    digest, trim log and extract sums, and the same files of a first attempt (<run>.interrupted1, C.8: both
-    attempts are published)."""
+    digest, trim log and extract sums, and the same files of each interrupted attempt (<run>.interrupted<k>, C.8: every
+    attempt is published)."""
     files = {}
     for p in pairs:
         files[f"{p.dir.name}/status/{name}.json"] = public_status(p, name)
         for arm in ARMS:
-            for run in (name, f"{name}.interrupted1"):
+            for run in (name, *(f"{name}.interrupted{k}" for k in range(1, MAX_RERUNS + 1))):
                 for f in ("noisy_record.json", "trace.digest.json", "TRIM_ACTIONS.json", "TRIM_VERIFY.json",
                           "extract/SHA256SUMS"):
                     src = p.dir / arm / run / f

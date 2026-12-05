@@ -137,32 +137,234 @@ class Runs(unittest.TestCase):
             self.assertNotIn("N0_sham", st)
             self.assertEqual(st["N3_selftrim"], "done")
 
-    def test_d5_one_rerun(self):
+
+class Died(BaseException):
+    """The driver stops (a platform interruption), as raised by a DyingPublisher."""
+
+
+LOG = [b"line %d of the session" % i for i in range(10)]
+
+
+def full_log(n):
+    """The completed attempt's session.log: LOG with ngspice progress lines (their values depend on the call N)."""
+    out = b""
+    for i, ln in enumerate(LOG):
+        out += ln + b"\n" + b" Reference value :  %d.%de-06 \r\n" % (n, i)
+    return out
+
+
+def partial_log(n, lines=4, extra=b""):
+    """An interrupted attempt's session.log: the first LINES lines, other progress lines, CR/LF and trailing blanks,
+    then a line cut mid-write."""
+    out = b""
+    for i, ln in enumerate(LOG[:lines]):
+        out += b" Reference value :  9.%d%de-06 \r" % (n, i) + ln + b"  \r\n"
+    return out + extra + LOG[lines][:7]
+
+
+class FakeD5(FakeChildren):
+    """Writes the step's outputs and a session.log in its first output's folder. DIE: names whose call writes a
+    partial attempt (partial_log and the first output; PARTIAL(folder, n) instead) and leaves the step running, as a
+    machine stopping mid-step does."""
+
+    def __init__(self, die=(), partial=None):
+        super().__init__()
+        self.die, self.partial, self.n = set(die), partial, 0
+
+    def __call__(self, argv, cwd, log, timeout):
+        name, pair = Path(log).stem, Path(log).parent
+        self.calls.append(name)
+        self.n += 1
+        outs = self.outputs[(pair.name, name)]
+        folder = pair / Path(outs[0]).parent
+        folder.mkdir(parents=True, exist_ok=True)
+        if name in self.die:
+            if self.partial:
+                self.partial(folder, self.n)
+            else:                                                        # its log so far, its first output
+                (folder / "session.log").write_bytes(partial_log(self.n))
+                (pair / outs[0]).write_text("{}\n")
+            Path(log).write_text("partial\n")
+            raise Died(name)
+        for o in outs:
+            (pair / o).write_text("{}\n" if o.endswith(".json") else f"{name}\n")
+        (folder / "session.log").write_bytes(full_log(self.n))
+        return 0, 0.0, False
+
+
+class DyingPublisher(R.LocalPublisher):
+    """The local publisher, but the driver dies at the first publication of a kind in DIE_ON (a step of that stage
+    was left running): nothing of that stage is published."""
+
+    def __init__(self, root, die_on=()):
+        super().__init__(root)
+        self.die_on = set(die_on)
+
+    def publish(self, kind, files):
+        if kind in self.die_on:
+            raise Died(kind)
+        super().publish(kind, files)
+
+
+def run_dying(t, fake, die_on=(), seeds=(11111,)):
+    """One driver run that may die (Died): the status left as the machine left it, a step still "running"."""
+    def pub(pl, root):
+        return DyingPublisher(root, die_on)
+    try:
+        return run(t, plan(seeds=list(seeds)), fake, publisher=pub)
+    except Died:
+        return None
+
+
+def n1_status(t):
+    return json.loads((Path(t) / "XOR3_11111" / "status.json").read_text())
+
+
+class D5(unittest.TestCase):
+    """Up to three reruns per step, the 4th interruption final, the prefix audit (module docstring of campaign_v7)."""
+
+    def test_reruns_1_to_3_then_final(self):
         with tempfile.TemporaryDirectory() as t:
-            run(t, plan(seeds=[11111]), FakeChildren(fail={"N1_selftrim", "N2_selftrim", "N3_selftrim"}))
-            sp = Path(t) / "XOR3_11111" / "status.json"
-            st = json.loads(sp.read_text())
-            st["steps"]["N1_selftrim"]["status"] = "running"            # as if the machine stopped mid-run
-            st["steps"]["N2_selftrim"]["status"] = "failed"
-            sp.write_text(json.dumps(st))
-            (Path(t) / "XOR3_11111" / "selftrim" / "N1").mkdir(parents=True)        # its partial output
-            fake = FakeChildren()
-            res = run(t, plan(seeds=[11111]), fake)
-            steps = res["pairs"][0]["steps"]
-            self.assertEqual(steps["N1_selftrim"], "done")               # rerun once
-            self.assertEqual(steps["N2_selftrim"], "failed")             # a failure is final
-            self.assertEqual(fake.calls, ["N1_selftrim"])
-            st = json.loads(sp.read_text())
-            self.assertEqual(st["reruns"]["N1_selftrim"]["first_attempt"]["status"], "interrupted")
-            self.assertEqual(st["reruns"]["N1_selftrim"]["rerun"], 1)
-            self.assertTrue((Path(t) / "XOR3_11111" / "selftrim" / "N1.interrupted1").is_dir())
-            # a second interruption is final
-            st["steps"]["N1_selftrim"]["status"] = "running"
-            sp.write_text(json.dumps(st))
-            fake = FakeChildren()
-            res = run(t, plan(seeds=[11111]), fake)
-            self.assertEqual(res["pairs"][0]["steps"]["N1_selftrim"], "interrupted")
-            self.assertEqual(fake.calls, [])
+            for k in range(1, 4):
+                self.assertIsNone(run_dying(t, FakeD5(die={"N1_selftrim"}), die_on={"N1"}))
+                st = n1_status(t)
+                self.assertEqual(st["steps"]["N1_selftrim"]["status"], "running")
+                self.assertEqual(st.get("reruns", {}).get("N1_selftrim", {}).get("rerun", 0), k - 1)
+            fake = FakeD5(die={"N1_selftrim"})
+            self.assertIsNone(run_dying(t, fake, die_on={"N1"}))      # rerun 3, interrupted again (the 4th time)
+            st = n1_status(t)
+            self.assertEqual(st["reruns"]["N1_selftrim"]["rerun"], 3)
+            fake = FakeD5()
+            res = run_dying(t, fake)                                     # the 4th interruption is final
+            self.assertNotIn("N1_selftrim", fake.calls)
+            st = n1_status(t)
+            self.assertEqual(st["steps"]["N1_selftrim"]["status"], R.BEYOND)
+            atts = st["reruns"]["N1_selftrim"]["attempts"]
+            self.assertEqual([a["attempt"] for a in atts], [1, 2, 3])
+            for a in atts:
+                self.assertEqual(a["status"], "interrupted")
+                for key in ("started", "found_at", "rerun_at", "moved_to", "argv"):
+                    self.assertIn(key, a)
+                self.assertEqual(a["moved_to"], [f"selftrim/N1.interrupted{a['attempt']}"])
+                self.assertEqual(a["log"], f"N1_selftrim.interrupted{a['attempt']}.log")
+                self.assertTrue((Path(t) / "XOR3_11111" / a["log"]).is_file())
+            self.assertTrue((Path(t) / "XOR3_11111" / "selftrim" / "N1").is_dir())  # the 4th attempt stays in place
+            self.assertEqual(res["pairs"][0]["steps"]["N1_selftrim"], R.BEYOND)
+            pub = json.loads((Path(t) / "PUBLISHED" / "N1" / "XOR3_11111" / "status" / "N1.json").read_text())
+            self.assertEqual(pub["steps"]["N1_selftrim"]["status"], R.BEYOND)
+            self.assertEqual(len(pub["reruns"]["N1_selftrim"]["attempts"]), 3)
+            for k in (1, 2, 3):                                          # every attempt's files are published
+                self.assertTrue((Path(t) / "PUBLISHED" / "N1" / "XOR3_11111" / "selftrim" / f"N1.interrupted{k}" /
+                                 "noisy_record.json").is_file())
+            fake = FakeD5()
+            run_dying(t, fake)                                           # final: never run again
+            self.assertNotIn("N1_selftrim", fake.calls)
+
+    def test_two_reruns_audit_passes(self):
+        with tempfile.TemporaryDirectory() as t:
+            run_dying(t, FakeD5(die={"N1_selftrim"}), die_on={"N1"})
+            run_dying(t, FakeD5(die={"N1_selftrim"}), die_on={"N1"})
+            fake = FakeD5()
+            res = run_dying(t, fake)
+            self.assertEqual(sorted(fake.calls), sorted(["N1_selftrim"] + [f"N{n}_{a}" for n in (2, 3) for a in R.ARMS]))
+            self.assertEqual(res["pairs"][0]["steps"]["N1_selftrim"], "done")
+            r = n1_status(t)["reruns"]["N1_selftrim"]
+            self.assertEqual(r["rerun"], 2)
+            self.assertTrue(r["audit_ok"])
+            self.assertEqual([a["audit"] for a in r["attempts"]], [dict(ok=True, files=1, logs=1)] * 2)
+            pub = json.loads((Path(t) / "PUBLISHED" / "N1" / "XOR3_11111" / "status" / "N1.json").read_text())
+            self.assertTrue(pub["reruns"]["N1_selftrim"]["audit_ok"])
+            self.assertEqual(pub["reruns"]["N1_selftrim"]["attempts"][1]["audit"]["ok"], True)
+
+    def audit_fails(self, partial, why):
+        with tempfile.TemporaryDirectory() as t:
+            run_dying(t, FakeD5(die={"N1_selftrim"}, partial=partial), die_on={"N1"})
+            res = run_dying(t, FakeD5())
+            st = n1_status(t)
+            self.assertEqual(st["steps"]["N1_selftrim"]["status"], R.AUDIT_FAILED)
+            self.assertEqual(res["pairs"][0]["steps"]["N1_selftrim"], R.AUDIT_FAILED)
+            r = st["reruns"]["N1_selftrim"]
+            self.assertFalse(r["audit_ok"])
+            self.assertFalse(r["attempts"][0]["audit"]["ok"])
+            self.assertIn(why, r["attempts"][0]["audit"]["first_mismatch"])
+            self.assertIn(why, st["steps"]["N1_selftrim"]["why"])
+            self.assertIn("outputs", st["steps"]["N1_selftrim"])       # the completed outputs are kept, recorded
+            self.assertEqual(st["steps"]["N2_selftrim"]["status"], "done")
+            pub = json.loads((Path(t) / "PUBLISHED" / "N1" / "XOR3_11111" / "status" / "N1.json").read_text())
+            self.assertFalse(pub["reruns"]["N1_selftrim"]["audit_ok"])
+            fake = FakeD5()
+            run_dying(t, fake)                                           # a result: never rerun
+            self.assertNotIn("N1_selftrim", fake.calls)
+
+    def test_audit_fails_on_a_differing_file(self):
+        def partial(f, n):
+            (f / "session.log").write_bytes(partial_log(n))
+            (f / "TRIM_ACTIONS.json").write_text('{"other": 1}\n')
+        self.audit_fails(partial, "selftrim/N1/TRIM_ACTIONS.json: bytes differ")
+
+    def test_audit_fails_on_a_non_prefix_log(self):
+        def partial(f, n):
+            (f / "session.log").write_bytes(partial_log(n, extra=b"an extra line\n"))
+        self.audit_fails(partial, "selftrim/N1/session.log: line 5 differs")
+
+    def test_audit_fails_on_a_file_the_completed_attempt_lacks(self):
+        def partial(f, n):
+            (f / "stray.json").write_text("{}\n")
+        self.audit_fails(partial, "selftrim/N1/stray.json: not in the completed attempt")
+
+    def test_log_prefix_rules(self):
+        full = full_log(1)
+        self.assertIsNone(R.log_prefix(partial_log(2), full))           # progress lines, CR/LF, blanks, a cut line
+        self.assertIsNone(R.log_prefix(b"", full))
+        self.assertIsNone(R.log_prefix(full.replace(b"\r\n", b"\n"), full))
+        self.assertIsNone(R.log_prefix(partial_log(2)[:-7] + b" Reference val", full))   # a cut progress line
+        self.assertIn("line 5 differs", R.log_prefix(partial_log(2) + b"\r\n", full))   # a short line, complete
+        self.assertIn("line 1 differs", R.log_prefix(b"line 0 of the sessioN\n", full))
+        self.assertIn("line 5 differs", R.log_prefix(partial_log(2)[:-7] + b"line 4 of the sessionX", full))
+        self.assertIn("beyond", R.log_prefix(full + b"line 10\n", full))
+
+    def test_stage_d_rerun_audit_in_record(self):
+        self.record_case("D_sham", "sham/D.interrupted1")
+
+    def test_calib_rerun_audit_in_record(self):
+        self.record_case("calib", "calib.interrupted1")
+
+    def record_case(self, step, moved):
+        """STEP stops mid-step before the record commit: the record commit carries its rerun and the audit."""
+        import os
+        import subprocess
+        os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+
+        class DyingGit(R.GitPublisher):
+            die = True
+
+            def record(self, pairs):
+                if DyingGit.die:
+                    raise Died("record")
+                return super().record(pairs)
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            g = lambda *a, cwd=t: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+            g("init", "-q", "--bare", str(t / "r.git"))
+            g("init", "-q", str(t / "s"))
+            (t / "s" / "README").write_text("x")
+            g("add", "README", cwd=t / "s")
+            g("commit", "-q", "-m", "base", cwd=t / "s")
+            g("push", "-q", str(t / "r.git"), "HEAD:refs/heads/main", cwd=t / "s")
+            p = plan(mode="rehearsal", seeds=[11111], remote=str(t / "r.git"), base=g("rev-parse", "HEAD", cwd=t / "s"))
+            with self.assertRaises(Died):
+                run(t / "out", p, FakeD5(die={step}), publisher=DyingGit)
+            st = json.loads((t / "out" / "XOR3_11111" / "status.json").read_text())
+            self.assertEqual(st["steps"][step]["status"], "running")
+            DyingGit.die = False
+            res = run(t / "out", p, FakeD5(), publisher=DyingGit)
+            self.assertEqual(res["job_errors"], [])
+            rec = json.loads((t / "out" / "RECORD.json").read_text())
+            r = rec["seeds"][0]["reruns"][step]
+            self.assertEqual((r["rerun"], r["audit_ok"]), (1, True))
+            self.assertEqual(r["attempts"][0]["audit"], dict(ok=True, files=1, logs=1))
+            self.assertEqual(r["attempts"][0]["moved_to"], [moved])
+            self.assertEqual([rec["seeds"][0]["arms"][a]["status"] for a in R.ARMS], ["done", "done"])
 
 
 def fake_env(kernel="k1", ngspice="n1"):
@@ -193,7 +395,8 @@ class OrphanGuard(unittest.TestCase):
             fake = FakeChildren()
             run(t, plan(seeds=[11111]), fake)                            # the orphan gone: an ordinary D-5 rerun
             self.assertEqual(fake.calls, ["N3_sham"])
-            self.assertEqual(json.loads(sp.read_text())["reruns"]["N3_sham"]["rerun"], 1)
+            r = json.loads(sp.read_text())["reruns"]["N3_sham"]
+            self.assertEqual((r["rerun"], r["audit_ok"]), (1, True))
 
     def test_refused_resume_writes_nothing(self):
         """A live child, a kernel-only difference: cmd_run refuses before the preflight and set_env."""
@@ -392,11 +595,11 @@ class NoLocalPaths(unittest.TestCase):
                       FakeChildren(), publisher=R.GitPublisher)
             self.assertEqual(res["job_errors"], [])
             rec = json.loads((t / "out" / "RECORD.json").read_text())
-            fa = rec["seeds"][0]["reruns"]["D_sham"]["first_attempt"]["argv"]
+            fa = rec["seeds"][0]["reruns"]["D_sham"]["attempts"][0]["argv"]
             self.assertEqual(fa[0], "$PY")
             self.assertEqual(fa[2], "$REPO/research/campaign-v7/arms.py")
             self.assertEqual(fa[-1], "inverters=$OUTROOT/XOR3_11111/inv/x.json")
-            self.assertEqual(json.loads((pd / "status.json").read_text())["reruns"]["D_sham"]["first_attempt"]["argv"],
+            self.assertEqual(json.loads((pd / "status.json").read_text())["reruns"]["D_sham"]["attempts"][0]["argv"],
                              first)                                   # the local status keeps the absolute argv
             bad = [str(t), str(t.resolve()), str(R.HERE.parent.parent), R.PY]
             hits, n = [], 0

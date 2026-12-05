@@ -11,7 +11,7 @@ runs as a pair on the same mismatch and noise: a self-trim arm and a sham arm (s
 | `arms.py` | the calibration session (noise seed 10 S + 4) and the trim session of each arm in stage D, N0 and N1-N3 (sealed commands replayed, D-2) |
 | `boundary_check.py` | the mechanical controller-boundary check over the action logs (form, then a replay on the latch bits alone) |
 | `preflight.py` | the blocking preflight (C.8), the driver's first step on each machine: envcheck_layered4, the kit and noise worktrees at their pinned commits and clean, their pdk links at the pinned model commit, the files the steps read, disk; a failure runs and publishes nothing; the first passing result goes into the record commit |
-| `campaign_v7.py` | the runner: v6's step machinery reused, the pair graph, D-5 (one rerun after an interruption), D-13 (2x2 option) |
+| `campaign_v7.py` | the runner: v6's step machinery reused, the pair graph, D-5 (up to three reruns after interruptions, with a prefix audit), D-13 (2x2 option) |
 | `analysis_v7.py` | the two-arm analysis (draft C.1-C.4.3): holds, failure categories, paired tables, exact one-sided McNemar, Clopper-Pearson bound, conformity, restricted comparison, letters against outputs, A.6 checks from the sealed Lean record |
 | `naive.py` | the naive predictors (C.5) and the proof-budget report (D.2) |
 | `eta.py` | the trim write's noise term eta_K3 in the K3 budget (D.4), a wrapper of v6's budget, byte-identical at 0 |

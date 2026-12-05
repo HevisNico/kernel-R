@@ -9,8 +9,8 @@ THE FACTS of one arm of one seed (dict):
   eligible      the v6 eligibility of the arm's sealed prediction (A.2: kernel K0, margin rule, bound (a))
   room          room_K3 of the sealed prediction
   trim_refused  [reasons]: the A.6 conditions met (self-trim arm only; empty for the sham arm)
-  runs          {N0..N3: run facts}: step (status of the driver step: done, failed, timeout, interrupted, missing),
-                interrupted_twice, record_status (the record's status), own_check (the record's own check stopped it),
+  runs          {N0..N3: run facts}: step (status of the driver step: done, failed, timeout, interrupted, "interrupted
+                beyond the D-5 limit", "rerun audit failed", missing), why (the driver's reason), record_status (the record's status), own_check (the record's own check stopped it),
                 outside [(port, slot)] (arrivals out of their sealed ranges), diffs (compare_d2.differences against
                 the arm's K0 seal, None when not compared), lessons (the record's lessons), tests (its test slots)
   checks        [problems] of the blocking checks for the arm (boundary audit A.8, replay equality, ...)
@@ -37,8 +37,8 @@ RUNS = ("N0", "N1", "N2", "N3")
 NOISY = ("N1", "N2", "N3")
 N_PAIRS = 60
 ALPHA = Fraction(5, 100)
-CATEGORIES = ("not eligible", "no room at K3", "trim not applicable", "stage D failed", "interrupted twice",
-              "simulator failure", "timeout", "stopped by its own check", "arrival out of range", "differs",
+CATEGORIES = ("not eligible", "no room at K3", "trim not applicable", "stage D failed",
+              "interrupted beyond the D-5 limit", "rerun audit failed", "simulator failure", "timeout", "stopped by its own check", "arrival out of range", "differs",
               "check failed")
 LETTER_CLASSES = ("all agree", "training letters differ only", "a cell bit differs, outputs right",
                   "an output is wrong and a letter differs", "an output is wrong and no letter differs")
@@ -60,8 +60,8 @@ def run_failure(r):
     """The run's own failure category and detail, or None (C.2's order, restricted to one run)."""
     r = r or {}
     st = r.get("step")
-    if r.get("interrupted_twice"):
-        return "interrupted twice", None
+    if st in ("interrupted beyond the D-5 limit", "rerun audit failed"):
+        return st, r.get("why")
     if st in (None, "missing"):
         return "check failed", "run not started"
     if st == "interrupted":
@@ -363,7 +363,7 @@ def run_facts(spec, arm_dir, n, step):
     import seal as sealmod
     import spec as specmod
     st = (step or {}).get("status", "missing")
-    f = dict(step=st, interrupted_twice=st == "interrupted" and bool((step or {}).get("rerun")), record_status=None,
+    f = dict(step=st, why=(step or {}).get("why"), record_status=None,
              own_check=False, outside=[], diffs=None, lessons=[], tests={}, obs=None)
     rec_path = Path(arm_dir) / n / "noisy_record.json"
     if not rec_path.is_file():
@@ -392,7 +392,7 @@ def facts_of(pair_dir, spec, boundary=None):
     import seal as sealmod
     pd = Path(pair_dir)
     status = json.loads((pd / "status.json").read_text())
-    steps, reruns = status.get("steps", {}), status.get("reruns", {})
+    steps = status.get("steps", {})
     plan = json.loads((pd / "calib" / "PLAN.json").read_text()) if (pd / "calib" / "PLAN.json").is_file() else None
     out = {}
     for arm in ARMS:
@@ -415,8 +415,6 @@ def facts_of(pair_dir, spec, boundary=None):
             f["trim_refused"] += trim_lean_conditions(pred, plan)
         for n in RUNS:
             step = steps.get(f"{n}_{arm}")
-            if step is not None:
-                step = dict(step, rerun=f"{n}_{arm}" in reruns)
             f["runs"][n] = run_facts(spec, pd / arm, n, step)
         if boundary is not None:
             f["checks"] = list(boundary.get(arm, []))
