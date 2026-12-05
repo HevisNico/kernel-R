@@ -12,7 +12,7 @@ bash research/order-necessity/Lean/check.sh
 
 The script follows `research/network-stability/check.sh`. It needs the pinned core package `proof/lean` (Lean
 v4.35.0, Mathlib `v4.35.0`, `lake exe cache get` already run). It compiles the unmodified learned-coincidence chain
-`Target → … → LayeredMonotoneTarget`, then `OrderNecessity`, `OrderBridge` and `OrderAudit` with
+`Target → … → LayeredMonotoneTarget`, then `OrderNecessity`, `OrderBridge`, …, `OrderLocation`, `OrderKey` and `OrderAudit` with
 `-DwarningAsError=true`. It fails if `sorryAx` appears in the audit. The script is not wired into CI yet; the
 workflow `.github/workflows/network-stability.yml` was left untouched.
 
@@ -28,6 +28,7 @@ workflow `.github/workflows/network-stability.yml` was left untouched.
 | `OrderTwoPort.lean` | Two-port Lemmas N and A for the campaign |
 | `OrderSufficiency.lean` | Sufficient conditions for a unique final (`../sufficiency/SUFFICIENCY.md`): Thm 1 network form, Thm 6, single-cell Thms 2, 3(a), 4, examples |
 | `OrderLocation.lean` | Lemma L (location): an unflagged cell has an order-independent final whatever happens upstream; C3a corollary; structural witnesses imply not flagged |
+| `OrderKey.lean` | Owner-amendable record: a 3-SAT gadget for every 3-CNF `φ`; two honest finals differing at one port; `X ↦ Y` in one read iff the read encodes a satisfying assignment; any other write leaves a permanent witness bit |
 | `OrderAudit.lean` | `#print axioms` for the main statements |
 | `check.sh` | Compile and audit |
 
@@ -249,3 +250,39 @@ assumed about other cells, so upstream cells may compete.
   so latency does not exist in this model.
 - Equality of `canFire` with the plan's "can be pulsed" in hardware. `canFire` ignores firing tests, so it is an
   over-approximation by construction.
+
+## Owner-amendable record (`OrderKey.lean`)
+
+Everything here is proved **for an arbitrary 3-CNF formula** `φ` (`CNF`: `m` clauses of exactly three literals over
+`nv` variables; a clause may repeat a literal). Nothing is instance-checked. The network `net φ` is built by a
+function of `φ` on the unchanged `Net` model, cap 1.
+
+**Gadget.** Lines: `lit i b` (literal `xᵢ` if `b`, `¬xᵢ` otherwise), `h`, `go`. Cells in topological order (index
+`Kind.idx`): target (ports `h`, `go`), relay (`go`), one clause witness per clause (its three literal lines and the
+relay output), then per variable a detector (`xᵢ`, `¬xᵢ`) followed by its contradiction witness (`h` and the
+detector output). Thresholds in write units: 2 on detectors, 1 elsewhere (the owner's "seuil 1/2" for the 0.5/1.5 of
+`slack.py`). Curriculum `curr φ = {A, B}`, `A = univ.erase go` (`h` and all literals), `B = univ`.
+
+**Explicit finals.** `st a b` puts `a` on the target's `go` port, `b` on the relay port, 0 on the clause-relay ports
+and on the contradiction witnesses' detector ports, and 1 everywhere else. `X = st 0 1` ("A first"),
+`Y = st 1 1` ("B first"). `afterX L` is the explicit response of `X` to any read `L`: the target's `go` port is set
+iff `go ∈ L ∧ h ∉ L`; the relay port of clause `j` iff `go ∈ L` and `L` misses clause `j`; the detector port of the
+contradiction witness `i` iff `xᵢ, ¬xᵢ ∈ L ∧ h ∉ L`.
+
+| Statement | Content |
+|---|---|
+| `X_reach`, `Y_reach`, `X_final`, `Y_final` | (1) `X` and `Y` are reachable finals of `curr φ` (`X = A;B`, `Y = B`) |
+| `X_ne_Y_iff` | (1) `X p ≠ Y p ↔ p = tGo`: they differ exactly at the target's `go` port |
+| `reach_iff`, `finals_iff` | the reachable states are `0`, `st 0 0`, `X`, `Y`; the reachable finals are exactly `X` and `Y` |
+| `stepX` | `step X L = afterX L` for every read `L` |
+| `stepX_eq_Y_iff` | `step X L = Y ↔ Opens φ L` (`go ∈ L`, `h ∉ L`, no complementary pair, every clause hit) |
+| `key_works` | (2) `φ.Sat a ⇒ step X (key a) = Y`, `key a = {go} ∪ {lit i (a i)}` |
+| `only_keys`, `only_keys_sat` | (3) `step X L = Y ⇒ Opens φ L`, hence some `a` with `φ.Sat a` agrees with every literal of `L` |
+| `tamper` | (4) `step X L ≠ X`, `≠ Y` ⇒ some clause-relay port `cRel j` or detector port `wD i` has `Y p < step X L p` |
+| `run_ne_of_lt`, `tamper_forever` | (4) by `step_ge`, `W p < g p` ⇒ `run g Ls ≠ W` for every list of reads; so after a failed read neither `Y` nor `X` is ever reached |
+| `lie_iff_sat` | (5) `(∃ L, step X L = Y) ↔ ∃ a, φ.Sat a` |
+| `recover_X_iff`, `reach_Y_after` | (5) `X` is reachable again after a read iff the read wrote nothing; `Y` is reachable after a read only if it wrote nothing or was a key |
+
+All lines (literals, `h`, `go`) are controllable, so "a read over the controllable lines" is any `Finset Line`.
+The simulation `slack.py` (cap 1, the same cells and thresholds) is the reference semantics; the Lean statements
+cover all formulas rather than the 400 sampled ones.
