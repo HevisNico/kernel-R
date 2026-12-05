@@ -121,7 +121,7 @@ half-integer thresholds of `closure.py` correspond to the integer `⌈θ⌉`.
 
 `Offsets.GNet` replaces the rule `θ_c ≤ Σ_{p∈S} g p` with an arbitrary Boolean test `test c S g` per cell and pulsed
 set. Its only requirement, `mono`, is monotonicity in the gains of the ports of `S`; so the test reads only those
-gains (port independence, `test_congr`). It need not be monotone in `S`: the old `fires_mono` is replaced by a version
+gains (port independence, `test_congr`; built into the model by `mono`, not proved, so the Lean is no evidence for (P) in hardware). It need not be monotone in `S`: the old `fires_mono` is replaced by a version
 between reachable states that uses the absence of competition. The stop value `kStop c S` is the least `k` at which
 the test passes on the uniform state `k`, or `cap`.
 
@@ -147,7 +147,7 @@ the test passes on the uniform state `k`, or `cap`.
 | `trained_observed` | the schedule clause of `Cell.Trained` implies its `groupObserved` clause |
 | `final_is_stop` | every final of curriculum `{S}` is `groupWrites g (stop g)` |
 | `cell_noCompetition`, `cell_final_is_expected`, `cell_fair_run` | the group masks of a gate are disjoint; training all groups, in any fair order, ends at `expectedWrites` |
-| `node_lessons`, `cascade_node_final` | in a valid `Cascade`, the lessons a node receives through its frozen lower layers are its group masks (`Node.Valid`), so its training has no competition and ends at `expectedWrites` |
+| `node_lessons`, `cascade_node_final` | in a valid `Cascade`, the lessons a node receives through its frozen lower layers are its group masks (`Node.Valid`), so its training has no competition and ends at `expectedWrites`. The absence of competition holds **by design**: `Node.Valid` already fixes disjoint group masks. Whole-cascade runs and lower layers still learning are not covered |
 
 Not covered: a whole-cascade run. `GNet.step` lets every silent pulsed cell write in every lesson, whereas cascade
 training writes only at the addressed node with lower layers frozen. Identifying the two needs an addressed-write
@@ -200,7 +200,7 @@ Formalises `../sufficiency/SUFFICIENCY.md` on the unchanged model (`Net`, `step`
 | `Net.final_eq_anchoredFormula_of_noCompetition`, `Net.formula_eq_anchoredFormula` | the no-competition theorem as a corollary; consistency `formula K = anchoredFormula K` |
 | `Cell.final_eq_formula`, `Cell.final_unique` | Thm 2: one cell, non-empty anchored lessons, any `θ`, `C` ⇒ the final is `min(C, ⌈θ/|B|⌉)` on each block, 0 on ports in no lesson (derived from Thm 6) |
 | `Cell.two_finals` | Thm 3(a): `1 ≤ θ ≤ C`, non-empty lessons, a port in some lesson but in no minimal lesson ⇒ two distinct reachable finals |
-| `Cell.two_lessons_unique_iff` | Thm 4: lessons `S`, `T`, `S ∩ T ≠ ∅`, `S \ T ≠ ∅`, `T \ S ≠ ∅`, `θ ≤ C` ⇒ (unique final ⇔ `NoKill S T θ`) |
+| `Cell.two_lessons_unique_iff` | Thm 4: lessons `S`, `T`, `S ∩ T ≠ ∅`, `S \ T ≠ ∅`, `T \ S ≠ ∅`, `θ ≤ C` ⇒ (unique final ⇔ `NoKill S T θ`). **Non-nested pairs only;** the nested case of paper Thm 4 (via the covered-kill lemma) is not formalised |
 | `Cell.example_unique_final` | `{012, 034}`, `θ = 6`, any `C ≥ 6`: the only reachable final is `(4,2,2,2,2)` |
 | `Cell.example_competition_anchored` | `{a}, {b}, {a,b}`: competition, yet anchored |
 
