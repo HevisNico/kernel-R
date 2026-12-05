@@ -1,0 +1,78 @@
+import OrderBridge
+import OrderSufficiency
+import OrderHidden
+import OrderTwoPort
+import OrderLocation
+
+/-! Axiom audit: every listed theorem must depend only on
+`propext`, `Classical.choice` and `Quot.sound` (no `sorryAx`). -/
+#print axioms OrderNecessity.Net.final_eq_formula
+#print axioms OrderNecessity.Net.final_value
+#print axioms OrderNecessity.Net.fair_run_converges
+#print axioms OrderNecessity.Net.fair_final_unique
+#print axioms OrderNecessity.Net.order_trace_needs_competition
+#print axioms OrderNecessity.Bridge.stop_eq
+#print axioms OrderNecessity.Bridge.run_eq
+#print axioms OrderNecessity.Bridge.run_fires
+#print axioms OrderNecessity.Bridge.observed_eq
+#print axioms OrderNecessity.Bridge.final_is_stop
+#print axioms OrderNecessity.Hidden.fires_of_final
+#print axioms OrderNecessity.Hidden.final_behaviour_eq
+#print axioms OrderNecessity.Hidden.reachable_finals_behave_alike
+#print axioms OrderNecessity.Hidden.behaviour_hides_history
+#print axioms OrderNecessity.Hidden.hidden_memory_needs_competition
+#print axioms OrderNecessity.Hidden.Example.example_hidden
+#print axioms OrderNecessity.Offsets.GNet.final_eq_formula
+#print axioms OrderNecessity.Offsets.GNet.final_value
+#print axioms OrderNecessity.Offsets.GNet.fair_run_converges
+#print axioms OrderNecessity.Offsets.GNet.fair_final_unique
+#print axioms OrderNecessity.Offsets.GNet.order_trace_needs_competition
+#print axioms OrderNecessity.Offsets.thresholdNet_kStop
+#print axioms OrderNecessity.BridgeOffsets.kStop_cellNet
+#print axioms OrderNecessity.BridgeOffsets.stop_eq_closed
+#print axioms OrderNecessity.BridgeOffsets.run_eq
+#print axioms OrderNecessity.BridgeOffsets.run_fires
+#print axioms OrderNecessity.BridgeOffsets.observed_eq
+#print axioms OrderNecessity.BridgeOffsets.trained_observed
+#print axioms OrderNecessity.BridgeOffsets.final_is_stop
+#print axioms OrderNecessity.BridgeOffsets.cell_noCompetition
+#print axioms OrderNecessity.BridgeOffsets.cell_final_is_expected
+#print axioms OrderNecessity.BridgeOffsets.cell_fair_run
+#print axioms OrderNecessity.BridgeOffsets.cascade_node_final
+#print axioms OrderNecessity.TwoPort.lemmaN_F
+#print axioms OrderNecessity.TwoPort.lemmaN_R
+#print axioms OrderNecessity.TwoPort.lemmaN_differ
+#print axioms OrderNecessity.TwoPort.lemmaN_competition
+#print axioms OrderNecessity.TwoPort.lemmaA_final
+#print axioms OrderNecessity.TwoPort.lemmaA_fair
+#print axioms OrderNecessity.TwoPort.cell_mono2
+#print axioms OrderNecessity.TwoPort.threshold_mono2
+#print axioms OrderNecessity.TwoPort.threshold_stops
+#print axioms OrderNecessity.Net.final_unique_of_locallyConfluent
+#print axioms OrderNecessity.Net.final_unique_of_commute
+#print axioms OrderNecessity.Net.fair_final_unique_of_commute
+#print axioms OrderNecessity.Net.final_eq_anchoredFormula
+#print axioms OrderNecessity.Net.anchored_final_value
+#print axioms OrderNecessity.Net.final_unique_of_anchoredCompetition
+#print axioms OrderNecessity.Net.anchoredCompetition_of_noCompetition
+#print axioms OrderNecessity.Net.final_eq_anchoredFormula_of_noCompetition
+#print axioms OrderNecessity.Net.formula_eq_anchoredFormula
+#print axioms OrderNecessity.Cell.final_eq_formula
+#print axioms OrderNecessity.Cell.final_unique
+#print axioms OrderNecessity.Cell.two_finals
+#print axioms OrderNecessity.Cell.two_lessons_unique_iff
+#print axioms OrderNecessity.Cell.example_unique_final
+#print axioms OrderNecessity.Cell.example_competition_anchored
+#print axioms OrderNecessity.Location.fires_of_final_loc
+#print axioms OrderNecessity.Location.pulsed_sub_final
+#print axioms OrderNecessity.Location.final_pulsed_eq
+#print axioms OrderNecessity.Location.transient_eq_final
+#print axioms OrderNecessity.Location.location
+#print axioms OrderNecessity.Location.location_value
+#print axioms OrderNecessity.Location.location_eq
+#print axioms OrderNecessity.Location.fair_location
+#print axioms OrderNecessity.Location.diffCells_subset_flagged
+#print axioms OrderNecessity.Location.structural_not_flagged
+#print axioms OrderNecessity.Location.flagged_planFlagged
+#print axioms OrderNecessity.Location.diffCells_subset_planFlagged
+#print axioms OrderNecessity.Location.location_of_structural
