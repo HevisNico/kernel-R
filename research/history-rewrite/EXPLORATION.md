@@ -56,6 +56,43 @@ B = A + go. These theorems are proved for all φ, with no `sorry`:
 So the owner, who holds a satisfying assignment, can amend the record once and leave no trace. Any other attempt
 destroys the possibility of amending it and leaves permanent evidence.
 
+## Trace rigidity (Lean: `OrderRigidity.lean`)
+
+The setting is any net, any cap and any state whose gains are at most the cap. A read that writes nothing makes each
+cell fire iff its pulsed set is non-empty and θ ≤ |pulsed|·cap (`fires_of_silentRead`).
+
+So the full firing trace of a non-writing read does not depend on the state (`rigid`). No sequence of non-writing
+probes distinguishes two states, even an adaptive one (`traces_eq`, `adaptive_eq`). This strictly generalises Thm A.
+
+## Experiments on the record (discrete model and SKY130; development)
+
+- **Secret in the wiring (v1).** When the record is gated by a formula, any solution opens it. Solvers break planted
+  instances instantly, and non-writing probes rebuild the formula if internal firings are observable. Security there
+  is physical only.
+- **Secret in the lived order (v2).** The design uses a public wiring on a competition graph G and a secret order of
+  an honest curriculum. The key is the orientation of G the order induced. Exhaustive checks over 9 graphs up to K4
+  (all orders, all reads) show:
+  - one key per history;
+  - every failed write leaves an attributable witness;
+  - non-writing probes are history-independent, as trace rigidity predicts;
+  - capacity is the number of acyclic orientations of G, i.e. one bit per edge for a matching.
+- **Stock SKY130 cell (design F).** The key cells work with the stock 2.7 mV dose and no latch. One theorem: without
+  saturation, negation must cost a write. Otherwise go together with every honest key literal is a cheat, checked on
+  175 of 175 formulas, including unsatisfiable ones. So each key read leaves a sub-threshold imprint and can be used
+  once.
+- **Audit of v2: four holes, each shown on a single edge.**
+  1. **Fire latency.** It distinguishes clones, but it also leaks the order with no write. The read {h, s, a} has the
+     same discrete trace under both orders and a different analog margin.
+  2. **An attacker's marks are invisible to any verifier that does not write** (trace rigidity cuts both ways).
+     Verification must be destructive.
+  3. **Invisible amendment needs cap-1 saturation,** which design F removes. One must choose between invisibility
+     and stock cells.
+  4. **Latency fingerprints can be trimmed** through the presets.
+  
+  The coherent fix (history-independent timing cells, clocked outputs, an untrimmable fingerprint) moves towards a
+  PUF. Verdict: solid, not revolutionary. What is new is that the key arises from lived order, its capacity is
+  predicted from the wiring, it is invisible in behaviour, and wrong attempts are permanent by the learning law.
+
 ## Open
 
 - **Free probes.** Reads that write nothing leave no evidence. Do they leak the key through firing patterns?

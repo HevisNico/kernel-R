@@ -4,6 +4,7 @@ import OrderHidden
 import OrderTwoPort
 import OrderLocation
 import OrderKey
+import OrderRigidity
 
 /-! Axiom audit: every listed theorem must depend only on
 `propext`, `Classical.choice` and `Quot.sound` (no `sorryAx`). -/
@@ -95,3 +96,13 @@ import OrderKey
 #print axioms OrderNecessity.OrderKey.lie_iff_sat
 #print axioms OrderNecessity.OrderKey.recover_X_iff
 #print axioms OrderNecessity.OrderKey.reach_Y_after
+#print axioms OrderNecessity.Rigidity.fires_of_silentRead
+#print axioms OrderNecessity.Rigidity.rigid
+#print axioms OrderNecessity.Rigidity.fires_rigid
+#print axioms OrderNecessity.Rigidity.pulsed_rigid
+#print axioms OrderNecessity.Rigidity.trace_eq
+#print axioms OrderNecessity.Rigidity.traces_eq
+#print axioms OrderNecessity.Rigidity.no_silent_probe_distinguishes
+#print axioms OrderNecessity.Rigidity.adaptive_eq
+#print axioms OrderNecessity.Rigidity.history_eq_map
+#print axioms OrderNecessity.Rigidity.adaptive_is_fixed

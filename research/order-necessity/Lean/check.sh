@@ -17,7 +17,7 @@ export LEAN_PATH="$build:$core/.lake/build/lib/lean:$dependencies"
     lean -o "$build/$module.olean" "$module.lean"
   done
 )
-for module in OrderNecessity OrderBridge OrderHidden OrderOffsets OrderBridgeOffsets OrderTwoPort OrderSufficiency OrderLocation OrderKey; do
+for module in OrderNecessity OrderBridge OrderHidden OrderOffsets OrderBridgeOffsets OrderTwoPort OrderSufficiency OrderLocation OrderKey OrderRigidity; do
   lean -DwarningAsError=true -o "$build/$module.olean" "$module.lean"
 done
 audit=$(lean -DwarningAsError=true OrderAudit.lean)

@@ -12,7 +12,7 @@ bash research/order-necessity/Lean/check.sh
 
 The script follows `research/network-stability/check.sh`. It needs the pinned core package `proof/lean` (Lean
 v4.35.0, Mathlib `v4.35.0`, `lake exe cache get` already run). It compiles the unmodified learned-coincidence chain
-`Target → … → LayeredMonotoneTarget`, then `OrderNecessity`, `OrderBridge`, …, `OrderLocation`, `OrderKey` and `OrderAudit` with
+`Target → … → LayeredMonotoneTarget`, then `OrderNecessity`, `OrderBridge`, …, `OrderLocation`, `OrderKey`, `OrderRigidity` and `OrderAudit` with
 `-DwarningAsError=true`. It fails if `sorryAx` appears in the audit. The script is not wired into CI yet; the
 workflow `.github/workflows/network-stability.yml` was left untouched.
 
@@ -29,6 +29,7 @@ workflow `.github/workflows/network-stability.yml` was left untouched.
 | `OrderSufficiency.lean` | Sufficient conditions for a unique final (`../sufficiency/SUFFICIENCY.md`): Thm 1 network form, Thm 6, single-cell Thms 2, 3(a), 4, examples |
 | `OrderLocation.lean` | Lemma L (location): an unflagged cell has an order-independent final whatever happens upstream; C3a corollary; structural witnesses imply not flagged |
 | `OrderKey.lean` | Owner-amendable record: a 3-SAT gadget for every 3-CNF `φ`; two honest finals differing at one port; `X ↦ Y` in one read iff the read encodes a satisfying assignment; any other write leaves a permanent witness bit |
+| `OrderRigidity.lean` | Trace rigidity: a non-writing read on a bounded state fires iff `P_c ≠ ∅ ∧ θ_c ≤ |P_c|·cap`, so its trace does not depend on the state; probe collapse for fixed and adaptive probe sequences |
 | `OrderAudit.lean` | `#print axioms` for the main statements |
 | `check.sh` | Compile and audit |
 
@@ -286,3 +287,22 @@ contradiction witness `i` iff `xᵢ, ¬xᵢ ∈ L ∧ h ∉ L`.
 All lines (literals, `h`, `go`) are controllable, so "a read over the controllable lines" is any `Finset Line`.
 The simulation `slack.py` (cap 1, the same cells and thresholds) is the reference semantics; the Lean statements
 cover all formulas rather than the 400 sampled ones.
+
+## Trace rigidity (`OrderRigidity.lean`)
+
+`Bounded N g`: every gain is at most the cap. `Silent N g L`: `step g L = g` (the read writes nothing). No
+`CapSuffices` hypothesis (compare `Hidden.fires_final_eq`): the cap term stays in the statement. `trace N g L` is
+`fun c => fires g L c`. A `Strategy` maps the traces seen so far to the next lesson; `history N σ g m` is the list of
+the first `m` traces it sees on `g`, and `asked N σ g m` the lessons it asks.
+
+| Statement | Content |
+|---|---|
+| `Rigidity.fires_of_silentRead` | (T1) `Bounded g`, `Silent g L` ⇒ `fires g L c = decide (P.Nonempty ∧ θ_c ≤ P.card * cap)`, `P = pulsed g L c`. A silent pulsed cell that writes nothing has every pulsed port at the cap; a firing cell has sum ≤ `cap·|P|` |
+| `Rigidity.rigid`, `fires_rigid`, `pulsed_rigid` | (T1, corollary) two bounded states on which `L` writes nothing have the same `fires` and `pulsed` at every cell (DAG induction) |
+| `Rigidity.trace_eq`, `no_silent_probe_distinguishes` | the trace of a non-writing read is the same on any two bounded states |
+| `Rigidity.traces_eq` | (T2) for a list of lessons each writing nothing from `g` and from `h`: `Ls.map (trace g) = Ls.map (trace h)` |
+| `Rigidity.adaptive_eq` | if no lesson asked in the first `m` rounds writes (on `g` along its run, on `h` along its run), both runs see the same history and ask the same lessons |
+| `Rigidity.history_eq_map`, `adaptive_is_fixed` | the history is the trace sequence of the asked lessons; under `adaptive_eq`'s hypotheses the history on `h` is the fixed list `asked N σ g m` read on `h` |
+
+Reads here do not change the state (the hypotheses say they write nothing), so a probe that writes is outside the
+statement; such a probe changes the state, by `step_ge` permanently.
