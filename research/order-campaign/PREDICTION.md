@@ -1,7 +1,7 @@
 # Race-order campaign: R keeps the order, predictions
 
-**DRAFT, not frozen.** This file becomes the campaign's preregistration when it is frozen (§11). Code:
-`research/order-campaign-dev`.
+**Campaign preregistration, frozen.** Frozen on `research/order-campaign-freeze` (commit F, §11); code and text are
+recorded in `FREEZE.json`.
 - **What is hashed.** Its text is recorded by SHA-256 in the freeze commit, from its first byte to the line before
   the line that begins `## Appendix A`.
 - **The publishing commit.** After the rehearsal, a commit that adds only the exclusion list
