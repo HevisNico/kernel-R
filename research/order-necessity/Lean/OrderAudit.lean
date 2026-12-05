@@ -6,6 +6,7 @@ import OrderLocation
 import OrderKey
 import OrderRigidity
 import OrderDamage
+import OrderOTM
 
 /-! Axiom audit: every listed theorem must depend only on
 `propext`, `Classical.choice` and `Quot.sound` (no `sorryAx`). -/
@@ -115,3 +116,13 @@ import OrderDamage
 #print axioms OrderNecessity.Damage.trace_factors
 #print axioms OrderNecessity.Damage.card_traces_le
 #print axioms OrderNecessity.Damage.fires_of_silentRead'
+#print axioms OrderNecessity.OrderOTM.step_st
+#print axioms OrderNecessity.OrderOTM.step_init
+#print axioms OrderNecessity.OrderOTM.step_empty
+#print axioms OrderNecessity.OrderOTM.erased_step
+#print axioms OrderNecessity.OrderOTM.balanced
+#print axioms OrderNecessity.OrderOTM.obs_st
+#print axioms OrderNecessity.OrderOTM.honest
+#print axioms OrderNecessity.OrderOTM.obs_single
+#print axioms OrderNecessity.OrderOTM.obs_both
+#print axioms OrderNecessity.OrderOTM.one_time

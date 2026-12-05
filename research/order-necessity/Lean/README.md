@@ -12,7 +12,7 @@ bash research/order-necessity/Lean/check.sh
 
 The script follows `research/network-stability/check.sh`. It needs the pinned core package `proof/lean` (Lean
 v4.35.0, Mathlib `v4.35.0`, `lake exe cache get` already run). It compiles the unmodified learned-coincidence chain
-`Target → … → LayeredMonotoneTarget`, then `OrderNecessity`, `OrderBridge`, …, `OrderLocation`, `OrderKey`, `OrderRigidity`, `OrderDamage` and `OrderAudit` with
+`Target → … → LayeredMonotoneTarget`, then `OrderNecessity`, `OrderBridge`, …, `OrderLocation`, `OrderKey`, `OrderRigidity`, `OrderDamage`, `OrderOTM` and `OrderAudit` with
 `-DwarningAsError=true`. It fails if `sorryAx` appears in the audit. The script is not wired into CI yet; the
 workflow `.github/workflows/network-stability.yml` was left untouched.
 
@@ -31,6 +31,7 @@ workflow `.github/workflows/network-stability.yml` was left untouched.
 | `OrderKey.lean` | Owner-amendable record: a 3-SAT gadget for every 3-CNF `φ`; two honest finals differing at one port; `X ↦ Y` in one read iff the read encodes a satisfying assignment; any other write leaves a permanent witness bit |
 | `OrderRigidity.lean` | Trace rigidity: a non-writing read on a bounded state fires iff `P_c ≠ ∅ ∧ θ_c ≤ |P_c|·cap`, so its trace does not depend on the state; probe collapse for fixed and adaptive probe sequences |
 | `OrderDamage.lean` | Damage-map law: on a bounded state any read fires `c` iff `c ∉ W(g, L)`, `P_c ≠ ∅` and `θ_c ≤ |P_c|·cap`, where `W` is the set of cells whose ports change; equal writer sets give equal traces; the number of distinct traces is at most the number of distinct writer sets |
+| `OrderOTM.lean` | A one-time memory made of learning: two keys in dual rail; the first non-empty read erases both by the learning rule; the exposed analog view along any read sequence depends on at most one key |
 | `OrderAudit.lean` | `#print axioms` for the main statements |
 | `check.sh` | Compile and audit |
 
@@ -323,3 +324,26 @@ that are pulsed, silent (`fires g L c = false`) and have a pulsed port with gain
 | `Damage.trace_factors` | `∃ F, ∀ g, Bounded g → trace N g L = F (W(g, L))` |
 | `Damage.card_traces_le` | for a `Finset` `S` of bounded states: `(S.image (trace · L)).card ≤ (S.image (W(·, L))).card` |
 | `Damage.fires_of_silentRead'` | T1 (`Rigidity.fires_of_silentRead`) recovered as the case `W = ∅` |
+
+## One-time memory (`OrderOTM.lean`)
+
+For every key length `m` and cap `C ≥ 1`, `net m C` holds two keys `k₀, k₁ : Fin m → Bool`, read through lines
+`false` and `true`. Cells: `E` fires on any non-empty read; `B` (gains at the cap, `θ = C + 1`) fires iff both lines
+are presented; each key bit has two key cells `K b i r` in dual rail, fed by `E` (`θ = 1`, rail `r` preset to `1` iff
+`kᵦ(i) = r`); a gate `G b i` (ports from `K b i true`, line `b` and `B`, all at the cap, `θ = C + 1`); and the exposed
+output `O b i` (ports from `G b i` and `B`, at the cap, `θ = 1`). Capped ports are never written, so the gates and
+outputs record nothing of what they see.
+
+| Statement | Content |
+|---|---|
+| `OrderOTM.step_st` | one read changes only key cells: a key cell pulsed by a non-empty read and at `0` writes one dose |
+| `OrderOTM.step_init` | from any fresh token, any non-empty read gives the same state `erased`: both keys are erased by the learning rule |
+| `OrderOTM.erased_step`, `step_empty` | `erased` never changes again; the empty read changes nothing |
+| `OrderOTM.balanced` | on that read, rail `r` of bit `(b, i)` writes iff `kᵦ(i) ≠ r`: exactly one write per bit, whatever the keys |
+| `OrderOTM.honest` | reading line `b` from a fresh token, `O b i` fires iff `kᵦ(i)` |
+| `OrderOTM.obs_st` | the exposed view `obs` (pulsed set of each output and its gain sum, hence its analog margin) is a function of the gate and `B` firings |
+| `OrderOTM.obs_single`, `obs_both` | on a fresh token, reading line `b` shows only key `b`; reading both lines shows neither |
+| `OrderOTM.one_time` | for every list of reads, the views from two fresh tokens are equal whenever their keys agree on the key named by the first non-empty read (`revealed`); if that read presents both lines, or none is non-empty, the views do not depend on the keys |
+
+Scope: this is the atomic model. Internal margins during the first read (the standard tamper-proof assumption), the
+timed model (two reads within one output pulse), and the analog imprint of a write are outside the statement.
