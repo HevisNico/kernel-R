@@ -55,3 +55,21 @@ calibrated again with it):
   LATE output of the control); CONFIRMED also requires at most 5 % of planned runs not completed and no procedure
   anomaly. Self-tested on synthetic runs (one per scenario).
 - `draw_seeds.py`: exclusion list built from an explicit commit (the publishing commit's parent); round-robin split.
+
+## Machine launcher and its end-to-end test (5 Dec 2026)
+
+- `run_machine.py Knn DRAW.json` runs one machine's share (machine check, stage D, calibration record, barrier and
+  noisy runs, run record), resumable after an interruption; `MACHINE_PROMPT.md` is the instruction given to each
+  machine session. `run_instance.py` resumes too: a run with any file written is never run again, a run with none
+  is started (deterministic for its FAKEPID).
+- Test on a local copy whose origin is a local bare repository (nothing pushed to GitHub), machine "KT", seed 61001
+  (a code-check seed, outside any draw), stage D already done. Two gaps found and fixed: the identity lookup needs
+  GitHub's main (the copy's stale local main had no owner commit in its last 60), and `.gitignore` ignores `*.log`
+  (the machine log is now `machine_log/Knn.txt`). After the fixes: machine check passed (reference replay
+  identical), both records pushed under the owner's name, 9 runs in 12 min 19 s, resume skipping finished steps.
+  The analysis on those 9 runs: 8 owner runs counted (3 ties, 5 late losers), all correct; control counted (tie),
+  correct; no anomaly.
+- Observation: in the noisy runs, the "verify drift" (largest change of a stored voltage between just before the
+  verify reads and the end) is 330 to 730 uV, against 0.6 uV in the noiseless checks. Not explained yet. A likely
+  cause, not verified, is that the injected noise reaches the stored-voltage node, so that a single sample of it is
+  noisy and does not measure a write. To be understood before the freeze.

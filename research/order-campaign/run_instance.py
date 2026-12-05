@@ -4,7 +4,9 @@
 
 Barrier: REF is the remote ref of this machine's calibration record (e.g. origin/research/order-campaign-K01). The
 ref is fetched, and calib/SEED/CALIB.json and calib/SEED/race.json must be byte-identical to the files in it, else
-nothing runs. The runs are never rerun: if runs/SEED/ already exists, nothing runs.
+nothing runs. A run is never rerun: a run with any file already written (verify, seedcheck, truth or failed) is
+left as it is; only runs with no file at all are run (after an interruption, such a run gives the same result, the
+simulation being deterministic for its FAKEPID).
 
 Reads calib/SEED/race.json (frozen by calib_order.py). Runs n = 1..8 with the owner story ("late": a single winner's
 loser gets the owner's learning reads) and n = 9 without owner (story "none"), each with noise seeded by
@@ -72,15 +74,20 @@ def run_one(seed, n, cfg_path, d):
 def main(seed, ref, cores):
     barrier(seed, ref)
     d = HERE / "runs" / str(seed)
-    if d.exists():
-        raise SystemExit(f"runs/{seed}/ exists: runs are never rerun; nothing runs")
-    d.mkdir(parents=True)
+    d.mkdir(parents=True, exist_ok=True)
     cfg = json.loads((HERE / "calib" / str(seed) / "race.json").read_text())
     assert cfg["seed"] == seed
     for n, story in [(n, "late") for n in OWNER_RUNS] + [(CONTROL_RUN, "none")]:
-        write_atomic(d / f"cfg_{n}.json", json.dumps(dict(cfg, story=story), indent=1))
+        text = json.dumps(dict(cfg, story=story), indent=1)
+        c = d / f"cfg_{n}.json"
+        if c.exists():
+            assert c.read_text() == text, f"{c} differs from the frozen configuration"
+        else:
+            write_atomic(c, text)
+    todo = [n for n in list(OWNER_RUNS) + [CONTROL_RUN]
+            if not any((d / f"{n}.{k}").exists() for k in ("verify", "seedcheck", "truth", "failed"))]
     with ThreadPoolExecutor(cores) as ex:
-        for n, state in ex.map(lambda n: run_one(seed, n, d / f"cfg_{n}.json", d), list(OWNER_RUNS) + [CONTROL_RUN]):
+        for n, state in ex.map(lambda n: run_one(seed, n, d / f"cfg_{n}.json", d), todo):
             print(state, seed, n, flush=True)
 
 

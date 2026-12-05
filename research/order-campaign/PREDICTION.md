@@ -175,7 +175,7 @@ probes that behave as expected, and its width is the distance between them.
 - **Software failure**: an exception that is not one of these rules (for instance the simulator ending) is recorded
   apart. It is not eligibility: the instance is reported, and has no noisy run.
 - **Machine check failure**: a failure of the pinned simulator, models or configuration stops the machine (§9).
-- Stage D is never rerun on a drawn instance.
+- Stage D is never rerun on a drawn instance once its `CALIB.json` is written (§4).
 
 ## 4. Noisy runs
 
@@ -191,7 +191,11 @@ probes that behave as expected, and its width is the distance between them.
   - `n.seedcheck`: the FAKEPID expected and the one the simulator received;
   - `n.truth`: the reference trace;
   - `n.failed` instead, for a run that did not complete, with its cause.
-- **Never rerun.** If `runs/SEED/` already exists, nothing runs.
+- **Never rerun, but resumable.** A run with any file already written (`verify`, `seedcheck`, `truth` or
+  `failed`) is never run again. A run with no file at all was interrupted before writing anything (for instance by
+  a container restart); it is started again and gives the same result, the simulation being deterministic for its
+  FAKEPID. The same holds for stage D: an instance with no `CALIB.json` is calibrated from the start, and a written
+  `CALIB.json` is never recomputed.
 
 ## 5. Owner phase
 
@@ -299,7 +303,9 @@ and each R port, whether it fired at level 1 (dvf1) and at level 2 (dvf2), with 
 ## 9. Machines, records and barrier
 
 15 machines, K01–K15, each starting from the publishing commit and pushing to its own branch
-(`research/order-campaign-Knn`). Each machine:
+(`research/order-campaign-Knn`). Each machine runs `run_machine.py Knn DRAW.json`, following the instruction
+`MACHINE_PROMPT.md`; after an interruption, the same command resumes (§4). Its steps, logged in
+`machine_log/Knn.txt`:
 1. runs `machine_check.py Knn`, which is blocking. It checks:
    - the pinned simulator and models;
    - the shim, compiled from the frozen `shim.c`, with its SHA-256 recorded;
@@ -372,5 +378,5 @@ The final analysis runs on a machine that ran no stage D and no noisy run. It re
 ## Appendix A. Frozen files (filled at the freeze)
 
 SHA-256 of `ordeck.py`, `ordrive.py`, `shim.c`, `verify_blind.py`, `calib_order.py`, `run_instance.py`,
-`analyze_campaign.py`, `draw_seeds.py`, `machine_check.py`, `reference/ref56047.out`, and of this text up to this
-appendix.
+`analyze_campaign.py`, `draw_seeds.py`, `machine_check.py`, `run_machine.py`, `MACHINE_PROMPT.md`,
+`reference/ref56047.out`, and of this text up to this appendix.
