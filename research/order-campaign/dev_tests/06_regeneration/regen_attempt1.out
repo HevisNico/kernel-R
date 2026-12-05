@@ -1,0 +1,20 @@
+CALIBRATED 61001 eligible  1696 s
+2026-12-05T06:24:53Z KT pushed: Race-order campaign (test): KT regeneration
+Traceback (most recent call last):
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest2/regen_repo/research/order-campaign/regen_machine.py", line 123, in <module>
+    main(sys.argv[1], sys.argv[2], int(a.get("cores", 4)))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest2/regen_repo/research/order-campaign/regen_machine.py", line 117, in main
+    dst.record([f"{REL}/regen/{machine}.json"], f"Race-order campaign ({draw['label']}): {machine} regeneration")
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest2/regen_repo/research/order-campaign/run_machine.py", line 99, in record
+    self.push(subject)
+    ~~~~~~~~~^^^^^^^^^
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest2/regen_repo/research/order-campaign/run_machine.py", line 85, in push
+    self.log(f"pushed: {subject}")
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest2/regen_repo/research/order-campaign/run_machine.py", line 58, in log
+    with open(self.logf, "a") as f:
+         ~~~~^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/claude-0/s/267374957069/scratchpad/mtest2/regen_repo/research/order-campaign/machine_log/KT.txt'
+exit=1

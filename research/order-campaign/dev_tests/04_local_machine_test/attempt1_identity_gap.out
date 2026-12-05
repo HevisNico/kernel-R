@@ -1,0 +1,20 @@
+2026-12-05T04:54:25Z KT start: draw test 0000000000000000000000000000000000000000, seeds [61001]
+MACHINE CHECK KT passed
+2026-12-05T04:59:29Z KT machine check exit 0
+2026-12-05T04:59:29Z KT stage D 61001: eligible=True cause=None
+Traceback (most recent call last):
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest/repo/research/order-campaign/run_machine.py", line 119, in <module>
+    main(sys.argv[1], sys.argv[2], int(a.get("cores", 4)))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest/repo/research/order-campaign/run_machine.py", line 98, in main
+    commit_push(machine, [f"{REL}/machine_check/{machine}.json"] + [f"{REL}/calib/{s}" for s in seeds],
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                calib_subject, log)
+                ^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest/repo/research/order-campaign/run_machine.py", line 43, in commit_push
+    env = dict(os.environ, **identity())
+                             ~~~~~~~~^^
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest/repo/research/order-campaign/run_machine.py", line 36, in identity
+    hit = next(l for l in log if l.startswith("Nicolas Breuillaud|") and "users.noreply.github.com" in l)
+StopIteration
+exit=1
