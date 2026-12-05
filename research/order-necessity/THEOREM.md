@@ -74,9 +74,8 @@ where lessons compete for a shared threshold.
 ## The converse fails
 
 Competition is necessary for a memory of order, but not sufficient. In the checks below, 20 to 45 % of the cases
-with competition still had a unique final. An additional, presumably arithmetic, condition decides when a
-competition actually keeps the order. Compare the anchored-port result: for one cell, uniqueness iff every port is
-anchored, conjectured for θ above the largest lesson. That condition is open.
+with competition still had a unique final. When a competition actually keeps the order is treated in
+`sufficiency/SUFFICIENCY.md`; the earlier anchored-port conjecture (θ above the largest lesson) is refuted there.
 
 ## Computational checks (exhaustive over all orders)
 
@@ -112,3 +111,8 @@ case: 1,468 and 1,432 networks. Every final was unique and equal to the theorem'
 
 `timed/TIMED.md` extends the theorem to arrival timing within reads, for a timed abstraction. Native transfer is
 open, and is broken for b.
+
+## Converse
+
+`sufficiency/SUFFICIENCY.md`: exact criteria for one cell with disjoint minimal lessons and for two lessons, a
+sufficient condition for networks (anchored competition), and a proof that no exact pairwise criterion exists.
