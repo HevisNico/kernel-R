@@ -314,3 +314,20 @@ pair cannot give more than about 0.25 dose. The audit's recommendation for the n
 stage D rule requiring every decisive noiseless margin to be at least 0.35 dose; validated first by a noisy
 miss-rate measurement against margin and a noisy end-to-end batch, on development seeds only. The verifier and
 ordrive.py stay unchanged.
+
+## Closing (5 Dec 2026)
+
+A second audit asked whether the effort (tuning the A/B read levels) was aimed at the right target. It was not, for
+the main claim: in the frozen verifier R's ports alone decide the order, and the A/B reads carry no order
+information; `o75849_4` was refuted by a readout of B while R was right. On the rehearsal's data, read after the fact
+(`dev_tests/10_r_only_analysis`): the order read from R alone is correct in 103 of 103 counted runs and 12 of 12
+control runs; R's level-2 read margins are 0.48-0.52 dose on all 13 circuits (against a read noise of about 0.08
+dose); R's mark is stable to 0.001 dose through the owner phase; A and B's doses are the same whatever the story.
+The audit also noted that the claim is largely structural in this design (R's gate is closed during the owner phase
+and the holder can reach neither R nor the winner).
+
+A new preregistration was designed (order read from R alone as the main verdict, a refuting check of the physical
+record, the A/B readout as a separate verdict with each verify read repeated three times and a majority vote, and a
+stage D rule on R's level-2 margins). It was not run: about 100 machine-hours for a modest, mostly structural result
+that the data above already make very likely. The owner decided to stop the campaign here and keep this folder as
+its record.

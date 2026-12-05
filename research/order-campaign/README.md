@@ -5,8 +5,10 @@ learning cells A and B race and a record cell R takes part in stopping the race,
 arrival after a holder has made the loser write late, so that A and B can no longer be told apart by their state.
 
 **Status: development record.** Two freezes and two rehearsals were made from this folder; the second rehearsal
-ran clean as a procedure but one counted run was misclassified (read-level margin), so by the stop rule no campaign
-was run from it (`dev_tests/09_second_rehearsal`). A new preregistration will be made in its own folder. The draft preregistration is
+ran clean as a procedure but one counted run was misclassified (read-level margin of A/B, not of R), so by the stop
+rule no campaign was run from it (`dev_tests/09_second_rehearsal`). An analysis of R itself on that data
+(`dev_tests/10_r_only_analysis`, after the fact) found R right in every run with large margins; since the result is
+largely structural in this design, the campaign was stopped here (`DEV_NOTES.md`, "Closing"). The draft preregistration is
 [`PREDICTION.md`](PREDICTION.md); the development log is [`DEV_NOTES.md`](DEV_NOTES.md); the tests made so far are in
 [`dev_tests/`](dev_tests/).
 
@@ -72,6 +74,7 @@ was run from it (`dev_tests/09_second_rehearsal`). A new preregistration will be
 | `07_local_dress_rehearsal` | the whole procedure at the smallest scale (freeze, draw, machine, new host, cutoff, regeneration, checks, analysis) | passes; two defects fixed (exclusion list, sync order) |
 | `08_window_and_rounds` | stage D with R's window check and the race-boundary rounds (final code) | 53315 and 74326 eligible, 76805 not; CALIB reproducible |
 | `09_second_rehearsal` | the full rehearsal under the second freeze, 15 machines | procedure clean; 1 of 103 counted runs misclassified (level-2 margin): stop rule |
+| `10_r_only_analysis` | R alone on the second rehearsal's data (after the fact) | order from R correct in all runs; R margins about 0.5 dose; mark stable; A/B doses identical |
 
 ## Durations (measured)
 
