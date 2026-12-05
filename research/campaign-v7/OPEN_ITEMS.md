@@ -11,7 +11,7 @@ freeze.
 | D-2 | A.7 | **Decided**: sealed controller commands replayed at the preset in every run. |
 | D-3 | A.5 | **Decided**: target (step − τ_min)/2. |
 | D-4 | A.5, §5a | **Decided**: no maxWrites variant; no algorithm constant beyond terminal measurements, gate type and declared schedule. |
-| D-5 | C.8 | **Decided**: one automatic, mandatory deterministic rerun of a mechanically defined platform interruption. |
+| D-5 | C.8 | **Decided**: up to three automatic, mandatory deterministic reruns per step of a mechanically defined platform interruption, each checked by the prefix audit. |
 | D-6 | A.3 | **Decided as a rule**: single-port crossings for both cells iff the rehearsal shows them measurable (P-25). |
 | D-7 | C.6, E.2 | **Decided**: the calibration session, once per seed and shared by both arms, under noise seed 10 S + 4; exclusion test j = 0 to 4. |
 | D-8 | D.1 | **Decided**: per read group of each cell, summarised per gate type and per layer. |
@@ -37,7 +37,8 @@ Each is frozen with the rest before the rehearsal (§9).
 5. **The controller-boundary check** (A.8).
 6. **The public-beacon draw**: the announce-commit rule, the drand quicknet verification and the seed formula with
    j = 0 to 4 (E.2), reusing `beacon_chain.py` and `beacon_verify.py`.
-7. **The driver changes** for the blocking preflight and the mandatory rerun (C.8), and the calibration noise seed
+7. **The driver changes** for the blocking preflight (with the fixed OUTROOT), the mandatory reruns and their prefix
+   audit (C.8), and the calibration noise seed
    (C.6).
 
 ## Values to fill (about 20)
@@ -66,12 +67,11 @@ Each is frozen with the rest before the rehearsal (§9).
 | P-27 | D.4 | negligibility criterion for η_K3 (fallback) |
 | P-28 | §5a, B.1 | v6 XOR3 deck SHA-256 and cell count by gate type (5 trainable cells expected) |
 | P-29 | §5a, C.9 | share of cells with a stop above maxWrites at the centred target, from the rehearsal |
-| P-34 | E.5 | ordering of the v7 and crypto/PUF draws and exclusion lists |
 | P-35 | §5a, §8 | **filled** with the development result on XOR3_60616, XOR3_29811 and XOR3_33202 (not a test; N1–N3 not run) |
 | P-36 | C.5, C.9 | pinned lean_cell table of the nominal (zero-mismatch) stage D: file name and SHA-256 |
 
 Retired: P-6 to P-10 (the network is v6's; no new deck, schedule, patterns or windows), P-17, P-18, P-30 to P-33
-(five-layer timing variant and costs).
+(five-layer timing variant and costs), P-34 (closed: other tracks' seeds are excluded as listed at draw time, E.5).
 
 ## Owner actions
 

@@ -111,7 +111,7 @@ v7 runs no other network: there is no five-layer annex (D-14, decided: no).
 three K3 rounds: every training word, cell bit and output, and every arrival inside its sealed range. A seed for
 which an arm has no seal at a level (not eligible, no room, a failed stage D) is **unpredictable** in that arm and
 counts as a **failure** of that arm, never as an exclusion. Interruptions and abstentions are counted as failures
-and named one by one, after the one mandatory rerun of a platform interruption (C.8).
+and named one by one, after the mandatory reruns (at most three per step) of platform interruptions (C.8).
 
 **Primary outcome.** The four-cell paired table over **all 60 seeds**, every drawn seed in the denominator:
 

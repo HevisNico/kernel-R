@@ -17,13 +17,13 @@ An arm holds on a seed iff all of the following:
 5. for the self-trim arm: no condition of A.6 on any group (a controller refusal, or an analysis-side condition from
    the sealed Lean record); otherwise it fails with `trim not applicable`, whatever its seal and runs.
 
-Anything else is a failure of the arm. "Completed" is judged after the mandatory rerun of C.8, where it applies.
+Anything else is a failure of the arm. "Completed" is judged after the mandatory reruns of C.8, where they apply.
 
 ## C.2 Failure categories
 
 Every failure is named with exactly one category, the first that applies:
 `not eligible` · `no room at K3` · `trim not applicable` (self-trim arm only: any condition of A.6 on any group, including a stop above maxWrites,
-even with a seal and conforming runs) · `stage D failed` · `interrupted twice` (C.8) ·
+even with a seal and conforming runs) · `stage D failed` · `interrupted beyond the D-5 limit` (C.8) · `rerun audit failed` (C.8) ·
 `simulator failure` · `timeout` · `stopped by its own check` · `arrival out of range` (with the port and round) ·
 `differs` (with the first differing letter, bit or output, and the round) · `check failed`.
 
@@ -115,8 +115,9 @@ predictors; it is reported only as the network's output accuracy.
 As in v6 A.12–A.14, adapted:
 - one record commit per machine, append-only, listing every seed and arm drawn for it, with status, eligibility,
   room_K3, the controller's sealed commands (A.7) and the SHA-256 of every stage D file, the passed preflight record,
-  the reruns block of stage D and the ENV_RESUMES entries up to that point (C.8). The record commit is written once,
-  after stage D; reruns in N0–N3 are recorded on the results branch (C.8);
+  the reruns block of stage D and of the calibration session (in `RECORD.json`) and the ENV_RESUMES entries up to
+  that point (C.8). The record commit is written once, after stage D; reruns in N0–N3 are recorded on the results
+  branch, in `status/<stage>.json` (C.8);
 - **the barrier**: no network run of a seed starts until its record commit is public and its files match their hashes;
 - both arms of a seed are sealed in the same record commit, before either arm's first network run;
 - the launcher compares nothing; one analysis assigns every verdict;
@@ -137,30 +138,45 @@ exceedance rechecks margins, never refutes).
 - **Preflight, blocking, before any seed.** The driver's first step on each machine, before any seed's first step, is
   a preflight check: the environment check, and the completeness of the pinned kit and noise trees (model links, deck
   and model files with their pinned SHA-256, simulator version, dependencies, disk).
+  - **Fixed output root.** In campaign mode OUTROOT is the fixed neutral path `/srv/campaign-v7/out` on every machine,
+    and the preflight refuses any other path. Files written by the frozen v6 steps embed OUTROOT inside hashed bytes;
+    a fixed neutral prefix keeps machine-specific paths out of the published evidence.
   - A machine that fails it runs nothing and publishes nothing; it is fixed and relaunched. This is neither a rerun
     nor a result.
   - The passed preflight record is part of the machine's record commit (C.6).
-  - After a passed preflight, every failure is a result, as written below; the only rerun is the one of a platform
-    interruption.
+  - After a passed preflight, every failure is a result, as written below; the only reruns are those of platform
+    interruptions.
   - Reason: in the end-to-end test, a setup fault (a missing model link) would otherwise have been sealed as the
     seed's failure.
-- **Platform interruption: one deterministic rerun, automatic and mandatory.**
+- **Platform interruption: up to three deterministic reruns, automatic and mandatory.**
   - *Definition, mechanical*: at a driver resume, a step whose status is "running" and which has no completed record.
     Nothing else is a platform interruption: not a timeout, not a simulator failure, not a stop by the run's own check.
-  - The driver reruns the step **once**, automatically, from the same sealed inputs and the same noise seed; it is
-    never optional and never skipped.
-  - Both attempts are published (the first with its partial files and status). The rerun's record is the one judged.
-  - **Where a rerun is recorded.** A stage D rerun is in the reruns block of the record commit (C.6). A rerun in
-    N0–N3 happens after the record commit; it is recorded in that stage's published status file and in its
-    `*.interrupted1` files on the results branch. Every results publication (N0–N3 and the result) also carries a
+  - Each platform interruption of a step adds rerun k, **k = 1, 2, 3**: the driver reruns the step automatically, from
+    the same sealed inputs and the same noise seed; it is never optional and never skipped. A fourth interruption of
+    the same step is a result: `interrupted beyond the D-5 limit`.
+  - **Prefix audit**, when a step with reruns completes:
+    - every file an interrupted attempt wrote is byte-identical to the completed attempt's file of the same name, the
+      session log excepted;
+    - the session log, with ngspice's wall-clock progress lines removed and line endings normalised, is an exact line
+      prefix of the completed attempt's.
+    A failed audit is a result: `rerun audit failed`. A completed or failed step is never rerun.
+  - Rationale: every step is byte-deterministic (the end-to-end test showed it across two interruptions), so a rerun
+    cannot change a result, and the audit checks this each time.
+  - Every attempt is published (each interrupted one with its partial files and status). The completed attempt's
+    record is the one judged.
+  - **Where a rerun is recorded.** A stage D (or calibration) rerun is in the reruns block of `RECORD.json`, in the
+    record commit (C.6). A rerun in N0–N3 happens after the record commit; it is recorded in `status/<stage>.json` and
+    in its `*.interrupted<k>` files on the results branch. Every results publication (N0–N3 and the result) also carries a
     snapshot of the resume log, `env/ENV_RESUMES.<kind>.json`, so a later ENV_RESUMES entry is published there.
-  - A second platform interruption of the same step is a failure (`interrupted twice`); there is no third attempt.
   - **A simulator failure is never rerun.** A timeout is never rerun.
   - **Environment on resume.** On a resume after a platform interruption, a difference in the static environment
     limited to the os/kernel field is accepted and recorded in ENV_RESUMES (old and new kernel, time, the static
     SHA-256 values, the stale steps). Any other environment difference is refused. Outside a resume, the environment
     check is unchanged. Reason: in the end-to-end test a container restart moved the run to a host with another kernel
     build string, and the inherited v6 check refused to resume, so the rerun could never be reached.
+- **Compute sessions stay in the foreground.** While a step runs, every compute session stays active: it never ends
+  its turn idle, and chains waits shorter than the tool limit until the driver exits. Idle sessions' containers are
+  reclaimed, which caused both platform interruptions in the end-to-end test.
 - **A difference in the rehearsal that requires a code change**: a new freeze and a new rehearsal. The old freeze
   stays public with the reason; every seed simulated under it joins the exclusion list.
 - **The round passes before the OSF timestamp, or the announce rule is broken**: the draw is void; a new announce
@@ -191,6 +207,7 @@ As in v6 §6 and A.12: one analysis, frozen with the code, run after the last st
 (regeneration of every seal to the byte, order, one record, draw, pins, limits), plus the boundary audit of A.8, and:
 - **text**: the completed text differs from the text frozen at the freeze (by SHA-256) only inside the placeholders
   `⟨P-n⟩` and the decision switches set from the rehearsal; any other difference is a failed global check;
-- **reruns**: every rerun matches the definition of C.8, and both attempts are published.
+- **reruns**: every rerun matches the definition of C.8, at most three per step, every attempt is published, and
+  each completed step with reruns passed the prefix audit.
 A failed check can only lower a verdict; an observed difference stays a failure. The analysis is rerunnable from a
 fresh clone (E.4).
