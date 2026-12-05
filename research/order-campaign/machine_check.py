@@ -5,7 +5,7 @@
 1. The pinned simulator and models: the ngspice binary's SHA-256 and the SKY130 model commit (session.prepare's
    assertions, through one noiseless read).
 2. The getpid shim compiled from the frozen shim.c (ordrive.shim), with its SHA-256 recorded.
-3. The reference noisy run: seed 56047's frozen configuration (calib/56047/race.json, owner story) with
+3. The reference noisy run: seed 56047's frozen configuration (reference/ref56047_race.json, owner story) with
    FAKEPID = REF_FAKEPID, run again; its VERIFY and TRUTH lines must be byte-identical to reference/ref56047.out.
 A machine that fails a check runs nothing; its instances are reported as not calibrated (machine check failed).
 """
@@ -37,7 +37,7 @@ def main(machine):
                        shim_c_sha256=hashlib.sha256((HERE / "shim.c").read_bytes()).hexdigest())
     if ok:
         p = subprocess.run([sys.executable, str(HERE / "ordrive.py"), "run", "ref56047",
-                            str(HERE / "calib" / "56047" / "race.json"), f"fakepid={REF_FAKEPID}"],
+                            str(HERE / "reference" / "ref56047_race.json"), f"fakepid={REF_FAKEPID}"],
                            capture_output=True, text=True, cwd=HERE, timeout=3600)
         got, want = lines(p.stdout), lines((HERE / "reference" / "ref56047.out").read_text())
         out["reference_run"] = "identical" if got == want and len(want) == 2 else "DIFFERENT"

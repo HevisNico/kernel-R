@@ -10,6 +10,9 @@ substituted in memory, in this process only.
 """
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))   # the campaign folder (ordeck, ordrive)
 
 import ordeck
 import ordrive

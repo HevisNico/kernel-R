@@ -1,6 +1,7 @@
 """Stage D of the race-order campaign: the noiseless calibration of one A-B-R instance, fully automatic.
 
-  calib_order.py SEED [cores=N]     writes calib/SEED/CALIB.json and, if the instance is eligible, calib/SEED/race.json
+  calib_order.py SEED [cores=N] [out=DIR]   writes DIR/SEED/CALIB.json and, if the instance is eligible,
+                                            DIR/SEED/race.json (DIR defaults to calib/; regeneration uses another)
 
 Every read is noiseless and uses the instance's mismatch seed (ordrive.calib_read / joint_read / Run). Steps:
  1. A and B, port 1, amplitude 1.0, slot 0: the fire boundary (highest vinit that fires) under the race read's
@@ -29,6 +30,7 @@ are placed at their open boundary + PLACE, and a noiseless read at that point mu
 The instance is eligible if every step succeeds within these rules; otherwise CALIB.json records the step and cause.
 """
 import json
+import os
 import shutil
 import sys
 import time
@@ -226,11 +228,16 @@ def calibrate(seed, cores=4):
             out["eligible"], out["cause"] = True, None
         except Ineligible as e:
             out["eligible"], out["cause"] = False, str(e)
-        except AssertionError as e:   # the pinned simulator, models or configuration are not there: the machine stops
-            raise SystemExit(f"MACHINE CHECK FAILED during stage D of {seed}: {e}")
+        except AssertionError as e:
+            if "pinned" in str(e):   # session.prepare: not the pinned simulator or models; the machine stops
+                raise SystemExit(f"MACHINE CHECK FAILED during stage D of {seed}: {e}")
+            out["eligible"], out["cause"], out["software_failure"] = None, f"AssertionError: {e}", True
         except Exception as e:     # a software failure is not a property of the circuit: recorded apart
             out["eligible"], out["cause"], out["software_failure"] = None, f"{type(e).__name__}: {e}", True
     out["seconds"] = round(time.time() - t0)
+    # A and B are searched in parallel threads, so their entries interleave in a varying order: sort the log by
+    # search (stable, so each search keeps its own order), which makes CALIB.json reproducible except "seconds".
+    out["log"] = log = sorted(log, key=lambda e: e[1] if e[0] == "probe" else e[0])
     out["fallbacks"] = [e[0] for e in log if e[1] == "fallback"]     # scans that left their narrow interval
     out["zones"] = {e[0]: e[4] for e in log if e[0] != "probe" and isinstance(e[1], int) and e[4] > 0}  # final width
     for d in (HERE / "work").glob(f"d{seed}_*"):
@@ -241,12 +248,17 @@ def calibrate(seed, cores=4):
 
 if __name__ == "__main__":
     seed = int(sys.argv[1])
-    cores = next((int(a.split("=")[1]) for a in sys.argv[2:] if a.startswith("cores=")), 4)
+    args = dict(a.split("=", 1) for a in sys.argv[2:])
+    cores = int(args.get("cores", 4))
     res = calibrate(seed, cores)
-    d = HERE / "calib" / str(seed)
+    d = Path(args.get("out", HERE / "calib")) / str(seed)
     d.mkdir(parents=True, exist_ok=True)
-    (d / "CALIB.json").write_text(json.dumps(res, indent=1))
-    if res["eligible"]:
-        (d / "race.json").write_text(json.dumps(res["config"], indent=1))
+    def write_atomic(path, text):
+        tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+        tmp.write_text(text)
+        os.replace(tmp, path)
+    if res["eligible"]:     # race.json first, CALIB.json last: CALIB.json present means stage D is complete
+        write_atomic(d / "race.json", json.dumps(res["config"], indent=1))
+    write_atomic(d / "CALIB.json", json.dumps(res, indent=1))
     state = {True: "eligible", False: "not eligible", None: "software failure"}[res["eligible"]]
     print("CALIBRATED", seed, state, res["cause"] or "", f"{res['seconds']} s", flush=True)

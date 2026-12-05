@@ -47,8 +47,8 @@ calibrated again with it):
   `reference/ref56047.out`: seed 56047, FAKEPID 5604799, story B_wins_late_loser, class LATE_B, 281 s alone on 4
   cores). Passed here.
 - `run_instance.py`: barrier (fetches the machine's calibration record and requires byte-identical calibration
-  files), never reruns (refuses if runs/SEED/ exists), one atomic file per run and kind (verify, seedcheck, truth,
-  failed), time limit per run.
+  files), one atomic file per run and kind (verify, seedcheck, truth, failed), time limit per run; resumable, see
+  the launcher section below.
 - `analyze_campaign.py`: inventory of the run folders (procedure anomalies), classification before the seed checks,
   seed checks (FAKEPID = 100 S + 60 + n recomputed) before any TRUTH line; refutations that do not need the run to be
   counted (owner run whose holder failed, naming the other winner; a seed-not-applied run with a wrong class; any
@@ -70,6 +70,67 @@ calibrated again with it):
   The analysis on those 9 runs: 8 owner runs counted (3 ties, 5 late losers), all correct; control counted (tie),
   correct; no anomaly.
 - Observation: in the noisy runs, the "verify drift" (largest change of a stored voltage between just before the
-  verify reads and the end) is 330 to 730 uV, against 0.6 uV in the noiseless checks. Not explained yet. A likely
-  cause, not verified, is that the injected noise reaches the stored-voltage node, so that a single sample of it is
-  noisy and does not measure a write. To be understood before the freeze.
+  verify reads and the end) is 330 to 730 uV, against 0.6 uV in the noiseless checks. Explained: the stored
+  voltage vmem is the output of the integrator's amplifier, whose reference input carries the injected noise nzo
+  (white, about 270 uV, `research/circuit/cell.spice` lines 60-61), so a single sample of vmem carries that noise.
+  Check: the ports that are never read and cannot write (A port 2, B port 2) show changes of the same size and
+  random sign (about +-200 to 480 uV) over the same interval in the 9 test runs. It is sampling noise, not a write.
+  Settled after the second audit: TRUTH now also records vstore = vmem minus the integrator's summing node (the
+  voltage across the integrating capacitor). On the regenerated reference run, during the verify reads, vstore
+  changes by 0.23 to 0.93 uV on the six ports while vmem changes by 55 to 533 uV: no write, sampling noise only.
+  The analysis reports the vstore change of every noisy run; the reference VERIFY line is unchanged.
+
+## Changes after the second audit (5 Dec 2026)
+
+- Branches carry the label: `research/order-campaign-<label>-Knn` (rehearsal and campaign never share a branch);
+  regeneration on `research/order-campaign-<label>-regen-Knn`.
+- `run_machine.py`: one copy at a time (flock); sync to the published branch before anything (a published
+  calibration is restored, never recomputed); a record commit made but not pushed is pushed again, never made twice;
+  interrupted writes (*.tmp) removed and logged before the run record; identity looked up over the whole history of
+  origin/main (not written in any file).
+- `calib_order.py`: race.json then CALIB.json written atomically; the machine stops only on the pinned-simulator or
+  model assertions, any other assertion is a software failure of the instance; `out=DIR` for regeneration.
+- `run_instance.py`: temporary names per process; write order verify, seedcheck, truth.
+- `ordrive.py`: TRUTH records `vstore` (vmem minus the summing node); reference run regenerated (same VERIFY line).
+- `regen_machine.py` (regeneration, one fresh session per machine) and `check_campaign.py` (manifest of frozen
+  and shared files; the §10 checks, writing CHECKS.json; per-machine removal); `analyze_campaign.py` reads
+  CHECKS.json (abort, removed machines with their refutations kept, causes of non-calibrated instances), reports
+  interrupted writes, level-2-only reads and the vstore change, and flags R firing with fewer than two arrivals.
+- `MACHINE_PROMPT.md`: background run with polling, check that no copy runs before a restart; regeneration text.
+- Fixed in the text: goal wording, time limit 3600 s, machines start from the draw commit, the end of the machines'
+  phase (all finished or stopped twice, or 6 h), rehearsal draw and exclusion, split counted from i = 0.
+
+**Local end-to-end test with forced failures** (copy with a local bare origin, nothing pushed to GitHub, machine
+KT, seed 61001, label `test`):
+1. push refused by a hook: the calibration record commit is kept, the machine stops with a clear message; after
+   removing the hook, the same command pushes the same commit (no second commit);
+2. a second copy started while the first runs exits at once;
+3. machine killed during its runs, work tree deleted, fresh clone at the draw commit: the machine syncs to its
+   published calibration record (machine check and calibration restored, nothing recomputed), the barrier passes,
+   the runs restart;
+4. a half-written temporary file placed in the runs folder: removed and logged before the run record.
+The 9 runs are byte-identical (VERIFY) to those of the first local test an hour earlier; the analysis gives 8 owner
+runs counted (3 ties, 5 late losers) and the control, all correct; the largest vstore change during the verify reads
+is 1.04 uV. `check_campaign.py` on these branches: frozen files, records and machine check pass; the fictitious
+test draw aborts as it should.
+
+**Regeneration test** (`regen_machine.py KT` on a fresh clone at the test draw commit): the two replayed runs (the
+lowest late loser and the lowest tie) are byte-identical to the published `n.verify` and `n.truth`; the recomputed
+`race.json` is byte-identical. The recomputed `CALIB.json` differed, for two reasons: the published one came from an
+older code version (no frozen probe counts, no search-end entries), and, a real defect, the A and B searches run in
+parallel threads so their log entries interleave in a varying order (same entries, different order). Fixed: the log
+is sorted by search (stable) before CALIB.json is written. A regeneration-side defect was also fixed (its log now
+goes to `regen/Knn.txt`). After the fixes the regeneration resumed, pushed its record once, and `check_campaign.py`
+removed the test machine for "regeneration failed", as it should with that old calibration.
+
+**Stage D reproducibility with the final code.** 61001 calibrated once more with the final code and compared with
+the regeneration's calibration (log sorted the same way): CALIB.json identical except "seconds", race.json
+byte-identical (`dev_tests/06_regeneration/`).
+
+## Reorganisation (5 Dec 2026)
+
+The development tests are now in `dev_tests/`, one folder per test with its README (the earlier calibrations of
+56047, 61001 and 61003 moved there from `calib/`, and `diag_monotone.py` with the transition-zone test). `calib/`
+and `runs/` are left for the campaign's own outputs. The reference run's configuration is
+`reference/ref56047_race.json` (a byte-identical copy of the 56047 `race.json`). `README.md` describes the folder.
+Paths quoted in the sections above are those of the time.

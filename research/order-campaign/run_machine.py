@@ -2,21 +2,29 @@
 
   run_machine.py Knn DRAW.json [cores=N]
 
+The machine's branch is research/order-campaign-<label>-Knn (label from DRAW.json: "rehearsal", "campaign", ...).
+Only one copy runs at a time (a lock on machine_log/Knn.lock; a second copy exits at once).
+
 Steps (PREDICTION.md §9), each skipped if its result is already there, so that the same command resumes after an
-interruption (the simulations are deterministic: a step interrupted before writing its result gives the same result
-when started again; a result once written is never recomputed):
- 1. machine_check.py Knn (blocking). On failure: machine_check/Knn.json is committed and pushed, and nothing else runs.
+interruption. The simulations are deterministic: a step interrupted before writing its result gives the same result
+when started again, and a result once written is never recomputed.
+ 0. Sync: if the machine's branch exists on origin, the local work tree is brought to it (fast-forward only), so
+    that a calibration already published is restored from it, never recomputed.
+ 1. machine_check.py Knn (blocking). On failure: machine_check/Knn.json is committed and pushed, nothing else runs.
  2. calib_order.py SEED for each of the machine's seeds (DRAW.json "machines"), in draw order, if calib/SEED/CALIB.json
     is not there yet.
- 3. One calibration record commit (machine_check/Knn.json, calib/SEED/ of its seeds) on branch
-    research/order-campaign-Knn, pushed once.
- 4. run_instance.py SEED record=origin/research/order-campaign-Knn for each eligible seed (barrier, then the 9 runs;
-    a run with any file already written is not run again).
- 5. One run record commit (runs/SEED/ of its eligible seeds), pushed once.
-Commits are authored and committed as the repository owner, with the identity found in the history of origin/main.
-Every step is logged to machine_log/Knn.txt (committed with the run record).
+ 3. One calibration record commit (machine_check/Knn.json, calib/SEED/ of its seeds), pushed.
+ 4. run_instance.py SEED record=origin/<branch> for each eligible seed (barrier, then the 9 runs; a run with any file
+    already written is not run again).
+ 5. Interrupted writes (files ending in .tmp in runs/SEED/) are removed and their number logged; then one run record
+    commit (runs/SEED/ of its eligible seeds and machine_log/Knn.txt), pushed.
+A record commit already made locally but not yet pushed is pushed again, never made twice. Pushes are plain (no
+force). Commits are authored and committed as the repository owner, with the name and address found in the history
+of origin/main. Every step is logged to machine_log/Knn.txt (committed with the run record).
 """
+import fcntl
 import json
+import os
 import subprocess
 import sys
 import time
@@ -32,86 +40,123 @@ def sh(cmd, check=True, **kw):
 
 
 def identity():
-    log = sh(["git", "log", "-60", "--format=%an|%ae", "origin/main"]).stdout.splitlines()
+    log = sh(["git", "log", "--format=%an|%ae", "origin/main"]).stdout.splitlines()
     hit = next(l for l in log if l.startswith("Nicolas Breuillaud|") and "users.noreply.github.com" in l)
     name, email = hit.split("|", 1)
     return {"GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email, "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": email}
 
 
-def commit_push(machine, paths, message, log):
-    import os
-    env = dict(os.environ, **identity())
-    sh(["git", "add", "--"] + paths)
-    subprocess.run(["git", "commit", "-q", "-m", message], cwd=REPO, check=True, env=env)
-    branch = f"research/order-campaign-{machine}"
-    for i in range(5):
-        if sh(["git", "push", "-q", "origin", f"HEAD:refs/heads/{branch}"], check=False).returncode == 0:
-            log(f"pushed: {message.splitlines()[0]}")
+class Machine:
+    def __init__(self, machine, draw, logf=None):
+        self.machine, self.draw = machine, draw
+        self.branch = f"research/order-campaign-{draw['label']}-{machine}"
+        self.logf = logf or HERE / "machine_log" / f"{machine}.txt"
+
+    def log(self, msg):
+        line = f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} {self.machine} {msg}"
+        print(line, flush=True)
+        self.logf.parent.mkdir(parents=True, exist_ok=True)
+        with open(self.logf, "a") as f:
+            f.write(line + "\n")
+
+    def fetch(self):
+        return sh(["git", "fetch", "-q", "origin", self.branch], check=False).returncode == 0
+
+    def remote_subjects(self):
+        if not self.fetch():
+            return []
+        return sh(["git", "log", "--format=%s", f"origin/{self.branch}"]).stdout.splitlines()
+
+    def sync(self):
+        if not self.fetch():
             return
-        time.sleep(2 ** (i + 1))
-    raise SystemExit(f"push to {branch} failed")
+        head = sh(["git", "rev-parse", "HEAD"]).stdout.strip()
+        remote = sh(["git", "rev-parse", f"origin/{self.branch}"]).stdout.strip()
+        if head == remote or sh(["git", "merge-base", "--is-ancestor", remote, "HEAD"], check=False).returncode == 0:
+            return
+        if sh(["git", "merge-base", "--is-ancestor", "HEAD", remote], check=False).returncode == 0:
+            sh(["git", "merge", "-q", "--ff-only", f"origin/{self.branch}"])
+            self.log(f"synced to origin/{self.branch} {remote[:12]}")
+            return
+        raise SystemExit(f"local HEAD and origin/{self.branch} have diverged: stop and report")
 
+    def push(self, subject):
+        for i in range(5):
+            if sh(["git", "push", "-q", "origin", f"HEAD:refs/heads/{self.branch}"], check=False).returncode == 0:
+                self.log(f"pushed: {subject}")
+                return
+            time.sleep(2 ** (i + 1))
+        raise SystemExit(f"push to {self.branch} failed (the commit is kept; run the same command again)")
 
-def remote_has(machine, subject):
-    branch = f"research/order-campaign-{machine}"
-    if sh(["git", "fetch", "-q", "origin", branch], check=False).returncode != 0:
-        return False
-    subjects = sh(["git", "log", "--format=%s", f"origin/{branch}"]).stdout.splitlines()
-    return subject in subjects
+    def record(self, paths, subject, body=""):
+        """Make the record commit once and push it; a commit made but not pushed is only pushed."""
+        if subject in self.remote_subjects():
+            return
+        if sh(["git", "log", "-1", "--format=%s"]).stdout.strip() != subject:
+            sh(["git", "add", "--"] + paths)
+            env = dict(os.environ, **identity())
+            subprocess.run(["git", "commit", "-q", "-m", subject + ("\n\n" + body if body else "")], cwd=REPO,
+                           check=True, env=env)
+        self.push(subject)
 
 
 def main(machine, draw_path, cores):
     draw = json.loads(Path(draw_path).read_text())
     seeds = draw["machines"][machine]
     (HERE / "machine_log").mkdir(exist_ok=True)
-    logf = HERE / "machine_log" / f"{machine}.txt"
-
-    def log(msg):
-        line = f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} {machine} {msg}"
-        print(line, flush=True)
-        with open(logf, "a") as f:
-            f.write(line + "\n")
-    log(f"start: draw {draw['label']} {draw['commit']}, seeds {seeds}")
+    lock = open(HERE / "machine_log" / f"{machine}.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit(f"another copy of run_machine.py {machine} is running: this one exits")
+    m = Machine(machine, draw)
+    m.log(f"start: draw {draw['label']} {draw['commit']}, seeds {seeds}, branch {m.branch}")
     calib_subject = f"Race-order campaign ({draw['label']}): {machine} calibration record"
     runs_subject = f"Race-order campaign ({draw['label']}): {machine} run record"
+
+    # 0. sync with the published branch
+    m.sync()
 
     # 1. machine check
     mc = HERE / "machine_check" / f"{machine}.json"
     if not mc.exists():
         p = subprocess.run([sys.executable, str(HERE / "machine_check.py"), machine], cwd=HERE)
-        log(f"machine check exit {p.returncode}")
+        m.log(f"machine check exit {p.returncode}")
     if not json.loads(mc.read_text())["passed"]:
-        if not remote_has(machine, calib_subject):
-            commit_push(machine, [f"{REL}/machine_check/{machine}.json"], calib_subject + "\n\nMachine check FAILED.", log)
+        m.record([f"{REL}/machine_check/{machine}.json"], calib_subject, "Machine check FAILED.")
         raise SystemExit("machine check failed: nothing runs")
 
     # 2. stage D
     for s in seeds:
         if not (HERE / "calib" / str(s) / "CALIB.json").exists():
-            log(f"stage D {s} start")
-            subprocess.run([sys.executable, str(HERE / "calib_order.py"), str(s), f"cores={cores}"], cwd=HERE, check=True)
+            m.log(f"stage D {s} start")
+            p = subprocess.run([sys.executable, str(HERE / "calib_order.py"), str(s), f"cores={cores}"], cwd=HERE)
+            if p.returncode != 0:
+                m.log(f"stage D {s} stopped the machine (exit {p.returncode})")
+                raise SystemExit(f"stage D of {s} stopped the machine: report")
         c = json.loads((HERE / "calib" / str(s) / "CALIB.json").read_text())
-        log(f"stage D {s}: eligible={c['eligible']} cause={c['cause']}")
+        m.log(f"stage D {s}: eligible={c['eligible']} cause={c['cause']}")
 
     # 3. calibration record
-    if not remote_has(machine, calib_subject):
-        commit_push(machine, [f"{REL}/machine_check/{machine}.json"] + [f"{REL}/calib/{s}" for s in seeds],
-                    calib_subject, log)
+    m.record([f"{REL}/machine_check/{machine}.json"] + [f"{REL}/calib/{s}" for s in seeds], calib_subject)
 
     # 4. noisy runs
     eligible = [s for s in seeds if json.loads((HERE / "calib" / str(s) / "CALIB.json").read_text())["eligible"] is True]
-    for s in eligible:
-        log(f"runs {s} start")
-        subprocess.run([sys.executable, str(HERE / "run_instance.py"), str(s),
-                        f"record=origin/research/order-campaign-{machine}", f"cores={cores}"], cwd=HERE, check=True)
-        log(f"runs {s} done")
+    if runs_subject not in m.remote_subjects():
+        for s in eligible:
+            m.log(f"runs {s} start")
+            subprocess.run([sys.executable, str(HERE / "run_instance.py"), str(s), f"record=origin/{m.branch}",
+                            f"cores={cores}"], cwd=HERE, check=True)
+            m.log(f"runs {s} done")
+            stale = sorted((HERE / "runs" / str(s)).glob("*.tmp"))
+            for f in stale:
+                f.unlink()
+            if stale:
+                m.log(f"runs {s}: removed {len(stale)} interrupted writes: {[f.name for f in stale]}")
 
     # 5. run record
-    if not remote_has(machine, runs_subject):
-        log("run record")
-        commit_push(machine, [f"{REL}/runs/{s}" for s in eligible] + [f"{REL}/machine_log/{machine}.txt"],
-                    runs_subject, log)
-    log("finished")
+    m.record([f"{REL}/runs/{s}" for s in eligible] + [f"{REL}/machine_log/{machine}.txt"], runs_subject)
+    m.log("finished")
 
 
 if __name__ == "__main__":

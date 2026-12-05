@@ -84,7 +84,8 @@ class Run:
         self.stop = horizon[0] if horizon else self.T[-1] + 8 * TU
         assert "seed" in c, "the configuration must carry the instance's mismatch seed"
         self.ses = sess.Session(HERE / "work" / name, text, ordeck.config(), seed=int(c["seed"]), stop_s=self.stop)
-        self.ses.saved = [f"x{x}.p" for x in "abr"] + [f"x{x}.vmem{p}" for x in "abr" for p in (1, 2)]
+        self.ses.saved = ([f"x{x}.p" for x in "abr"] + [f"x{x}.vmem{p}" for x in "abr" for p in (1, 2)]
+                          + [f"x{x}.x{p}.sum" for x in "abr" for p in (1, 2)])
         if fakepid is not None:
             os.environ.pop("LD_PRELOAD")
 
@@ -103,6 +104,12 @@ class Run:
 
     def vmem(self):
         return {f"{x}{p}": self.ses.last(f"v(x{x}.vmem{p})") for x in "abr" for p in (1, 2)}
+
+    def vstore(self):
+        """The voltage across each port's integrating capacitor (vmem minus the integrator's summing node): the stored
+        quantity without the noise that the amplifier's reference adds to vmem itself."""
+        return {f"{x}{p}": self.ses.last(f"v(x{x}.vmem{p})") - self.ses.last(f"v(x{x}.x{p}.sum)")
+                for x in "abr" for p in (1, 2)}
 
     def watch(self, cells, since, until, on_fire=None):
         """Run to `until`; record the first latch rise of each watched cell after `since` (tu after `since`)."""
@@ -128,6 +135,7 @@ class Run:
             self.ses.run(self.T[0] - 3 * TU) if x == "a" else None
             self.gate(x, True)
         truth["vmem"]["start"] = self.vmem()
+        truth.setdefault("vstore", {})["start"] = self.vstore()
         stopped, last = None, None
         for s in range(self.nr):
             T = self.T[s]
@@ -152,6 +160,7 @@ class Run:
         self.ses.run(self.T[(stopped if stopped is not None else self.nr - 1) + 1] - 3 * TU)
         self.gate("r", False)
         truth["vmem"]["after_race"] = self.vmem()
+        truth.setdefault("vstore", {})["after_race"] = self.vstore()
         loser = None
         if stopped is not None and (last["A"] is None) != (last["B"] is None):
             loser = "a" if last["A"] is not None else "b"
@@ -168,6 +177,7 @@ class Run:
         v = self.nr + self.k
         self.ses.run(self.tsw1 - 1 * TU)
         truth["vmem"]["before_verify"] = self.vmem()
+        truth.setdefault("vstore", {})["before_verify"] = self.vstore()
         reads = {}
         plan = [((("a", 1), ("b", 1), ("r", 1)), 1), ((("r", 2),), 1),
                 ((("a", 1), ("b", 1), ("r", 1)), 2), ((("r", 2),), 2)]
@@ -183,6 +193,7 @@ class Run:
                 reads[(key, lvl)] = f.get(x)
         self.ses.run(self.stop)
         truth["vmem"]["end"] = self.vmem()
+        truth.setdefault("vstore", {})["end"] = self.vstore()
         self.ses.close()
         return reads, truth
 

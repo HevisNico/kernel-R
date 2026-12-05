@@ -11,10 +11,11 @@ simulation being deterministic for its FAKEPID).
 Reads calib/SEED/race.json (frozen by calib_order.py). Runs n = 1..8 with the owner story ("late": a single winner's
 loser gets the owner's learning reads) and n = 9 without owner (story "none"), each with noise seeded by
 FAKEPID = 100 * SEED + 60 + n, each in its own ordrive.py process with a time limit of TIME_LIMIT_S. Writes, under
-runs/SEED/, one file per run and kind, each written atomically:
+runs/SEED/, one file per run and kind, each written atomically (temporary name per process), in this order:
   n.verify      the VERIFY line (what the verifier may read);
   n.seedcheck   the FAKEPID expected and the one the simulator received, and any preload warning (JSON);
   n.truth       the TRUTH line (the reference trace, opened by the analysis only after classification);
+A run is completed when its three files are there.
   n.failed      for a run that did not complete: its cause ("time limit", or the return code), and its output's end.
 """
 import json
@@ -34,7 +35,7 @@ def fakepid(seed, n):
 
 
 def write_atomic(path, text):
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     tmp.write_text(text)
     os.replace(tmp, path)
 
@@ -63,11 +64,11 @@ def run_one(seed, n, cfg_path, d):
         write_atomic(d / f"{n}.failed", f"return code {p.returncode}\n{(p.stdout + p.stderr)[-3000:]}")
         return n, "FAILED"
     tr = json.loads(t[0].split(" ", 2)[2])
-    write_atomic(d / f"{n}.truth", t[0] + "\n")
+    write_atomic(d / f"{n}.verify", v[0] + "\n")
     write_atomic(d / f"{n}.seedcheck", json.dumps(dict(name=name, fakepid_expected=fakepid(seed, n),
                                                         fakepid_seen=tr.get("fakepid_seen"),
                                                         shim_warning=tr.get("shim_warning"))) + "\n")
-    write_atomic(d / f"{n}.verify", v[0] + "\n")
+    write_atomic(d / f"{n}.truth", t[0] + "\n")
     return n, "DONE"
 
 

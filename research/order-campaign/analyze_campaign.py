@@ -1,6 +1,10 @@
 """Analysis of the race-order campaign: the only script that computes its verdicts.
 
-  analyze_campaign.py DRAW.json ROOT     ROOT holds calib/SEED/{CALIB,race}.json and runs/SEED/ (run_instance.py)
+  analyze_campaign.py DRAW.json ROOT     ROOT is filled by check_campaign.py: calib/SEED/, runs/SEED/, CHECKS.json
+
+CHECKS.json (PREDICTION.md §10): if "abort" is set, nothing is established and nothing else is computed. Instances
+of the "removed" machines are taken out of the counts, of the planned runs and of the 5 % cap, but any refutation
+their runs hold is kept. "not_calibrated" gives the cause for instances without a calibration.
 
 Order of work:
  (0) inventory of runs/SEED/ for every eligible instance: any file other than cfg_n.json, n.verify, n.seedcheck,
@@ -25,8 +29,11 @@ Refutations that do not need the run to be counted:
   - a run not completed only because its noise seed was not applied still has a story and a class: a wrong class on
     a story that would be counted refutes (main claim or control), and it never counts toward the thresholds;
   - control run: any output LATE_A or LATE_B refutes the control, whatever its story and bin.
-Also reported: calibration fallbacks and transition zones; races where R fired on a single arrival (flagged);
-the drift of the stored voltages during the verify reads of every noisy run.
+Also reported: calibration fallbacks and transition zones; races where R fired with fewer than two arrivals
+(flagged); interrupted writes (*.tmp, not an anomaly); cells or ports that fire at level 2 but not at level 1.
+The largest change of a stored quantity during the verify reads of each noisy run, measured on the voltage across
+each integrating capacitor (vstore = vmem minus the summing node), which does not carry the injected reference noise
+that vmem itself carries (DEV_NOTES.md).
 
 Verdicts:
   main claim  REFUTED if any refutation above concerns an owner run, whatever the counts reached;
@@ -72,19 +79,32 @@ def wrong_winner(story, cls):
 
 
 def single_arrival_fire(truth):
-    """A race slot before the last where R fired with only one arrival routed to it."""
-    return any(r["R"] is not None and len(r.get("r_arrivals", {})) == 1 for r in truth["race"][:-1])
+    """A race slot where R fired with fewer than two arrivals routed to it."""
+    return any(r["R"] is not None and len(r.get("r_arrivals", {})) < 2 for r in truth["race"])
+
+
+def level2_only(line):
+    """Cells or ports that fire at level 2 (the harder level) but not at level 1: classed by the frozen verifier as
+    it is, and reported."""
+    _, r = verify_blind.parse(line)
+    return [k for k, (f1, f2) in r.items() if f2 and not f1]
 
 
 def main(draw_path, root):
     root = Path(root)
     seeds = json.loads(Path(draw_path).read_text())["seeds"]
+    checks = json.loads((root / "CHECKS.json").read_text())
+    if checks.get("abort"):
+        print("ABORT:", checks["abort"], "- nothing is established", flush=True)
+        (root / "RESULTS.json").write_text(json.dumps(dict(format="order-campaign-results/2", abort=checks["abort"])))
+        return None
+    removed = set(checks.get("removed_seeds", []))
     calib = {s: json.loads(p.read_text()) if (p := root / "calib" / str(s) / "CALIB.json").exists() else None
              for s in seeds}
     eligible = [s for s in seeds if calib[s] and calib[s]["eligible"] is True]
 
     # (0) inventory
-    anomalies = []
+    anomalies, interrupted, oddities = [], [], {}
     allowed = {f"cfg_{n}.json" for n in ALL_RUNS} | {f"{n}.{k}" for n in ALL_RUNS
                                                       for k in ("verify", "seedcheck", "truth", "failed")}
     for s in eligible:
@@ -93,7 +113,9 @@ def main(draw_path, root):
             continue
         race = json.loads((root / "calib" / str(s) / "race.json").read_text())
         for f in sorted(d.iterdir()):
-            if f.name not in allowed:
+            if f.name.endswith(".tmp"):
+                interrupted.append(f"runs/{s}/{f.name}")
+            elif f.name not in allowed:
                 anomalies.append(f"runs/{s}/{f.name}: unexpected file")
         for n in ALL_RUNS:
             if (d / f"{n}.failed").exists() and any((d / f"{n}.{k}").exists() for k in ("verify", "seedcheck", "truth")):
@@ -113,6 +135,8 @@ def main(draw_path, root):
                 if name != f"o{s}_{n}":
                     anomalies.append(f"runs/{s}/{n}.verify: run name {name}")
                 classes[f"o{s}_{n}"] = verify_blind.classify(r)
+                if level2_only(line):
+                    oddities[f"o{s}_{n}"] = level2_only(line)
     ctext = json.dumps(classes, indent=1, sort_keys=True)
     (root / "CLASSES.json").write_text(ctext)
     print("CLASSES.json sha256", hashlib.sha256(ctext.encode()).hexdigest(), flush=True)
@@ -134,7 +158,7 @@ def main(draw_path, root):
         inst = dict(ties=0, late=0)
         for n in ALL_RUNS:
             name, kind = f"o{s}_{n}", ("owner" if n != CONTROL_RUN else "control")
-            rec = dict(seed=s, n=n, name=name, kind=kind, refutes=False)
+            rec = dict(seed=s, n=n, name=name, kind=kind, refutes=False, removed=s in removed)
             tf = d / f"{n}.truth"
             if name not in classes or name not in seed_ok or not tf.exists():
                 f = d / f"{n}.failed"
@@ -144,9 +168,10 @@ def main(draw_path, root):
             truth = json.loads(tf.read_text().strip().split(" ", 2)[2])
             story, cls = truth["story"], classes[name]
             exp = expected(kind, story)
-            v = truth["vmem"]
+            vs = truth.get("vstore")
             rec.update(story=story, cls=cls, expected=exp, single_arrival_fire=single_arrival_fire(truth),
-                       verify_drift_uV=round(1e6 * max(abs(v["end"][k] - v["before_verify"][k]) for k in v["end"]), 3))
+                       verify_store_change_uV=None if vs is None else
+                       round(1e6 * max(abs(vs["end"][k] - vs["before_verify"][k]) for k in vs["end"]), 3))
             if exp is not None and cls != exp:
                 rec["refutes"] = True
             if kind == "owner" and wrong_winner(story, cls):
@@ -166,12 +191,13 @@ def main(draw_path, root):
 
     owner = [r for r in runs if r["kind"] == "owner"]
     control = [r for r in runs if r["kind"] == "control"]
-    cnt = [r for r in owner if r["bin"] == "counted"]
+    kept = [r for r in runs if not r["removed"]]
+    cnt = [r for r in owner if r["bin"] == "counted" and not r["removed"]]
     ties = sum(r["story"] == "tie" for r in cnt)
     late = len(cnt) - ties
-    both = [s for s in eligible if per_inst[s]["ties"] > 0 and per_inst[s]["late"] > 0]
-    planned = len(ALL_RUNS) * len(eligible)
-    not_completed = [r for r in runs if r["bin"] == "not completed"]
+    both = [s for s in eligible if s not in removed and per_inst[s]["ties"] > 0 and per_inst[s]["late"] > 0]
+    planned = len(ALL_RUNS) * len([s for s in eligible if s not in removed])
+    not_completed = [r for r in kept if r["bin"] == "not completed"]
     m_ref = [r["name"] for r in owner if r["refutes"]]
     c_ref = [r["name"] for r in control if r["refutes"]]
     nc_ok = len(not_completed) <= MAX_NOT_COMPLETED * planned
@@ -181,9 +207,9 @@ def main(draw_path, root):
         main_v = "CONFIRMED"
     else:
         main_v = "NOT REACHED"
-    c_cnt = [r for r in control if r["bin"] == "counted"]
+    c_cnt = [r for r in control if r["bin"] == "counted" and not r["removed"]]
     control_v = "REFUTED" if c_ref else "PASSED"
-    assert len(runs) == planned and len({r["name"] for r in runs}) == planned
+    assert len(kept) == planned and len({r["name"] for r in runs}) == len(runs) == len(ALL_RUNS) * len(eligible)
 
     def tally(rs, key):
         out = {}
@@ -196,7 +222,9 @@ def main(draw_path, root):
         instances=dict(drawn=len(seeds), eligible=len(eligible), with_both_stories=len(both),
                        not_eligible={str(s): calib[s]["cause"] for s in seeds if calib[s] and calib[s]["eligible"] is False},
                        software_failure={str(s): calib[s]["cause"] for s in seeds if calib[s] and calib[s]["eligible"] is None},
-                       not_calibrated=[s for s in seeds if calib[s] is None]),
+                       not_calibrated={str(s): checks.get("not_calibrated", {}).get(str(s), "no calibration")
+                                       for s in seeds if calib[s] is None},
+                       removed_machines=checks.get("removed", {}), removed_seeds=sorted(removed)),
         main=dict(verdict=main_v, counted=len(cnt), ties=ties, late=late, refuting_runs=m_ref,
                   thresholds=dict(instances=MIN_INSTANCES, ties=MIN_TIES, late=MIN_LATE,
                                   max_not_completed=MAX_NOT_COMPLETED),
@@ -206,9 +234,10 @@ def main(draw_path, root):
                      out_of_count_classes={r["name"]: [r["story"], r["cls"]] for r in control if r["bin"] == "out of count"}),
         planned_runs=planned, not_completed={r["name"]: r["cause"] for r in not_completed},
         not_completed_fraction=round(len(not_completed) / planned, 4) if planned else None,
-        procedure_anomalies=anomalies,
+        procedure_anomalies=anomalies, interrupted_writes=interrupted, level2_only=oddities,
+        verify_store_change_uV_max=max([r["verify_store_change_uV"] for r in runs
+                                        if r.get("verify_store_change_uV") is not None], default=None),
         single_arrival_fires=[r["name"] for r in runs if r.get("single_arrival_fire")],
-        verify_drift_uV_max=max([r["verify_drift_uV"] for r in runs if "verify_drift_uV" in r], default=None),
         fallbacks=dict(by_instance={str(s): calib[s].get("fallbacks", []) for s in seeds if calib[s] and calib[s].get("fallbacks")},
                        total=sum(len((calib[s] or {}).get("fallbacks", [])) for s in seeds)),
         transition_zones=dict(by_instance={str(s): calib[s].get("zones", {}) for s in seeds if calib[s] and calib[s].get("zones")},

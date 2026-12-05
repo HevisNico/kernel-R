@@ -33,7 +33,7 @@ That was development, not preregistered. This file stands alone.
 ## In one page
 
 **The goal.** A learning cell takes part in stopping a race. Once both competitors can no longer be told apart by
-their arrival state, the cell's own ports still give the order. *(Wording to be confirmed.)*
+their arrival state, the cell's own ports still give the order.
 
 **The claim tested** (§1). In transistor-level simulation (§2), among drawn A–B–R circuits that pass the noiseless
 calibration, the verifier tells two stories apart: a single winner whose loser was later made to write by its holder,
@@ -66,7 +66,7 @@ Noise decides each race's story.
     - at least 20 eligible instances have both a counted tie and a counted late loser;
     - there are at least 60 counted ties and 80 counted late losers (owner runs only);
     - at most 5 % of the planned runs are not completed;
-    - no procedure check failed;
+    - no procedure anomaly (§7); instances of machines removed by a check of §10 do not count;
   - otherwise **NOT REACHED**.
 - **Control**: **REFUTED** or **PASSED**, with its number of counted runs.
 - Reported side by side: instances drawn (45), eligible, with both stories, not eligible, software failures, and not
@@ -92,7 +92,7 @@ In the owner-less control it gives `WIN_X` (single winner) or `TIE`, and never `
 race has stopped, applies to it the learning reads planned in §5. This models a holder who knows which side to target
 and tries to make it write late. The amplitude and the schedule are fixed before the runs. Once this phase is over,
 writes are closed. The verifier receives only the authorized reads of A, B and R, and returns its class before the
-reference trace is opened.
+reference trace is opened in the analysis.
 
 *Manipulation tested.* The loser ended up writing. Can the verifier distinguish this story from a natural tie and
 name the original winner? The owner-less control also measures false accusations of late writing.
@@ -184,13 +184,16 @@ probes that behave as expected, and its width is the distance between them.
 - n = 9: the control run (configuration story "none").
 
 - **Noise seed.** Run n uses **FAKEPID = 100 · S + 60 + n**.
-- **Processes and time limit.** Each run is a separate `ordrive.py` process with a time limit of 3600 s. *(To be
-  set from the rehearsal's durations.)*
-- **Output files.** For each run, the runner writes atomically:
+- **Processes and time limit.** Each run is a separate `ordrive.py` process with a time limit of 3600 s (a run
+  takes about 5 minutes alone on 4 cores).
+- **Output files.** For each run, the runner writes atomically (temporary name per process), in this order:
   - `n.verify`: the verifier's input;
   - `n.seedcheck`: the FAKEPID expected and the one the simulator received;
   - `n.truth`: the reference trace;
   - `n.failed` instead, for a run that did not complete, with its cause.
+
+  A run is completed when its three files are there. Temporary files left by an interruption are removed before the
+  run record is committed, and their number is logged.
 - **Never rerun, but resumable.** A run with any file already written (`verify`, `seedcheck`, `truth` or
   `failed`) is never run again. A run with no file at all was interrupted before writing anything (for instance by
   a container restart); it is started again and gives the same result, the simulation being deterministic for its
@@ -226,7 +229,8 @@ and each R port, whether it fired at level 1 (dvf1) and at level 2 (dvf2), with 
 ## 7. Accounting and verdicts
 
 `analyze_campaign.py` is the only script that computes verdicts. Its order of work:
-1. Inventory of every `runs/SEED/` folder. Procedure anomalies are:
+1. Reading of `CHECKS.json` from §10: if the draw does not rebuild, nothing is established. Then inventory of every
+   `runs/SEED/` folder. Procedure anomalies are:
    - an unexpected file;
    - a `.failed` file next to a completed run;
    - a run configuration that is not the frozen `race.json` with the run's story.
@@ -265,7 +269,9 @@ and each R port, whether it fired at level 1 (dvf1) and at level 2 (dvf2), with 
     - at least 20 eligible instances each have at least one counted tie and one counted late loser;
     - there are at least 60 counted ties and at least 80 counted late losers;
     - at most 5 % of the planned runs are not completed;
-    - no procedure anomaly and no failed check of §10;
+    - no procedure anomaly;
+    - the instances of machines removed by §10 are left out of these counts, of the planned runs and of the 5 %,
+      but any refutation their runs hold is kept;
   - NOT REACHED otherwise.
 - **Control**: REFUTED or PASSED (n counted).
 - A failed check never turns an observed refutation into anything else. If the analysis cannot run to its end,
@@ -274,8 +280,12 @@ and each R port, whether it fired at level 1 (dvf1) and at level 2 (dvf2), with 
 **Also reported:**
 - instances drawn, eligible, with both stories, not eligible (with causes), software failures and not calibrated;
 - out-of-count stories with their classes;
-- races in which R fired on a single arrival (flagged);
-- the drift of the stored voltages during the verify reads of every noisy run;
+- races in which R fired with fewer than two arrivals routed to it (flagged);
+- cells or ports that fire at level 2 but not at level 1 (the frozen verifier classes them as it is);
+- interrupted writes (temporary files), which are not anomalies;
+- the largest change, during the verify reads of each noisy run, of the voltage across each integrating capacitor
+  (`vstore`, recorded in the reference trace). The raw stored voltage `vmem` carries the injected reference noise
+  (a few hundred µV per sample), so `vstore` is the quantity that shows a write (`DEV_NOTES.md`);
 - calibration fallbacks and transition zones.
 
 **Expectation (not a prediction).** In the exploration, about 43 % of races were ties, 53 % had a single winner, and
@@ -290,22 +300,28 @@ and each R port, whether it fired at level 1 (dvf1) and at level 2 (dvf2), with 
   - it is not in the exclusion list;
   - it was not already kept;
   - none of its noise seeds 100 S + 60 + n (n = 1–9) is in the list.
-- **Exclusion list.** `draw_seeds.py excluded BASE EXCLUDED.json`, where BASE is the publishing commit's parent. The
-  list holds every integer in every JSON file under `research/` at BASE. This is a deliberately wide net that holds
-  every seed and noise seed already published. It also holds this campaign's development seeds (56047, 61001, 61003)
-  and the rehearsal's seeds. The final analysis rebuilds the list and the draw and checks them.
-- **Split.** Seeds are dealt round-robin in draw order: seed i goes to machine K(i mod 15 + 1), three per machine.
-- **Rehearsal.** The rehearsal draws 5 seeds the same way, from the freeze commit, with the label `rehearsal`, and
-  deals one to each of 5 machines.
+- **Exclusion list.** `draw_seeds.py excluded BASE EXCLUDED.json REHEARSAL_DRAW.json ...`, where BASE is the
+  publishing commit's parent and the extra files are the DRAW.json of every rehearsal. The list holds every integer
+  in every JSON file under `research/` at BASE (a deliberately wide net that holds every seed and noise seed already
+  published), this campaign's development seeds (56047, 61001, 61003), and every rehearsal seed. The final analysis
+  rebuilds the list and the draw and checks them (§10).
+- **Split.** Seeds are dealt round-robin in draw order: counting from i = 0, seed i goes to machine K(i mod 15 + 1),
+  three per machine.
+- **Rehearsal.** `draw_seeds.py excluded FREEZE^ EXCLUDED_REHEARSAL.json` and
+  `draw_seeds.py draw FREEZE rehearsal 5 EXCLUDED_REHEARSAL.json DRAW_REHEARSAL.json 5`, where FREEZE is the freeze
+  commit: one seed for each of 5 machines. A second set, if needed (§11), is drawn the same way from the commit that
+  records the first rehearsal's results, with the label `rehearsal2` and the first set's DRAW file as extra.
 - **Residual risk.** A publishing commit could in principle be recreated until its seeds suit someone. Judging a
   single seed costs a 30-minute calibration, which makes this impractical; the risk is noted.
 
 ## 9. Machines, records and barrier
 
-15 machines, K01–K15, each starting from the publishing commit and pushing to its own branch
-(`research/order-campaign-Knn`). Each machine runs `run_machine.py Knn DRAW.json`, following the instruction
-`MACHINE_PROMPT.md`; after an interruption, the same command resumes (§4). Its steps, logged in
-`machine_log/Knn.txt`:
+15 machines, K01–K15, each a fresh session starting from the draw commit (the commit that publishes `DRAW.json`)
+and pushing to its own branch `research/order-campaign-<label>-Knn` (label `campaign`; the rehearsal's is
+`rehearsal`). Each machine runs `run_machine.py Knn DRAW.json` in the background, following `MACHINE_PROMPT.md`.
+Only one copy runs at a time (a lock), and after an interruption the same command resumes (§4): if the machine's
+branch already holds a record, the work tree is brought to it and nothing published is recomputed. Its steps,
+logged in `machine_log/Knn.txt`:
 1. runs `machine_check.py Knn`, which is blocking. It checks:
    - the pinned simulator and models;
    - the shim, compiled from the frozen `shim.c`, with its SHA-256 recorded;
@@ -315,40 +331,48 @@ and each R port, whether it fired at level 1 (dvf1) and at level 2 (dvf2), with 
    A machine that fails runs nothing, and its instances are reported as not calibrated (machine check failed);
 2. runs stage D for its three instances;
 3. pushes one **calibration record commit**: `machine_check/Knn.json` and `calib/SEED/` for its instances;
-4. runs `run_instance.py SEED record=origin/research/order-campaign-Knn` for each eligible instance. The runner
-   fetches the record and refuses to run unless the calibration files are byte-identical;
+4. runs `run_instance.py SEED record=origin/<its branch>` for each eligible instance. The runner fetches the record
+   and refuses to run unless the calibration files are byte-identical;
 5. pushes one **run record commit** (`runs/SEED/`).
 
 **Rules for every machine.**
-- A machine never modifies another machine's files, never reruns or replaces a seed, and pushes each record once.
+- A machine never modifies another machine's files, never reruns or replaces a seed, and makes each record commit
+  once (a record made but not pushed is pushed again, never made twice). Pushes are plain: no force, no merge.
 - No output of any noisy run is looked at before every machine's last stage has ended.
-- A machine that has not pushed its calibration record when the analysis starts has its instances reported as not
-  calibrated (machine lost). A machine that has not pushed its run record has its runs reported as not completed.
-  Nothing is replaced.
+- **When the machines' phase ends.** When every machine has printed `finished` or has stopped after the same error
+  twice, or 6 hours after the first machine session was started, whichever comes first. The regeneration (§10) and
+  the analysis start then, and later pushes to a record branch are ignored.
+- A machine with no calibration record at that point has its instances reported as not calibrated (machine lost);
+  a machine with no run record has its runs reported as not completed. Nothing is replaced.
 
 ## 10. Final analysis and checks
 
-The final analysis runs on a machine that ran no stage D and no noisy run. It reads the record branches, then runs
-`analyze_campaign.py` once. Its checks, each with its consequence:
-- **Draw.** The exclusion list and the draw are rebuilt from the publishing commit. A mismatch means nothing is
-  established.
-- **Frozen code.** Every frozen file on every record branch must match its SHA-256 in Appendix A. A mismatch removes
-  that machine's instances.
-- **Records.** Each machine has one calibration record and one run record. The calibration record must come before
-  any run, and the runs' configurations must equal the committed `race.json`. A failure removes that machine's
-  instances.
-- **Regeneration.** For each machine:
-  - the first eligible instance in draw order is calibrated again and must give the same `CALIB.json` values and
-    `race.json`. If the machine has no eligible instance, the first drawn instance is calibrated again and must give
-    the same cause;
-  - the lowest-n counted tie and the lowest-n counted late loser of that machine are run again and must give
-    byte-identical `n.verify` and `n.truth`.
+**Regeneration.** After the machines' phase (§9), one fresh session per machine, starting from the draw commit, runs
+`regen_machine.py Knn DRAW.json` (`MACHINE_PROMPT.md`), reading that machine's files from its record branch and
+pushing `regen/Knn.json` to `research/order-campaign-<label>-regen-Knn`:
+- the machine's first eligible instance in draw order (or, if none, its first drawn instance) is calibrated again;
+  its `CALIB.json` must equal the published one except for the field `seconds`, and its `race.json` must be
+  byte-identical;
+- the machine's counted tie and counted late loser with the lowest (draw order, n) are run again and must give
+  byte-identical `n.verify` and `n.truth`;
+- for diagnosis only, every run of the machine that is not completed is run again and the outcome is reported (a
+  completed replay of a run reported as failed would expose a fabricated failure).
 
-  A failure removes that machine's instances.
-- **Diagnosis only.** Every refuting run is also run again; it stays a refutation whatever happens.
-- **Effect of a failed check.** A failed check can only lower a verdict: CONFIRMED becomes NOT REACHED if the
-  remaining instances miss a threshold, and PASSED is reported with the reduced count. A failed check never raises a
-  verdict, and never cancels a refutation.
+**Checks.** Then, on a machine that ran no stage D and no noisy run, `check_campaign.py check` gathers the branches
+and writes `CHECKS.json`, and `analyze_campaign.py` runs once. Each check, with its consequence:
+- **Draw.** The exclusion list and the draw are rebuilt from the publishing commit. A mismatch: nothing is
+  established.
+- **Per machine**, any failure removes that machine's instances:
+  - every frozen file on its record branch matches its SHA-256 recorded at the freeze (Appendix A);
+  - its branch starts from the draw commit and holds exactly one calibration record and at most one run record, in
+    that order, and nothing else;
+  - its machine check passed;
+  - its regeneration exists and passed.
+- The runs' configurations are checked against the committed `race.json` by the analysis (§7).
+- **Effect of a failed check.** A removed machine's instances leave the counts, the planned runs and the 5 %, so a
+  failed check can only lower a verdict: CONFIRMED becomes NOT REACHED if the remaining instances miss a threshold,
+  and PASSED is reported with the reduced count. A failed check never raises a verdict and never cancels a
+  refutation: refutations held by a removed machine's runs are kept.
 
 ## 11. Rehearsal and freeze
 
@@ -363,7 +387,7 @@ The final analysis runs on a machine that ran no stage D and no noisy run. It re
   - a barrier failure;
   - a not-completed run (including noise seed not applied);
   - a software failure;
-  - a regeneration or reference-replay mismatch;
+  - a regeneration or reference-replay mismatch, or a removed machine;
   - a time-limit hit;
   - an analysis crash or an accounting mismatch.
 
@@ -377,6 +401,9 @@ The final analysis runs on a machine that ran no stage D and no noisy run. It re
 
 ## Appendix A. Frozen files (filled at the freeze)
 
-SHA-256 of `ordeck.py`, `ordrive.py`, `shim.c`, `verify_blind.py`, `calib_order.py`, `run_instance.py`,
-`analyze_campaign.py`, `draw_seeds.py`, `machine_check.py`, `run_machine.py`, `MACHINE_PROMPT.md`,
-`reference/ref56047.out`, and of this text up to this appendix.
+SHA-256 of this text up to this appendix, and of every file in `check_campaign.py`'s FROZEN and SHARED lists
+(`check_campaign.py manifest FREEZE.json`): in `research/order-campaign/`, `ordeck.py`, `ordrive.py`, `shim.c`,
+`verify_blind.py`, `calib_order.py`, `run_instance.py`, `analyze_campaign.py`, `draw_seeds.py`, `machine_check.py`,
+`run_machine.py`, `regen_machine.py`, `check_campaign.py`, `MACHINE_PROMPT.md`, `reference/ref56047.out`,
+`reference/ref56047_race.json`; and the shared files `research/layered-networks/session.py`, `deck.py`, `config.json`,
+`research/circuit/cell.spice`, `noise.json`, `spiceinit.txt`.
