@@ -21,7 +21,9 @@ For a cell with zero initial gains and zero bias, we show:
 * `observed_eq`: a training trace that records this run's arrivals and firings
   has `groupObserved` equal to the idealised gains (silent-arrival write rule);
 * `final_is_stop`: the order theorem applied to this network gives the repo's
-  `groupWrites g (stop g)`. -/
+  `groupWrites g (stop g)`.
+
+`OrderBridgeOffsets` removes the `Plain` hypothesis (any initial gains, bias, dose). -/
 namespace OrderNecessity.Bridge
 
 open Finset

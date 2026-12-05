@@ -22,6 +22,11 @@ workflow `.github/workflows/network-stability.yml` was left untouched.
 |---|---|
 | `OrderNecessity.lean` | Model, competition, explicit formula, theorem, fair runs |
 | `OrderBridge.lean` | Bridge to `Layered.Cell` (stop rule, training schedule, `groupObserved`) |
+| `OrderHidden.lean` | Finals behave alike on the curriculum; hidden memory needs competition |
+| `OrderOffsets.lean` | Model with one firing test per pulsed set (offsets, per-set thresholds); theorem and fair runs |
+| `OrderBridgeOffsets.lean` | Bridge to `Layered.Cell` without `Plain`; all groups of a cell; nodes of a cascade |
+| `OrderTwoPort.lean` | Two-port Lemmas N and A for the campaign |
+| `OrderSufficiency.lean` | Sufficient conditions for a unique final (`../sufficiency/SUFFICIENCY.md`): Thm 1 network form, Thm 6, single-cell Thms 2, 3(a), 4, examples |
 | `OrderAudit.lean` | `#print axioms` for the main statements |
 | `check.sh` | Compile and audit |
 
@@ -68,6 +73,19 @@ The proof is organised slightly differently from the paper proof. It compares ev
 `θ_c > 0` is not needed. With integer ceiling division, `θ_c = 0` gives `⌈0/|S|⌉ = 0`, which is correct. The
 half-integer thresholds of `closure.py` correspond to the integer `⌈θ⌉`.
 
+## Hidden memory (`OrderHidden.lean`)
+
+**Hypothesis `CapSuffices N`:** every non-empty set `S` of ports of a cell `c` has `θ_c ≤ |S|·cap`
+(`capSuffices_of_le`: implied by `θ_c ≤ cap` for every `c`).
+
+| Statement | Content |
+|---|---|
+| `Hidden.fires_of_final` | (a) `Final K g`, `L ∈ K`, `pulsed g L c` non-empty ⇒ `fires g L c = true` |
+| `Hidden.final_behaviour_eq` | (b) any two finals: `fires g L c = fires h L c` and `pulsed g L c = pulsed h L c` for `L ∈ K` (DAG induction) |
+| `Hidden.behaviour_hides_history` | reachable finals agree on the curriculum, and differ in gains only under competition |
+| `Hidden.hidden_memory_needs_competition` | two different reachable finals ⇒ some cell has competition (restates `order_trace_needs_competition`) |
+| `Hidden.Example.example_hidden` | one cell, lessons `{1}`, `{1,2}`, `θ = cap = 2`: finals `(2,0)` and `(2,1)` differ yet behave alike |
+
 ## Bridge to the repository's guarded cell (`OrderBridge.lean`)
 
 **Hypothesis `Plain p`:** `help = 0`, every `initialGain = 0`, and `dose > 0`. Let `S = mask p g` be the group mask
@@ -84,7 +102,7 @@ half-integer thresholds of `closure.py` correspond to the integer `⌈θ⌉`.
 
 ## What the bridge does not cover
 
-- **Initial gains and bias.** `Layered.Cell` allows non-zero `initialGain` and `help`. The theorem's formula assumes
+- **Initial gains and bias.** (Now covered by `OrderOffsets.lean` and `OrderBridgeOffsets.lean`, below.) `Layered.Cell` allows non-zero `initialGain` and `help`. The theorem's formula assumes
   zero offsets. With offsets the stop point is no longer `⌈θ/|S|⌉`, and the gains on a pulsed set are no longer
   uniform.
 - **Network semantics.**
@@ -98,3 +116,96 @@ half-integer thresholds of `closure.py` correspond to the integer `⌈θ⌉`.
 - **Related code in `network-stability`.** `ScheduleConfluence.lean` (`bump`: `+1` iff the cell is silent) uses the
   same write rule. Its confluence theorems rely on margins and exclusivity of pending probes, not on the
   competition predicate. No formal link to it was made.
+
+## Offsets (`OrderOffsets.lean`)
+
+`Offsets.GNet` replaces the rule `θ_c ≤ Σ_{p∈S} g p` with an arbitrary Boolean test `test c S g` per cell and pulsed
+set. Its only requirement, `mono`, is monotonicity in the gains of the ports of `S`; so the test reads only those
+gains (port independence, `test_congr`). It need not be monotone in `S`: the old `fires_mono` is replaced by a version
+between reachable states that uses the absence of competition. The stop value `kStop c S` is the least `k` at which
+the test passes on the uniform state `k`, or `cap`.
+
+| Statement | Content |
+|---|---|
+| `GNet.final_eq_formula`, `GNet.final_value` | no competition, `Reach K g`, `Final K g` ⇒ `g = formula K`: `kStop c S` on an occurring `S`, 0 elsewhere |
+| `GNet.fair_run_converges`, `GNet.fair_final_unique` | no competition ⇒ every fair run ends at the formula |
+| `GNet.order_trace_needs_competition` | two different reachable finals ⇒ competition |
+| `GNet.fair_run_converges_of` | if every reachable final is `w`, every fair run ends at `w` (no hypothesis on competition) |
+| `thresholdNet_kStop` | per-set thresholds `θ_c(S)`: `kStop c S = min cap ⌈θ_c(S)/|S|⌉` |
+| `offset_iff` | `T ≤ H + d·s ↔ ⌈(T−H)/d⌉ ≤ s` for `d > 0`: offsets are per-set thresholds |
+
+## Bridge with offsets (`OrderBridgeOffsets.lean`)
+
+`cellNet p` is the one-cell `GNet` whose test is the cell's own rule `threshold ≤ score w S`. No `Plain` hypothesis.
+
+| Statement | Content |
+|---|---|
+| `stop_le_iff`, `kStop_cellNet` | `Cell.stop g` is the generalised stop value of the group mask (cap `maxWrites+1`) |
+| `stop_eq_closed` | `dose > 0` ⇒ `Cell.stop g = min (maxWrites+1) ⌈θ'_S/|S|⌉`, `θ'_S = ⌈(threshold − help − Σ_{a∈S} initialGain a)/dose⌉` (`writeThreshold`; `writeThreshold_plain` recovers `unitThreshold`) |
+| `run_eq`, `run_fires` | the idealised run follows `min r (stop g)`; fires iff `stop g ≤ r` |
+| `observed_eq` | `groupObserved` equals the idealised run for `r ≤ maxWrites+1` (no budget hypothesis) |
+| `trained_observed` | the schedule clause of `Cell.Trained` implies its `groupObserved` clause |
+| `final_is_stop` | every final of curriculum `{S}` is `groupWrites g (stop g)` |
+| `cell_noCompetition`, `cell_final_is_expected`, `cell_fair_run` | the group masks of a gate are disjoint; training all groups, in any fair order, ends at `expectedWrites` |
+| `node_lessons`, `cascade_node_final` | in a valid `Cascade`, the lessons a node receives through its frozen lower layers are its group masks (`Node.Valid`), so its training has no competition and ends at `expectedWrites` |
+
+Not covered: a whole-cascade run. `GNet.step` lets every silent pulsed cell write in every lesson, whereas cascade
+training writes only at the addressed node with lower layers frozen. Identifying the two needs an addressed-write
+step (or the observation that, once lower layers are final, their lessons write nothing); `cascade_node_final`
+covers the per-node part, which is where competition would arise. The analog layer (margins, dated reads, rail) is
+still out of scope.
+
+## Two-port lemmas (`OrderTwoPort.lean`)
+
+One cell, ports `0` and `1` fed by their own lines (`hsrc`), any `GNet` (so (P) holds). `a = kStop {0}`,
+`b = kStop {1}`, `k = kStop {0,1}`. (M) is `Mono2`: a silent `{0,1}` implies silent `{0}` and `{1}` at the same state.
+A block `S^m` is `m` consecutive lessons `S` (`pulses`).
+
+| Statement | Content |
+|---|---|
+| `lemmaN_F` | (M), `{0}` reaches its threshold at `a` ⇒ `{0}^m₁ {0,1}^m₂` with `m₁ ≥ a` ends at `(a, 0)` |
+| `lemmaN_R` | `{0,1}^m₁ {0}^m₂` with `m₁ ≥ k`, `m₂ ≥ a` ends at `(max a k, k)` (no premise) |
+| `lemmaN_differ` | `(a,0) ≠ (max a k, k) ↔ 1 ≤ k` |
+| `lemmaN_competition` | both endpoints are finals of `{{0},{0,1}}`; if `k ≥ 1` the curriculum has competition |
+| `lemmaA_final`, `lemmaA_fair` | (M) ⇒ every reachable final of `{{0},{1},{0,1}}` is `(a, b)`, and every fair order converges to it |
+| `cell_mono2` | (M) holds for every `Layered.Cell`, whatever its offsets |
+| `threshold_mono2`, `threshold_stops` | per-set thresholds: (M) if `θ{0,1} ≤ θ{0}, θ{1}`; `a = min C θ{0}`, `b = min C θ{1}`, `k = min C ⌈θ{0,1}/2⌉` |
+
+## Sufficiency (`OrderSufficiency.lean`)
+
+Formalises `../sufficiency/SUFFICIENCY.md` on the unchanged model (`Net`, `step`, `Reach`, `Final`, `pulsed`,
+`fires`). `Writes K g h` is a writing transition (`step g L = h ≠ g`, `L ∈ K`); `exists_final` gives termination
+(the potential `Σ_p (cap − g p)` drops at each write).
+
+**Hypotheses.**
+
+- `Commute N K` (Thm 1): for every reachable `g` and `L₁, L₂ ∈ K` with `step g L₁ ≠ g` and `step g L₂ ≠ g`,
+  `step (step g L₁) L₂ = step (step g L₂) L₁`. The second write may be a no-op (cap, or the cell now fires): the
+  equation is between states, so each branch joins in at most one step. `LocallyConfluent N K` is the general
+  Newman hypothesis (joins by any number of writes) and is implied by `Commute`.
+- `W K c S`: `S = pulsed g L c` for some reachable `g`, `L ∈ K`, with `c` silent and some `p ∈ S` below the cap.
+  `Q K c S`: `S = pulsed f L c` for some reachable final `f`, `L ∈ K`. `written K`: the union of all `W` members.
+- `AnchoredFamily F`: the minimal members (`MinimalMember F`, the blocks) are pairwise disjoint, and every port of a
+  member lies in a block contained in that member (i.e. every member is a union of blocks).
+- `AnchoredCompetition N K` (Thm 6): for every cell `c`, `AnchoredFamily (W K c)`, and every block `B` has
+  `S'` with `Q K c S'`, `B ⊆ S'` and `S' ∩ written K = B`.
+
+| Statement | Content |
+|---|---|
+| `Net.final_unique_of_commute` | Thm 1, network form: `Commute N K` ⇒ any two reachable finals are equal |
+| `Net.final_unique_of_locallyConfluent` | Newman's lemma on reachable states (termination from the cap) |
+| `Net.fair_final_unique_of_commute` | `Commute N K` ⇒ any two fair orders end at the same state |
+| `Net.final_eq_anchoredFormula`, `Net.anchored_final_value` | Thm 6: `AnchoredCompetition N K` ⇒ every reachable final is `min(C, ⌈θ_c/|B|⌉)` on each block `B` of `W K c`, 0 elsewhere |
+| `Net.anchoredCompetition_of_noCompetition` | `NoCompetition K` ⇒ `AnchoredCompetition N K` (each writing set is its own block and witness) |
+| `Net.final_eq_anchoredFormula_of_noCompetition`, `Net.formula_eq_anchoredFormula` | the no-competition theorem as a corollary; consistency `formula K = anchoredFormula K` |
+| `Cell.final_eq_formula`, `Cell.final_unique` | Thm 2: one cell, non-empty anchored lessons, any `θ`, `C` ⇒ the final is `min(C, ⌈θ/|B|⌉)` on each block, 0 on ports in no lesson (derived from Thm 6) |
+| `Cell.two_finals` | Thm 3(a): `1 ≤ θ ≤ C`, non-empty lessons, a port in some lesson but in no minimal lesson ⇒ two distinct reachable finals |
+| `Cell.two_lessons_unique_iff` | Thm 4: lessons `S`, `T`, `S ∩ T ≠ ∅`, `S \ T ≠ ∅`, `T \ S ≠ ∅`, `θ ≤ C` ⇒ (unique final ⇔ `NoKill S T θ`) |
+| `Cell.example_unique_final` | `{012, 034}`, `θ = 6`, any `C ≥ 6`: the only reachable final is `(4,2,2,2,2)` |
+| `Cell.example_competition_anchored` | `{a}, {b}, {a,b}`: competition, yet anchored |
+
+`Cell.net θ C` is a single cell in which each port is fed by its own external line, so a lesson is a set of ports and
+is its own pulsed set. Differences from the paper: Thm 3(a) states `t ≥ 1` explicitly (with `t = 0` nothing writes);
+the single-cell theorems assume `∅ ∉ K`; `NoKill` is Thm 4's "no kill in D" written out in coordinates; the
+counterexample is proved through Thm 4 rather than by `decide` over the state space. Not formalised: the single-cell
+"no kill ⇒ commute" step of Thm 1, the covered-kill lemma, Thm 3(b) and Thm 5.
