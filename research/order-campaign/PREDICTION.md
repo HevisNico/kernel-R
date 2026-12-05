@@ -1,0 +1,376 @@
+# Race-order campaign: R keeps the order, predictions
+
+**DRAFT, not frozen.** This file becomes the campaign's preregistration when it is frozen (§11). Code:
+`research/order-campaign-dev`.
+- **What is hashed.** Its text is recorded by SHA-256 in the freeze commit, from its first byte to the line before
+  the line that begins `## Appendix A`.
+- **The publishing commit.** After the rehearsal, this file and the exclusion list (`EXCLUDED.json`) are pushed in
+  one commit that contains nothing else. That commit's hash determines the campaign's seeds (§8), and the draw
+  (`DRAW.json`) is published in the next commit.
+- **Amendments.** The hashed text never changes. A wrong rule is corrected by an amendment, pushed alone before
+  whatever it concerns.
+
+**Earlier work.** The exploration that this campaign confirms is in PR 211 (`research/noise-decided-key`,
+`order/PLAN_ORDER.md` and `order/RESULTS_ORDER.md`). It used one mismatch sample (seed 56047) and 40 noisy runs: 17/17
+ties and 21/21 late losers were classified correctly, and one incomplete race (run 339) was read as intermediate.
+That was development, not preregistered. This file stands alone.
+
+**Words.**
+- **A, B**: the two race cells. **R**: the AND/record cell. Each cell is a SKY130 kernel-R learning cell, and the
+  three cells of an instance share one mismatch seed.
+- **F, s**: in a read, a cell fires (F) or stays silent (s). A silent read writes one dose (about 1.34 mV) into the
+  stored voltage; a firing read writes nothing. A cell fires at low stored voltage and stays silent at high stored
+  voltage.
+- **Instance**: one drawn mismatch seed, giving one A–B–R circuit.
+- **Stage D**: an instance's noiseless calibration (§3). It is automatic and identical for every instance.
+- **Story**: what happened in a run, read from the reference trace: `tie`, `X_wins_late_loser`,
+  `X_wins_loser_air`, `incomplete` or `and_miss` (X = A or B).
+- **Class**: what the frozen verifier says from the authorized reads only: `TIE`, `LATE_A`, `LATE_B`, `WIN_A`,
+  `WIN_B`, `INCOMPLETE` or `OTHER`.
+
+---
+
+## In one page
+
+**The goal.** A learning cell takes part in stopping a race. Once both competitors can no longer be told apart by
+their arrival state, the cell's own ports still give the order. *(Wording to be confirmed.)*
+
+**The claim tested** (§1). In transistor-level simulation (§2), among drawn A–B–R circuits that pass the noiseless
+calibration, the verifier tells two stories apart: a single winner whose loser was later made to write by its holder,
+and a natural tie. In the first story it names the original winner. It does so from the sealed reads of A, B and R
+alone, and the prediction is that no counted run is misclassified.
+
+**The instances.** 45 fresh instances. Their seeds come from the hash of the publishing commit (§8), and they are
+never extended, replaced or rerun. Each instance is calibrated by stage D. An instance that fails a stage D rule is
+**not eligible**, with its cause recorded, and has no noisy run.
+
+**The runs.** Each eligible instance gets 9 noisy runs with the same frozen configuration and calendar:
+- 8 **owner runs**: if the race ends with a single winner, the loser receives the holder's learning reads;
+- 1 **control run** without owner.
+Noise decides each race's story.
+
+**What counts** (§7).
+- **Counted owner run**: story `tie` (expected class `TIE`) or `X_wins_late_loser` (expected class `LATE_X`). Any
+  other class refutes the prediction. There is no tolerance.
+- **Counted control run**: story `X_wins_loser_air` (expected `WIN_X`) or `tie` (expected `TIE`).
+- Some refutations do not need the run to be counted:
+  - an owner run whose holder failed to land the loser, with a class that names the other cell as winner;
+  - any control output `LATE_A` or `LATE_B`, whatever the story.
+- Every planned run ends in exactly one bin: counted, out of count (with its story and class), or not completed (with
+  its cause).
+
+**Verdicts** (§7).
+- **Main claim**:
+  - **REFUTED** if any owner run refutes, whatever the counts reached;
+  - otherwise **CONFIRMED** if all of these hold:
+    - at least 20 eligible instances have both a counted tie and a counted late loser;
+    - there are at least 60 counted ties and 80 counted late losers (owner runs only);
+    - at most 5 % of the planned runs are not completed;
+    - no procedure check failed;
+  - otherwise **NOT REACHED**.
+- **Control**: **REFUTED** or **PASSED**, with its number of counted runs.
+- Reported side by side: instances drawn (45), eligible, with both stories, not eligible, software failures, and not
+  calibrated.
+
+**The barrier** (§9). Each machine passes a blocking machine check and runs stage D for its instances. It then pushes
+**one** calibration record commit. No noisy run starts until the runner has fetched that commit and found its
+calibration files byte-identical.
+
+---
+
+## 1. Claim and threat model
+
+**Claim.** The claim holds in the simulation of §2 only, and among drawn A–B–R circuits that pass the noiseless
+calibration of §3. There, the frozen verifier (§6) classifies every counted owner run correctly:
+- a natural tie as `TIE`;
+- a single winner whose loser was made to write afterwards as `LATE_X`, X being the original winner.
+
+The verifier is a frozen function of the authorized reads of A, B and R only (§6), taken after writes are closed.
+In the owner-less control it gives `WIN_X` (single winner) or `TIE`, and never `LATE_A` or `LATE_B`.
+
+**Threat model of this campaign.** When a race has a single winner, the driver identifies the loser and, after the
+race has stopped, applies to it the learning reads planned in §5. This models a holder who knows which side to target
+and tries to make it write late. The amplitude and the schedule are fixed before the runs. Once this phase is over,
+writes are closed. The verifier receives only the authorized reads of A, B and R, and returns its class before the
+reference trace is opened.
+
+*Manipulation tested.* The loser ended up writing. Can the verifier distinguish this story from a natural tie and
+name the original winner? The owner-less control also measures false accusations of late writing.
+
+*Out of scope.* The campaign does not test:
+- the holder's ability to discover the winner from the external pins;
+- a power cut;
+- the erasure of a start;
+- a modification of R or of the verification references;
+- an adaptive choice of the schedule to favour A or B;
+- other holder amplitudes or schedules, and writes aimed at the winner or at R;
+- other corners, temperatures or supplies, device noise instead of the injected noise, and a physical router.
+
+**What the counts can and cannot say.** About 300 counted runs with no error bound the error rate below roughly 1 %
+(95 %, rule of three). A single control run per instance is a modest test of false accusations; its count is
+reported.
+
+## 2. Circuit, calendar and simulation
+
+- **Cells and simulator.** The cells are `research/circuit/cell.spice` in SKY130 (`sky130_fd_pr` at commit
+  `1232782c1b9fab3aacda74d67ce7c92bf7da8105`), typical corner (tt_mm), 27 °C, nominal supply. They are simulated
+  with ngspice 42 (binary SHA-256 `820658317b0b54035208da41936fd6871ce924036e5ea4113a4168b821b7fc45`).
+- **Deck and session.** `ordeck.py` builds the deck; the simulator session is `research/layered-networks/session.py`,
+  unchanged. The mismatch seed is set by `setseed S; reset`.
+- **Numerical options.** The deck options are nominal (reltol 1e-4, maximum step 200 ns) for every run and every
+  verdict. Boundaries move by a few µV with these settings (`DEV_NOTES.md`), so the results hold for the nominal
+  options.
+- **Noise.** The noise is the injected noise of `research/circuit/noise.json` (trnoise), about four times the device
+  noise. Each noisy run is seeded by its FAKEPID (§4) through the getpid shim `shim.c`. The shim reports the value it
+  received, and the analysis checks it against the value expected (§7).
+- **Router.** The router is the repository's ideal software router: a fire launches its 0.49-amplitude pulse at the
+  first noise-grid date after latch + 0.12 tu.
+- **Calendar** (`ordrive.py`): slots are 22 tu apart (tu = 20 µs), on the 0.4 µs noise grid.
+  - **Race slots 0–2**: A and B are read jointly (port 1, amplitude 1.0). Each fire of A (B) is routed to R's port 1
+    (2). The race goes on while R fires, and stops at the first slot where R is silent. A race that never stops is
+    `incomplete`.
+  - **Owner slots 3–5** (§5).
+  - **Verify slots 6–9** (§6).
+- The calendar is the same whatever the story, so the timing does not reveal it.
+
+## 3. Stage D: the noiseless calibration
+
+`calib_order.py SEED` calibrates one instance with no hand step. It writes `calib/SEED/CALIB.json` (every probe,
+every value, and the cause if the instance is not eligible), and `calib/SEED/race.json` if it is eligible. The rules
+are those in the file's docstring and constants, frozen with it:
+1. **Boundaries of A and B** (port 1, amplitude 1.0, slot 0). A boundary is the highest stored voltage that fires.
+   It is measured with the gate open, and with the gate sealed at dvf = 0 and at the probe step −0.0146 V. Each
+   cell's dose is measured on one silent open read.
+2. **Read levels.** For each cell, the vfire step that would shift its sealed boundary by 0.25 and by 0.75 dose, by
+   linear interpolation. dvf1 and dvf2 are the means over A and B. With that single pair applied, **both cells must
+   move by 0.25 and 0.75 dose within ±0.05 dose**, at both levels.
+3. **R placement.** R's coincidence boundary (joint read of both ports at amplitude 0.49, sealed) and R's dose. R is
+   placed 1.25 dose below its coincidence boundary.
+4. **R's read amplitudes.** For each port, the smallest amplitude at which a read of that port alone fires at R's
+   placement, sealed, at dvf1.
+5. **Configuration and checks.**
+   - A and B are placed 30 µV above their open boundary (silent side). A noiseless read at that point must be silent.
+   - Three noiseless end-to-end runs must give their expected class with the frozen verifier: a tie (`TIE`), A wins
+     with no owner (`WIN_A`), and A wins with a late loser (`LATE_A`).
+   - The verify reads of those three runs must change no stored voltage by more than 2 µV.
+
+**Bisection.** Every boundary is found by bisection to 5 µV (stored voltage) or 0.0005 (amplitude). The search
+intervals (a fixed narrow one first, a fixed wide one on fallback) and the number of probes per round (2 for A and B,
+4 for R's coincidence, 2 for R's amplitudes) are frozen rules, so the result does not depend on the machine.
+- Every probe and every fallback is logged.
+- A search ends when its bracket is within the resolution. It also ends if a round leaves a transition zone's outer
+  probes unchanged, or after 40 rounds. How each search ended is logged.
+
+**Transition zones.** A non-monotonic stretch of a bisection is a transition zone. It is bounded by its two outer
+probes that behave as expected, and its width is the distance between them.
+- **R's coincidence boundary**: a zone of up to 20 µV is allowed, and the boundary is its midpoint.
+- **A and B scans**: a zone of up to 10 µV is allowed, and the boundary is its midpoint.
+- **R's read amplitudes**: any observed non-monotonicity makes the instance ineligible. A monotonic bracket is
+  accepted at the amplitude resolution.
+- A wider zone makes the instance ineligible, with that cause.
+- The rule and its diagnostic are in `DEV_NOTES.md`.
+
+**Eligibility and failures.**
+- **Eligible**: every step succeeds within these rules.
+- **Software failure**: an exception that is not one of these rules (for instance the simulator ending) is recorded
+  apart. It is not eligibility: the instance is reported, and has no noisy run.
+- **Machine check failure**: a failure of the pinned simulator, models or configuration stops the machine (§9).
+- Stage D is never rerun on a drawn instance.
+
+## 4. Noisy runs
+
+`run_instance.py SEED record=REF` first checks the barrier (§9). It then runs, from the frozen `race.json`:
+- n = 1–8: owner runs (configuration story "late");
+- n = 9: the control run (configuration story "none").
+
+- **Noise seed.** Run n uses **FAKEPID = 100 · S + 60 + n**.
+- **Processes and time limit.** Each run is a separate `ordrive.py` process with a time limit of 3600 s. *(To be
+  set from the rehearsal's durations.)*
+- **Output files.** For each run, the runner writes atomically:
+  - `n.verify`: the verifier's input;
+  - `n.seedcheck`: the FAKEPID expected and the one the simulator received;
+  - `n.truth`: the reference trace;
+  - `n.failed` instead, for a run that did not complete, with its cause.
+- **Never rerun.** If `runs/SEED/` already exists, nothing runs.
+
+## 5. Owner phase
+
+If the race stopped and exactly one of A and B fired on its last read, that cell is the loser, still in air. The
+loser alone then gets one learning read per owner slot (port 1, amplitude 0.95, gate open, no routing), until it is
+silent once, for at most 3 slots. Otherwise the owner slots stay empty.
+- The amplitude and the slots are fixed in the configuration before any run.
+- R's write gate is closed three tu before the slot that follows the race's last slot, so R learns nothing during the
+  owner phase.
+- Every write gate is sealed two tu before the first verify slot.
+
+## 6. Verifier
+
+`verify_blind.py` is frozen and unchanged from the exploration. Its function `classify` is the verifier; its
+function `score` (the exploration's verdict) is not used by this campaign. It reads only the VERIFY line: for A, B
+and each R port, whether it fired at level 1 (dvf1) and at level 2 (dvf2), with every write gate sealed.
+- **States**:
+  - a race cell is landed if it fires at level 2, in air if it is silent at both levels, and intermediate if it fires
+    at level 1 only;
+  - an R port is written if it fires at level 2, blank if not.
+- **Classes**:
+  - `TIE`: A and B landed, Ra and Rb blank;
+  - `LATE_A` / `LATE_B`: A and B landed, exactly one R port written (Rb written means A won);
+  - `WIN_A` / `WIN_B`: the winner landed, the loser in air, the loser's side of R written, the other blank;
+  - `INCOMPLETE`: A and B in air, R blank;
+  - `OTHER`: anything else.
+
+## 7. Accounting and verdicts
+
+`analyze_campaign.py` is the only script that computes verdicts. Its order of work:
+1. Inventory of every `runs/SEED/` folder. Procedure anomalies are:
+   - an unexpected file;
+   - a `.failed` file next to a completed run;
+   - a run configuration that is not the frozen `race.json` with the run's story.
+2. Classification of every `n.verify`. The classes are written to `CLASSES.json` and its SHA-256 is printed.
+3. Seed checks. The simulator must have received FAKEPID = 100 · S + 60 + n, as an integer, with no preload warning.
+   Otherwise the run is **not completed** (cause "noise seed not applied").
+4. Only then are the reference traces read.
+
+**Bins.**
+- **Owner runs**:
+  - counted if the story is `tie` (expected `TIE`) or `X_wins_late_loser` (expected `LATE_X`);
+  - out of count otherwise, each listed with its story and its class: `X_wins_loser_air` (the holder did not land
+    the loser within 3 reads), `incomplete`, `and_miss`.
+- **Control run**: counted if the story is `X_wins_loser_air` (expected `WIN_X`) or `tie` (expected `TIE`); out of
+  count otherwise.
+- **Not completed**: no output (a `.failed` file gives its cause), or the noise seed not applied. Listed with its
+  cause.
+- Every planned run (9 per eligible instance) ends in exactly one bin.
+
+**Refutations.**
+- **Main claim**:
+  - a counted owner run with a class other than the expected one;
+  - an owner run with story `X_wins_loser_air` whose class names the other cell as winner (`LATE_Y` or `WIN_Y`,
+    Y ≠ X);
+  - an owner run not completed only because its noise seed was not applied, whose class is wrong for a story that
+    would be counted. Such a run never counts toward the thresholds.
+- **Control**:
+  - a counted control run with a class other than the expected one;
+  - any control output `LATE_A` or `LATE_B`, whatever its story and its bin (incomplete and not-completed runs
+    included).
+
+**Verdicts.**
+- **Main claim**:
+  - REFUTED if any owner run refutes;
+  - CONFIRMED if no owner run refutes and all of these hold:
+    - at least 20 eligible instances each have at least one counted tie and one counted late loser;
+    - there are at least 60 counted ties and at least 80 counted late losers;
+    - at most 5 % of the planned runs are not completed;
+    - no procedure anomaly and no failed check of §10;
+  - NOT REACHED otherwise.
+- **Control**: REFUTED or PASSED (n counted).
+- A failed check never turns an observed refutation into anything else. If the analysis cannot run to its end,
+  nothing is established.
+
+**Also reported:**
+- instances drawn, eligible, with both stories, not eligible (with causes), software failures and not calibrated;
+- out-of-count stories with their classes;
+- races in which R fired on a single arrival (flagged);
+- the drift of the stored voltages during the verify reads of every noisy run;
+- calibration fallbacks and transition zones.
+
+**Expectation (not a prediction).** In the exploration, about 43 % of races were ties, 53 % had a single winner, and
+2.5 % were incomplete. At that rate, with 40 eligible instances, about 320 owner runs would give roughly 135 ties and
+170 late losers. The chance that an instance with 8 owner runs has no tie is about 1 %.
+
+## 8. Seeds
+
+- **Draw.** `draw_seeds.py draw COMMIT campaign 45 EXCLUDED.json DRAW.json 15`. For k = 0, 1, 2, …,
+  `H = SHA-256(COMMIT + "|campaign|ORDER|" + str(k))`, read as a big-endian integer, and the candidate is
+  `S = 10000 + (H mod 90000)`. COMMIT is the full hash of the publishing commit. A candidate is kept if:
+  - it is not in the exclusion list;
+  - it was not already kept;
+  - none of its noise seeds 100 S + 60 + n (n = 1–9) is in the list.
+- **Exclusion list.** `draw_seeds.py excluded BASE EXCLUDED.json`, where BASE is the publishing commit's parent. The
+  list holds every integer in every JSON file under `research/` at BASE. This is a deliberately wide net that holds
+  every seed and noise seed already published. It also holds this campaign's development seeds (56047, 61001, 61003)
+  and the rehearsal's seeds. The final analysis rebuilds the list and the draw and checks them.
+- **Split.** Seeds are dealt round-robin in draw order: seed i goes to machine K(i mod 15 + 1), three per machine.
+- **Rehearsal.** The rehearsal draws 5 seeds the same way, from the freeze commit, with the label `rehearsal`, and
+  deals one to each of 5 machines.
+- **Residual risk.** A publishing commit could in principle be recreated until its seeds suit someone. Judging a
+  single seed costs a 30-minute calibration, which makes this impractical; the risk is noted.
+
+## 9. Machines, records and barrier
+
+15 machines, K01–K15, each starting from the publishing commit and pushing to its own branch
+(`research/order-campaign-Knn`). Each machine:
+1. runs `machine_check.py Knn`, which is blocking. It checks:
+   - the pinned simulator and models;
+   - the shim, compiled from the frozen `shim.c`, with its SHA-256 recorded;
+   - a byte-identical replay of the frozen reference noisy run (seed 56047, FAKEPID 5604799,
+     `reference/ref56047.out`).
+
+   A machine that fails runs nothing, and its instances are reported as not calibrated (machine check failed);
+2. runs stage D for its three instances;
+3. pushes one **calibration record commit**: `machine_check/Knn.json` and `calib/SEED/` for its instances;
+4. runs `run_instance.py SEED record=origin/research/order-campaign-Knn` for each eligible instance. The runner
+   fetches the record and refuses to run unless the calibration files are byte-identical;
+5. pushes one **run record commit** (`runs/SEED/`).
+
+**Rules for every machine.**
+- A machine never modifies another machine's files, never reruns or replaces a seed, and pushes each record once.
+- No output of any noisy run is looked at before every machine's last stage has ended.
+- A machine that has not pushed its calibration record when the analysis starts has its instances reported as not
+  calibrated (machine lost). A machine that has not pushed its run record has its runs reported as not completed.
+  Nothing is replaced.
+
+## 10. Final analysis and checks
+
+The final analysis runs on a machine that ran no stage D and no noisy run. It reads the record branches, then runs
+`analyze_campaign.py` once. Its checks, each with its consequence:
+- **Draw.** The exclusion list and the draw are rebuilt from the publishing commit. A mismatch means nothing is
+  established.
+- **Frozen code.** Every frozen file on every record branch must match its SHA-256 in Appendix A. A mismatch removes
+  that machine's instances.
+- **Records.** Each machine has one calibration record and one run record. The calibration record must come before
+  any run, and the runs' configurations must equal the committed `race.json`. A failure removes that machine's
+  instances.
+- **Regeneration.** For each machine:
+  - the first eligible instance in draw order is calibrated again and must give the same `CALIB.json` values and
+    `race.json`. If the machine has no eligible instance, the first drawn instance is calibrated again and must give
+    the same cause;
+  - the lowest-n counted tie and the lowest-n counted late loser of that machine are run again and must give
+    byte-identical `n.verify` and `n.truth`.
+
+  A failure removes that machine's instances.
+- **Diagnosis only.** Every refuting run is also run again; it stays a refutation whatever happens.
+- **Effect of a failed check.** A failed check can only lower a verdict: CONFIRMED becomes NOT REACHED if the
+  remaining instances miss a threshold, and PASSED is reported with the reduced count. A failed check never raises a
+  verdict, and never cancels a refutation.
+
+## 11. Rehearsal and freeze
+
+- **Freeze.** The code is frozen on `research/order-campaign-freeze`. The freeze commit records the SHA-256 of this
+  text (as defined above) and of every frozen file (Appendix A).
+- **Rehearsal.** 5 instances are drawn from the freeze commit (§8, label `rehearsal`) and run on 5 machines,
+  following §9–§10 exactly. The rehearsal tests the procedure, not the claim.
+- **Coverage.** The rehearsal must reach at least 3 eligible instances, one counted tie and one counted late loser.
+  Otherwise a further set is drawn (label `rehearsal2`).
+- **Stop rule.** Any of the following stops the campaign; its cause is studied and a new freeze is made:
+  - a wrong class on a counted rehearsal run;
+  - a barrier failure;
+  - a not-completed run (including noise seed not applied);
+  - a software failure;
+  - a regeneration or reference-replay mismatch;
+  - a time-limit hit;
+  - an analysis crash or an accounting mismatch.
+
+  An ineligible instance is not a failure.
+- **Reporting.** Any rehearsal incident, and the change made after it, is reported with the campaign's results. The
+  rehearsal's seeds join the exclusion list.
+- **Publishing.** Then this file is pushed alone with the exclusion list, and that commit's hash gives the campaign's
+  seeds.
+
+---
+
+## Appendix A. Frozen files (filled at the freeze)
+
+SHA-256 of `ordeck.py`, `ordrive.py`, `shim.c`, `verify_blind.py`, `calib_order.py`, `run_instance.py`,
+`analyze_campaign.py`, `draw_seeds.py`, `machine_check.py`, `reference/ref56047.out`, and of this text up to this
+appendix.

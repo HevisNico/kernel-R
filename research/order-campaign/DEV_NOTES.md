@@ -35,3 +35,23 @@ calibrated again with it):
   accepted at the existing amplitude resolution (rule unchanged);
 - a wider zone makes the instance ineligible, with that cause; zones are counted per instance and their widths
   reported in the campaign's analysis, as are the fallbacks from the narrow to the wide search interval.
+
+## Changes after the independent audit of the draft prediction (5 Dec 2026)
+
+- Stage D no longer depends on the machine: the probes per bisection round are frozen rules (K_CELL = 2,
+  K_JOINT = 4, K_AMP = 2, the values every calibration so far used on 4 cores), recorded in CALIB.json; how each
+  search ended is logged. An assertion failure (pinned simulator, models, configuration) stops the machine instead of
+  being recorded as a software failure.
+- The shim is compiled to work/shim_<hash of shim.c>.so, so a changed shim.c is always compiled again.
+- `machine_check.py`: blocking check of each machine (pins, shim, byte-identical replay of the reference noisy run
+  `reference/ref56047.out`: seed 56047, FAKEPID 5604799, story B_wins_late_loser, class LATE_B, 281 s alone on 4
+  cores). Passed here.
+- `run_instance.py`: barrier (fetches the machine's calibration record and requires byte-identical calibration
+  files), never reruns (refuses if runs/SEED/ exists), one atomic file per run and kind (verify, seedcheck, truth,
+  failed), time limit per run.
+- `analyze_campaign.py`: inventory of the run folders (procedure anomalies), classification before the seed checks,
+  seed checks (FAKEPID = 100 S + 60 + n recomputed) before any TRUTH line; refutations that do not need the run to be
+  counted (owner run whose holder failed, naming the other winner; a seed-not-applied run with a wrong class; any
+  LATE output of the control); CONFIRMED also requires at most 5 % of planned runs not completed and no procedure
+  anomaly. Self-tested on synthetic runs (one per scenario).
+- `draw_seeds.py`: exclusion list built from an explicit commit (the publishing commit's parent); round-robin split.

@@ -19,8 +19,9 @@ Every read is noiseless and uses the instance's mismatch seed (ordrive.calib_rea
     boundary; expected WIN_A) and the same with a late loser (expected LATE_A). Each must give its expected class
     with the frozen verifier, and the verify reads must change no stored voltage by more than VERIFY_DRIFT.
 Every boundary is found by bisection to VTOL (vinit) or ATOL (amplitude), starting in a fixed narrow interval and
-falling back to a fixed wide one when the narrow interval's ends do not bracket it (bisect): the intervals change
-the time taken, not the result. Every probe is logged. A non-monotonic transition zone, bounded by its outer probes,
+falling back to a fixed wide one when the narrow interval's ends do not bracket it (bisect). The intervals and the
+number of probes per round (K_CELL, K_JOINT, K_AMP, fixed: not the machine's core count) are rules: with them, the
+result is reproducible; other intervals would change it only within the bisection resolution. Every probe is logged. A non-monotonic transition zone, bounded by its outer probes,
 is allowed up to ZONE_AB (A and B scans: 10 uV) and ZONE_R (R's coincidence boundary: 20 uV), and the boundary is
 the zone's midpoint. For R's read amplitudes, any observed non-monotonicity makes the instance ineligible; a
 monotonic bracket is accepted at the existing amplitude resolution (ATOL). A wider zone makes the instance ineligible. A and B
@@ -45,6 +46,7 @@ PLACE = 30e-6                # V: A and B on the silent side of their open bound
 AMP_AND, AMP_OWNER, AMP_RACE, AMP_VERIFY = 0.49, 0.95, 1.0, 1.0
 VERIFY_DRIFT = 2e-6          # V
 VTOL, ATOL = 5e-6, 0.0005    # bisection resolution: vinit (V), amplitude
+K_CELL, K_JOINT, K_AMP = 2, 4, 2   # probes per bisection round (A/B scans, R coincidence, R amplitudes): fixed rules
 ZONE_AB, ZONE_R, ZONE_AMP = 10e-6, 20e-6, None   # widest transition zone allowed: A and B scans, R coincidence, R
                                                   # read amplitudes (None: any non-monotonicity is ineligible); see bisect
 # Search intervals, the same for every instance (narrow first, wide on fallback; see bisect). The narrow intervals of
@@ -53,7 +55,7 @@ ZONE_AB, ZONE_R, ZONE_AMP = 10e-6, 20e-6, None   # widest transition zone allowe
 N_VINIT, W_VINIT = (0.3825, 0.3865), (0.375, 0.395)   # V: A and B open boundaries, R coincidence boundary
 N_AMP, W_AMP = (0.90, 1.05), (0.80, 1.20)             # R port read amplitudes
 RULES = dict(DVF_PROBE=DVF_PROBE, TOL=TOL, R_RESERVE=R_RESERVE, PLACE=PLACE, AMP_AND=AMP_AND, AMP_OWNER=AMP_OWNER,
-             AMP_RACE=AMP_RACE, AMP_VERIFY=AMP_VERIFY, VERIFY_DRIFT=VERIFY_DRIFT, VTOL=VTOL, ATOL=ATOL, ZONE_AB=ZONE_AB, ZONE_R=ZONE_R, ZONE_AMP=ZONE_AMP,
+             AMP_RACE=AMP_RACE, AMP_VERIFY=AMP_VERIFY, VERIFY_DRIFT=VERIFY_DRIFT, VTOL=VTOL, ATOL=ATOL, K_CELL=K_CELL, K_JOINT=K_JOINT, K_AMP=K_AMP, ZONE_AB=ZONE_AB, ZONE_R=ZONE_R, ZONE_AMP=ZONE_AMP,
              N_VINIT=N_VINIT, W_VINIT=W_VINIT, N_AMP=N_AMP, W_AMP=W_AMP)
 
 
@@ -131,7 +133,9 @@ def bisect(pool, fn, args, narrow, wide, tol, k, tag, log, zmax, fires_low=True)
                 raise Ineligible(f"{tag}: transition zone of width {zone:.4g} between {lo:.8g} and {hi:.8g} ({lim})")
         log.append([tag, r, lo, hi, zone])
         if hi - lo <= tol or (zone > 0 and (lo, hi) == prev) or r >= 40:
-            return dict(lo=lo, hi=hi, mid=(lo + hi) / 2, zone=zone)
+            end = "resolution" if hi - lo <= tol else ("zone unchanged" if r < 40 else "round cap")
+            log.append([tag, "end", end])
+            return dict(lo=lo, hi=hi, mid=(lo + hi) / 2, zone=zone, end=end)
         prev, r = (lo, hi), r + 1
         xs = [lo + (hi - lo) * (i + 1) / (k + 1) for i in range(k)]
         res = [f.result() for f in [pool.submit(fn, *args(x, f"{tag}_{phase}{r}_{i}")) for i, x in enumerate(xs)]]
@@ -143,7 +147,7 @@ def bisect(pool, fn, args, narrow, wide, tol, k, tag, log, zmax, fires_low=True)
 def calibrate(seed, cores=4):
     t0 = time.time()
     out = dict(seed=seed, rules=RULES, step=None, log=[])
-    log, k = out["log"], max(1, cores // 2)
+    log, k = out["log"], K_CELL
     with ProcessPoolExecutor(cores) as pool, ThreadPoolExecutor(2) as th:
         def cellscan(cell, dvf, opened, narrow, wide, tag):
             b = bisect(pool, fire_cell, lambda x, t: (seed, cell, x, dvf, opened, t), narrow, wide, VTOL, k,
@@ -188,7 +192,7 @@ def calibrate(seed, cores=4):
                         raise Ineligible(f"cell {c} moves by {shift[c][t]:.3f} dose at the {t} level (tolerance {TOL})")
 
             out["step"] = "3 R placement"
-            rb = bisect(pool, fire_joint, lambda x, t: (seed, x, t), N_VINIT, W_VINIT, VTOL, cores, "r_joint", log,
+            rb = bisect(pool, fire_joint, lambda x, t: (seed, x, t), N_VINIT, W_VINIT, VTOL, K_JOINT, "r_joint", log,
                         ZONE_R)["mid"]
             lat, dmv = pool.submit(dose_read, seed, "r", AMP_AND, rb - R_RESERVE * 1.344e-3, 1, "r_dose").result()
             if lat is not None or dmv > -0.5:
@@ -199,7 +203,7 @@ def calibrate(seed, cores=4):
 
             out["step"] = "4 R read amplitudes"
             fs = {p: th.submit(bisect, pool, fire_port, lambda x, t, p=p: (seed, p, vr, dvf1, x, t), N_AMP, W_AMP, ATOL,
-                               k, f"r{p}_amp", log, ZONE_AMP, False) for p in (1, 2)}
+                               K_AMP, f"r{p}_amp", log, ZONE_AMP, False) for p in (1, 2)}
             amp = {p: fs[p].result()["mid"] for p in (1, 2)}
             out.update(amp_r1=amp[1], amp_r2=amp[2])
 
@@ -222,6 +226,8 @@ def calibrate(seed, cores=4):
             out["eligible"], out["cause"] = True, None
         except Ineligible as e:
             out["eligible"], out["cause"] = False, str(e)
+        except AssertionError as e:   # the pinned simulator, models or configuration are not there: the machine stops
+            raise SystemExit(f"MACHINE CHECK FAILED during stage D of {seed}: {e}")
         except Exception as e:     # a software failure is not a property of the circuit: recorded apart
             out["eligible"], out["cause"], out["software_failure"] = None, f"{type(e).__name__}: {e}", True
     out["seconds"] = round(time.time() - t0)

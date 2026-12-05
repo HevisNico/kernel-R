@@ -53,8 +53,11 @@ def snap(t):
 
 
 def shim():
-    """The repository's getpid shim (research/circuit/repetition/fakepid.c), compiled once into work/."""
-    so = HERE / "work" / "shim.so"
+    """The getpid shim (shim.c), compiled once into work/shim_<first 12 hex of shim.c's SHA-256>.so, so that a
+    changed shim.c is always compiled again."""
+    import hashlib
+    h = hashlib.sha256((HERE / "shim.c").read_bytes()).hexdigest()[:12]
+    so = HERE / "work" / f"shim_{h}.so"
     if not so.exists():
         so.parent.mkdir(exist_ok=True)
         tmp = so.with_suffix(f".{os.getpid()}.tmp")

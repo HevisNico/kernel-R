@@ -1,177 +1,231 @@
 """Analysis of the race-order campaign: the only script that computes its verdicts.
 
-  analyze_campaign.py DRAW.json ROOT       ROOT holds calib/SEED/CALIB.json and runs/SEED/{verify,truth}.txt
+  analyze_campaign.py DRAW.json ROOT     ROOT holds calib/SEED/{CALIB,race}.json and runs/SEED/ (run_instance.py)
 
-Order of work (blindness): (1) every VERIFY line of every eligible instance is classified by the frozen verifier and
-the classes are written to ROOT/CLASSES.json; (2) only then are the TRUTH lines read and compared.
+Order of work:
+ (0) inventory of runs/SEED/ for every eligible instance: any file other than cfg_n.json, n.verify, n.seedcheck,
+     n.truth, n.failed (n = 1..9), any .failed file next to a completed run, and any cfg_n.json that is not the
+     instance's race.json with the run's story, is a procedure anomaly;
+ (1) every n.verify is classified by the frozen verifier; the classes are written to ROOT/CLASSES.json and its
+     SHA-256 printed;
+ (2) the seed checks (n.seedcheck): the simulator must have received FAKEPID = 100 S + 60 + n, as an integer, with
+     no preload warning; otherwise the run is not completed ("noise seed not applied");
+ (3) only then are the TRUTH lines read.
 
 Accounting: every planned run (8 owner runs and 1 control run per eligible instance) ends in exactly one bin:
-  counted        its story is "tie" or "X_wins_late_loser" (owner runs); expected class TIE or LATE_X;
-                 correct if the class equals the expected class, otherwise an error (no tolerance);
-  out of count   any other story (X_wins_loser_air, incomplete, and_miss), with its story and its class;
-  not completed  no VERIFY / TRUTH line (a .failed file gives its cause).
-Control run (n = 9, no owner): expected WIN_X if its story is X_wins_loser_air, TIE if its story is tie; any other
-story is out of count. Any output LATE_A or LATE_B refutes the control, whatever its story (incomplete included).
-
-Also reported: every calibration scan that left its narrow search interval for the wide one (per instance, per
-scan, and the total); a fallback changes the calibration's duration, not its result. Every transition zone
-(a non-monotonic stretch of a calibration scan, allowed within calib_order.py's limits), per instance and the
-distribution of their widths.
+  counted        owner run with story "tie" (expected TIE) or "X_wins_late_loser" (expected LATE_X); control run
+                 with story "X_wins_loser_air" (expected WIN_X) or "tie" (expected TIE). Correct if the class equals
+                 the expected class, otherwise an error (no tolerance);
+  out of count   any other story (X_wins_loser_air for an owner run: the owner did not land the loser; incomplete;
+                 and_miss), listed with its story and class;
+  not completed  no output (a .failed file gives its cause), or the noise seed not applied.
+Refutations that do not need the run to be counted:
+  - owner run, story X_wins_loser_air, class naming the other cell as winner (LATE_Y or WIN_Y, Y != X): refutes
+    the main claim;
+  - a run not completed only because its noise seed was not applied still has a story and a class: a wrong class on
+    a story that would be counted refutes (main claim or control), and it never counts toward the thresholds;
+  - control run: any output LATE_A or LATE_B refutes the control, whatever its story and bin.
+Also reported: calibration fallbacks and transition zones; races where R fired on a single arrival (flagged);
+the drift of the stored voltages during the verify reads of every noisy run.
 
 Verdicts:
-  main claim     REFUTED if any counted owner run has an error, whatever the counts reached;
-                 otherwise CONFIRMED if at least MIN_INSTANCES eligible instances have both a counted tie and a
-                 counted late loser, at least MIN_TIES counted ties and at least MIN_LATE counted late losers;
-                 otherwise NOT REACHED.
-  control        REFUTED if any counted control run has an error or any control output is LATE_A / LATE_B;
-                 otherwise PASSED (with its number of counted runs).
+  main claim  REFUTED if any refutation above concerns an owner run, whatever the counts reached;
+              otherwise CONFIRMED if at least MIN_INSTANCES eligible instances have both a counted tie and a counted
+              late loser, at least MIN_TIES counted ties, at least MIN_LATE counted late losers, at most
+              MAX_NOT_COMPLETED of the planned runs not completed, and no procedure anomaly;
+              otherwise NOT REACHED.
+  control     REFUTED if any refutation above concerns the control run; otherwise PASSED (n counted).
+If this script fails to run to its end, nothing is established.
 """
+import hashlib
 import json
 import sys
 from pathlib import Path
 
 import verify_blind
 
-MIN_INSTANCES, MIN_TIES, MIN_LATE = 20, 60, 80
+MIN_INSTANCES, MIN_TIES, MIN_LATE, MAX_NOT_COMPLETED = 20, 60, 80, 0.05
 OWNER_RUNS, CONTROL_RUN = range(1, 9), 9
+ALL_RUNS = list(OWNER_RUNS) + [CONTROL_RUN]
 
 
-def lines(path, tag):
-    out = {}
-    if path.exists():
-        for l in path.read_text().splitlines():
-            if l.startswith(tag + " "):
-                name = l.split()[1]
-                assert name not in out, f"duplicate {tag} line for {name}"
-                out[name] = l
-    return out
+def fakepid(seed, n):
+    return 100 * seed + 60 + n
 
 
-def expected_owner(story):
+def expected(kind, story):
     if story == "tie":
         return "TIE"
-    if story in ("A_wins_late_loser", "B_wins_late_loser"):
+    if kind == "owner" and story in ("A_wins_late_loser", "B_wins_late_loser"):
         return "LATE_" + story[0]
-    return None
-
-
-def expected_control(story):
-    if story == "tie":
-        return "TIE"
-    if story in ("A_wins_loser_air", "B_wins_loser_air"):
+    if kind == "control" and story in ("A_wins_loser_air", "B_wins_loser_air"):
         return "WIN_" + story[0]
     return None
 
 
+def wrong_winner(story, cls):
+    """Owner run whose holder did not land the loser: a class that names the other cell as winner."""
+    if story in ("A_wins_loser_air", "B_wins_loser_air"):
+        other = "B" if story[0] == "A" else "A"
+        return cls in (f"LATE_{other}", f"WIN_{other}")
+    return False
+
+
+def single_arrival_fire(truth):
+    """A race slot before the last where R fired with only one arrival routed to it."""
+    return any(r["R"] is not None and len(r.get("r_arrivals", {})) == 1 for r in truth["race"][:-1])
+
+
 def main(draw_path, root):
     root = Path(root)
-    draw = json.loads(Path(draw_path).read_text())
-    seeds = draw["seeds"]
-    calib = {}
-    for s in seeds:
-        p = root / "calib" / str(s) / "CALIB.json"
-        calib[s] = json.loads(p.read_text()) if p.exists() else None
+    seeds = json.loads(Path(draw_path).read_text())["seeds"]
+    calib = {s: json.loads(p.read_text()) if (p := root / "calib" / str(s) / "CALIB.json").exists() else None
+             for s in seeds}
     eligible = [s for s in seeds if calib[s] and calib[s]["eligible"] is True]
+
+    # (0) inventory
+    anomalies = []
+    allowed = {f"cfg_{n}.json" for n in ALL_RUNS} | {f"{n}.{k}" for n in ALL_RUNS
+                                                      for k in ("verify", "seedcheck", "truth", "failed")}
+    for s in eligible:
+        d = root / "runs" / str(s)
+        if not d.exists():
+            continue
+        race = json.loads((root / "calib" / str(s) / "race.json").read_text())
+        for f in sorted(d.iterdir()):
+            if f.name not in allowed:
+                anomalies.append(f"runs/{s}/{f.name}: unexpected file")
+        for n in ALL_RUNS:
+            if (d / f"{n}.failed").exists() and any((d / f"{n}.{k}").exists() for k in ("verify", "seedcheck", "truth")):
+                anomalies.append(f"runs/{s}/{n}: .failed next to a completed run")
+            c = d / f"cfg_{n}.json"
+            if c.exists() and json.loads(c.read_text()) != dict(race, story="late" if n != CONTROL_RUN else "none"):
+                anomalies.append(f"runs/{s}/cfg_{n}.json: not the frozen race.json with the run's story")
 
     # (1) classification, from the VERIFY lines only
     classes = {}
     for s in eligible:
-        for name, l in lines(root / "runs" / str(s) / "verify.txt", "VERIFY").items():
-            classes[name] = verify_blind.classify(verify_blind.parse(l)[1])
-    (root / "CLASSES.json").write_text(json.dumps(classes, indent=1, sort_keys=True))
+        for n in ALL_RUNS:
+            f = root / "runs" / str(s) / f"{n}.verify"
+            if f.exists():
+                line = f.read_text().strip()
+                name, r = verify_blind.parse(line)
+                if name != f"o{s}_{n}":
+                    anomalies.append(f"runs/{s}/{n}.verify: run name {name}")
+                classes[f"o{s}_{n}"] = verify_blind.classify(r)
+    ctext = json.dumps(classes, indent=1, sort_keys=True)
+    (root / "CLASSES.json").write_text(ctext)
+    print("CLASSES.json sha256", hashlib.sha256(ctext.encode()).hexdigest(), flush=True)
 
-    # (2) comparison with the reference traces
+    # (2) seed checks, before any TRUTH line
+    seed_ok = {}
+    for s in eligible:
+        for n in ALL_RUNS:
+            f = root / "runs" / str(s) / f"{n}.seedcheck"
+            if f.exists():
+                sc = json.loads(f.read_text())
+                seen = sc.get("fakepid_seen")
+                seed_ok[f"o{s}_{n}"] = (type(seen) is int and seen == fakepid(s, n) and not sc.get("shim_warning"))
+
+    # (3) comparison with the reference traces
     runs, per_inst = [], {}
     for s in eligible:
-        truth = {n: json.loads(l.split(" ", 2)[2]) for n, l in lines(root / "runs" / str(s) / "truth.txt", "TRUTH").items()}
-        inst = dict(ties=0, late=0, errors=0)
-        for n in list(OWNER_RUNS) + [CONTROL_RUN]:
-            name = f"o{s}_{n}"
-            kind = "owner" if n != CONTROL_RUN else "control"
-            rec = dict(seed=s, n=n, name=name, kind=kind)
-            if name not in classes or name not in truth:
-                f = root / "runs" / str(s) / f"{n}.failed"
+        d = root / "runs" / str(s)
+        inst = dict(ties=0, late=0)
+        for n in ALL_RUNS:
+            name, kind = f"o{s}_{n}", ("owner" if n != CONTROL_RUN else "control")
+            rec = dict(seed=s, n=n, name=name, kind=kind, refutes=False)
+            tf = d / f"{n}.truth"
+            if name not in classes or name not in seed_ok or not tf.exists():
+                f = d / f"{n}.failed"
                 rec.update(bin="not completed", cause=f.read_text().splitlines()[0] if f.exists() else "no output")
+                runs.append(rec)
+                continue
+            truth = json.loads(tf.read_text().strip().split(" ", 2)[2])
+            story, cls = truth["story"], classes[name]
+            exp = expected(kind, story)
+            v = truth["vmem"]
+            rec.update(story=story, cls=cls, expected=exp, single_arrival_fire=single_arrival_fire(truth),
+                       verify_drift_uV=round(1e6 * max(abs(v["end"][k] - v["before_verify"][k]) for k in v["end"]), 3))
+            if exp is not None and cls != exp:
+                rec["refutes"] = True
+            if kind == "owner" and wrong_winner(story, cls):
+                rec["refutes"] = True
+            if kind == "control" and cls in ("LATE_A", "LATE_B"):
+                rec["refutes"] = True
+            if not seed_ok[name]:
+                rec.update(bin="not completed", cause="noise seed not applied")
+            elif exp is None:
+                rec["bin"] = "out of count"
             else:
-                story, cls = truth[name]["story"], classes[name]
-                exp = expected_owner(story) if kind == "owner" else expected_control(story)
-                rec.update(story=story, cls=cls, expected=exp,
-                           fakepid=truth[name].get("fakepid"), fakepid_seen=truth[name].get("fakepid_seen"),
-                           shim_warning=truth[name].get("shim_warning"))
-                if exp is None:
-                    rec["bin"] = "out of count"
-                else:
-                    rec["bin"] = "counted"
-                    rec["correct"] = cls == exp
-                    if kind == "owner":
-                        inst["ties" if story == "tie" else "late"] += 1
-                        inst["errors"] += not rec["correct"]
-                if kind == "control":
-                    rec["late_output"] = cls in ("LATE_A", "LATE_B")
+                rec["bin"] = "counted"
+                if kind == "owner":
+                    inst["ties" if story == "tie" else "late"] += 1
             runs.append(rec)
         per_inst[s] = inst
 
     owner = [r for r in runs if r["kind"] == "owner"]
     control = [r for r in runs if r["kind"] == "control"]
     cnt = [r for r in owner if r["bin"] == "counted"]
-    errors = [r["name"] for r in cnt if not r["correct"]]
     ties = sum(r["story"] == "tie" for r in cnt)
     late = len(cnt) - ties
     both = [s for s in eligible if per_inst[s]["ties"] > 0 and per_inst[s]["late"] > 0]
-    if errors:
+    planned = len(ALL_RUNS) * len(eligible)
+    not_completed = [r for r in runs if r["bin"] == "not completed"]
+    m_ref = [r["name"] for r in owner if r["refutes"]]
+    c_ref = [r["name"] for r in control if r["refutes"]]
+    nc_ok = len(not_completed) <= MAX_NOT_COMPLETED * planned
+    if m_ref:
         main_v = "REFUTED"
-    elif len(both) >= MIN_INSTANCES and ties >= MIN_TIES and late >= MIN_LATE:
+    elif len(both) >= MIN_INSTANCES and ties >= MIN_TIES and late >= MIN_LATE and nc_ok and not anomalies:
         main_v = "CONFIRMED"
     else:
         main_v = "NOT REACHED"
     c_cnt = [r for r in control if r["bin"] == "counted"]
-    c_err = [r["name"] for r in c_cnt if not r["correct"]]
-    c_late = [r["name"] for r in control if r.get("late_output")]
-    control_v = "REFUTED" if c_err or c_late else "PASSED"
-    fakepid_bad = [r["name"] for r in runs if "story" in r and (r["fakepid_seen"] != r["fakepid"] or r["shim_warning"])]
+    control_v = "REFUTED" if c_ref else "PASSED"
+    assert len(runs) == planned and len({r["name"] for r in runs}) == planned
+
+    def tally(rs, key):
+        out = {}
+        for r in rs:
+            out[r.get(key)] = out.get(r.get(key), 0) + 1
+        return out
 
     res = dict(
-        format="order-campaign-results/1",
+        format="order-campaign-results/2",
         instances=dict(drawn=len(seeds), eligible=len(eligible), with_both_stories=len(both),
                        not_eligible={str(s): calib[s]["cause"] for s in seeds if calib[s] and calib[s]["eligible"] is False},
                        software_failure={str(s): calib[s]["cause"] for s in seeds if calib[s] and calib[s]["eligible"] is None},
                        not_calibrated=[s for s in seeds if calib[s] is None]),
-        main=dict(verdict=main_v, counted=len(cnt), ties=ties, late=late, errors=errors,
-                  thresholds=dict(instances=MIN_INSTANCES, ties=MIN_TIES, late=MIN_LATE),
-                  out_of_count={st: sum(r.get("story") == st for r in owner if r["bin"] == "out of count")
-                                for st in sorted({r.get("story") for r in owner if r["bin"] == "out of count"})},
-                  out_of_count_classes={r["name"]: [r["story"], r["cls"]] for r in owner if r["bin"] == "out of count"},
-                  not_completed={r["name"]: r["cause"] for r in owner if r["bin"] == "not completed"}),
-        control=dict(verdict=control_v, counted=len(c_cnt), errors=c_err, late_outputs=c_late,
-                     stories={st: sum(r.get("story") == st for r in control) for st in sorted({r.get("story") for r in control if "story" in r})},
-                     out_of_count_classes={r["name"]: [r["story"], r["cls"]] for r in control if r["bin"] == "out of count"},
-                     not_completed={r["name"]: r["cause"] for r in control if r["bin"] == "not completed"}),
-        fallbacks=dict(instances_with_fallback={str(s): calib[s].get("fallbacks", []) for s in seeds
-                                                if calib[s] and calib[s].get("fallbacks")},
-                       by_scan={t: sum(t in (calib[s] or {}).get("fallbacks", []) for s in seeds)
-                                for t in sorted({t for s in seeds if calib[s] for t in calib[s].get("fallbacks", [])})},
+        main=dict(verdict=main_v, counted=len(cnt), ties=ties, late=late, refuting_runs=m_ref,
+                  thresholds=dict(instances=MIN_INSTANCES, ties=MIN_TIES, late=MIN_LATE,
+                                  max_not_completed=MAX_NOT_COMPLETED),
+                  out_of_count=tally([r for r in owner if r["bin"] == "out of count"], "story"),
+                  out_of_count_classes={r["name"]: [r["story"], r["cls"]] for r in owner if r["bin"] == "out of count"}),
+        control=dict(verdict=control_v, counted=len(c_cnt), refuting_runs=c_ref, stories=tally(control, "story"),
+                     out_of_count_classes={r["name"]: [r["story"], r["cls"]] for r in control if r["bin"] == "out of count"}),
+        planned_runs=planned, not_completed={r["name"]: r["cause"] for r in not_completed},
+        not_completed_fraction=round(len(not_completed) / planned, 4) if planned else None,
+        procedure_anomalies=anomalies,
+        single_arrival_fires=[r["name"] for r in runs if r.get("single_arrival_fire")],
+        verify_drift_uV_max=max([r["verify_drift_uV"] for r in runs if "verify_drift_uV" in r], default=None),
+        fallbacks=dict(by_instance={str(s): calib[s].get("fallbacks", []) for s in seeds if calib[s] and calib[s].get("fallbacks")},
                        total=sum(len((calib[s] or {}).get("fallbacks", [])) for s in seeds)),
-        transition_zones=dict(by_instance={str(s): calib[s].get("zones", {}) for s in seeds
-                                           if calib[s] and calib[s].get("zones")},
+        transition_zones=dict(by_instance={str(s): calib[s].get("zones", {}) for s in seeds if calib[s] and calib[s].get("zones")},
                               widths_uV=sorted(round(w * 1e6, 2) for s in seeds if calib[s]
                                                for w in calib[s].get("zones", {}).values())),
-        planned_runs=9 * len(eligible), accounted_runs=len(runs),
-        fakepid_mismatch=fakepid_bad,
         per_instance={str(s): per_inst[s] for s in eligible},
         runs=runs,
     )
-    assert res["planned_runs"] == res["accounted_runs"]
     (root / "RESULTS.json").write_text(json.dumps(res, indent=1))
     i = res["instances"]
-    print(f"instances: {i['drawn']} drawn, {i['eligible']} eligible, {i['with_both_stories']} with both stories")
-    print(f"main: {main_v}  counted {len(cnt)} (ties {ties}, late losers {late}), errors {len(errors)} {errors}")
-    print(f"control: {control_v}  counted {len(c_cnt)}, errors {c_err}, LATE outputs {c_late}")
-    fb = res["fallbacks"]
-    print(f"calibration fallbacks to the wide interval: {fb['total']} scans in {len(fb['instances_with_fallback'])} instances {fb['by_scan']}")
-    tz = res["transition_zones"]
-    print(f"transition zones (non-monotonic, allowed): {len(tz['widths_uV'])} in {len(tz['by_instance'])} instances, widths uV {tz['widths_uV']}")
-    if fakepid_bad:
-        print("FAKEPID mismatch or shim warning:", fakepid_bad)
+    print(f"instances: {i['drawn']} drawn, {i['eligible']} eligible, {i['with_both_stories']} with both stories; "
+          f"not eligible {len(i['not_eligible'])}, software failure {len(i['software_failure'])}, "
+          f"not calibrated {len(i['not_calibrated'])}")
+    print(f"main: {main_v}  counted {len(cnt)} (ties {ties}, late losers {late}), refuting runs {m_ref}")
+    print(f"control: {control_v} ({len(c_cnt)} counted), refuting runs {c_ref}")
+    print(f"not completed: {len(not_completed)} of {planned}; procedure anomalies: {len(anomalies)}")
+    print(f"calibration fallbacks: {res['fallbacks']['total']}; transition zones (uV): {res['transition_zones']['widths_uV']}")
     return res
 
 
