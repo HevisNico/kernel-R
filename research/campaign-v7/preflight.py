@@ -1,6 +1,7 @@
 """Campaign v7: the blocking preflight (draft C.8), the driver's first step on each machine, before any pair starts.
 
-  preflight.py PLAN.json OUTROOT        the checks, as JSON; exit 0 if every item passes (writes nothing)
+  preflight.py PLAN.json OUTROOT [MODE] the checks, as JSON; exit 0 if every item passes (writes nothing); MODE is
+                                        the driver's (campaign, the default, or test)
 
 Items (each dict(ok, want, got)):
   env.<name>        envcheck_layered4's checks (numpy, ngspice binary sha256, the main tree's pdk commit, lean, the
@@ -12,7 +13,13 @@ Items (each dict(ok, want, got)):
                     clean (the model files are the pinned ones);
   <tree>.files      the files the steps read from the tree exist (the kit's inverter instances, the noise budget),
                     with their sha256 recorded;
-  disk              free space at OUTROOT >= the plan's disk_guard_gb.
+  disk              free space at OUTROOT >= the plan's disk_guard_gb;
+  outroot           THE NEUTRAL OUTROOT: in campaign mode OUTROOT must be exactly /srv/campaign-v7/out (OUTROOT), the
+                    same on every machine, as a real directory or mount point (its resolved path is that path, since
+                    the driver resolves OUTROOT): the steps write OUTROOT's path into files whose bytes are hashed and
+                    published (the inverter gate's deck, the kernel check's manifest), which then carry only this
+                    fixed prefix. Test mode may use another OUTROOT; PREFLIGHT.json then records "outroot_policy":
+                    "test-override" (else "fixed").
 No item names a local path (PREFLIGHT.json is published): a tree is named by its item and identified by its commit,
 the pdk link by `linked` and the commit of the checkout it resolves to.
 
@@ -37,6 +44,7 @@ sys.path.insert(0, str(LN))
 PREFLIGHT = "PREFLIGHT.json"
 LOG = "PREFLIGHT_LOG.jsonl"
 FORMAT = "campaign-v7-preflight/1"
+OUTROOT = "/srv/campaign-v7/out"                                 # the neutral OUTROOT of campaign mode
 TREE_FILES = dict(kit_tree=["research/circuit/inverter/instances"],
                   noise_tree=["research/layered-networks/noise4_budget.json"])
 
@@ -85,9 +93,17 @@ def pdk_commit():
     return json.loads((LN / "config.json").read_text())["circuit"]["pdk_commit"]
 
 
-def items(plan_raw, root, env=env_checks, want_pdk=None):
-    """{item: dict(ok, want, got, ...)}."""
+def outroot_item(root, mode):
+    """The neutral OUTROOT item (module docstring); its POLICY is "fixed" or "test-override"."""
+    fixed = Path(root).resolve() == Path(OUTROOT)
+    return dict(ok=fixed or mode == "test", want=OUTROOT if mode != "test" else f"{OUTROOT} or a test override",
+                got="the fixed path" if fixed else "another path", policy="fixed" if fixed else "test-override")
+
+
+def items(plan_raw, root, env=env_checks, want_pdk=None, mode="campaign"):
+    """{item: dict(ok, want, got, ...)}. MODE: the driver's mode (campaign or test)."""
     out = {f"env.{k}": dict(ok=bool(v.get("ok")), want=v.get("want"), got=v.get("got")) for k, v in env().items()}
+    out["outroot"] = outroot_item(root, mode)
     want_pdk = want_pdk or pdk_commit()
     for key, ck in (("kit_tree", "kit_commit"), ("noise_tree", "noise_commit")):
         name = key.split("_")[0]
@@ -117,30 +133,35 @@ def failing(its):
     return sorted(k for k, v in its.items() if not v["ok"])
 
 
-def run(plan_raw, root, env=env_checks, want_pdk=None):
-    """The blocking preflight of one driver start. Returns the recorded (first passing) preflight; raises Refused."""
+def run(plan_raw, root, env=env_checks, want_pdk=None, mode="campaign"):
+    """The blocking preflight of one driver start (MODE: the driver's). Returns the recorded (first passing)
+    preflight; raises Refused."""
     root = Path(root)
-    its = items(plan_raw, root, env, want_pdk)
+    its = items(plan_raw, root, env, want_pdk, mode)
     bad = failing(its)
     doc = dict(format=FORMAT, machine=plan_raw["machine"], at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-               ok=not bad, failing=bad, items=its)
+               ok=not bad, failing=bad, mode=mode, outroot_policy=its["outroot"]["policy"], items=its)
     root.mkdir(parents=True, exist_ok=True)
     with (root / LOG).open("a") as fh:
         fh.write(json.dumps(doc, sort_keys=True) + "\n")
     if bad:
-        raise Refused("refused: the preflight fails: " + "; ".join(f"{k} (want {its[k]['want']}, got {its[k]['got']})"
-                                                                 for k in bad) + ": nothing was run or published")
+        why = "; ".join(f"{k} (want {its[k]['want']}, got {its[k]['got']})" for k in bad)
+        if "outroot" in bad:
+            why += (f". OUTROOT {root} resolves to {root.resolve()}: campaign mode requires exactly {OUTROOT}, a real"
+                    f" directory or mount point (not a symlink), the same on every machine, so that no published file"
+                    f" names a machine's own path")
+        raise Refused("refused: the preflight fails: " + why + ": nothing was run or published")
     f = root / PREFLIGHT
     if not f.exists():
         f.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
     return json.loads(f.read_text())
 
 
-def main(plan_path, root):
-    its = items(json.loads(Path(plan_path).read_text()), root)
+def main(plan_path, root, mode="campaign"):
+    its = items(json.loads(Path(plan_path).read_text()), root, mode=mode)
     print(json.dumps(dict(ok=not failing(its), failing=failing(its), items=its), indent=1, sort_keys=True))
     return 0 if not failing(its) else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main(*sys.argv[1:]) if len(sys.argv) == 3 else __doc__)
+    sys.exit(main(*sys.argv[1:]) if len(sys.argv) in (3, 4) else __doc__)

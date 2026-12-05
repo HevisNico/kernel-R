@@ -68,34 +68,34 @@ class Fixture(unittest.TestCase):
 
 class Items(Fixture):
     def test_all_pass(self):
-        its = PF.items(self.plan(), self.t / "out", env_ok, self.pdk)
+        its = PF.items(self.plan(), self.t / "out", env_ok, self.pdk, "test")
         self.assertEqual(PF.failing(its), [])
         self.assertTrue(its["kit.files"]["got"]["research/circuit/inverter/instances"])
 
     def test_missing_pdk_link_caught(self):
         (self.t / "kit" / "research" / "circuit" / "pdk").unlink()
-        its = PF.items(self.plan(), self.t / "out", env_ok, self.pdk)
+        its = PF.items(self.plan(), self.t / "out", env_ok, self.pdk, "test")
         self.assertEqual(PF.failing(its), ["kit.pdk"])
         self.assertFalse(its["kit.pdk"]["linked"])
         with self.assertRaises(PF.Refused) as e:
-            PF.run(self.plan(), self.t / "out", env_ok, self.pdk)
+            PF.run(self.plan(), self.t / "out", env_ok, self.pdk, "test")
         self.assertIn("kit.pdk", str(e.exception))
         self.assertFalse((self.t / "out" / PF.PREFLIGHT).exists())
 
     def test_wrong_commit_dirty_tree_env_disk(self):
         (self.t / "noise" / "research" / "layered-networks" / "noise4_budget.json").write_text("changed")
         bad_env = lambda: dict(env_ok(), ngspice=dict(ok=False, want="a", got="b"))
-        its = PF.items(self.plan(kit_commit="0" * 40, disk_guard_gb=10 ** 9), self.t / "out", bad_env, self.pdk)
+        its = PF.items(self.plan(kit_commit="0" * 40, disk_guard_gb=10 ** 9), self.t / "out", bad_env, self.pdk, "test")
         self.assertEqual(PF.failing(its), ["disk", "env.ngspice", "kit.commit", "noise.commit"])
         self.assertFalse(its["noise.commit"]["clean"])
 
     def test_pdk_wrong_commit(self):
-        its = PF.items(self.plan(), self.t / "out", env_ok, "f" * 40)
+        its = PF.items(self.plan(), self.t / "out", env_ok, "f" * 40, "test")
         self.assertEqual(PF.failing(its), ["kit.pdk", "noise.pdk"])
 
     def test_recorded_once(self):
-        a = PF.run(self.plan(), self.t / "out", env_ok, self.pdk)
-        b = PF.run(self.plan(), self.t / "out", env_ok, self.pdk)
+        a = PF.run(self.plan(), self.t / "out", env_ok, self.pdk, "test")
+        b = PF.run(self.plan(), self.t / "out", env_ok, self.pdk, "test")
         self.assertEqual(a, b)
         self.assertEqual(len((self.t / "out" / PF.LOG).read_text().splitlines()), 2)
 
@@ -124,7 +124,7 @@ class Driver(Fixture):
 
     def test_step_failure_after_preflight_is_recorded(self):
         p = self.plan()
-        PF.run(p, self.t / "out", env_ok, self.pdk)
+        PF.run(p, self.t / "out", env_ok, self.pdk, "test")
         res = run(self.t / "out", p, FakeChildren(fail={"D_sham"}), publisher=R.GitPublisher)
         self.assertEqual(res["job_errors"], [])
         rec = json.loads((self.t / "out" / "RECORD.json").read_text())
@@ -161,6 +161,68 @@ class RecordWithPreflight(Fixture):
             RC.push_record(str(self.t / "r.git"), self.rb, self.base, self.rec, self.dirs, self.out, self.pf)
         self.assertIn("PREFLIGHT.json", str(e.exception))
         self.assertIn("one record commit per machine", str(e.exception))
+
+
+class NeutralOutroot(Fixture):
+    """Campaign mode: OUTROOT is exactly PF.OUTROOT (pointed at a temporary folder here); test mode may override it."""
+
+    def setUp(self):
+        super().setUp()
+        self.saved = PF.OUTROOT
+        PF.OUTROOT = str((self.t / "srv" / "campaign-v7" / "out").resolve())
+
+    def tearDown(self):
+        PF.OUTROOT = self.saved
+        super().tearDown()
+
+    def test_campaign_mode_refuses_another_outroot(self):
+        with self.assertRaises(PF.Refused) as e:
+            PF.run(self.plan(), self.t / "out", env_ok, self.pdk, "campaign")
+        msg = str(e.exception)
+        self.assertIn("preflight fails: outroot", msg)
+        self.assertIn(f"campaign mode requires exactly {PF.OUTROOT}", msg)
+        self.assertIn("not a symlink", msg)
+        self.assertIn("nothing was run or published", msg)
+        self.assertFalse((self.t / "out" / PF.PREFLIGHT).exists())
+        self.assertEqual(sorted(x.name for x in (self.t / "out").iterdir()), [PF.LOG])
+
+    def test_campaign_mode_refuses_a_symlink_to_the_fixed_path(self):
+        real = self.t / "disk" / "out"
+        real.mkdir(parents=True)
+        Path(PF.OUTROOT).parent.mkdir(parents=True)
+        Path(PF.OUTROOT).symlink_to(real)                          # resolves elsewhere: refused
+        with self.assertRaises(PF.Refused):
+            PF.run(self.plan(), PF.OUTROOT, env_ok, self.pdk, "campaign")
+
+    def test_campaign_mode_at_the_fixed_path(self):
+        doc = PF.run(self.plan(), PF.OUTROOT, env_ok, self.pdk, "campaign")
+        self.assertTrue(doc["ok"])
+        self.assertEqual((doc["mode"], doc["outroot_policy"]), ("campaign", "fixed"))
+        self.assertEqual(doc["items"]["outroot"]["got"], "the fixed path")
+
+    def test_test_mode_override_is_recorded(self):
+        doc = PF.run(self.plan(), self.t / "out", env_ok, self.pdk, "test")
+        self.assertTrue(doc["ok"])
+        self.assertEqual((doc["mode"], doc["outroot_policy"]), ("test", "test-override"))
+        on_disk = json.loads((self.t / "out" / PF.PREFLIGHT).read_text())
+        self.assertEqual(on_disk["outroot_policy"], "test-override")
+        self.assertNotIn(str(self.t / "out"), json.dumps(on_disk))   # the override path is not recorded
+        self.assertEqual(PF.run(self.plan(), PF.OUTROOT, env_ok, self.pdk, "test")["outroot_policy"], "fixed")
+
+    def test_driver_campaign_mode_refuses_before_anything_runs(self):
+        p = self.plan()
+        (self.t / "PLAN.json").write_text(json.dumps(p))
+        called = []
+        saved = (R.V6.set_env, R.V6.build_kernel, R.V6.run_child, PF.env_checks, PF.pdk_commit, R.placeholders_missing)
+        R.V6.set_env = R.V6.build_kernel = R.V6.run_child = lambda *a, **k: called.append(a)
+        PF.env_checks, PF.pdk_commit, R.placeholders_missing = env_ok, (lambda: self.pdk), (lambda: [])
+        try:
+            with self.assertRaises(SystemExit) as e:
+                R.cmd_run("campaign", self.t / "PLAN.json", self.t / "out")
+        finally:
+            R.V6.set_env, R.V6.build_kernel, R.V6.run_child, PF.env_checks, PF.pdk_commit, R.placeholders_missing = saved
+        self.assertIn("preflight fails: outroot", str(e.exception))
+        self.assertEqual(called, [])
 
 
 if __name__ == "__main__":

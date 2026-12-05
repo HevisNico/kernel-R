@@ -614,5 +614,75 @@ class NoLocalPaths(unittest.TestCase):
             self.assertEqual(sorted(set(hits)), [])
 
 
+def local_hits(t, base, extra=()):
+    """The published files (every blob of every evidence commit above BASE in T/r.git) naming T, the repo, the
+    interpreter or a /tmp, /home, /root, /opt, /usr or /var path; and the number of blobs read."""
+    import subprocess
+    g = lambda *a: subprocess.run(["git", *a], cwd=t / "r.git", check=True, capture_output=True).stdout.decode()
+    bad = [str(t), str(t.resolve()), str(R.HERE.parent.parent), R.PY, *extra]
+    hits, n = set(), 0
+    for ref in g("for-each-ref", "--format=%(refname)", "refs/heads/evidence").split():
+        for c in g("rev-list", ref, "^" + base).split():
+            for f in g("diff-tree", "--no-commit-id", "-r", "--name-only", c).split():
+                blob = g("show", f"{c}:{f}")
+                n += 1
+                if LOCAL.search(blob) or any(b in blob for b in bad):
+                    hits.add(f)
+    return sorted(hits), n
+
+
+class GitE2E(unittest.TestCase):
+    def test_two_reruns_audit_passes_published_no_local_path(self):
+        """Fake network, git publication: N1_selftrim interrupted twice (the driver dies before N1 is published), then
+        completed; the audit passes; status/N1.json on the results branch carries both attempts and their audits; no
+        published blob names a local path."""
+        import os
+        import subprocess
+        os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+
+        class DyingGit(R.GitPublisher):
+            lives = 2
+
+            def publish(self, kind, files):
+                if kind == "N1" and DyingGit.lives:
+                    DyingGit.lives -= 1
+                    raise Died(kind)
+                super().publish(kind, files)
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            g = lambda *a, cwd=t: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+            g("init", "-q", "--bare", str(t / "r.git"))
+            g("init", "-q", str(t / "s"))
+            (t / "s" / "README").write_text("x")
+            g("add", "README", cwd=t / "s")
+            g("commit", "-q", "-m", "base", cwd=t / "s")
+            g("push", "-q", str(t / "r.git"), "HEAD:refs/heads/main", cwd=t / "s")
+            base = g("rev-parse", "HEAD", cwd=t / "s")
+            p = plan(mode="rehearsal", seeds=[11111], remote=str(t / "r.git"), base=base, kit_tree=str(t / "kit"),
+                     noise_tree=str(t / "noise"))
+            for _ in range(2):
+                with self.assertRaises(Died):
+                    run(t / "out", p, FakeD5(die={"N1_selftrim"}), publisher=DyingGit)
+            res = run(t / "out", p, FakeD5(), publisher=DyingGit)
+            self.assertEqual(res["job_errors"], [])
+            self.assertEqual(res["pairs"][0]["steps"]["N1_selftrim"], "done")
+            log = json.loads((t / "out" / "results_log.json").read_text())
+            self.assertEqual([x["kind"] for x in log], ["stage_d", "N0", "N1", "N2", "N3", "result"])
+            rb = "evidence/campaign-v7-rehearsal-K01"
+            pub = json.loads(g("--git-dir", str(t / "r.git"), "show",
+                               f"{rb}:research/campaign-v7/results/K01/XOR3_11111/status/N1.json"))
+            r = pub["reruns"]["N1_selftrim"]
+            self.assertEqual((r["rerun"], r["audit_ok"]), (2, True))
+            self.assertEqual([a["audit"]["ok"] for a in r["attempts"]], [True, True])
+            self.assertEqual(r["attempts"][0]["argv"][0], "$PY")
+            files = g("--git-dir", str(t / "r.git"), "ls-tree", "-r", "--name-only", rb).split()
+            for k in (1, 2):
+                self.assertIn(f"research/campaign-v7/results/K01/XOR3_11111/selftrim/N1.interrupted{k}/noisy_record.json",
+                              files)
+            hits, n = local_hits(t, base)
+            self.assertGreater(n, 20)
+            self.assertEqual(hits, [])
+
+
 if __name__ == "__main__":
     unittest.main()

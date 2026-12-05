@@ -6,7 +6,8 @@ happened; it compares nothing (analysis_v7.py does).
   campaign_v7.py steps MODE PLAN.json OUTROOT      every step of every pair, as JSON lines (no run)
   campaign_v7.py run   MODE PLAN.json OUTROOT      the run, in the foreground
 
-MODE is campaign or test. Campaign mode refuses while PLACEHOLDERS.json holds a null; it publishes through
+MODE is campaign or test. Campaign mode refuses while PLACEHOLDERS.json holds a null, and (the preflight) unless
+OUTROOT is exactly /srv/campaign-v7/out, the neutral OUTROOT every machine uses; it publishes through
 records_v7 (the record commit, the barrier, one results publication per stage, C.6). Test mode publishes into
 OUTROOT/PUBLISHED only, or, with publish=git in the plan's mode "rehearsal", through records_v7 to the plan's remote.
 
@@ -39,7 +40,8 @@ NO LOCAL PATH IN WHAT IS PUBLISHED: status.json keeps the absolute argv (the orp
 published with each stage is a copy (PAIR/public/status.<stage>.json) in which neutral() replaces OUTROOT, the repo,
 the kit and noise trees and the interpreter by $OUTROOT, $REPO, $KIT_TREE, $NOISE_TREE and $PY; RECORD.json's
 `reruns` go through the same map, and PREFLIGHT.json names trees by item and commit only. Files written by the
-frozen v6 steps are published as written (their bytes are hashed into SHA256SUMS, the predictions and the seal).
+frozen v6 steps are published as written (their bytes are hashed into SHA256SUMS, the predictions and the seal);
+the paths they hold start with OUTROOT, which campaign mode fixes at /srv/campaign-v7/out (the preflight).
 
 D-5, A RESUME ON ANOTHER HOST KERNEL: a platform interruption can bring the machine back on another kernel build.
 On a RESUME (OUTROOT already holds ENV.json and at least one step of a pair is stale in "running"), a static ENV
@@ -660,7 +662,7 @@ def cmd_run(mode, plan_path, root):
     plan = Plan(json.loads(Path(plan_path).read_text()), mode)
     root = Path(root).resolve()
     orphan_check(root)                                              # D-5: only the driver died? then nothing is written
-    preflight.run(plan.raw, root)                                   # C.8: blocking; a failure stops here, nothing run
+    preflight.run(plan.raw, root, mode=mode)                        # C.8: blocking; a failure stops here, nothing run
     V6.write_once(root / "PLAN.json", V6.dumps(plan.raw).encode())
     env_sha = set_env(dict(plan.raw, rounds=len(ROUNDS)), root, plan.campaign)
     build = V6.build_kernel(root)
