@@ -209,6 +209,41 @@ def story_of(truth, c):
     return f"{w}_wins_loser_air"
 
 
+
+def calib_read(name, seed, x, p, amp, vin, dvf, slot=1, opened=False):
+    """One noiseless read of port p of cell x (vinit `vin` on every port), in slot `slot`. Sealed: write gate closed
+    and vfire stepped by dvf from t = 0. Open: the race read's conditions (gate open, vfire unchanged).
+    Returns (latency in tu or None, change of that port's stored voltage in mV, stored voltages before the read)."""
+    c = dict(NR=0, K=0, dvf1=dvf, dvf2=dvf, seed=seed, vinit={"a": vin, "b": vin, "r": vin})
+    T = snap(FIRST + slot * SLOT)
+    sw = dict(tsw1=1.0, tsw2=1.0) if opened else dict(tsw1=0.0, tsw2=0.0)
+    r = Run(name, c, horizon=(T + 8 * TU, sw))
+    r.ses.run(T - 3 * TU)
+    if opened:
+        for y in "abr":
+            r.gate(y, True)
+    v0 = r.vmem()
+    r.pulse(x, p, T, amp)
+    f = r.watch(x, T, T + 1.5 * TU)
+    r.ses.run(r.stop)
+    dmv = 1e3 * (r.vmem()[f"{x}{p}"] - v0[f"{x}{p}"])
+    r.ses.close()
+    return f.get(x), dmv, v0
+
+
+def joint_read(name, seed, vin_r, amp, dvf=0.0):
+    """One noiseless joint read of R's two ports (the coincidence of the race), R at vinit vin_r, slot 1, sealed."""
+    c = dict(NR=0, K=0, dvf1=dvf, dvf2=dvf, seed=seed, vinit={"a": 0.3895, "b": 0.3895, "r": vin_r})
+    T = snap(FIRST + SLOT)
+    r = Run(name, c, horizon=(T + 8 * TU, dict(tsw1=0.0, tsw2=0.0)))
+    r.ses.run(T - 3 * TU)
+    r.pulse("r", 1, T, amp)
+    r.pulse("r", 2, T, amp)
+    f = r.watch("r", T, T + 2.6 * TU)
+    r.ses.run(r.stop)
+    r.ses.close()
+    return f.get("r")
+
 if __name__ == "__main__":
     if sys.argv[1] == "run":
         name, c = sys.argv[2], json.loads(Path(sys.argv[3]).read_text())
@@ -226,30 +261,9 @@ if __name__ == "__main__":
         name, seed, x, p, amp, vin, dvf = sys.argv[2], int(sys.argv[3]), sys.argv[4], int(sys.argv[5]), float(sys.argv[6]), float(sys.argv[7]), float(sys.argv[8])
         slot = int(sys.argv[9]) if len(sys.argv) > 9 else 1
         opened = len(sys.argv) > 10 and sys.argv[10] == "open"
-        c = dict(NR=0, K=0, dvf1=dvf, dvf2=dvf, seed=seed, vinit={"a": vin, "b": vin, "r": vin})
-        T = snap(FIRST + slot * SLOT)
-        sw = dict(tsw1=1.0, tsw2=1.0) if opened else dict(tsw1=0.0, tsw2=0.0)
-        r = Run(name, c, horizon=(T + 8 * TU, sw))
-        r.ses.run(T - 3 * TU)
-        if opened:
-            for y in "abr":
-                r.gate(y, True)
-        v0 = r.vmem()
-        r.pulse(x, p, T, amp)
-        f = r.watch(x, T, T + 1.5 * TU)
-        r.ses.run(r.stop)
-        print("CALIB", name, seed, x, p, amp, vin, dvf, slot, "open" if opened else "sealed", f.get(x),
-              f"{1e3 * (r.vmem()[f'{x}{p}'] - v0[f'{x}{p}']):.4f}", json.dumps(v0), flush=True)
-        r.ses.close()
+        lat, dmv, v0 = calib_read(name, seed, x, p, amp, vin, dvf, slot, opened)
+        print("CALIB", name, seed, x, p, amp, vin, dvf, slot, "open" if opened else "sealed", lat, f"{dmv:.4f}",
+              json.dumps(v0), flush=True)
     elif sys.argv[1] == "joint":
         name, seed, vin, amp, dvf = sys.argv[2], int(sys.argv[3]), float(sys.argv[4]), float(sys.argv[5]), float(sys.argv[6])
-        c = dict(NR=0, K=0, dvf1=dvf, dvf2=dvf, seed=seed, vinit={"a": 0.3895, "b": 0.3895, "r": vin})
-        T = snap(FIRST + SLOT)
-        r = Run(name, c, horizon=(T + 8 * TU, dict(tsw1=0.0, tsw2=0.0)))
-        r.ses.run(T - 3 * TU)
-        r.pulse("r", 1, T, amp)
-        r.pulse("r", 2, T, amp)
-        f = r.watch("r", T, T + 2.6 * TU)
-        r.ses.run(r.stop)
-        print("JOINT", name, seed, vin, amp, dvf, f.get("r"), flush=True)
-        r.ses.close()
+        print("JOINT", name, seed, vin, amp, dvf, joint_read(name, seed, vin, amp, dvf), flush=True)
