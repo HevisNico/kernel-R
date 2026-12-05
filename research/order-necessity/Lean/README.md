@@ -12,7 +12,7 @@ bash research/order-necessity/Lean/check.sh
 
 The script follows `research/network-stability/check.sh`. It needs the pinned core package `proof/lean` (Lean
 v4.35.0, Mathlib `v4.35.0`, `lake exe cache get` already run). It compiles the unmodified learned-coincidence chain
-`Target → … → LayeredMonotoneTarget`, then `OrderNecessity`, `OrderBridge`, …, `OrderLocation`, `OrderKey`, `OrderRigidity` and `OrderAudit` with
+`Target → … → LayeredMonotoneTarget`, then `OrderNecessity`, `OrderBridge`, …, `OrderLocation`, `OrderKey`, `OrderRigidity`, `OrderDamage` and `OrderAudit` with
 `-DwarningAsError=true`. It fails if `sorryAx` appears in the audit. The script is not wired into CI yet; the
 workflow `.github/workflows/network-stability.yml` was left untouched.
 
@@ -30,6 +30,7 @@ workflow `.github/workflows/network-stability.yml` was left untouched.
 | `OrderLocation.lean` | Lemma L (location): an unflagged cell has an order-independent final whatever happens upstream; C3a corollary; structural witnesses imply not flagged |
 | `OrderKey.lean` | Owner-amendable record: a 3-SAT gadget for every 3-CNF `φ`; two honest finals differing at one port; `X ↦ Y` in one read iff the read encodes a satisfying assignment; any other write leaves a permanent witness bit |
 | `OrderRigidity.lean` | Trace rigidity: a non-writing read on a bounded state fires iff `P_c ≠ ∅ ∧ θ_c ≤ |P_c|·cap`, so its trace does not depend on the state; probe collapse for fixed and adaptive probe sequences |
+| `OrderDamage.lean` | Damage-map law: on a bounded state any read fires `c` iff `c ∉ W(g, L)`, `P_c ≠ ∅` and `θ_c ≤ |P_c|·cap`, where `W` is the set of cells whose ports change; equal writer sets give equal traces; the number of distinct traces is at most the number of distinct writer sets |
 | `OrderAudit.lean` | `#print axioms` for the main statements |
 | `check.sh` | Compile and audit |
 
@@ -306,3 +307,19 @@ the first `m` traces it sees on `g`, and `asked N σ g m` the lessons it asks.
 
 Reads here do not change the state (the hypotheses say they write nothing), so a probe that writes is outside the
 statement; such a probe changes the state, by `step_ge` permanently.
+
+## Damage-map law (`OrderDamage.lean`)
+
+Generalises T1 from non-writing reads to every read. `writers N g L` (the writer set `W(g, L)`) is the set of cells
+that are pulsed, silent (`fires g L c = false`) and have a pulsed port with gain below the cap. All statements take
+`Bounded N g` (and `Bounded N h`) only; there is no `Silent` hypothesis.
+
+| Statement | Content |
+|---|---|
+| `Damage.mem_writers_iff_changes` | `c ∈ W(g, L) ↔ ∃ p, owner p = c ∧ step g L p ≠ g p`: the writers are exactly the cells whose ports change |
+| `Damage.writers_eq_empty_iff` | `W(g, L) = ∅ ↔ Silent N g L` |
+| `Damage.fires_damage` | (damage-map law) `fires g L c = decide (c ∉ W ∧ P.Nonempty ∧ θ_c ≤ P.card * cap)`, `P = pulsed g L c`. A writer is silent; a non-writer either fires (`θ ≤ sum ≤ cap·|P|`) or is silent with every pulsed port at the cap (`sum = cap·|P| < θ`) |
+| `Damage.rigid_of_writers_eq`, `trace_eq_of_writers_eq` | two bounded states with `W(g, L) = W(h, L)` have the same `fires` and `pulsed` at every cell (DAG induction), hence the same trace |
+| `Damage.trace_factors` | `∃ F, ∀ g, Bounded g → trace N g L = F (W(g, L))` |
+| `Damage.card_traces_le` | for a `Finset` `S` of bounded states: `(S.image (trace · L)).card ≤ (S.image (W(·, L))).card` |
+| `Damage.fires_of_silentRead'` | T1 (`Rigidity.fires_of_silentRead`) recovered as the case `W = ∅` |

@@ -5,6 +5,7 @@ import OrderTwoPort
 import OrderLocation
 import OrderKey
 import OrderRigidity
+import OrderDamage
 
 /-! Axiom audit: every listed theorem must depend only on
 `propext`, `Classical.choice` and `Quot.sound` (no `sorryAx`). -/
@@ -106,3 +107,11 @@ import OrderRigidity
 #print axioms OrderNecessity.Rigidity.adaptive_eq
 #print axioms OrderNecessity.Rigidity.history_eq_map
 #print axioms OrderNecessity.Rigidity.adaptive_is_fixed
+#print axioms OrderNecessity.Damage.mem_writers_iff_changes
+#print axioms OrderNecessity.Damage.writers_eq_empty_iff
+#print axioms OrderNecessity.Damage.fires_damage
+#print axioms OrderNecessity.Damage.rigid_of_writers_eq
+#print axioms OrderNecessity.Damage.trace_eq_of_writers_eq
+#print axioms OrderNecessity.Damage.trace_factors
+#print axioms OrderNecessity.Damage.card_traces_le
+#print axioms OrderNecessity.Damage.fires_of_silentRead'
