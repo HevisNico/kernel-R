@@ -134,3 +134,26 @@ The development tests are now in `dev_tests/`, one folder per test with its READ
 and `runs/` are left for the campaign's own outputs. The reference run's configuration is
 `reference/ref56047_race.json` (a byte-identical copy of the 56047 `race.json`). `README.md` describes the folder.
 Paths quoted in the sections above are those of the time.
+
+## Changes after the third audit (5 Dec 2026)
+
+- `run_machine.py`: a branch's existence is asked with `git ls-remote --exit-code` (a failure to reach origin stops
+  the machine instead of being taken for a missing branch); on every start after the first, the reference replay is
+  run again (into `machine_log/Knn.check_<time>.json`, committed with the run record) and must pass, so a new host
+  is always checked; the machine log is committed with the calibration record too; the sync comes before the first
+  log line (found by the dress rehearsal below: a log line written before the sync blocked the fast-forward); the
+  runner's output (DONE, FAILED, barrier restorations) goes to the machine log.
+- `run_instance.py`: a local calibration file that differs from the record is restored from it and logged.
+- `cutoff.py`: the end of the machines' phase as a commit (tips of every record branch in `CUTOFF_<LABEL>.json`).
+- `regen_machine.py`: reads the machine at its cutoff commit; picks only counted runs (noise seed checked); survives
+  a time limit or a missing configuration ("not started"); a not-completed run whose replay completes with a
+  refuting class is an exposed failure.
+- `check_campaign.py`: every input read from git (freeze, publishing, draw and cutoff commits), structural checks of
+  those commits, the text hash of PREDICTION.md in the manifest, empty ROOT, machines read at the cutoff; exposed
+  failures passed to the analysis, which then does not allow CONFIRMED; a removed machine's anomalies are reported
+  only. A machine with a calibration record but no run record is not removed: its runs are not completed.
+- File names per label: `EXCLUDED_<LABEL>.json`, `DRAW_<LABEL>.json`, `CUTOFF_<LABEL>.json`; the line of commits on
+  `research/order-campaign-freeze` is written in PREDICTION.md §8.
+- **A serious defect found by the dress rehearsal:** `draw_seeds.py excluded` listed the JSON files with a path
+  relative to the current folder, so run from `research/order-campaign/` it excluded only the 3 development seeds
+  instead of about 38 600. Fixed (`git ls-tree --full-tree`); the result is now the same from any folder.

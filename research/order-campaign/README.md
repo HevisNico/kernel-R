@@ -20,9 +20,10 @@ arrival after a holder has made the loser write late, so that A and B can no lon
    `run_machine.py Knn DRAW.json`: machine check, noiseless calibration of its 3 circuits, calibration record,
    barrier, 9 noisy runs per eligible circuit, run record. Each pushes only to its own branch
    `research/order-campaign-<label>-Knn`.
-5. **Regeneration** (15 fresh sessions, about 45 min): `regen_machine.py Knn` recalibrates one circuit and replays two
+5. **Cutoff** (`cutoff.py`): the state of every machine's branch is fixed in a commit; later pushes are ignored.
+6. **Regeneration** (15 fresh sessions, about 45 min): `regen_machine.py Knn` recalibrates one circuit and replays two
    runs of each machine, which must be identical.
-6. **Checks and analysis**, on a machine that ran nothing: `check_campaign.py check` (draw, frozen files, records,
+7. **Checks and analysis**, on a machine that ran nothing: `check_campaign.py check` (draw, frozen files, records,
    regeneration; a failed check removes that machine's circuits), then `analyze_campaign.py` (classification first,
    then the reference traces; the verdicts).
 
@@ -48,6 +49,7 @@ arrival after a holder has made the loser write late, so that A and B can no lon
 | `run_machine.py` | one machine's whole share, resumable |
 | `regen_machine.py` | regeneration of one machine's records |
 | `check_campaign.py` | frozen-file manifest; the §10 checks |
+| `cutoff.py` | the end of the machines' phase, fixed in a commit |
 | `analyze_campaign.py` | the only script that computes verdicts |
 | `draw_seeds.py` | exclusion list and seed draw |
 | `MACHINE_PROMPT.md` | the instructions given to machine and regeneration sessions |
@@ -65,6 +67,7 @@ arrival after a holder has made the loser write late, so that A and B can no lon
 | `04_local_machine_test` | one machine end to end, on a local copy | two gaps fixed; 9/9 runs correct |
 | `05_forced_failures` | refused push, two copies, lost work tree, interrupted write | all handled; runs reproducible |
 | `06_regeneration` | the regeneration of a machine's records | runs identical; a log-order defect fixed |
+| `07_local_dress_rehearsal` | the whole procedure at the smallest scale (freeze, draw, machine, new host, cutoff, regeneration, checks, analysis) | passes; two defects fixed (exclusion list, sync order) |
 
 ## Durations (measured)
 

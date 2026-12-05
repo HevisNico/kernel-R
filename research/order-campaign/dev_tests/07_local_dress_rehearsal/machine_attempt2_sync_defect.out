@@ -1,0 +1,19 @@
+2026-12-05T08:55:41Z K01 start: draw test de6b60bf8f35f620118022e2172c8625a7f99793, seeds [53315], branch research/order-campaign-test-K01
+Traceback (most recent call last):
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest4/k01/research/order-campaign/run_machine.py", line 195, in <module>
+    main(sys.argv[1], sys.argv[2], int(a.get("cores", 4)))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest4/k01/research/order-campaign/run_machine.py", line 130, in main
+    m.sync()
+    ~~~~~~^^
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest4/k01/research/order-campaign/run_machine.py", line 90, in sync
+    sh(["git", "merge", "-q", "--ff-only", f"origin/{self.branch}"])
+    ~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest4/k01/research/order-campaign/run_machine.py", line 42, in sh
+    return subprocess.run(cmd, cwd=REPO, check=check, capture_output=True, text=True, **kw)
+           ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['git', 'merge', '-q', '--ff-only', 'origin/research/order-campaign-test-K01']' returned non-zero exit status 1.
+exit=1

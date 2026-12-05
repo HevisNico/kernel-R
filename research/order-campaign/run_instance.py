@@ -3,8 +3,9 @@
   run_instance.py SEED record=REF [cores=N]
 
 Barrier: REF is the remote ref of this machine's calibration record (e.g. origin/research/order-campaign-K01). The
-ref is fetched, and calib/SEED/CALIB.json and calib/SEED/race.json must be byte-identical to the files in it, else
-nothing runs. A run is never rerun: a run with any file already written (verify, seedcheck, truth or failed) is
+ref is fetched, and calib/SEED/CALIB.json and calib/SEED/race.json must be byte-identical to the files in it; a local
+copy that differs is restored from the record (and the restoration printed), so the runs always use the published
+calibration. A run is never rerun: a run with any file already written (verify, seedcheck, truth or failed) is
 left as it is; only runs with no file at all are run (after an interruption, such a run gives the same result, the
 simulation being deterministic for its FAKEPID).
 
@@ -41,12 +42,18 @@ def write_atomic(path, text):
 
 
 def barrier(seed, ref):
+    """The calibration files must be those of the published record. A local file that differs (for instance written
+    late by an orphaned process) is restored from the record, and the restoration is printed (machine log)."""
     remote, _, branch = ref.partition("/")
     subprocess.run(["git", "fetch", "-q", remote, branch], cwd=HERE, check=True)
     for f in ("CALIB.json", "race.json"):
         rel = f"research/order-campaign/calib/{seed}/{f}"
         pub = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=HERE, capture_output=True, check=True).stdout
-        if pub != (HERE / "calib" / str(seed) / f).read_bytes():
+        local = HERE / "calib" / str(seed) / f
+        if not local.exists() or pub != local.read_bytes():
+            write_atomic(local, pub.decode())
+            print(f"BARRIER {seed}: {f} restored from {ref}", flush=True)
+        if pub != local.read_bytes():
             raise SystemExit(f"BARRIER {seed}: {f} differs from {ref}; nothing runs")
 
 

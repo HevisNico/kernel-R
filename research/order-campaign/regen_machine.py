@@ -1,20 +1,23 @@
-"""Regeneration check of one machine's records (PREDICTION.md §10), run on a fresh session after every machine ended.
+"""Regeneration check of one machine's records (PREDICTION.md §10), run on a fresh session after the cutoff.
 
-  regen_machine.py Knn DRAW.json [cores=N]
+  regen_machine.py Knn LABEL CUTOFFCOMMIT [cores=N]
 
-The session starts from the draw commit; the machine's record branch research/order-campaign-<label>-Knn is fetched
-and its files are read from it (never from a local copy). Writes regen/Knn.json and pushes it, once, as the commit
-"Race-order campaign (<label>): Knn regeneration" on research/order-campaign-<label>-regen-Knn.
- 1. Stage D: the machine's first eligible instance in draw order (or, if none is eligible, its first drawn instance)
-    is calibrated again into regen/calib/ with the frozen code; its CALIB.json must equal the published one except
-    for the field "seconds", and its race.json (if any) must be byte-identical.
- 2. Runs: on that machine's eligible instances, the counted tie with the lowest (seed order, n) and the counted late
-    loser with the lowest (seed order, n), read from the published TRUTH files, are run again with their published
-    configuration and FAKEPID; the VERIFY and TRUTH lines must be byte-identical to the published n.verify and
-    n.truth.
- 3. Diagnosis only: every run of the machine that is not completed (no n.truth) is run again, and the outcome is
-    recorded; it changes no verdict by itself.
-Only one copy runs at a time; resumable (each result is kept in regen/Knn.partial.json).
+CUTOFF_<LABEL>.json is read at CUTOFFCOMMIT (cutoff.py); the machine's records are read at the commit it gives for
+research/order-campaign-<label>-Knn (never from a local copy, never from a later push). Writes regen/Knn.json and
+pushes it, once, as "Race-order campaign (<label>): Knn regeneration" on research/order-campaign-<label>-regen-Knn.
+ 1. Stage D: the machine's first eligible instance in draw order (or, if none is eligible, its first drawn instance
+    with a published calibration) is calibrated again into regen/calib/ with the frozen code; its CALIB.json must
+    equal the published one except for the field "seconds", and its race.json (if any) must be byte-identical.
+ 2. Runs: among the machine's counted owner runs (story tie or X_wins_late_loser, noise seed checked), the tie and
+    the late loser with the lowest (draw order, n) are run again with their published configuration and FAKEPID;
+    the VERIFY and TRUTH lines must be byte-identical to the published n.verify and n.truth. A machine with no such
+    run (for instance no run record) has nothing to compare here.
+ 3. Every run of an eligible instance that is not completed at the cutoff (no n.truth) and has a published
+    configuration is run again. The outcome is recorded; if the replay completes with a story that would be counted
+    and a class that would refute (PREDICTION.md §7), it is listed under "exposed": the analysis then does not allow
+    CONFIRMED. A run with no published configuration is recorded as "not started".
+Passed = step 1 matches and every comparison of step 2 matches. Only one copy runs at a time; resumable (each result
+is kept in regen/Knn.partial.json).
 """
 import fcntl
 import json
@@ -22,31 +25,55 @@ import subprocess
 import sys
 from pathlib import Path
 
+import verify_blind
+from analyze_campaign import expected, wrong_winner
 from run_machine import Machine, REL
 
 HERE = Path(__file__).resolve().parent
 ALL_RUNS = range(1, 10)
 
 
+def git(*a, check=True):
+    return subprocess.run(["git", *a], cwd=HERE, capture_output=True, check=check)
+
+
 def show(ref, rel):
-    p = subprocess.run(["git", "show", f"{ref}:{REL}/{rel}"], cwd=HERE, capture_output=True)
+    p = git("show", f"{ref}:{REL}/{rel}", check=False)
     return p.stdout if p.returncode == 0 else None
 
 
-def replay(ref, seed, n):
-    cfg = show(ref, f"runs/{seed}/cfg_{n}.json")
+def seed_ok(ref, s, n):
+    b = show(ref, f"runs/{s}/{n}.seedcheck")
+    if b is None:
+        return False
+    sc = json.loads(b)
+    return type(sc.get("fakepid_seen")) is int and sc["fakepid_seen"] == 100 * s + 60 + n and not sc.get("shim_warning")
+
+
+def replay(ref, s, n):
+    """Returns (status, verify line, truth line); status is ok, not started, time limit or failed."""
+    cfg = show(ref, f"runs/{s}/cfg_{n}.json")
+    if cfg is None:
+        return "not started", None, None
     d = HERE / "regen" / "cfg"
     d.mkdir(parents=True, exist_ok=True)
-    (d / f"{seed}_{n}.json").write_bytes(cfg)
-    p = subprocess.run([sys.executable, str(HERE / "ordrive.py"), "run", f"o{seed}_{n}", str(d / f"{seed}_{n}.json"),
-                        f"fakepid={100 * seed + 60 + n}"], cwd=HERE, capture_output=True, text=True, timeout=3600)
+    (d / f"{s}_{n}.json").write_bytes(cfg)
+    try:
+        p = subprocess.run([sys.executable, str(HERE / "ordrive.py"), "run", f"o{s}_{n}", str(d / f"{s}_{n}.json"),
+                            f"fakepid={100 * s + 60 + n}"], cwd=HERE, capture_output=True, text=True, timeout=3600)
+    except subprocess.TimeoutExpired:
+        return "time limit", None, None
     v = [l for l in p.stdout.splitlines() if l.startswith("VERIFY ")]
     t = [l for l in p.stdout.splitlines() if l.startswith("TRUTH ")]
-    return (v[0] if len(v) == 1 else None), (t[0] if len(t) == 1 else None)
+    if p.returncode != 0 or len(v) != 1 or len(t) != 1:
+        return "failed", None, None
+    return "ok", v[0], t[0]
 
 
-def main(machine, draw_path, cores):
-    draw = json.loads(Path(draw_path).read_text())
+def main(machine, label, cutoff_commit, cores):
+    git("fetch", "-q", "origin", f"research/order-campaign-{label}-cutoff", check=False)
+    cut = json.loads(show(cutoff_commit, f"CUTOFF_{label.upper()}.json"))
+    draw = json.loads(show(cut["draw_commit"], f"DRAW_{label.upper()}.json"))
     seeds = draw["machines"][machine]
     (HERE / "regen").mkdir(exist_ok=True)
     lock = open(HERE / "regen" / f"{machine}.lock", "w")
@@ -54,10 +81,10 @@ def main(machine, draw_path, cores):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         raise SystemExit("another copy is running: this one exits")
-    src = Machine(machine, draw, logf=HERE / "regen" / f"{machine}.txt")
-    if not src.fetch():
-        raise SystemExit(f"no branch {src.branch}: the machine is lost; nothing to regenerate")
-    ref = f"origin/{src.branch}"
+    ref = cut["tips"].get(machine)
+    if ref is None:
+        raise SystemExit(f"{machine} had no record branch at the cutoff: the machine is lost; nothing to regenerate")
+    git("fetch", "-q", "origin", f"research/order-campaign-{label}-{machine}")
     part = HERE / "regen" / f"{machine}.partial.json"
     res = json.loads(part.read_text()) if part.exists() else dict(machine=machine, record=ref)
 
@@ -77,17 +104,17 @@ def main(machine, draw_path, cores):
             new = json.loads((HERE / "regen" / "calib" / str(s) / "CALIB.json").read_text())
             same = {k: v for k, v in new.items() if k != "seconds"} == {k: v for k, v in calib[s].items() if k != "seconds"}
             rj = HERE / "regen" / "calib" / str(s) / "race.json"
-            same_race = (not rj.exists() and show(ref, f"calib/{s}/race.json") is None) or \
-                        (rj.exists() and rj.read_bytes() == show(ref, f"calib/{s}/race.json"))
+            pub = show(ref, f"calib/{s}/race.json")
+            same_race = (not rj.exists() and pub is None) or (rj.exists() and rj.read_bytes() == pub)
             res["stage_d"] = dict(seed=s, ok=same and same_race, calib_equal=same, race_equal=same_race)
         save()
-    # 2. runs
+    # 2. counted runs
     if "runs" not in res:
-        picks, done = {}, set()
+        picks = {}
         for s in elig:
-            for n in ALL_RUNS:
+            for n in range(1, 9):
                 t = show(ref, f"runs/{s}/{n}.truth")
-                if t is None or n == 9:
+                if t is None or show(ref, f"runs/{s}/{n}.verify") is None or not seed_ok(ref, s, n):
                     continue
                 story = json.loads(t.decode().strip().split(" ", 2)[2])["story"]
                 kind = "tie" if story == "tie" else ("late" if story.endswith("_wins_late_loser") else None)
@@ -95,29 +122,39 @@ def main(machine, draw_path, cores):
                     picks[kind] = (s, n)
         res["runs"] = {}
         for kind, (s, n) in sorted(picks.items()):
-            v, t = replay(ref, s, n)
-            ok = v is not None and t is not None and (v + "\n").encode() == show(ref, f"runs/{s}/{n}.verify") \
+            st, v, t = replay(ref, s, n)
+            ok = st == "ok" and (v + "\n").encode() == show(ref, f"runs/{s}/{n}.verify") \
                 and (t + "\n").encode() == show(ref, f"runs/{s}/{n}.truth")
-            res["runs"][kind] = dict(seed=s, n=n, ok=ok)
+            res["runs"][kind] = dict(seed=s, n=n, status=st, ok=ok)
             save()
-    # 3. diagnosis: not-completed runs
+    # 3. runs not completed at the cutoff
     if "not_completed_replays" not in res:
-        res["not_completed_replays"] = {}
+        res["not_completed_replays"], res["exposed"] = {}, []
         for s in elig:
             for n in ALL_RUNS:
-                if show(ref, f"runs/{s}/{n}.truth") is None:
-                    v, t = replay(ref, s, n)
-                    res["not_completed_replays"][f"o{s}_{n}"] = dict(completed=v is not None and t is not None,
-                                                                     verify=v)
-                    save()
+                if show(ref, f"runs/{s}/{n}.truth") is not None:
+                    continue
+                st, v, t = replay(ref, s, n)
+                rec = dict(status=st)
+                if st == "ok":
+                    story = json.loads(t.split(" ", 2)[2])["story"]
+                    cls = verify_blind.classify(verify_blind.parse(v)[1])
+                    kind = "owner" if n != 9 else "control"
+                    exp = expected(kind, story)
+                    refutes = (exp is not None and cls != exp) or (kind == "owner" and wrong_winner(story, cls)) \
+                        or (kind == "control" and cls in ("LATE_A", "LATE_B"))
+                    rec.update(story=story, cls=cls, would_refute=refutes)
+                    if refutes:
+                        res["exposed"].append(f"o{s}_{n}")
+                res["not_completed_replays"][f"o{s}_{n}"] = rec
+                save()
     res["passed"] = bool(res["stage_d"]["ok"]) and all(r["ok"] for r in res["runs"].values())
-    out = HERE / "regen" / f"{machine}.json"
-    out.write_text(json.dumps(res, indent=1))
-    dst = Machine(machine, dict(draw, label=f"{draw['label']}-regen"), logf=HERE / "regen" / f"{machine}.txt")
-    dst.record([f"{REL}/regen/{machine}.json"], f"Race-order campaign ({draw['label']}): {machine} regeneration")
-    print("REGENERATION", machine, "passed" if res["passed"] else "FAILED", flush=True)
+    (HERE / "regen" / f"{machine}.json").write_text(json.dumps(res, indent=1))
+    dst = Machine(machine, dict(draw, label=f"{label}-regen"), logf=HERE / "regen" / f"{machine}.txt")
+    dst.record([f"{REL}/regen/{machine}.json"], f"Race-order campaign ({label}): {machine} regeneration")
+    print("REGENERATION", machine, "passed" if res["passed"] else "FAILED", "exposed:", res["exposed"], flush=True)
 
 
 if __name__ == "__main__":
-    a = dict(x.split("=", 1) for x in sys.argv[3:])
-    main(sys.argv[1], sys.argv[2], int(a.get("cores", 4)))
+    a = dict(x.split("=", 1) for x in sys.argv[4:])
+    main(sys.argv[1], sys.argv[2], sys.argv[3], int(a.get("cores", 4)))

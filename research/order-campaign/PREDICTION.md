@@ -4,9 +4,10 @@
 `research/order-campaign-dev`.
 - **What is hashed.** Its text is recorded by SHA-256 in the freeze commit, from its first byte to the line before
   the line that begins `## Appendix A`.
-- **The publishing commit.** After the rehearsal, this file and the exclusion list (`EXCLUDED.json`) are pushed in
-  one commit that contains nothing else. That commit's hash determines the campaign's seeds (§8), and the draw
-  (`DRAW.json`) is published in the next commit.
+- **The publishing commit.** After the rehearsal, a commit that adds only the exclusion list
+  (`EXCLUDED_CAMPAIGN.json`) is pushed on the freeze line, with this text byte-identical to the frozen one. That
+  commit's hash determines the campaign's seeds (§8), and the draw (`DRAW_CAMPAIGN.json`) is published in the next
+  commit.
 - **Amendments.** The hashed text never changes. A wrong rule is corrected by an amendment, pushed alone before
   whatever it concerns.
 
@@ -73,8 +74,8 @@ Noise decides each race's story.
   calibrated.
 
 **The barrier** (§9). Each machine passes a blocking machine check and runs stage D for its instances. It then pushes
-**one** calibration record commit. No noisy run starts until the runner has fetched that commit and found its
-calibration files byte-identical.
+**one** calibration record commit. No noisy run starts until the runner has fetched that commit; the runs always
+use the published calibration (a local copy that differs is restored from it).
 
 ---
 
@@ -269,7 +270,8 @@ and each R port, whether it fired at level 1 (dvf1) and at level 2 (dvf2), with 
     - at least 20 eligible instances each have at least one counted tie and one counted late loser;
     - there are at least 60 counted ties and at least 80 counted late losers;
     - at most 5 % of the planned runs are not completed;
-    - no procedure anomaly;
+    - no procedure anomaly on the instances that count (a removed machine's anomalies are reported only);
+    - no failure exposed by the regeneration (§10);
     - the instances of machines removed by §10 are left out of these counts, of the planned runs and of the 5 %,
       but any refutation their runs hold is kept;
   - NOT REACHED otherwise.
@@ -294,116 +296,144 @@ and each R port, whether it fired at level 1 (dvf1) and at level 2 (dvf2), with 
 
 ## 8. Seeds
 
-- **Draw.** `draw_seeds.py draw COMMIT campaign 45 EXCLUDED.json DRAW.json 15`. For k = 0, 1, 2, …,
-  `H = SHA-256(COMMIT + "|campaign|ORDER|" + str(k))`, read as a big-endian integer, and the candidate is
-  `S = 10000 + (H mod 90000)`. COMMIT is the full hash of the publishing commit. A candidate is kept if:
+**The line of commits.** Everything is on the branch `research/order-campaign-freeze`, one commit after the other:
+1. the freeze commit F (§11), which holds the frozen code, this text and `FREEZE.json`;
+2. the rehearsal's publishing commit, which adds only `EXCLUDED_REHEARSAL.json`, then its draw commit, which adds only
+   `DRAW_REHEARSAL.json` (all files are in `research/order-campaign/`);
+3. if needed, the same for `rehearsal2` (§11);
+4. the campaign's publishing commit P, which adds only `EXCLUDED_CAMPAIGN.json`, then its draw commit D, which adds
+   only `DRAW_CAMPAIGN.json`.
+
+The frozen files and this text (up to Appendix A) are byte-identical along the whole line; the final checks verify
+it (§10).
+
+**Rules.** For a label (`rehearsal`, `rehearsal2`, `campaign`) with publishing commit P:
+- **Exclusion list.** `draw_seeds.py excluded P^ EXCLUDED_<LABEL>.json` (P^ is P's parent): every integer in every
+  JSON file under `research/` at P^ (a deliberately wide net that holds every seed and noise seed already published,
+  including every earlier rehearsal's draw on the line), and this campaign's development seeds (56047, 61001,
+  61003).
+- **Draw.** `draw_seeds.py draw P <label> COUNT EXCLUDED_<LABEL>.json DRAW_<LABEL>.json MACHINES`, with COUNT and
+  MACHINES 45 and 15 for the campaign, and 5 and 5 for a rehearsal. For k = 0, 1, 2, …,
+  `H = SHA-256(P + "|" + label + "|ORDER|" + str(k))`, read as a big-endian integer, and the candidate is
+  `S = 10000 + (H mod 90000)`, with P the full hash. A candidate is kept if:
   - it is not in the exclusion list;
   - it was not already kept;
   - none of its noise seeds 100 S + 60 + n (n = 1–9) is in the list.
-- **Exclusion list.** `draw_seeds.py excluded BASE EXCLUDED.json REHEARSAL_DRAW.json ...`, where BASE is the
-  publishing commit's parent and the extra files are the DRAW.json of every rehearsal. The list holds every integer
-  in every JSON file under `research/` at BASE (a deliberately wide net that holds every seed and noise seed already
-  published), this campaign's development seeds (56047, 61001, 61003), and every rehearsal seed. The final analysis
-  rebuilds the list and the draw and checks them (§10).
-- **Split.** Seeds are dealt round-robin in draw order: counting from i = 0, seed i goes to machine K(i mod 15 + 1),
-  three per machine.
-- **Rehearsal.** `draw_seeds.py excluded FREEZE^ EXCLUDED_REHEARSAL.json` and
-  `draw_seeds.py draw FREEZE rehearsal 5 EXCLUDED_REHEARSAL.json DRAW_REHEARSAL.json 5`, where FREEZE is the freeze
-  commit: one seed for each of 5 machines. A second set, if needed (§11), is drawn the same way from the commit that
-  records the first rehearsal's results, with the label `rehearsal2` and the first set's DRAW file as extra.
+- **Split.** Seeds are dealt round-robin in draw order: counting from i = 0, seed i goes to machine
+  K(i mod MACHINES + 1).
 - **Residual risk.** A publishing commit could in principle be recreated until its seeds suit someone. Judging a
   single seed costs a 30-minute calibration, which makes this impractical; the risk is noted.
 
 ## 9. Machines, records and barrier
 
-15 machines, K01–K15, each a fresh session starting from the draw commit (the commit that publishes `DRAW.json`)
-and pushing to its own branch `research/order-campaign-<label>-Knn` (label `campaign`; the rehearsal's is
-`rehearsal`). Each machine runs `run_machine.py Knn DRAW.json` in the background, following `MACHINE_PROMPT.md`.
-Only one copy runs at a time (a lock), and after an interruption the same command resumes (§4): if the machine's
-branch already holds a record, the work tree is brought to it and nothing published is recomputed. Its steps,
-logged in `machine_log/Knn.txt`:
+15 machines, K01–K15 (5 for a rehearsal), each a fresh session starting from the draw commit and pushing to its own
+branch `research/order-campaign-<label>-Knn`. Each machine runs `run_machine.py Knn DRAW_<LABEL>.json` in the
+background, following `MACHINE_PROMPT.md`. Only one copy runs at a time (a lock). After an interruption, the same
+command resumes (§4): if the machine's branch already holds a record, the work tree is brought to it and nothing
+published is recomputed. A failure to reach origin is never taken for a missing branch: the machine stops and is
+started again later. Its steps, logged in `machine_log/Knn.txt`:
 1. runs `machine_check.py Knn`, which is blocking. It checks:
    - the pinned simulator and models;
    - the shim, compiled from the frozen `shim.c`, with its SHA-256 recorded;
    - a byte-identical replay of the frozen reference noisy run (seed 56047, FAKEPID 5604799,
      `reference/ref56047.out`).
 
-   A machine that fails runs nothing, and its instances are reported as not calibrated (machine check failed);
-2. runs stage D for its three instances;
-3. pushes one **calibration record commit**: `machine_check/Knn.json` and `calib/SEED/` for its instances;
-4. runs `run_instance.py SEED record=origin/<its branch>` for each eligible instance. The runner fetches the record
-   and refuses to run unless the calibration files are byte-identical;
-5. pushes one **run record commit** (`runs/SEED/`).
+   A machine that fails runs nothing, and its instances are reported as not calibrated (machine check failed). On
+   every later start of the same machine (a resume, possibly on a new host), the reference replay is run again
+   before anything else and must pass; its record is kept in `machine_log/` and committed with the run record;
+2. runs stage D for its instances;
+3. pushes one **calibration record commit**: `machine_check/Knn.json`, `machine_log/Knn.txt` and `calib/SEED/` for its
+   instances;
+4. runs `run_instance.py SEED record=origin/<its branch>` for each eligible instance. The runner fetches the record;
+   a local calibration file that differs from the record is restored from it (and the restoration logged), so the
+   runs always use the published calibration;
+5. pushes one **run record commit**: `runs/SEED/`, `machine_log/Knn.txt` and the restart checks.
 
 **Rules for every machine.**
 - A machine never modifies another machine's files, never reruns or replaces a seed, and makes each record commit
-  once (a record made but not pushed is pushed again, never made twice). Pushes are plain: no force, no merge.
-- No output of any noisy run is looked at before every machine's last stage has ended.
-- **When the machines' phase ends.** When every machine has printed `finished` or has stopped after the same error
-  twice, or 6 hours after the first machine session was started, whichever comes first. The regeneration (§10) and
-  the analysis start then, and later pushes to a record branch are ignored.
-- A machine with no calibration record at that point has its instances reported as not calibrated (machine lost);
-  a machine with no run record has its runs reported as not completed. Nothing is replaced.
+  once (a record made but not pushed is pushed again, never made twice). Pushes are plain: no force, no merge. The
+  machines' own record pushes are covered by the owner's go for the rehearsal or the campaign.
+- No output of any noisy run is looked at before the cutoff.
+- **The cutoff.** The machines' phase ends when every machine has printed `finished` or has stopped after the same
+  error twice, or 6 hours after the first machine session was started, whichever comes first. The machine sessions
+  are then stopped, and `cutoff.py <label> D` records the tip of every record branch in `CUTOFF_<LABEL>.json`, in a
+  commit whose parent is the draw commit D and which adds only that file, on `research/order-campaign-<label>-cutoff`
+  (pushed after the owner's go). The regeneration and the checks read every record branch at that commit only;
+  later pushes are ignored.
+- A machine with no record branch at the cutoff is lost: its instances are reported as not calibrated. A machine
+  whose branch holds the calibration record but no run record keeps its instances: their runs are not completed and
+  count in the 5 % of §7. Nothing is replaced.
 
 ## 10. Final analysis and checks
 
-**Regeneration.** After the machines' phase (§9), one fresh session per machine, starting from the draw commit, runs
-`regen_machine.py Knn DRAW.json` (`MACHINE_PROMPT.md`), reading that machine's files from its record branch and
-pushing `regen/Knn.json` to `research/order-campaign-<label>-regen-Knn`:
-- the machine's first eligible instance in draw order (or, if none, its first drawn instance) is calibrated again;
-  its `CALIB.json` must equal the published one except for the field `seconds`, and its `race.json` must be
-  byte-identical;
-- the machine's counted tie and counted late loser with the lowest (draw order, n) are run again and must give
-  byte-identical `n.verify` and `n.truth`;
-- for diagnosis only, every run of the machine that is not completed is run again and the outcome is reported (a
-  completed replay of a run reported as failed would expose a fabricated failure).
+**Regeneration.** After the cutoff, one fresh session per machine, starting from the draw commit, runs
+`regen_machine.py Knn <label> C` (`MACHINE_PROMPT.md`), where C is the cutoff commit. It reads that machine's files at
+its cutoff commit and pushes `regen/Knn.json` to `research/order-campaign-<label>-regen-Knn`:
+- the machine's first eligible instance in draw order (or, if none, its first drawn instance with a published
+  calibration) is calibrated again; its `CALIB.json` must equal the published one except for the field `seconds`,
+  and its `race.json` must be byte-identical;
+- among the machine's counted owner runs (story `tie` or `X_wins_late_loser`, noise seed checked), the tie and the
+  late loser with the lowest (draw order, n) are run again and must give byte-identical `n.verify` and `n.truth`. A
+  machine with no such run has nothing to compare here;
+- every run of the machine's eligible instances that is not completed at the cutoff and has a published
+  configuration is run again. If such a replay completes with a story that would be counted and a class that would
+  refute (§7), it is an **exposed failure**: CONFIRMED is then not allowed (a failure reported for a run that in fact
+  completes would hide a refutation). A run with no published configuration is recorded as not started.
 
-**Checks.** Then, on a machine that ran no stage D and no noisy run, `check_campaign.py check` gathers the branches
-and writes `CHECKS.json`, and `analyze_campaign.py` runs once. Each check, with its consequence:
-- **Draw.** The exclusion list and the draw are rebuilt from the publishing commit. A mismatch: nothing is
-  established.
-- **Per machine**, any failure removes that machine's instances:
-  - every frozen file on its record branch matches its SHA-256 recorded at the freeze (Appendix A);
+**Checks.** Then, on a machine that ran no stage D and no noisy run,
+`check_campaign.py check <label> F P D C ROOT` reads every input from git, gathers the branches at the cutoff, and
+writes `ROOT/CHECKS.json` (ROOT must start empty); `analyze_campaign.py` then runs once. Each check, with its
+consequence:
+- **Global** (a failure: nothing is established):
+  - `FREEZE.json` matches the freeze commit;
+  - P, D and C each have the expected parent (D's is P, C's is D) and each adds exactly its one file;
+  - the frozen files and this text at P match `FREEZE.json`;
+  - the exclusion list and the draw rebuild identically, and the draw has its label's size.
+- **Per machine** (a failure removes that machine's instances), at its cutoff commit:
   - its branch starts from the draw commit and holds exactly one calibration record and at most one run record, in
     that order, and nothing else;
+  - every frozen file matches `FREEZE.json`;
   - its machine check passed;
-  - its regeneration exists and passed.
+  - its regeneration exists, is of that commit, and passed.
 - The runs' configurations are checked against the committed `race.json` by the analysis (§7).
-- **Effect of a failed check.** A removed machine's instances leave the counts, the planned runs and the 5 %, so a
-  failed check can only lower a verdict: CONFIRMED becomes NOT REACHED if the remaining instances miss a threshold,
-  and PASSED is reported with the reduced count. A failed check never raises a verdict and never cancels a
-  refutation: refutations held by a removed machine's runs are kept.
+- **Effect of a failed check.** A removed machine's instances leave the counts, the planned runs and the 5 %, and its
+  procedure anomalies are reported only; so a failed check can only lower a verdict: CONFIRMED becomes NOT REACHED if
+  the remaining instances miss a threshold, and PASSED is reported with the reduced count. A failed check never
+  raises a verdict and never cancels a refutation: refutations held by a removed machine's runs are kept.
 
 ## 11. Rehearsal and freeze
 
-- **Freeze.** The code is frozen on `research/order-campaign-freeze`. The freeze commit records the SHA-256 of this
-  text (as defined above) and of every frozen file (Appendix A).
-- **Rehearsal.** 5 instances are drawn from the freeze commit (§8, label `rehearsal`) and run on 5 machines,
-  following §9–§10 exactly. The rehearsal tests the procedure, not the claim.
+- **Freeze.** The code and this text are committed on `research/order-campaign-freeze`; then
+  `check_campaign.py manifest FREEZE.json <that commit>` gives the SHA-256 of every frozen file and of this text (up
+  to Appendix A), and `research/order-campaign/FREEZE.json` is committed alone on top: that commit is F.
+- **Rehearsal.** Its publishing and draw commits follow F on the line (§8, label `rehearsal`, 5 seeds on 5
+  machines), and it runs following §9–§10 exactly, cutoff, regeneration and checks included. It tests the procedure,
+  not the claim.
 - **Coverage.** The rehearsal must reach at least 3 eligible instances, one counted tie and one counted late loser.
-  Otherwise a further set is drawn (label `rehearsal2`).
+  Otherwise a further set is drawn, with the label `rehearsal2`, by a publishing and a draw commit on top of the
+  first rehearsal's draw commit.
 - **Stop rule.** Any of the following stops the campaign; its cause is studied and a new freeze is made:
-  - a wrong class on a counted rehearsal run;
-  - a barrier failure;
+  - a wrong class on a counted rehearsal run, or an exposed failure;
+  - a barrier failure, or a calibration file restored by the barrier;
   - a not-completed run (including noise seed not applied);
   - a software failure;
-  - a regeneration or reference-replay mismatch, or a removed machine;
+  - a regeneration or reference-replay mismatch, a removed or lost machine, or a failed global check;
   - a time-limit hit;
   - an analysis crash or an accounting mismatch.
 
   An ineligible instance is not a failure.
-- **Reporting.** Any rehearsal incident, and the change made after it, is reported with the campaign's results. The
-  rehearsal's seeds join the exclusion list.
-- **Publishing.** Then this file is pushed alone with the exclusion list, and that commit's hash gives the campaign's
-  seeds.
+- **Reporting.** Any rehearsal incident, and the change made after it, is reported with the campaign's results.
+- **Publishing.** Then the campaign's publishing commit P and draw commit D are made on the line (§8), each pushed
+  alone; P's hash gives the campaign's seeds.
 
 ---
 
 ## Appendix A. Frozen files (filled at the freeze)
 
-SHA-256 of this text up to this appendix, and of every file in `check_campaign.py`'s FROZEN and SHARED lists
-(`check_campaign.py manifest FREEZE.json`): in `research/order-campaign/`, `ordeck.py`, `ordrive.py`, `shim.c`,
-`verify_blind.py`, `calib_order.py`, `run_instance.py`, `analyze_campaign.py`, `draw_seeds.py`, `machine_check.py`,
-`run_machine.py`, `regen_machine.py`, `check_campaign.py`, `MACHINE_PROMPT.md`, `reference/ref56047.out`,
+Recorded in `research/order-campaign/FREEZE.json` (`check_campaign.py manifest`): the SHA-256 of this text up to
+this appendix, and of every file in `check_campaign.py`'s FROZEN and SHARED lists: in `research/order-campaign/`,
+`ordeck.py`, `ordrive.py`, `shim.c`, `verify_blind.py`, `calib_order.py`, `run_instance.py`, `analyze_campaign.py`,
+`draw_seeds.py`, `machine_check.py`, `run_machine.py`, `regen_machine.py`, `check_campaign.py`, `cutoff.py`,
+`MACHINE_PROMPT.md`, `reference/ref56047.out`,
 `reference/ref56047_race.json`; and the shared files `research/layered-networks/session.py`, `deck.py`, `config.json`,
 `research/circuit/cell.spice`, `noise.json`, `spiceinit.txt`.

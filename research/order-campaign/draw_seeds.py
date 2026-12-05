@@ -38,7 +38,7 @@ def ints(x):
 
 
 def build_excluded(commit, extra):
-    files = subprocess.run(["git", "ls-tree", "-r", "--name-only", commit, "research/"], capture_output=True,
+    files = subprocess.run(["git", "ls-tree", "-r", "--name-only", "--full-tree", commit, "research/"], capture_output=True,
                            text=True, check=True).stdout.split()
     seen = set(DEV_SEEDS)
     for f in files:

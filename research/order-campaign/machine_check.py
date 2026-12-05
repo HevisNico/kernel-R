@@ -1,6 +1,7 @@
 """Blocking check of one machine before any campaign work (stage D or noisy run) on it.
 
-  machine_check.py MACHINE        writes machine_check/MACHINE.json; exit code 0 only if every check passes
+  machine_check.py MACHINE [out=PATH]   writes machine_check/MACHINE.json (or PATH); exit code 0 only if every check
+                                        passes
 
 1. The pinned simulator and models: the ngspice binary's SHA-256 and the SKY130 model commit (session.prepare's
    assertions, through one noiseless read).
@@ -19,6 +20,7 @@ import ordrive
 
 HERE = Path(__file__).resolve().parent
 REF_FAKEPID = 5604799
+OUT = None
 
 
 def lines(text):
@@ -44,12 +46,13 @@ def main(machine):
         out["reference_lines"] = got
         ok = ok and out["reference_run"] == "identical"
     out["passed"] = ok
-    d = HERE / "machine_check"
-    d.mkdir(exist_ok=True)
-    (d / f"{machine}.json").write_text(json.dumps(out, indent=1))
+    path = Path(OUT) if OUT else HERE / "machine_check" / f"{machine}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(out, indent=1))
     print("MACHINE CHECK", machine, "passed" if ok else "FAILED", flush=True)
     sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":
+    OUT = next((a.split("=", 1)[1] for a in sys.argv[2:] if a.startswith("out=")), None)
     main(sys.argv[1])

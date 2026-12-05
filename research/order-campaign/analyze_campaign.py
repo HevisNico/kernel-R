@@ -39,7 +39,9 @@ Verdicts:
   main claim  REFUTED if any refutation above concerns an owner run, whatever the counts reached;
               otherwise CONFIRMED if at least MIN_INSTANCES eligible instances have both a counted tie and a counted
               late loser, at least MIN_TIES counted ties, at least MIN_LATE counted late losers, at most
-              MAX_NOT_COMPLETED of the planned runs not completed, and no procedure anomaly;
+              MAX_NOT_COMPLETED of the planned runs not completed, no procedure anomaly (on instances that are not
+              removed; a removed machine's anomalies are reported only), and no failure exposed by the
+              regeneration (a run reported as not completed whose replay completed with a refuting class);
               otherwise NOT REACHED.
   control     REFUTED if any refutation above concerns the control run; otherwise PASSED (n counted).
 If this script fails to run to its end, nothing is established.
@@ -99,12 +101,13 @@ def main(draw_path, root):
         (root / "RESULTS.json").write_text(json.dumps(dict(format="order-campaign-results/2", abort=checks["abort"])))
         return None
     removed = set(checks.get("removed_seeds", []))
+    exposed = checks.get("exposed", [])
     calib = {s: json.loads(p.read_text()) if (p := root / "calib" / str(s) / "CALIB.json").exists() else None
              for s in seeds}
     eligible = [s for s in seeds if calib[s] and calib[s]["eligible"] is True]
 
     # (0) inventory
-    anomalies, interrupted, oddities = [], [], {}
+    anomalies, removed_anomalies, interrupted, oddities = [], [], [], {}
     allowed = {f"cfg_{n}.json" for n in ALL_RUNS} | {f"{n}.{k}" for n in ALL_RUNS
                                                       for k in ("verify", "seedcheck", "truth", "failed")}
     for s in eligible:
@@ -112,17 +115,18 @@ def main(draw_path, root):
         if not d.exists():
             continue
         race = json.loads((root / "calib" / str(s) / "race.json").read_text())
+        anom = anomalies if s not in removed else removed_anomalies
         for f in sorted(d.iterdir()):
             if f.name.endswith(".tmp"):
                 interrupted.append(f"runs/{s}/{f.name}")
             elif f.name not in allowed:
-                anomalies.append(f"runs/{s}/{f.name}: unexpected file")
+                anom.append(f"runs/{s}/{f.name}: unexpected file")
         for n in ALL_RUNS:
             if (d / f"{n}.failed").exists() and any((d / f"{n}.{k}").exists() for k in ("verify", "seedcheck", "truth")):
-                anomalies.append(f"runs/{s}/{n}: .failed next to a completed run")
+                anom.append(f"runs/{s}/{n}: .failed next to a completed run")
             c = d / f"cfg_{n}.json"
             if c.exists() and json.loads(c.read_text()) != dict(race, story="late" if n != CONTROL_RUN else "none"):
-                anomalies.append(f"runs/{s}/cfg_{n}.json: not the frozen race.json with the run's story")
+                anom.append(f"runs/{s}/cfg_{n}.json: not the frozen race.json with the run's story")
 
     # (1) classification, from the VERIFY lines only
     classes = {}
@@ -203,7 +207,8 @@ def main(draw_path, root):
     nc_ok = len(not_completed) <= MAX_NOT_COMPLETED * planned
     if m_ref:
         main_v = "REFUTED"
-    elif len(both) >= MIN_INSTANCES and ties >= MIN_TIES and late >= MIN_LATE and nc_ok and not anomalies:
+    elif (len(both) >= MIN_INSTANCES and ties >= MIN_TIES and late >= MIN_LATE and nc_ok and not anomalies
+          and not exposed):
         main_v = "CONFIRMED"
     else:
         main_v = "NOT REACHED"
@@ -234,7 +239,8 @@ def main(draw_path, root):
                      out_of_count_classes={r["name"]: [r["story"], r["cls"]] for r in control if r["bin"] == "out of count"}),
         planned_runs=planned, not_completed={r["name"]: r["cause"] for r in not_completed},
         not_completed_fraction=round(len(not_completed) / planned, 4) if planned else None,
-        procedure_anomalies=anomalies, interrupted_writes=interrupted, level2_only=oddities,
+        procedure_anomalies=anomalies, removed_machines_anomalies=removed_anomalies,
+        exposed_failures=exposed, interrupted_writes=interrupted, level2_only=oddities,
         verify_store_change_uV_max=max([r["verify_store_change_uV"] for r in runs
                                         if r.get("verify_store_change_uV") is not None], default=None),
         single_arrival_fires=[r["name"] for r in runs if r.get("single_arrival_fire")],

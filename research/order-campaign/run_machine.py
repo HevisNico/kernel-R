@@ -11,13 +11,16 @@ when started again, and a result once written is never recomputed.
  0. Sync: if the machine's branch exists on origin, the local work tree is brought to it (fast-forward only), so
     that a calibration already published is restored from it, never recomputed.
  1. machine_check.py Knn (blocking). On failure: machine_check/Knn.json is committed and pushed, nothing else runs.
+    On any later start (a resume, possibly on a new host), the reference replay is run again into
+    machine_log/Knn.check_<time>.json and must pass, else the machine stops.
  2. calib_order.py SEED for each of the machine's seeds (DRAW.json "machines"), in draw order, if calib/SEED/CALIB.json
     is not there yet.
  3. One calibration record commit (machine_check/Knn.json, calib/SEED/ of its seeds), pushed.
  4. run_instance.py SEED record=origin/<branch> for each eligible seed (barrier, then the 9 runs; a run with any file
     already written is not run again).
  5. Interrupted writes (files ending in .tmp in runs/SEED/) are removed and their number logged; then one run record
-    commit (runs/SEED/ of its eligible seeds and machine_log/Knn.txt), pushed.
+    commit (runs/SEED/ of its eligible seeds, machine_log/Knn.txt and the restart checks), pushed. The calibration
+    record also carries machine_log/Knn.txt as it stands then.
 A record commit already made locally but not yet pushed is pushed again, never made twice. Pushes are plain (no
 force). Commits are authored and committed as the repository owner, with the name and address found in the history
 of origin/main. Every step is logged to machine_log/Knn.txt (committed with the run record).
@@ -60,7 +63,16 @@ class Machine:
             f.write(line + "\n")
 
     def fetch(self):
-        return sh(["git", "fetch", "-q", "origin", self.branch], check=False).returncode == 0
+        """True if the branch exists on origin (and is fetched), False if it does not exist; any other failure (for
+        instance the network) stops the machine, so that a failed fetch is never taken for a missing branch."""
+        for i in range(5):
+            p = sh(["git", "ls-remote", "--exit-code", "origin", f"refs/heads/{self.branch}"], check=False)
+            if p.returncode == 2:
+                return False
+            if p.returncode == 0 and sh(["git", "fetch", "-q", "origin", self.branch], check=False).returncode == 0:
+                return True
+            time.sleep(2 ** (i + 1))
+        raise SystemExit(f"cannot reach origin for {self.branch}: run the same command again later")
 
     def remote_subjects(self):
         if not self.fetch():
@@ -110,21 +122,32 @@ def main(machine, draw_path, cores):
     except BlockingIOError:
         raise SystemExit(f"another copy of run_machine.py {machine} is running: this one exits")
     m = Machine(machine, draw)
-    m.log(f"start: draw {draw['label']} {draw['commit']}, seeds {seeds}, branch {m.branch}")
     calib_subject = f"Race-order campaign ({draw['label']}): {machine} calibration record"
     runs_subject = f"Race-order campaign ({draw['label']}): {machine} run record"
 
-    # 0. sync with the published branch
+    # 0. sync with the published branch, before writing anything (the published records carry the machine log)
     m.sync()
+    m.log(f"start: draw {draw['label']} {draw['commit']}, seeds {seeds}, branch {m.branch}")
 
-    # 1. machine check
+    # 1. machine check; on a start where it was already done (a resume, possibly on another host), the reference
+    #    replay is run again into machine_log/ and must pass, so that every host that computes anything is checked
     mc = HERE / "machine_check" / f"{machine}.json"
     if not mc.exists():
         p = subprocess.run([sys.executable, str(HERE / "machine_check.py"), machine], cwd=HERE)
         m.log(f"machine check exit {p.returncode}")
-    if not json.loads(mc.read_text())["passed"]:
-        m.record([f"{REL}/machine_check/{machine}.json"], calib_subject, "Machine check FAILED.")
+        if not json.loads(mc.read_text())["passed"]:
+            m.record([f"{REL}/machine_check/{machine}.json", f"{REL}/machine_log/{machine}.txt"], calib_subject,
+                     "Machine check FAILED.")
+            raise SystemExit("machine check failed: nothing runs")
+    elif not json.loads(mc.read_text())["passed"]:
         raise SystemExit("machine check failed: nothing runs")
+    else:
+        stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        out = HERE / "machine_log" / f"{machine}.check_{stamp}.json"
+        p = subprocess.run([sys.executable, str(HERE / "machine_check.py"), machine, f"out={out}"], cwd=HERE)
+        m.log(f"machine check at restart ({out.name}) exit {p.returncode}")
+        if p.returncode != 0:
+            raise SystemExit("machine check at restart failed: this host runs nothing; report")
 
     # 2. stage D
     for s in seeds:
@@ -138,15 +161,21 @@ def main(machine, draw_path, cores):
         m.log(f"stage D {s}: eligible={c['eligible']} cause={c['cause']}")
 
     # 3. calibration record
-    m.record([f"{REL}/machine_check/{machine}.json"] + [f"{REL}/calib/{s}" for s in seeds], calib_subject)
+    m.record([f"{REL}/machine_check/{machine}.json", f"{REL}/machine_log/{machine}.txt"]
+             + [f"{REL}/calib/{s}" for s in seeds], calib_subject)
 
     # 4. noisy runs
     eligible = [s for s in seeds if json.loads((HERE / "calib" / str(s) / "CALIB.json").read_text())["eligible"] is True]
     if runs_subject not in m.remote_subjects():
         for s in eligible:
             m.log(f"runs {s} start")
-            subprocess.run([sys.executable, str(HERE / "run_instance.py"), str(s), f"record=origin/{m.branch}",
-                            f"cores={cores}"], cwd=HERE, check=True)
+            p = subprocess.Popen([sys.executable, str(HERE / "run_instance.py"), str(s), f"record=origin/{m.branch}",
+                                  f"cores={cores}"], cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 text=True)
+            for line in p.stdout:     # DONE / FAILED lines and any barrier restoration go to the machine log
+                m.log("  " + line.rstrip())
+            if p.wait() != 0:
+                raise SystemExit(f"runs of {s} stopped (exit {p.returncode}): run the same command again")
             m.log(f"runs {s} done")
             stale = sorted((HERE / "runs" / str(s)).glob("*.tmp"))
             for f in stale:
@@ -155,7 +184,9 @@ def main(machine, draw_path, cores):
                 m.log(f"runs {s}: removed {len(stale)} interrupted writes: {[f.name for f in stale]}")
 
     # 5. run record
-    m.record([f"{REL}/runs/{s}" for s in eligible] + [f"{REL}/machine_log/{machine}.txt"], runs_subject)
+    logs = [f"{REL}/machine_log/{f.name}" for f in sorted((HERE / "machine_log").iterdir())
+            if f.name.startswith(f"{machine}.") and f.suffix in (".txt", ".json")]
+    m.record([f"{REL}/runs/{s}" for s in eligible] + logs, runs_subject)
     m.log("finished")
 
 
