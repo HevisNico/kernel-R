@@ -25,7 +25,9 @@ CHECKS.json:
                    commit, or failed;
   lost             machines with no record branch at the cutoff;
   not_calibrated   per seed without a published CALIB.json, the cause;
-  exposed          runs reported as not completed whose regeneration replay completed with a refuting class.
+  exposed          runs reported as not completed whose regeneration replay completed with a refuting class;
+  draw             the draw verified from git (commit, seeds, machines): the analysis takes the seeds from here only.
+A regeneration whose commit is dated more than 3 hours after the cutoff commit counts as missing.
 A removed machine's runs are still read: any refutation they hold is kept by the analysis.
 """
 import hashlib
@@ -189,7 +191,11 @@ def check(label, freeze, publish, draw_c, cutoff_c, root, local_test=False):
         else:
             rg = blob(f"origin/{rbr}", f"{REL}/regen/{k}.json")
             rg = json.loads(rg) if rg else {}
-            if rg.get("record") != ref:
+            late = int(git("log", "-1", "--format=%ct", f"origin/{rbr}").stdout) - \
+                int(git("log", "-1", "--format=%ct", cutoff_c).stdout) > 3 * 3600
+            if late:
+                reasons.append("regeneration pushed more than 3 hours after the cutoff commit (missing)")
+            elif rg.get("record") != ref:
                 reasons.append("regeneration missing or not of the cutoff commit")
             elif not rg.get("passed"):
                 reasons.append("regeneration failed")
@@ -203,6 +209,8 @@ def check(label, freeze, publish, draw_c, cutoff_c, root, local_test=False):
             extract(ref, f"runs/{s}", root)
     out["abort"] = "; ".join(out["abort"]) or None
     out["removed_seeds"] = sorted(s for k in out["removed"] for s in draw["machines"][k])
+    out["draw"] = dict(commit=draw_c, file=f"DRAW_{L}.json", seeds=draw.get("seeds", []),
+                       machines=draw.get("machines", {}))      # the analysis takes the drawn seeds from here only
     (root / "CHECKS.json").write_text(json.dumps(out, indent=1))
     print("CHECKS", "ABORT: " + out["abort"] if out["abort"] else "ok", "removed:", out["removed"], "lost:", out["lost"],
           "exposed:", out["exposed"], flush=True)

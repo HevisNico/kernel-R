@@ -1,8 +1,8 @@
 """One machine's whole share of the race-order campaign (or of its rehearsal), resumable.
 
-  run_machine.py Knn DRAW.json [cores=N]
+  run_machine.py Knn DRAW_<LABEL>.json [cores=N]
 
-The machine's branch is research/order-campaign-<label>-Knn (label from DRAW.json: "rehearsal", "campaign", ...).
+The machine's branch is research/order-campaign-<label>-Knn (label from the draw file: "rehearsal", "campaign", ...).
 Only one copy runs at a time (a lock on machine_log/Knn.lock; a second copy exits at once).
 
 Steps (PREDICTION.md §9), each skipped if its result is already there, so that the same command resumes after an
@@ -13,7 +13,7 @@ when started again, and a result once written is never recomputed.
  1. machine_check.py Knn (blocking). On failure: machine_check/Knn.json is committed and pushed, nothing else runs.
     On any later start (a resume, possibly on a new host), the reference replay is run again into
     machine_log/Knn.check_<time>.json and must pass, else the machine stops.
- 2. calib_order.py SEED for each of the machine's seeds (DRAW.json "machines"), in draw order, if calib/SEED/CALIB.json
+ 2. calib_order.py SEED for each of the machine's seeds (the draw file's "machines"), in draw order, if calib/SEED/CALIB.json
     is not there yet.
  3. One calibration record commit (machine_check/Knn.json, calib/SEED/ of its seeds), pushed.
  4. run_instance.py SEED record=origin/<branch> for each eligible seed (barrier, then the 9 runs; a run with any file

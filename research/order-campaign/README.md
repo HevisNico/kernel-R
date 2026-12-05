@@ -17,7 +17,7 @@ arrival after a holder has made the loser write late, so that A and B can no lon
 3. **Publication.** `PREDICTION.md` and the exclusion list are pushed alone; the hash of that commit gives the 45
    campaign seeds (`draw_seeds.py`), published in the next commit (the draw commit).
 4. **Machines** (15, about 2 h 10 each). Each machine session follows `MACHINE_PROMPT.md` and runs
-   `run_machine.py Knn DRAW.json`: machine check, noiseless calibration of its 3 circuits, calibration record,
+   `run_machine.py Knn DRAW_<LABEL>.json`: machine check, noiseless calibration of its 3 circuits, calibration record,
    barrier, 9 noisy runs per eligible circuit, run record. Each pushes only to its own branch
    `research/order-campaign-<label>-Knn`.
 5. **Cutoff** (`cutoff.py`): the state of every machine's branch is fixed in a commit; later pushes are ignored.

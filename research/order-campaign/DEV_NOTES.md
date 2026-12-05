@@ -186,3 +186,10 @@ Paths quoted in the sections above are those of the time.
 - PREDICTION.md: end of the regeneration phase (same error on two hosts, or 3 hours after the cutoff commit: the
   regeneration is missing and the machine removed); §11, the campaign is published only after the owner's go on the
   rehearsal's report.
+
+## Changes after the final audit (5 Dec 2026)
+
+- `check_campaign.py` writes the draw verified from git into CHECKS.json; `analyze_campaign.py ROOT` takes the drawn
+  seeds from there only (it no longer takes a draw file chosen by whoever runs it).
+- `check_campaign.py`: a regeneration commit dated more than 3 hours after the cutoff commit counts as missing.
+- Names: `DRAW_<LABEL>.json` everywhere. Tested on the dress rehearsal's line: checks ok, analysis 9/9 as before.

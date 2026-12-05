@@ -1,6 +1,7 @@
 """Analysis of the race-order campaign: the only script that computes its verdicts.
 
-  analyze_campaign.py DRAW.json ROOT     ROOT is filled by check_campaign.py: calib/SEED/, runs/SEED/, CHECKS.json
+  analyze_campaign.py ROOT     ROOT is filled by check_campaign.py: calib/SEED/, runs/SEED/, CHECKS.json; the drawn
+                               seeds are taken from CHECKS.json (the draw verified from git), never from another file
 
 CHECKS.json (PREDICTION.md §10): if "abort" is set, nothing is established and nothing else is computed. Instances
 of the "removed" machines are taken out of the counts, of the planned runs and of the 5 % cap, but any refutation
@@ -92,14 +93,14 @@ def level2_only(line):
     return [k for k, (f1, f2) in r.items() if f2 and not f1]
 
 
-def main(draw_path, root):
+def main(root):
     root = Path(root)
-    seeds = json.loads(Path(draw_path).read_text())["seeds"]
     checks = json.loads((root / "CHECKS.json").read_text())
     if checks.get("abort"):
         print("ABORT:", checks["abort"], "- nothing is established", flush=True)
         (root / "RESULTS.json").write_text(json.dumps(dict(format="order-campaign-results/2", abort=checks["abort"])))
         return None
+    seeds = checks["draw"]["seeds"]
     removed = set(checks.get("removed_seeds", []))
     exposed = checks.get("exposed", [])
     calib = {s: json.loads(p.read_text()) if (p := root / "calib" / str(s) / "CALIB.json").exists() else None
@@ -265,4 +266,4 @@ def main(draw_path, root):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1])

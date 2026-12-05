@@ -370,8 +370,8 @@ started again later. Its steps, logged in `machine_log/Knn.txt`:
 `regen_machine.py Knn <label> C` (`MACHINE_PROMPT.md`), where C is the cutoff commit. At every start it first runs
 the machine check on its own host (if that fails, nothing is regenerated and the session reports; the regeneration
 is then run on another host). **End of the regeneration phase:** a machine whose regeneration has failed with the
-same error on two hosts, or has not pushed its regeneration 3 hours after the cutoff commit, has its regeneration
-missing, and the checks below remove the machine. It reads that machine's files at its cutoff commit and pushes `regen/Knn.json` (with
+same error on two hosts, or whose regeneration commit is dated more than 3 hours after the cutoff commit, has its
+regeneration missing, and the checks below remove the machine. It reads that machine's files at its cutoff commit and pushes `regen/Knn.json` (with
 its host check) to `research/order-campaign-<label>-regen-Knn`:
 - the machine's first eligible instance in draw order (or, if none, its first drawn instance with a published
   calibration) is calibrated again; its `CALIB.json` must equal the published one except for the field `seconds`,
@@ -386,7 +386,8 @@ its host check) to `research/order-campaign-<label>-regen-Knn`:
 
 **Checks.** Then, on a machine that ran no stage D and no noisy run,
 `check_campaign.py check <label> F P D C ROOT` reads every input from git, gathers the branches at the cutoff, and
-writes `ROOT/CHECKS.json` (ROOT must start empty); `analyze_campaign.py` then runs once. Each check, with its
+writes `ROOT/CHECKS.json` (ROOT must start empty), including the draw verified from git; `analyze_campaign.py ROOT`
+then runs once, taking the drawn seeds from `CHECKS.json` only. Each check, with its
 consequence:
 - **Global** (a failure: nothing is established):
   - `FREEZE.json` matches the freeze commit;
