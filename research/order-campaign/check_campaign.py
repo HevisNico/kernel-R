@@ -50,7 +50,7 @@ FROZEN = ["ordeck.py", "ordrive.py", "shim.c", "verify_blind.py", "calib_order.p
 SHARED = ["research/layered-networks/session.py", "research/layered-networks/deck.py",
           "research/layered-networks/config.json", "research/circuit/cell.spice", "research/circuit/noise.json",
           "research/circuit/spiceinit.txt"]
-SIZES = {"campaign": (45, 15), "rehearsal": (5, 5), "rehearsal2": (5, 5)}
+SIZES = {"campaign": (45, 15), "rehearsal": (15, 15), "rehearsal2": (15, 15)}
 REHEARSALS_BEFORE = {"rehearsal": 0, "rehearsal2": 1, "campaign": None}   # None: at least one
 LOCAL_TEST = {"test": (1, 1)}   # accepted only with --local-test (development tests on a local copy)
 

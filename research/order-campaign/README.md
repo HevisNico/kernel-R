@@ -12,7 +12,7 @@ arrival after a holder has made the loser write late, so that A and B can no lon
 
 1. **Freeze.** The code and the text of `PREDICTION.md` are frozen; their SHA-256 are recorded
    (`check_campaign.py manifest`).
-2. **Rehearsal.** 5 seeds drawn from the freeze commit, one per machine, run exactly as the campaign. It tests the
+2. **Rehearsal.** 15 seeds drawn after the freeze commit, one per machine on 15 machines, run exactly as the campaign. It tests the
    procedure; any failure stops everything and forces a new freeze (`PREDICTION.md` §11).
 3. **Publication.** `PREDICTION.md` and the exclusion list are pushed alone; the hash of that commit gives the 45
    campaign seeds (`draw_seeds.py`), published in the next commit (the draw commit).

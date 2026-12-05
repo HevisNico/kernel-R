@@ -10,6 +10,11 @@ frozen procedure.
 You are machine **Knn** of the race-order campaign (`research/order-campaign/PREDICTION.md`, §9). Your only task is
 to run one command until it finishes, and to report.
 
+0. Setup, from the repository's root, only what is missing: the simulator and the compiler of the noise shim
+   (`command -v ngspice || apt-get install -y -qq ngspice`, `command -v gcc || apt-get install -y -qq gcc`) and the
+   SKY130 models
+   (`[ -d research/circuit/pdk ] || (cd research/circuit && sh fetch_pdk.sh)`). Change nothing else. The machine
+   check of step 1 verifies the simulator's SHA-256 and the models' commit; if they differ it stops the machine.
 1. In `research/order-campaign/`, start this command as a **background** job (your shell tool's background mode),
    with its output going to `machine_log/Knn.out`:
    `python3 run_machine.py Knn DRAW_LABEL.json` (the file name in upper case, e.g. `DRAW_CAMPAIGN.json`)
@@ -34,7 +39,7 @@ to run one command until it finishes, and to report.
 
 ## Regeneration of machine Knn (after every machine has ended)
 
-You check machine **Knn**'s records (`research/order-campaign/PREDICTION.md`, §10). Same rules as above (1–4), with
+You check machine **Knn**'s records (`research/order-campaign/PREDICTION.md`, §10). Same rules as above (0–4), with
 the command `python3 regen_machine.py Knn LABEL CUTOFF`, its output going to `regen/Knn.out`, the process check
 `pgrep -f "[r]egen_machine.py Knn"`, and about 45 minutes (more if the machine has runs that did not complete). It pushes its own commit on
 `research/order-campaign-LABEL-regen-Knn`. When it prints `REGENERATION Knn passed` or `FAILED`, report that line

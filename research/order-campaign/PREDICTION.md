@@ -313,7 +313,8 @@ adds exactly one file; the final checks verify the line (§10).
   including every earlier rehearsal's draw on the line), and this campaign's development seeds (56047, 61001,
   61003).
 - **Draw.** `draw_seeds.py draw P <label> COUNT EXCLUDED_<LABEL>.json DRAW_<LABEL>.json MACHINES`, with COUNT and
-  MACHINES 45 and 15 for the campaign, and 5 and 5 for a rehearsal. For k = 0, 1, 2, …,
+  MACHINES 45 and 15 for the campaign, and 15 and 15 for a rehearsal (one seed per machine, so that the rehearsal runs at the
+  campaign's scale of machines). For k = 0, 1, 2, …,
   `H = SHA-256(P + "|" + label + "|ORDER|" + str(k))`, read as a big-endian integer, and the candidate is
   `S = 10000 + (H mod 90000)`, with P the full hash. A candidate is kept if:
   - it is not in the exclusion list;
@@ -326,7 +327,7 @@ adds exactly one file; the final checks verify the line (§10).
 
 ## 9. Machines, records and barrier
 
-15 machines, K01–K15 (5 for a rehearsal), each a fresh session starting from the draw commit and pushing to its own
+15 machines, K01–K15 (also 15 for a rehearsal, one seed each), each a fresh session starting from the draw commit and pushing to its own
 branch `research/order-campaign-<label>-Knn`. Each machine runs `run_machine.py Knn DRAW_<LABEL>.json` in the
 background, following `MACHINE_PROMPT.md`. Only one copy runs at a time (a lock). After an interruption, the same
 command resumes (§4): if the machine's branch already holds a record, the work tree is brought to it and nothing
@@ -415,7 +416,7 @@ consequence:
 - **Freeze.** The code and this text are committed on `research/order-campaign-freeze`; then
   `check_campaign.py manifest FREEZE.json <that commit>` gives the SHA-256 of every frozen file and of this text (up
   to Appendix A), and `research/order-campaign/FREEZE.json` is committed alone on top: that commit is F.
-- **Rehearsal.** Its publishing and draw commits follow F on the line (§8, label `rehearsal`, 5 seeds on 5
+- **Rehearsal.** Its publishing and draw commits follow F on the line (§8, label `rehearsal`, 15 seeds on 15
   machines), and it runs following §9–§10 exactly, cutoff, regeneration and checks included. It tests the procedure,
   not the claim.
 - **Coverage.** The rehearsal must reach at least 3 eligible instances, one counted tie and one counted late loser.
