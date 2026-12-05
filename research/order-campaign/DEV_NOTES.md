@@ -174,3 +174,15 @@ Paths quoted in the sections above are those of the time.
 - Tests on the dress rehearsal's line (`dev_tests/07`): the normal case passes; the label `test` without
   `--local-test` aborts; an extra commit between F and P aborts (naming the commit); the label `campaign` with no
   rehearsal before P aborts.
+
+## Changes after the fifth audit (5 Dec 2026)
+
+- A machine is removed only if its last restart check failed; earlier failed restart checks followed by a passed one
+  are reported only (a host that fails its check computes nothing).
+- Restart checks are committed with the calibration record too.
+- Line check: the k-th rehearsal pair must carry the k-th rehearsal's file names (REHEARSAL, then REHEARSAL2).
+  Tested: a pair EXCLUDED_REHEARSAL / DRAW_REHEARSAL2 aborts, the right pair passes, a rehearsal label with a pair
+  before it aborts; the dress rehearsal's normal case still passes.
+- PREDICTION.md: end of the regeneration phase (same error on two hosts, or 3 hours after the cutoff commit: the
+  regeneration is missing and the machine removed); §11, the campaign is published only after the owner's go on the
+  rehearsal's report.

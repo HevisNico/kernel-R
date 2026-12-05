@@ -161,7 +161,8 @@ def main(machine, draw_path, cores):
         m.log(f"stage D {s}: eligible={c['eligible']} cause={c['cause']}")
 
     # 3. calibration record
-    m.record([f"{REL}/machine_check/{machine}.json", f"{REL}/machine_log/{machine}.txt"]
+    checks = [f"{REL}/machine_log/{f.name}" for f in sorted((HERE / "machine_log").glob(f"{machine}.check_*.json"))]
+    m.record([f"{REL}/machine_check/{machine}.json", f"{REL}/machine_log/{machine}.txt"] + checks
              + [f"{REL}/calib/{s}" for s in seeds], calib_subject)
 
     # 4. noisy runs

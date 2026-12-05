@@ -369,7 +369,9 @@ started again later. Its steps, logged in `machine_log/Knn.txt`:
 **Regeneration.** After the cutoff, one fresh session per machine, starting from the draw commit, runs
 `regen_machine.py Knn <label> C` (`MACHINE_PROMPT.md`), where C is the cutoff commit. At every start it first runs
 the machine check on its own host (if that fails, nothing is regenerated and the session reports; the regeneration
-is then run on another host). It reads that machine's files at its cutoff commit and pushes `regen/Knn.json` (with
+is then run on another host). **End of the regeneration phase:** a machine whose regeneration has failed with the
+same error on two hosts, or has not pushed its regeneration 3 hours after the cutoff commit, has its regeneration
+missing, and the checks below remove the machine. It reads that machine's files at its cutoff commit and pushes `regen/Knn.json` (with
 its host check) to `research/order-campaign-<label>-regen-Knn`:
 - the machine's first eligible instance in draw order (or, if none, its first drawn instance with a published
   calibration) is calibrated again; its `CALIB.json` must equal the published one except for the field `seconds`,
@@ -390,15 +392,16 @@ consequence:
   - `FREEZE.json` matches the freeze commit;
   - P, D and C each have the expected parent (D's is P, C's is D) and each adds exactly its one file;
   - P descends from F, and the commits from F to P's parent are exactly the rehearsals' publishing and draw pairs,
-    each adding its one file, the first one's parent being F: none before the first rehearsal, one before
-    `rehearsal2`, at least one before the campaign;
+    each adding its one file, the first one's parent being F, the k-th pair being the k-th rehearsal's: none before
+    the first rehearsal, one before `rehearsal2`, at least one before the campaign;
   - the frozen files and this text at P match `FREEZE.json`;
   - the exclusion list and the draw rebuild identically, and the draw has its label's size.
 - **Per machine** (a failure removes that machine's instances), at its cutoff commit:
   - its branch starts from the draw commit and holds exactly one calibration record and at most one run record, in
     that order, and nothing else;
   - every frozen file matches `FREEZE.json`;
-  - its machine check passed, and so did every machine check at restart committed on its branch;
+  - its machine check passed, and its last machine check at restart (if any) passed: a host that fails its check
+    computes nothing, so an earlier failed restart check followed by a passed one is reported only;
   - its regeneration exists, is of that commit, and passed.
 - The runs' configurations are checked against the committed `race.json` by the analysis (§7).
 - **Effect of a failed check.** A removed machine's instances leave the counts, the planned runs and the 5 %, and its
@@ -428,6 +431,10 @@ consequence:
 
   An ineligible instance is not a failure.
 - **Reporting.** Any rehearsal incident, and the change made after it, is reported with the campaign's results.
+- **The owner's go.** The campaign's publishing commit is made only after the owner has read the rehearsal's report
+  (its cutoff, regeneration, checks and analysis, all clean under the stop rule) and given his go. The line check of
+  §10 proves that a rehearsal draw exists; that the rehearsal passed rests on this go, which is recorded in the
+  campaign's report.
 - **Publishing.** Then the campaign's publishing commit P and draw commit D are made on the line (§8), each pushed
   alone; P's hash gives the campaign's seeds.
 

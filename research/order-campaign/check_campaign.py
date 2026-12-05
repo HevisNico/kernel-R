@@ -12,14 +12,16 @@
 CHECKS.json:
   abort            a global check failed (nothing is established): FREEZE.json does not match the freeze commit;
                    the publishing, draw or cutoff commit does not have its parent or does not add exactly its file;
-                   the commits between F and P are not exactly the rehearsals' publishing and draw pairs (none
-                   before the first rehearsal, one before rehearsal2, at least one before the campaign);
+                   the commits between F and P are not exactly the rehearsals' publishing and draw pairs, the k-th
+                   pair being the k-th rehearsal's (none before the first rehearsal, one before rehearsal2, at least
+                   one before the campaign);
                    the frozen files or the prediction text at the publishing commit differ from FREEZE.json; the
                    exclusion list or the draw does not rebuild identically; the draw's size is not the label's;
   removed          machines whose instances are removed from the counts, with the reason: at its cutoff commit, its
                    branch does not start from the draw commit, does not hold exactly one calibration record and at
                    most one run record in that order and nothing else, has frozen files that differ, or its machine
-                   check, or a machine check at restart, did not pass; its regeneration is missing, is not of that
+                   check did not pass, or its last machine check at restart did not pass (earlier failed restart
+                   checks followed by a passed one are reported only); its regeneration is missing, is not of that
                    commit, or failed;
   lost             machines with no record branch at the cutoff;
   not_calibrated   per seed without a published CALIB.json, the cause;
@@ -102,7 +104,8 @@ def line_check(freeze, publish, label):
     for i, c in enumerate(commits):
         par, changes = parent_and_added(c)
         kind = "EXCLUDED" if i % 2 == 0 else "DRAW"
-        ok = len(changes) == 1 and changes[0].startswith(f"A\t{REL}/{kind}_REHEARSAL") and changes[0].endswith(".json")
+        k = i // 2 + 1                      # the k-th pair is the k-th rehearsal: REHEARSAL, then REHEARSAL2, ...
+        ok = changes == [f"A\t{REL}/{kind}_REHEARSAL{'' if k == 1 else k}.json"]
         if par != prev or not ok:
             errors.append(f"commit {c[:12]} on the line between F and P: parent {par[:12]}, changes {changes}")
         if kind == "DRAW":
@@ -123,7 +126,7 @@ def check(label, freeze, publish, draw_c, cutoff_c, root, local_test=False):
     root.mkdir(parents=True, exist_ok=True)
     L = label.upper()
     git("fetch", "-q", "origin", f"research/order-campaign-{label}-cutoff", check=False)
-    out = dict(abort=[], removed={}, lost=[], not_calibrated={}, exposed=[])
+    out = dict(abort=[], removed={}, lost=[], not_calibrated={}, exposed=[], restart_check_failures={})
     fz = json.loads(blob(freeze, f"{REL}/FREEZE.json") or b"{}")
     if fz != manifest(freeze):
         out["abort"].append("FREEZE.json does not match the freeze commit")
@@ -175,8 +178,11 @@ def check(label, freeze, publish, draw_c, cutoff_c, root, local_test=False):
             reasons.append("machine check not passed")
         restarts = [f for f in git("ls-tree", "--name-only", ref, f"{REL}/machine_log/").stdout.decode().split()
                     if Path(f).name.startswith(f"{k}.check_")]
-        if any(not json.loads(blob(ref, f) or b"{}").get("passed") for f in restarts):
-            reasons.append("a machine check at restart did not pass")
+        passed = [bool(json.loads(blob(ref, f) or b"{}").get("passed")) for f in sorted(restarts)]
+        if passed and not passed[-1]:      # a failed host computes nothing; only a failure not followed by a pass
+            reasons.append("its last machine check at restart did not pass")   # (a later checked host) removes
+        elif not all(passed):
+            out["restart_check_failures"][k] = [Path(f).name for f, ok in zip(sorted(restarts), passed) if not ok]
         rbr = f"research/order-campaign-{label}-regen-{k}"
         if git("fetch", "-q", "origin", rbr, check=False).returncode != 0:
             reasons.append("regeneration missing")
