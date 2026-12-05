@@ -105,4 +105,5 @@ case: 1,468 and 1,432 networks. Every final was unique and equal to the theorem'
   orders. Not the transistor cell, and not feedback loops.
 - **Exact competition is defined over reachable states.** The structural witness above is a sufficient,
   conservative check.
-- **Proved on paper, not yet in Lean.**
+- **Machine-checked in Lean** (`Lean/`, no `sorry`; see `Lean/README.md`). The bridge to the repository's guarded
+  cell covers one cell with zero initial gains and zero bias.
