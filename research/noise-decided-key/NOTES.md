@@ -43,7 +43,7 @@ been simulated. The only computation is [`window.py`](window.py), a few lines of
 
 ## 1. The mechanism with the existing cell
 
-From the [circuit README](../circuit/README.md) and the [learned re-keying report](../learned-rekeying/REPORT.md)
+From the [circuit README](../circuit/README.md) and the [learned re-keying report](https://github.com/HevisNico/kernel-R/blob/research/learned-rekeying-v2/research/learned-rekeying/REPORT.md)
 (branch `research/learned-rekeying-v2`):
 - a silent read writes one dose D; a firing read writes nothing (0.07 % of a dose at most without noise);
 - a lesson ends after two consecutive FIRE reads;
