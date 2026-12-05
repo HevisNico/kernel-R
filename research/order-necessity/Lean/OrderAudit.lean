@@ -2,6 +2,7 @@ import OrderBridge
 import OrderSufficiency
 import OrderHidden
 import OrderTwoPort
+import OrderLocation
 
 /-! Axiom audit: every listed theorem must depend only on
 `propext`, `Classical.choice` and `Quot.sound` (no `sorryAx`). -/
@@ -62,3 +63,16 @@ import OrderTwoPort
 #print axioms OrderNecessity.Cell.two_lessons_unique_iff
 #print axioms OrderNecessity.Cell.example_unique_final
 #print axioms OrderNecessity.Cell.example_competition_anchored
+#print axioms OrderNecessity.Location.fires_of_final_loc
+#print axioms OrderNecessity.Location.pulsed_sub_final
+#print axioms OrderNecessity.Location.final_pulsed_eq
+#print axioms OrderNecessity.Location.transient_eq_final
+#print axioms OrderNecessity.Location.location
+#print axioms OrderNecessity.Location.location_value
+#print axioms OrderNecessity.Location.location_eq
+#print axioms OrderNecessity.Location.fair_location
+#print axioms OrderNecessity.Location.diffCells_subset_flagged
+#print axioms OrderNecessity.Location.structural_not_flagged
+#print axioms OrderNecessity.Location.flagged_planFlagged
+#print axioms OrderNecessity.Location.diffCells_subset_planFlagged
+#print axioms OrderNecessity.Location.location_of_structural

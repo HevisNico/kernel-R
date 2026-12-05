@@ -27,6 +27,7 @@ workflow `.github/workflows/network-stability.yml` was left untouched.
 | `OrderBridgeOffsets.lean` | Bridge to `Layered.Cell` without `Plain`; all groups of a cell; nodes of a cascade |
 | `OrderTwoPort.lean` | Two-port Lemmas N and A for the campaign |
 | `OrderSufficiency.lean` | Sufficient conditions for a unique final (`../sufficiency/SUFFICIENCY.md`): Thm 1 network form, Thm 6, single-cell Thms 2, 3(a), 4, examples |
+| `OrderLocation.lean` | Lemma L (location): an unflagged cell has an order-independent final whatever happens upstream; C3a corollary; structural witnesses imply not flagged |
 | `OrderAudit.lean` | `#print axioms` for the main statements |
 | `check.sh` | Compile and audit |
 
@@ -209,3 +210,42 @@ is its own pulsed set. Differences from the paper: Thm 3(a) states `t ≥ 1` exp
 the single-cell theorems assume `∅ ∉ K`; `NoKill` is Thm 4's "no kill in D" written out in coordinates; the
 counterexample is proved through Thm 4 rather than by `decide` over the state space. Not formalised: the single-cell
 "no kill ⇒ commute" step of Thm 1, the covered-kill lemma, Thm 3(b) and Thm 5.
+
+## Lemma L: location (`OrderLocation.lean`)
+
+The model is `Offsets.GNet`, and the curriculum is `K`. A cell `c` is **flagged** when `Competition K c` holds, i.e.
+two distinct, intersecting pulsed sets occur at `c` over the reachable states, transients included. Nothing is
+assumed about other cells, so upstream cells may compete.
+
+**Hypotheses.**
+
+- Per final, for `location`: in the reachable final `g`, no port of a cell `≤ c` is at the cap,
+  `∀ q, owner q ≤ c → g q < cap`.
+- `NoCap N K` is the plan's premise: every reachable final `g` has `g p < cap` for every `p`. Gains never exceed the
+  cap, so this means that no port reaches the cap.
+
+| Statement | Content |
+|---|---|
+| `fires_of_final_loc` | at a final, a pulsed cell whose ports are below the cap fires |
+| `pulsed_sub_final` | in the uncapped final `g`, for every `u ≤ c` and every state `h`: `pulsed h L u ⊆ pulsed g L u`, and firing in `h` implies firing in `g` (DAG induction, no hypothesis on competition) |
+| `final_pulsed_eq` | two uncapped finals pulse and fire identically on every `L ∈ K`: the final pulsed sets depend only on the lesson |
+| `transient_eq_final` | at an unflagged `c`, a non-empty pulsed set in any reachable state equals the pulsed set of the same lesson at the uncapped final |
+| `location` | **Lemma L.** `¬ Competition K c`, `Reach K g`, `Final K g`, uncapped on cells `≤ c`, `owner p = c` ⇒ `g p = formula K p` |
+| `location_value` | the same port by port: `g p = kStop c S` for the occurring `S ∋ p`, and `0` if there is none |
+| `location_eq`, `fair_location` | `NoCap` ⇒ all reachable finals, and the limits of all fair runs, agree on the ports of an unflagged cell |
+| `diffCells_subset_flagged` | **C3a.** `NoCap` ⇒ `{c ∣ ∃ p, owner p = c ∧ g p ≠ h p} ⊆ {c ∣ Competition K c}` for reachable finals `g`, `h` |
+| `structural_not_flagged`, `location_of_structural` | THEOREM.md's witness (`StructuralWitness`) at `c` ⇒ `c` is not flagged. The witness asks, for each `L ∈ K`, that `minSet = maxSet`, or that `minSet = ∅` and `maxSet` have at most one port, and that the `maxSet`s of any two lessons be equal or disjoint |
+| `flagged_planFlagged`, `diffCells_subset_planFlagged` | the plan's §2.4 flag (`PlanFlagged`: two distinct, intersecting sets `E ∪ U′`, where `U′` is the ports whose source cell can be pulsed, `canFire`) over-approximates the flag. So, under `NoCap`, the cells with a difference are plan-flagged |
+
+**How the proof departs from the paper.**
+- The paper first shows that the final pulsed sets depend only on the external lines (`final_pulsed_eq`). The Lean
+  proof of `location` does not use that step. Instead, `pulsed_sub_final` puts every pulsed set, from any state,
+  inside the final one. At an unflagged cell the two sets intersect and both occur, so they are equal.
+- The single-cell lemmas `uniform_loc` and `le_formula_loc` are `uniform` and `le_formula` from `OrderOffsets`,
+  with the global `NoCompetition` replaced by `¬ Competition K c`. The global `fires_mono` is not used.
+
+**Not covered.**
+- Timing and latency (the plan's "why latency does not matter"). `GNet` propagates within a lesson synchronously,
+  so latency does not exist in this model.
+- Equality of `canFire` with the plan's "can be pulsed" in hardware. `canFire` ignores firing tests, so it is an
+  over-approximation by construction.
