@@ -1,0 +1,137 @@
+{
+ "deck": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/kernel-R/research/learned-rekeying/ext/condwrap.py",
+   "temp=27",
+   "corner=sf",
+   "log=/root/lrk/out2/P2_XOR3_44147_T27_sf/chain/WRAP_LOG.jsonl",
+   "--",
+   "/root/lrk/freeze/research/layered-networks/stage_d6.py",
+   "deck",
+   "/root/lrk/freeze/research/layered-networks/specs/xor3.json",
+   "/root/lrk/out2/P2_XOR3_44147_T27_sf/chain/deck.spice",
+   "overlay=config_inverter_c5.json"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 0.1,
+  "wall_s": 0.5,
+  "ended": "2026-12-04T15:20:18Z",
+  "missing": [],
+  "outputs": {
+   "deck.spice": "764800e9c5a3753ebc1a7301a09ef5828b03e3c1d8f4fefb8173af2de0dea3bc"
+  }
+ },
+ "inverters": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/kernel-R/research/learned-rekeying/ext/condwrap.py",
+   "temp=27",
+   "corner=sf",
+   "log=/root/lrk/out2/P2_XOR3_44147_T27_sf/chain/WRAP_LOG.jsonl",
+   "--",
+   "/root/lrk/freeze/research/layered-networks/indeck_noise4.py",
+   "/root/lrk/kit/research/circuit/inverter/instances",
+   "/root/lrk/noise/research/layered-networks/noise4_budget.json",
+   "/root/lrk/out2/P2_XOR3_44147_T27_sf/chain/inv",
+   "--deck",
+   "/root/lrk/out2/P2_XOR3_44147_T27_sf/chain/deck.spice",
+   "--seed",
+   "44147"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 674.4,
+  "wall_s": 356.7,
+  "ended": "2026-12-04T15:26:15Z",
+  "missing": [],
+  "outputs": {
+   "inv/inverter_gate.json": "e8733e2fe2e204438c0c647d8d62f19be05cf3c6bb12d08b5463f30385918580",
+   "inv/SHA256SUMS": "e2f64e55d1f269c1e6cbbfd398f8fa46a0f0c9f545f99dc1d35b39cf43ad2240",
+   "inv/K3_BUDGET.json": "ae0b99fc4f278847566bd7a8c700934ea7d517c155f03fd2b47edc0be173e51b"
+  }
+ },
+ "D": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/kernel-R/research/learned-rekeying/ext/condwrap.py",
+   "temp=27",
+   "corner=sf",
+   "log=/root/lrk/out2/P2_XOR3_44147_T27_sf/chain/WRAP_LOG.jsonl",
+   "--",
+   "/root/lrk/freeze/research/layered-networks/stage_d6.py",
+   "run",
+   "/root/lrk/freeze/research/layered-networks/specs/xor3.json",
+   "/root/lrk/out2/P2_XOR3_44147_T27_sf/chain/D",
+   "44147",
+   "overlay=config_inverter_c5.json",
+   "rule=one-port",
+   "inverters=/root/lrk/out2/P2_XOR3_44147_T27_sf/chain/inv/inverter_gate.json"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 3624.8,
+  "wall_s": 3650.5,
+  "ended": "2026-12-04T16:27:06Z",
+  "missing": [],
+  "outputs": {
+   "D/record.json": "f978baa88aed97ebaad82d8266dd5e72a5fdee763a90c9e1cd9350d1153b6d70",
+   "D/prediction.json": "de29aabc042fdd98bf244e5feb4bb4a5a5b9f46f8e18e6975864cfb3f5b8eb91"
+  }
+ },
+ "v5": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/kernel-R/research/learned-rekeying/ext/condwrap.py",
+   "temp=27",
+   "corner=sf",
+   "log=/root/lrk/out2/P2_XOR3_44147_T27_sf/chain/WRAP_LOG.jsonl",
+   "--",
+   "/root/lrk/freeze/research/layered-networks/stage_d7.py",
+   "augment",
+   "/root/lrk/freeze/research/layered-networks/specs/xor3.json",
+   "/root/lrk/out2/P2_XOR3_44147_T27_sf/chain/D",
+   "/root/lrk/out2/P2_XOR3_44147_T27_sf/chain/V5",
+   "inverters=/root/lrk/out2/P2_XOR3_44147_T27_sf/chain/inv/inverter_gate.json"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 0.1,
+  "wall_s": 0.5,
+  "ended": "2026-12-04T16:27:06Z",
+  "missing": [],
+  "outputs": {
+   "V5/prediction.json": "228296a31eaf6926bb5f11ddeb44d6a4d5d6848136eba396edc30e3eeb597efe"
+  }
+ },
+ "seal": {
+  "argv": [
+   "/usr/local/bin/python3",
+   "-B",
+   "/home/user/kernel-R/research/learned-rekeying/ext/condwrap.py",
+   "temp=27",
+   "corner=sf",
+   "log=/root/lrk/out2/P2_XOR3_44147_T27_sf/chain/WRAP_LOG.jsonl",
+   "--",
+   "/root/lrk/freeze/research/layered-networks/stage_d6.py",
+   "seal",
+   "/root/lrk/out2/P2_XOR3_44147_T27_sf/chain/seal",
+   "/root/lrk/out2/P2_XOR3_44147_T27_sf/chain/V5"
+  ],
+  "status": "done",
+  "rc": 0,
+  "cpu_s": 0.1,
+  "wall_s": 0.5,
+  "ended": "2026-12-04T16:27:07Z",
+  "missing": [],
+  "outputs": {
+   "seal/SHA256SUMS": "7395dfae9133595675cf2230b5dbdd4bbb6f8f725615174b2bd5f9270f4d8042",
+   "seal/MANIFEST.json": "faf0a483f849c730dc20ec3fc78efd77c40ec338ffd27d5d049c467c810044c4"
+  }
+ }
+}
