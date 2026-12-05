@@ -21,7 +21,9 @@ def shim():
     so = CIRCUIT / "work" / "fakepid.so"
     if not so.exists():
         (CIRCUIT / "work").mkdir(exist_ok=True)
-        subprocess.run(["gcc", "-shared", "-fPIC", "-O2", "-o", str(so), str(CIRCUIT / "repetition" / "fakepid.c")], check=True)
+        tmp = so.with_suffix(f".{os.getpid()}.tmp")      # compile to a temporary file, then rename: parallel runs
+        subprocess.run(["gcc", "-shared", "-fPIC", "-O2", "-o", str(tmp), str(CIRCUIT / "repetition" / "fakepid.c")], check=True)
+        os.replace(tmp, so)                                 # never see a half-written shim (fix after T4)
     return so
 
 
