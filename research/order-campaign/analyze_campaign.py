@@ -14,7 +14,9 @@ Control run (n = 9, no owner): expected WIN_X if its story is X_wins_loser_air, 
 story is out of count. Any output LATE_A or LATE_B refutes the control, whatever its story (incomplete included).
 
 Also reported: every calibration scan that left its narrow search interval for the wide one (per instance, per
-scan, and the total); a fallback changes the calibration's duration, not its result.
+scan, and the total); a fallback changes the calibration's duration, not its result. Every transition zone
+(a non-monotonic stretch of a calibration scan, allowed within calib_order.py's limits), per instance and the
+distribution of their widths.
 
 Verdicts:
   main claim     REFUTED if any counted owner run has an error, whatever the counts reached;
@@ -149,6 +151,10 @@ def main(draw_path, root):
                        by_scan={t: sum(t in (calib[s] or {}).get("fallbacks", []) for s in seeds)
                                 for t in sorted({t for s in seeds if calib[s] for t in calib[s].get("fallbacks", [])})},
                        total=sum(len((calib[s] or {}).get("fallbacks", [])) for s in seeds)),
+        transition_zones=dict(by_instance={str(s): calib[s].get("zones", {}) for s in seeds
+                                           if calib[s] and calib[s].get("zones")},
+                              widths_uV=sorted(round(w * 1e6, 2) for s in seeds if calib[s]
+                                               for w in calib[s].get("zones", {}).values())),
         planned_runs=9 * len(eligible), accounted_runs=len(runs),
         fakepid_mismatch=fakepid_bad,
         per_instance={str(s): per_inst[s] for s in eligible},
@@ -162,6 +168,8 @@ def main(draw_path, root):
     print(f"control: {control_v}  counted {len(c_cnt)}, errors {c_err}, LATE outputs {c_late}")
     fb = res["fallbacks"]
     print(f"calibration fallbacks to the wide interval: {fb['total']} scans in {len(fb['instances_with_fallback'])} instances {fb['by_scan']}")
+    tz = res["transition_zones"]
+    print(f"transition zones (non-monotonic, allowed): {len(tz['widths_uV'])} in {len(tz['by_instance'])} instances, widths uV {tz['widths_uV']}")
     if fakepid_bad:
         print("FAKEPID mismatch or shim warning:", fakepid_bad)
     return res
