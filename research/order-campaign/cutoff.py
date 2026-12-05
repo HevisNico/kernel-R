@@ -28,6 +28,8 @@ def git(*a, cwd=REPO, check=True, env=None):
 
 
 def identity():
+    shallow = git("rev-parse", "--is-shallow-repository").stdout.strip() == "true"
+    git("fetch", "-q", *(["--depth=500"] if shallow else []), "origin", "+refs/heads/main:refs/remotes/origin/main")
     log = git("log", "--format=%an|%ae", "origin/main").stdout.splitlines()
     hit = next(l for l in log if l.startswith("Nicolas Breuillaud|") and "users.noreply.github.com" in l)
     name, email = hit.split("|", 1)

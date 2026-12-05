@@ -42,7 +42,15 @@ def sh(cmd, check=True, **kw):
     return subprocess.run(cmd, cwd=REPO, check=check, capture_output=True, text=True, **kw)
 
 
+def fetch_main():
+    """A fresh session's clone can be shallow and detached, with no origin/main: fetch it (deepened enough to hold the
+    owner's commits when the clone is shallow; a full clone is not made shallow)."""
+    shallow = sh(["git", "rev-parse", "--is-shallow-repository"]).stdout.strip() == "true"
+    sh(["git", "fetch", "-q"] + (["--depth=500"] if shallow else []) + ["origin", "+refs/heads/main:refs/remotes/origin/main"])
+
+
 def identity():
+    fetch_main()
     log = sh(["git", "log", "--format=%an|%ae", "origin/main"]).stdout.splitlines()
     hit = next(l for l in log if l.startswith("Nicolas Breuillaud|") and "users.noreply.github.com" in l)
     name, email = hit.split("|", 1)

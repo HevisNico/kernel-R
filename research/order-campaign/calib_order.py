@@ -15,9 +15,13 @@ Every read is noiseless and uses the instance's mismatch seed (ordrive.calib_rea
     R_RESERVE dose below its coincidence boundary.
  4. R's read amplitudes: for each port, the smallest amplitude at which a read of that port alone fires at R's
     placement, sealed, at dvf1 (a blank port sits on its boundary at level 1, +0.25 dose at dvf = 0).
- 5. Race configuration: A and B each PLACE above their open boundary (silent side), R as in 3, amplitudes and levels
+ 1b. Race boundaries: A and B are read together, as in a race read (both pulsed in slot 0, gate open, no routing),
+    because reading them together moves each one's boundary (by tens of uV on some circuits). B's boundary with A at
+    its single-read boundary + PLACE; then A's with B at that boundary + PLACE; then B's again with A at A's race
+    boundary + PLACE. A and B read together at their race boundaries + PLACE must both be silent.
+5. Race configuration: A and B each PLACE above their race boundary (silent side), R as in 3, amplitudes and levels
     as above. Three noiseless end-to-end runs: a tie (expected TIE), A wins with no owner (B placed PLACE below its
-    boundary; expected WIN_A) and the same with a late loser (expected LATE_A). Each must give its expected class
+    race boundary; expected WIN_A) and the same with a late loser (expected LATE_A). Each must give its expected class
     with the frozen verifier, and the verify reads must change no stored voltage by more than VERIFY_DRIFT.
 Every boundary is found by bisection to VTOL (vinit) or ATOL (amplitude), starting in a fixed narrow interval and
 falling back to a fixed wide one when the narrow interval's ends do not bracket it (bisect). The intervals and the
@@ -49,6 +53,7 @@ AMP_AND, AMP_OWNER, AMP_RACE, AMP_VERIFY = 0.49, 0.95, 1.0, 1.0
 VERIFY_DRIFT = 2e-6          # V
 VTOL, ATOL = 5e-6, 0.0005    # bisection resolution: vinit (V), amplitude
 K_CELL, K_JOINT, K_AMP = 2, 4, 2   # probes per bisection round (A/B scans, R coincidence, R amplitudes): fixed rules
+K_PAIR = 4                         # probes per round of the race-boundary scans (A and B read together)
 ZONE_AB, ZONE_R, ZONE_AMP = 10e-6, 20e-6, None   # widest transition zone allowed: A and B scans, R coincidence, R
                                                   # read amplitudes (None: any non-monotonicity is ineligible); see bisect
 # Search intervals, the same for every instance (narrow first, wide on fallback; see bisect). The narrow intervals of
@@ -57,7 +62,7 @@ ZONE_AB, ZONE_R, ZONE_AMP = 10e-6, 20e-6, None   # widest transition zone allowe
 N_VINIT, W_VINIT = (0.3825, 0.3865), (0.375, 0.395)   # V: A and B open boundaries, R coincidence boundary
 N_AMP, W_AMP = (0.90, 1.05), (0.80, 1.20)             # R port read amplitudes
 RULES = dict(DVF_PROBE=DVF_PROBE, TOL=TOL, R_RESERVE=R_RESERVE, PLACE=PLACE, AMP_AND=AMP_AND, AMP_OWNER=AMP_OWNER,
-             AMP_RACE=AMP_RACE, AMP_VERIFY=AMP_VERIFY, VERIFY_DRIFT=VERIFY_DRIFT, VTOL=VTOL, ATOL=ATOL, K_CELL=K_CELL, K_JOINT=K_JOINT, K_AMP=K_AMP, ZONE_AB=ZONE_AB, ZONE_R=ZONE_R, ZONE_AMP=ZONE_AMP,
+             AMP_RACE=AMP_RACE, AMP_VERIFY=AMP_VERIFY, VERIFY_DRIFT=VERIFY_DRIFT, VTOL=VTOL, ATOL=ATOL, K_PAIR=K_PAIR, K_CELL=K_CELL, K_JOINT=K_JOINT, K_AMP=K_AMP, ZONE_AB=ZONE_AB, ZONE_R=ZONE_R, ZONE_AMP=ZONE_AMP,
              N_VINIT=N_VINIT, W_VINIT=W_VINIT, N_AMP=N_AMP, W_AMP=W_AMP)
 
 
@@ -69,6 +74,15 @@ class Ineligible(Exception):
 def fire_cell(seed, cell, v, dvf, opened, tag):
     lat, _, _ = ordrive.calib_read(f"d{seed}_{tag}", seed, cell, 1, AMP_RACE, v, dvf, 0, opened)
     return lat is not None
+
+
+def fire_pair(seed, cell, v, other_v, tag):
+    va, vb = (v, other_v) if cell == "a" else (other_v, v)
+    return ordrive.pair_read(f"d{seed}_{tag}", seed, va, vb)[cell] is not None
+
+
+def pair_latencies(seed, va, vb, tag):
+    return ordrive.pair_read(f"d{seed}_{tag}", seed, va, vb)
 
 
 def fire_joint(seed, v, tag):
@@ -173,10 +187,21 @@ def calibrate(seed, cores=4):
                 dose[c] = -dmv * 1e-3
             out.update(boundary_open=bo, boundary_sealed0=s0, boundary_probe=sp, dose_mV={c: dose[c] * 1e3 for c in "ab"})
 
-            fs = {c: pool.submit(fire_cell, seed, c, bo[c] + PLACE, 0.0, True, f"{c}_place") for c in "ab"}
-            for c in "ab":
-                if fs[c].result():
-                    raise Ineligible(f"{c}: fires at its placement (open boundary + {PLACE:.3g} V), noiseless")
+            out["step"] = "1b race boundaries of A and B (read together, as in the race)"
+
+            def pairscan(cell, other_v, center, tag):
+                b = bisect(pool, fire_pair, lambda x, t: (seed, cell, x, other_v, t),
+                           (center - 300e-6, center + 100e-6), (center - 0.002, center + 0.001), VTOL, K_PAIR,
+                           f"{cell}_{tag}", log, ZONE_AB)
+                return b["mid"]
+            rb1 = pairscan("b", bo["a"] + PLACE, bo["b"], "pair1")      # B, with A read at its single-read placement
+            ra = pairscan("a", rb1 + PLACE, bo["a"], "pair2")          # A, with B read at that placement
+            rb = pairscan("b", ra + PLACE, rb1, "pair3")               # B again, with A at its race placement
+            race = {"a": ra, "b": rb}
+            out.update(boundary_race=race, boundary_race_b_first=rb1)
+            lat = pool.submit(pair_latencies, seed, race["a"] + PLACE, race["b"] + PLACE, "pair_place").result()
+            if lat["a"] is not None or lat["b"] is not None:
+                raise Ineligible(f"a fire at the placement (race boundary + {PLACE:.3g} V, read together): {lat}")
 
             out["step"] = "2 read levels"
             ideal = {c: {str(t): DVF_PROBE * t * dose[c] / (s0[c] - sp[c]) for t in (0.25, 0.75)} for c in "ab"}
@@ -210,10 +235,10 @@ def calibrate(seed, cores=4):
             out.update(amp_r1=amp[1], amp_r2=amp[2])
 
             out["step"] = "5 end-to-end checks"
-            cfg = dict(seed=seed, story="late", NR=3, K=3, vinit={"a": bo["a"] + PLACE, "b": bo["b"] + PLACE, "r": vr},
+            cfg = dict(seed=seed, story="late", NR=3, K=3, vinit={"a": race["a"] + PLACE, "b": race["b"] + PLACE, "r": vr},
                        amp_race=AMP_RACE, amp_and=AMP_AND, amp_owner=AMP_OWNER, amp_verify=AMP_VERIFY,
                        amp_r1=amp[1], amp_r2=amp[2], dvf1=dvf1, dvf2=dvf2)
-            win = dict(cfg, vinit={"a": bo["a"] + PLACE, "b": bo["b"] - PLACE, "r": vr})
+            win = dict(cfg, vinit={"a": race["a"] + PLACE, "b": race["b"] - PLACE, "r": vr})
             checks = {"tie": (cfg, "TIE"), "win_no_owner": (dict(win, story="none"), "WIN_A"), "late": (win, "LATE_A")}
             fs = {n: pool.submit(e2e, seed, f"e2e_{n}", c) for n, (c, _) in checks.items()}
             out["checks"] = {}

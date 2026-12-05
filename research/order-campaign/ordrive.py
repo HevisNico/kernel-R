@@ -245,6 +245,23 @@ def calib_read(name, seed, x, p, amp, vin, dvf, slot=1, opened=False):
     return f.get(x), dmv, v0
 
 
+def pair_read(name, seed, va, vb, slot=0, amp=1.0):
+    """One noiseless read of A and B together (port 1, amplitude amp, gate open, vfire unchanged, no routing), as in
+    a race read: A at vinit va, B at vb, R out of the way. Returns the latencies {"a": tu or None, "b": tu or None}."""
+    c = dict(NR=0, K=0, dvf1=0.0, dvf2=0.0, seed=seed, vinit={"a": va, "b": vb, "r": 0.3895})
+    T = snap(FIRST + slot * SLOT)
+    r = Run(name, c, horizon=(T + 8 * TU, dict(tsw1=1.0, tsw2=1.0)))
+    r.ses.run(T - 3 * TU)
+    for y in "abr":
+        r.gate(y, True)
+    r.pulse("a", 1, T, amp)
+    r.pulse("b", 1, T, amp)
+    f = r.watch("ab", T, T + 1.5 * TU)
+    r.ses.run(r.stop)
+    r.ses.close()
+    return {"a": f.get("a"), "b": f.get("b")}
+
+
 def joint_read(name, seed, vin_r, amp, dvf=0.0):
     """One noiseless joint read of R's two ports (the coincidence of the race), R at vinit vin_r, slot 1, sealed."""
     c = dict(NR=0, K=0, dvf1=dvf, dvf2=dvf, seed=seed, vinit={"a": 0.3895, "b": 0.3895, "r": vin_r})

@@ -193,3 +193,19 @@ Paths quoted in the sections above are those of the time.
   seeds from there only (it no longer takes a draw file chosen by whoever runs it).
 - `check_campaign.py`: a regeneration commit dated more than 3 hours after the cutoff commit counts as missing.
 - Names: `DRAW_<LABEL>.json` everywhere. Tested on the dress rehearsal's line: checks ok, analysis 9/9 as before.
+
+## First rehearsal stopped, and the changes after it (5 Dec 2026)
+
+Freeze F = 987976b9, rehearsal publishing 7f318d9c, draw 4bd1f5b4 (15 seeds, 15 machine sessions).
+- **Procedure failure:** a fresh session's clone is shallow and detached, with no origin/main; `identity()` failed
+  at the first record commit on every machine (after stage D). Nothing was pushed. Fixed: `run_machine.py` and
+  `cutoff.py` fetch main first (deepened when the clone is shallow).
+- **Machine checks:** the reference replay passed on the 14 hosts that reported (at start and at restart):
+  byte-identical results across fresh hosts.
+- **Stage D on 14 drawn circuits:** 12 eligible; 2 ineligible (74326, 76805), both "end-to-end checks failed:
+  win_no_owner, late". Diagnosis on 74326: B placed 30 uV on the firing side of its single-read boundary fires when
+  read alone but stays silent in the race (A read at the same time); it fires from 60 uV on that side. Reading A and
+  B together moves the boundary by 30 to 60 uV on that circuit. Fixed: `calib_order.py` step 1b measures the race
+  boundaries (A and B read together, `ordrive.pair_read`) and places A and B, and the end-to-end checks, relative to
+  them.
+- PREDICTION.md §3 (race boundaries) and §11 (how a new freeze is made on the same branch).

@@ -142,6 +142,12 @@ are those in the file's docstring and constants, frozen with it:
 1. **Boundaries of A and B** (port 1, amplitude 1.0, slot 0). A boundary is the highest stored voltage that fires.
    It is measured with the gate open, and with the gate sealed at dvf = 0 and at the probe step −0.0146 V. Each
    cell's dose is measured on one silent open read.
+
+   **Race boundaries.** Reading A and B together, as in a race read, moves each one's boundary (by tens of µV on some
+   circuits: the first rehearsal found circuits on which a cell placed 30 µV on the firing side of its single-read
+   boundary stays silent when both are read). So A and B are also read together (both pulsed in slot 0, gate open,
+   no routing): B's boundary with A at its single-read boundary + 30 µV; then A's with B at that boundary + 30 µV;
+   then B's again with A at A's race boundary + 30 µV. These are the race boundaries.
 2. **Read levels.** For each cell, the vfire step that would shift its sealed boundary by 0.25 and by 0.75 dose, by
    linear interpolation. dvf1 and dvf2 are the means over A and B. With that single pair applied, **both cells must
    move by 0.25 and 0.75 dose within ±0.05 dose**, at both levels.
@@ -150,9 +156,10 @@ are those in the file's docstring and constants, frozen with it:
 4. **R's read amplitudes.** For each port, the smallest amplitude at which a read of that port alone fires at R's
    placement, sealed, at dvf1.
 5. **Configuration and checks.**
-   - A and B are placed 30 µV above their open boundary (silent side). A noiseless read at that point must be silent.
+   - A and B are placed 30 µV above their race boundary (silent side). A noiseless read of both together at that point
+     must leave both silent.
    - Three noiseless end-to-end runs must give their expected class with the frozen verifier: a tie (`TIE`), A wins
-     with no owner (`WIN_A`), and A wins with a late loser (`LATE_A`).
+     with no owner (`WIN_A`, B placed 30 µV below its race boundary), and A wins with a late loser (`LATE_A`).
    - The verify reads of those three runs must change no stored voltage by more than 2 µV.
 
 **Bisection.** Every boundary is found by bisection to 5 µV (stored voltage) or 0.0005 (amplitude). The search
@@ -432,6 +439,11 @@ consequence:
   - an analysis crash or an accounting mismatch.
 
   An ineligible instance is not a failure.
+- **A new freeze** is made on the same branch, after the superseded line: its first commit moves the superseded
+  line's `FREEZE.json`, `EXCLUDED_*.json`, `DRAW_*.json` and `CUTOFF_*.json` to `superseded/<n>/` (n = 1, 2, …) and
+  brings in the corrected code and text; then `FREEZE.json` is committed alone on top, and that commit is the new F.
+  The superseded draws stay under `research/`, so their seeds stay in every later exclusion list. Nothing is deleted
+  and nothing is rewritten.
 - **Reporting.** Any rehearsal incident, and the change made after it, is reported with the campaign's results.
 - **The owner's go.** The campaign's publishing commit is made only after the owner has read the rehearsal's report
   (its cutoff, regeneration, checks and analysis, all clean under the stop rule) and given his go. The line check of
