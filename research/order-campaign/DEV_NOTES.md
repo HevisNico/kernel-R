@@ -293,3 +293,24 @@ converged gives the same values.
   regeneration about 1 h). README durations.
 - `dev_tests/08_window_and_rounds`: the final-code stage D outputs (53315 local, twice for reproducibility; 74326
   from the dev session; 76805's file was corrupted in transfer, its cause is quoted above).
+
+## Second rehearsal (5 Dec 2026)
+
+Under the second freeze (F = 613fada2, P = 87c32981, D = 5fae9d80), 15 machines. The procedure ran clean end to end
+(machines, cutoff, 15 identical regenerations, checks, analysis; details in `dev_tests/09_second_rehearsal`). The
+analysis found one misclassified counted run among 103: `o75849_4`, a tie in which the landed cell B fired at
+level 1 but not at level 2 (class OTHER instead of TIE), so the main claim is REFUTED for this rehearsal and the stop
+rule applies. Cause under study: the noiseless margin of a landed cell at level 2 is only about 0.21-0.25 dose
+(0.209 for 75849's B), small against the read noise. Next: revise the read levels (or add a margin rule) with a
+noisy miss-rate measurement, then a new, clean preregistration in its own folder that cites this one as its
+development record.
+
+Independent audit of the miss (5 Dec 2026): confirmed. The writes are binary and clean; the level-2 margin of a
+landed cell is 0.20-0.26 dose in every read, against a read noise of about 0.075-0.11 dose. In the frozen verifier,
+A/B level 2 decides landed or not, A/B level 1 matters only for cells in air (control and out-of-count runs), and
+only level 2 of R's ports is used. Since the two margins that compete add up to 1 - (shift2 - shift1), the 0.25/0.75
+pair cannot give more than about 0.25 dose. The audit's recommendation for the next preregistration: level 1 at
+0.35-0.4 dose, level 2 at 0.5 dose, R's read amplitude anchored with a blank port on its boundary at dvf = 0, and a
+stage D rule requiring every decisive noiseless margin to be at least 0.35 dose; validated first by a noisy
+miss-rate measurement against margin and a noisy end-to-end batch, on development seeds only. The verifier and
+ordrive.py stay unchanged.
