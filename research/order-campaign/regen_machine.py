@@ -16,7 +16,9 @@ pushes it, once, as "Race-order campaign (<label>): Knn regeneration" on researc
     configuration is run again. The outcome is recorded; if the replay completes with a story that would be counted
     and a class that would refute (PREDICTION.md §7), it is listed under "exposed": the analysis then does not allow
     CONFIRMED. A run with no published configuration is recorded as "not started".
-Passed = step 1 matches and every comparison of step 2 matches. Only one copy runs at a time; resumable (each result
+Before anything, the regeneration host runs the machine check (reference replay); if it fails, nothing is regenerated
+(the session reports, and the regeneration is run again on another host). Passed = step 1 matches and every
+comparison of step 2 matches. Only one copy runs at a time; resumable (each result
 is kept in regen/Knn.partial.json).
 """
 import fcntl
@@ -81,12 +83,16 @@ def main(machine, label, cutoff_commit, cores):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         raise SystemExit("another copy is running: this one exits")
+    p = subprocess.run([sys.executable, str(HERE / "machine_check.py"), f"R{machine}",   # at every start: a resume
+                        f"out={HERE / 'regen' / f'{machine}.host_check.json'}"], cwd=HERE)   # may be on a new host
+    if p.returncode != 0:
+        raise SystemExit("the machine check of this regeneration host failed: it regenerates nothing; report")
     ref = cut["tips"].get(machine)
     if ref is None:
         raise SystemExit(f"{machine} had no record branch at the cutoff: the machine is lost; nothing to regenerate")
     git("fetch", "-q", "origin", f"research/order-campaign-{label}-{machine}")
     part = HERE / "regen" / f"{machine}.partial.json"
-    res = json.loads(part.read_text()) if part.exists() else dict(machine=machine, record=ref)
+    res = json.loads(part.read_text()) if part.exists() else dict(machine=machine, record=ref, host_check="passed")
 
     def save():
         part.write_text(json.dumps(res, indent=1))
@@ -151,7 +157,8 @@ def main(machine, label, cutoff_commit, cores):
     res["passed"] = bool(res["stage_d"]["ok"]) and all(r["ok"] for r in res["runs"].values())
     (HERE / "regen" / f"{machine}.json").write_text(json.dumps(res, indent=1))
     dst = Machine(machine, dict(draw, label=f"{label}-regen"), logf=HERE / "regen" / f"{machine}.txt")
-    dst.record([f"{REL}/regen/{machine}.json"], f"Race-order campaign ({label}): {machine} regeneration")
+    dst.record([f"{REL}/regen/{machine}.json", f"{REL}/regen/{machine}.host_check.json"],
+               f"Race-order campaign ({label}): {machine} regeneration")
     print("REGENERATION", machine, "passed" if res["passed"] else "FAILED", "exposed:", res["exposed"], flush=True)
 
 

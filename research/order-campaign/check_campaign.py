@@ -3,7 +3,7 @@
   check_campaign.py manifest OUT.json [REF]
       SHA-256 of every frozen file and of the text of PREDICTION.md (bytes up to the line that begins
       "## Appendix A"), at REF (default HEAD). Written as research/order-campaign/FREEZE.json in the freeze commit.
-  check_campaign.py check LABEL FREEZE PUBLISH DRAW CUTOFF ROOT
+  check_campaign.py check LABEL FREEZE PUBLISH DRAW CUTOFF ROOT [--local-test]
       FREEZE, PUBLISH, DRAW, CUTOFF: full hashes of the freeze commit, the publishing commit (adds only
       EXCLUDED_<LABEL>.json), the draw commit (adds only DRAW_<LABEL>.json) and the cutoff commit (adds only
       CUTOFF_<LABEL>.json). Every input is read from git. ROOT must be empty or absent; it is filled with calib/SEED/
@@ -12,12 +12,15 @@
 CHECKS.json:
   abort            a global check failed (nothing is established): FREEZE.json does not match the freeze commit;
                    the publishing, draw or cutoff commit does not have its parent or does not add exactly its file;
+                   the commits between F and P are not exactly the rehearsals' publishing and draw pairs (none
+                   before the first rehearsal, one before rehearsal2, at least one before the campaign);
                    the frozen files or the prediction text at the publishing commit differ from FREEZE.json; the
                    exclusion list or the draw does not rebuild identically; the draw's size is not the label's;
   removed          machines whose instances are removed from the counts, with the reason: at its cutoff commit, its
                    branch does not start from the draw commit, does not hold exactly one calibration record and at
                    most one run record in that order and nothing else, has frozen files that differ, or its machine
-                   check did not pass; its regeneration is missing, is not of that commit, or failed;
+                   check, or a machine check at restart, did not pass; its regeneration is missing, is not of that
+                   commit, or failed;
   lost             machines with no record branch at the cutoff;
   not_calibrated   per seed without a published CALIB.json, the cause;
   exposed          runs reported as not completed whose regeneration replay completed with a refuting class.
@@ -43,7 +46,9 @@ FROZEN = ["ordeck.py", "ordrive.py", "shim.c", "verify_blind.py", "calib_order.p
 SHARED = ["research/layered-networks/session.py", "research/layered-networks/deck.py",
           "research/layered-networks/config.json", "research/circuit/cell.spice", "research/circuit/noise.json",
           "research/circuit/spiceinit.txt"]
-SIZES = {"campaign": (45, 15), "rehearsal": (5, 5), "rehearsal2": (5, 5), "test": (1, 1)}   # "test": local tests only
+SIZES = {"campaign": (45, 15), "rehearsal": (5, 5), "rehearsal2": (5, 5)}
+REHEARSALS_BEFORE = {"rehearsal": 0, "rehearsal2": 1, "campaign": None}   # None: at least one
+LOCAL_TEST = {"test": (1, 1)}   # accepted only with --local-test (development tests on a local copy)
 
 
 def git(*a, check=True):
@@ -85,7 +90,33 @@ def extract(ref, rel, dest):
     return True
 
 
-def check(label, freeze, publish, draw_c, cutoff_c, root):
+def line_check(freeze, publish, label):
+    """The commits from F (excluded) to P's parent (included) must be rehearsal publishing/draw pairs, one after the
+    other, each adding exactly its one file, the first one's parent being F; their number fixed by the label."""
+    errors = []
+    pp = git("rev-parse", f"{publish}^").stdout.decode().strip()
+    if git("merge-base", "--is-ancestor", freeze, publish, check=False).returncode != 0:
+        return ["the publishing commit does not descend from the freeze commit"]
+    commits = git("rev-list", "--reverse", f"{freeze}..{pp}").stdout.decode().split()
+    prev, pairs = freeze, []
+    for i, c in enumerate(commits):
+        par, changes = parent_and_added(c)
+        kind = "EXCLUDED" if i % 2 == 0 else "DRAW"
+        ok = len(changes) == 1 and changes[0].startswith(f"A\t{REL}/{kind}_REHEARSAL") and changes[0].endswith(".json")
+        if par != prev or not ok:
+            errors.append(f"commit {c[:12]} on the line between F and P: parent {par[:12]}, changes {changes}")
+        if kind == "DRAW":
+            pairs.append(c)
+        prev = c
+    if len(commits) % 2:
+        errors.append("the line between F and P ends with a rehearsal publishing commit without its draw commit")
+    need = REHEARSALS_BEFORE.get(label, 0)
+    if (need is None and not pairs) or (need is not None and len(pairs) != need):
+        errors.append(f"{len(pairs)} rehearsal(s) between F and P for label {label}")
+    return errors
+
+
+def check(label, freeze, publish, draw_c, cutoff_c, root, local_test=False):
     root = Path(root)
     if root.exists() and any(root.iterdir()):
         raise SystemExit(f"{root} is not empty")
@@ -101,6 +132,7 @@ def check(label, freeze, publish, draw_c, cutoff_c, root):
         p, changes = parent_and_added(c)
         if (par is not None and p != par) or changes != [f"A\t{REL}/{name}"]:
             out["abort"].append(f"commit {c[:12]}: parent {p[:12]}, changes {changes}")
+    out["abort"] += line_check(freeze, publish, label if label in REHEARSALS_BEFORE else "rehearsal")
     if manifest(publish) != fz:
         out["abort"].append("frozen files or prediction text at the publishing commit differ from FREEZE.json")
     excl = json.loads(blob(publish, f"{REL}/EXCLUDED_{L}.json") or b"{}")
@@ -109,7 +141,7 @@ def check(label, freeze, publish, draw_c, cutoff_c, root):
     ex = draw_seeds.build_excluded(git("rev-parse", f"{publish}^").stdout.decode().strip(), [])
     if ex["seeds"] != excl.get("seeds"):
         out["abort"].append("the exclusion list does not rebuild identically")
-    n, m = SIZES.get(label, (None, None))
+    n, m = (dict(SIZES, **LOCAL_TEST) if local_test else SIZES).get(label, (None, None))
     if (len(draw.get("seeds", [])), len(draw.get("machines", {}))) != (n, m):
         out["abort"].append(f"draw size {len(draw.get('seeds', []))}/{len(draw.get('machines', {}))}, expected {n}/{m}")
     else:
@@ -141,6 +173,10 @@ def check(label, freeze, publish, draw_c, cutoff_c, root):
         mc = blob(ref, f"{REL}/machine_check/{k}.json")
         if mc is None or not json.loads(mc).get("passed"):
             reasons.append("machine check not passed")
+        restarts = [f for f in git("ls-tree", "--name-only", ref, f"{REL}/machine_log/").stdout.decode().split()
+                    if Path(f).name.startswith(f"{k}.check_")]
+        if any(not json.loads(blob(ref, f) or b"{}").get("passed") for f in restarts):
+            reasons.append("a machine check at restart did not pass")
         rbr = f"research/order-campaign-{label}-regen-{k}"
         if git("fetch", "-q", "origin", rbr, check=False).returncode != 0:
             reasons.append("regeneration missing")
@@ -171,4 +207,4 @@ if __name__ == "__main__":
     if sys.argv[1] == "manifest":
         Path(sys.argv[2]).write_text(json.dumps(manifest(sys.argv[3] if len(sys.argv) > 3 else "HEAD"), indent=1) + "\n")
     elif sys.argv[1] == "check":
-        check(*sys.argv[2:8])
+        check(*sys.argv[2:8], local_test="--local-test" in sys.argv[8:])

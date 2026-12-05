@@ -157,3 +157,20 @@ Paths quoted in the sections above are those of the time.
 - **A serious defect found by the dress rehearsal:** `draw_seeds.py excluded` listed the JSON files with a path
   relative to the current folder, so run from `research/order-campaign/` it excluded only the 3 development seeds
   instead of about 38 600. Fixed (`git ls-tree --full-tree`); the result is now the same from any folder.
+
+## Changes after the fourth audit (5 Dec 2026)
+
+- `MACHINE_PROMPT.md`: the process checks use the bracket form (`pgrep -f "[r]un_machine.py Knn"`). Checked in this
+  session's shell: inside a `bash -c` wrapper the plain form matches the wrapper's own command line and reports a
+  process when none runs (it would have kept a dead machine from ever being restarted); the bracket form prints
+  nothing when nothing runs and finds a live process.
+- `check_campaign.py`: global line check (abort): P descends from F, and the commits from F to P's parent are exactly
+  the rehearsals' publishing and draw pairs (none before the first rehearsal, one before rehearsal2, at least one
+  before the campaign); a machine whose committed restart checks did not all pass is removed; the label `test` is
+  accepted only with `--local-test`.
+- `regen_machine.py`: the regeneration host runs the machine check at every start; if it fails, nothing is
+  regenerated. Its host check is committed with the regeneration.
+- `run_instance.py`: a dead comparison removed from the barrier.
+- Tests on the dress rehearsal's line (`dev_tests/07`): the normal case passes; the label `test` without
+  `--local-test` aborts; an extra commit between F and P aborts (naming the commit); the label `campaign` with no
+  rehearsal before P aborts.

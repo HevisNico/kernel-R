@@ -53,8 +53,6 @@ def barrier(seed, ref):
         if not local.exists() or pub != local.read_bytes():
             write_atomic(local, pub.decode())
             print(f"BARRIER {seed}: {f} restored from {ref}", flush=True)
-        if pub != local.read_bytes():
-            raise SystemExit(f"BARRIER {seed}: {f} differs from {ref}; nothing runs")
 
 
 def run_one(seed, n, cfg_path, d):

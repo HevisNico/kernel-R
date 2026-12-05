@@ -304,8 +304,8 @@ and each R port, whether it fired at level 1 (dvf1) and at level 2 (dvf2), with 
 4. the campaign's publishing commit P, which adds only `EXCLUDED_CAMPAIGN.json`, then its draw commit D, which adds
    only `DRAW_CAMPAIGN.json`.
 
-The frozen files and this text (up to Appendix A) are byte-identical along the whole line; the final checks verify
-it (§10).
+The frozen files and this text (up to Appendix A) are byte-identical along the whole line, since each commit after F
+adds exactly one file; the final checks verify the line (§10).
 
 **Rules.** For a label (`rehearsal`, `rehearsal2`, `campaign`) with publishing commit P:
 - **Exclusion list.** `draw_seeds.py excluded P^ EXCLUDED_<LABEL>.json` (P^ is P's parent): every integer in every
@@ -367,8 +367,10 @@ started again later. Its steps, logged in `machine_log/Knn.txt`:
 ## 10. Final analysis and checks
 
 **Regeneration.** After the cutoff, one fresh session per machine, starting from the draw commit, runs
-`regen_machine.py Knn <label> C` (`MACHINE_PROMPT.md`), where C is the cutoff commit. It reads that machine's files at
-its cutoff commit and pushes `regen/Knn.json` to `research/order-campaign-<label>-regen-Knn`:
+`regen_machine.py Knn <label> C` (`MACHINE_PROMPT.md`), where C is the cutoff commit. At every start it first runs
+the machine check on its own host (if that fails, nothing is regenerated and the session reports; the regeneration
+is then run on another host). It reads that machine's files at its cutoff commit and pushes `regen/Knn.json` (with
+its host check) to `research/order-campaign-<label>-regen-Knn`:
 - the machine's first eligible instance in draw order (or, if none, its first drawn instance with a published
   calibration) is calibrated again; its `CALIB.json` must equal the published one except for the field `seconds`,
   and its `race.json` must be byte-identical;
@@ -387,13 +389,16 @@ consequence:
 - **Global** (a failure: nothing is established):
   - `FREEZE.json` matches the freeze commit;
   - P, D and C each have the expected parent (D's is P, C's is D) and each adds exactly its one file;
+  - P descends from F, and the commits from F to P's parent are exactly the rehearsals' publishing and draw pairs,
+    each adding its one file, the first one's parent being F: none before the first rehearsal, one before
+    `rehearsal2`, at least one before the campaign;
   - the frozen files and this text at P match `FREEZE.json`;
   - the exclusion list and the draw rebuild identically, and the draw has its label's size.
 - **Per machine** (a failure removes that machine's instances), at its cutoff commit:
   - its branch starts from the draw commit and holds exactly one calibration record and at most one run record, in
     that order, and nothing else;
   - every frozen file matches `FREEZE.json`;
-  - its machine check passed;
+  - its machine check passed, and so did every machine check at restart committed on its branch;
   - its regeneration exists, is of that commit, and passed.
 - The runs' configurations are checked against the committed `race.json` by the analysis (§7).
 - **Effect of a failed check.** A removed machine's instances leave the counts, the planned runs and the 5 %, and its
