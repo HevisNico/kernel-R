@@ -19,6 +19,33 @@ checks. It is not a transistor-level result.
   the states reachable from the zero state. Transients are included, i.e. states in which upstream cells are still
   learning. Equal pulsed sets do not compete, and neither do disjoint ones.
 
+## Prior art
+
+The structure of this theorem, and the phenomenon it describes, are known. What follows is an application, and the
+new parts are listed after the citations.
+
+- **Confluence.** "No competition ⇒ one final" is an instance of local-to-global confluence: Newman's lemma with
+  critical pairs (Knuth–Bendix 1970; Huet 1980). The closest result is Keller 1975 ("A Fundamental Theorem of
+  Asynchronous Parallel Computation", LNCS 24), where determinism, commutativity and persistence give confluence.
+  "Success inhibits learning" is a persistence failure, and a kill (`sufficiency/SUFFICIENCY.md`) is exactly where
+  it occurs. Bond & Levine 2016 (abelian networks, SIAM J. Discrete Math.) is also close: locally abelian
+  processors give an order-independent final state.
+- **The phenomenon is blocking.** In Kamin 1969 and Rescorla & Wagner 1972, training A then AX, against AX then A,
+  leaves the same response to the trained compound but a different strength for X, revealed only by probing X
+  alone. That is the nested pair {1}, {1,2} of this model. The mechanism is called cue competition.
+- **Physics.** Order is stored in hysterons (Preisach; Mungan & Terzi 2019). Without competitive interactions
+  there is return-point memory (Middleton 1992; Sethna et al. 1993). Interacting hysterons lose it (Paulsen &
+  Keim 2024).
+- **Machine learning.** Equal behaviour on the training data with different internal states is underspecification
+  (D'Amour et al. 2020). Data order alone can steer a model (Shumailov et al. 2021).
+
+**What may be new here:**
+- the exact converses for threshold cells that learn only while silent (`sufficiency/`), whereas rewriting theory
+  gives only one direction and blocking is analysed case by case;
+- the identification of competition points from the wiring, with a formula for the finals;
+- the machine-checked bridge to kernel-R's guarded cell (`Lean/`);
+- the transistor-level test.
+
 ## Theorem
 
 If no cell sees competition, the final is the same for every fair order. Every port p of cell c ends at
