@@ -13,6 +13,9 @@ Accounting: every planned run (8 owner runs and 1 control run per eligible insta
 Control run (n = 9, no owner): expected WIN_X if its story is X_wins_loser_air, TIE if its story is tie; any other
 story is out of count. Any output LATE_A or LATE_B refutes the control, whatever its story (incomplete included).
 
+Also reported: every calibration scan that left its narrow search interval for the wide one (per instance, per
+scan, and the total); a fallback changes the calibration's duration, not its result.
+
 Verdicts:
   main claim     REFUTED if any counted owner run has an error, whatever the counts reached;
                  otherwise CONFIRMED if at least MIN_INSTANCES eligible instances have both a counted tie and a
@@ -141,6 +144,11 @@ def main(draw_path, root):
                      stories={st: sum(r.get("story") == st for r in control) for st in sorted({r.get("story") for r in control if "story" in r})},
                      out_of_count_classes={r["name"]: [r["story"], r["cls"]] for r in control if r["bin"] == "out of count"},
                      not_completed={r["name"]: r["cause"] for r in control if r["bin"] == "not completed"}),
+        fallbacks=dict(instances_with_fallback={str(s): calib[s].get("fallbacks", []) for s in seeds
+                                                if calib[s] and calib[s].get("fallbacks")},
+                       by_scan={t: sum(t in (calib[s] or {}).get("fallbacks", []) for s in seeds)
+                                for t in sorted({t for s in seeds if calib[s] for t in calib[s].get("fallbacks", [])})},
+                       total=sum(len((calib[s] or {}).get("fallbacks", [])) for s in seeds)),
         planned_runs=9 * len(eligible), accounted_runs=len(runs),
         fakepid_mismatch=fakepid_bad,
         per_instance={str(s): per_inst[s] for s in eligible},
@@ -152,6 +160,8 @@ def main(draw_path, root):
     print(f"instances: {i['drawn']} drawn, {i['eligible']} eligible, {i['with_both_stories']} with both stories")
     print(f"main: {main_v}  counted {len(cnt)} (ties {ties}, late losers {late}), errors {len(errors)} {errors}")
     print(f"control: {control_v}  counted {len(c_cnt)}, errors {c_err}, LATE outputs {c_late}")
+    fb = res["fallbacks"]
+    print(f"calibration fallbacks to the wide interval: {fb['total']} scans in {len(fb['instances_with_fallback'])} instances {fb['by_scan']}")
     if fakepid_bad:
         print("FAKEPID mismatch or shim warning:", fakepid_bad)
     return res

@@ -18,6 +18,9 @@ Every read is noiseless and uses the instance's mismatch seed (ordrive.calib_rea
     as above. Three noiseless end-to-end runs: a tie (expected TIE), A wins with no owner (B placed PLACE below its
     boundary; expected WIN_A) and the same with a late loser (expected LATE_A). Each must give its expected class
     with the frozen verifier, and the verify reads must change no stored voltage by more than VERIFY_DRIFT.
+Every boundary is found by bisection to VTOL (vinit) or ATOL (amplitude), starting in a fixed narrow interval and
+falling back to a fixed wide one when the narrow interval's ends do not bracket it (bisect): the intervals change
+the time taken, not the result.
 The instance is eligible if every step succeeds within these rules; otherwise CALIB.json records the step and cause.
 """
 import json
@@ -38,8 +41,14 @@ PLACE = 30e-6                # V: A and B on the silent side of their open bound
 AMP_AND, AMP_OWNER, AMP_RACE, AMP_VERIFY = 0.49, 0.95, 1.0, 1.0
 VERIFY_DRIFT = 2e-6          # V
 VTOL, ATOL = 5e-6, 0.0005    # bisection resolution: vinit (V), amplitude
+# Search intervals, the same for every instance (narrow first, wide on fallback; see bisect). The narrow intervals of
+# the later scans are placed around the value the earlier ones predict: s0 at the open boundary +- 50 uV, the probe
+# 0.7-1.3 mV below s0, the levels at 0.25 and 0.75 dose below s0 +- 0.06 dose.
+N_VINIT, W_VINIT = (0.3825, 0.3865), (0.375, 0.395)   # V: A and B open boundaries, R coincidence boundary
+N_AMP, W_AMP = (0.90, 1.05), (0.80, 1.20)             # R port read amplitudes
 RULES = dict(DVF_PROBE=DVF_PROBE, TOL=TOL, R_RESERVE=R_RESERVE, PLACE=PLACE, AMP_AND=AMP_AND, AMP_OWNER=AMP_OWNER,
-             AMP_RACE=AMP_RACE, AMP_VERIFY=AMP_VERIFY, VERIFY_DRIFT=VERIFY_DRIFT, VTOL=VTOL, ATOL=ATOL)
+             AMP_RACE=AMP_RACE, AMP_VERIFY=AMP_VERIFY, VERIFY_DRIFT=VERIFY_DRIFT, VTOL=VTOL, ATOL=ATOL,
+             N_VINIT=N_VINIT, W_VINIT=W_VINIT, N_AMP=N_AMP, W_AMP=W_AMP)
 
 
 class Ineligible(Exception):
@@ -76,27 +85,34 @@ def e2e(seed, name, cfg):
 
 
 # --- bisection ---
-def bisect(pool, fn, args, lo, hi, tol, k, tag, log, fires_low=True):
-    """Boundary between firing and silence of fn(*args(x, tag)) on [lo, hi], to `tol`, with k probes per round.
-    fires_low: fires at lo and is silent at hi (a vinit scan); otherwise silent at lo and fires at hi (amplitude).
-    Returns (lo, hi) bracketing the boundary."""
-    want_lo = fires_low
-    if pool.submit(fn, *args(lo, f"{tag}_lo")).result() != want_lo:
-        raise Ineligible(f"{tag}: {'silent' if want_lo else 'fires'} at the low end {lo:.7g}")
-    if pool.submit(fn, *args(hi, f"{tag}_hi")).result() == want_lo:
-        raise Ineligible(f"{tag}: {'fires' if want_lo else 'silent'} at the high end {hi:.7g}")
-    r = 0
-    while hi - lo > tol:
-        r += 1
-        xs = [lo + (hi - lo) * (i + 1) / (k + 1) for i in range(k)]
-        res = [f.result() for f in [pool.submit(fn, *args(x, f"{tag}_{r}_{i}")) for i, x in enumerate(xs)]]
-        side_lo = [x for x, f in zip(xs, res) if f == want_lo]
-        side_hi = [x for x, f in zip(xs, res) if f != want_lo]
+def bisect(pool, fn, args, narrow, wide, tol, k, tag, log, fires_low=True):
+    """Boundary between firing and silence of fn(*args(x, tag)), to `tol`, with k probes per round.
+    fires_low: fires at the low end and is silent at the high end (a vinit scan); otherwise the reverse (amplitude).
+    The search starts in the fixed `narrow` interval: its two ends are read together with the first round's probes,
+    and if they do not bracket the boundary the search starts again in the fixed `wide` interval (logged as a
+    fallback). Only the wide interval's ends failing to bracket makes the instance ineligible. Returns (lo, hi)."""
+    want = fires_low
+    for phase, (lo, hi) in (("n", narrow), ("w", wide)):
+        xs = [lo, hi] + [lo + (hi - lo) * (i + 1) / (k + 1) for i in range(k)]
+        res = [f.result() for f in [pool.submit(fn, *args(x, f"{tag}_{phase}0_{i}")) for i, x in enumerate(xs)]]
+        if res[0] == want and res[1] != want:
+            break
+        log.append([tag, "fallback" if phase == "n" else "failed", lo, hi, res[0], res[1]])
+        if phase == "w":
+            raise Ineligible(f"{tag}: the wide interval [{lo:.7g}, {hi:.7g}] does not bracket the boundary")
+    xs, res, r = xs[2:], res[2:], 0
+    while True:
+        side_lo = [x for x, f in zip(xs, res) if f == want]
+        side_hi = [x for x, f in zip(xs, res) if f != want]
         lo, hi = max(side_lo + [lo]), min(side_hi + [hi])
         if lo > hi:
             raise Ineligible(f"{tag}: non-monotonic response near {lo:.7g}")
         log.append([tag, r, lo, hi])
-    return lo, hi
+        if hi - lo <= tol:
+            return lo, hi
+        r += 1
+        xs = [lo + (hi - lo) * (i + 1) / (k + 1) for i in range(k)]
+        res = [f.result() for f in [pool.submit(fn, *args(x, f"{tag}_{phase}{r}_{i}")) for i, x in enumerate(xs)]]
 
 
 def calibrate(seed, cores=4):
@@ -104,8 +120,8 @@ def calibrate(seed, cores=4):
     out = dict(seed=seed, rules=RULES, step=None, log=[])
     log, k = out["log"], max(1, cores // 2)
     with ProcessPoolExecutor(cores) as pool, ThreadPoolExecutor(2) as th:
-        def cellscan(cell, dvf, opened, lo, hi, tag):
-            lo, hi = bisect(pool, fire_cell, lambda x, t: (seed, cell, x, dvf, opened, t), lo, hi, VTOL, k,
+        def cellscan(cell, dvf, opened, narrow, wide, tag):
+            lo, hi = bisect(pool, fire_cell, lambda x, t: (seed, cell, x, dvf, opened, t), narrow, wide, VTOL, k,
                             f"{cell}_{tag}", log)
             return (lo + hi) / 2
 
@@ -114,9 +130,9 @@ def calibrate(seed, cores=4):
             return {c: fs[c].result() for c in "ab"}
         try:
             out["step"] = "1 boundaries of A and B"
-            bo = both(0.0, True, lambda c: (0.375, 0.395), "open")
-            s0 = both(0.0, False, lambda c: (bo[c] - 0.001, bo[c] + 0.001), "s0")
-            sp = both(DVF_PROBE, False, lambda c: (s0[c] - 0.003, s0[c]), "sp")
+            bo = both(0.0, True, lambda c: (N_VINIT, W_VINIT), "open")
+            s0 = both(0.0, False, lambda c: ((bo[c] - 50e-6, bo[c] + 50e-6), (bo[c] - 0.001, bo[c] + 0.001)), "s0")
+            sp = both(DVF_PROBE, False, lambda c: ((s0[c] - 0.0013, s0[c] - 0.0007), (s0[c] - 0.003, s0[c])), "sp")
             fs = {c: pool.submit(dose_read, seed, c, AMP_RACE, bo[c] + 0.0005, 0, f"{c}_dose") for c in "ab"}
             dose = {}
             for c in "ab":
@@ -131,8 +147,9 @@ def calibrate(seed, cores=4):
             dvf1 = (ideal["a"]["0.25"] + ideal["b"]["0.25"]) / 2
             dvf2 = (ideal["a"]["0.75"] + ideal["b"]["0.75"]) / 2
             out.update(dvf_ideal=ideal, dvf1=dvf1, dvf2=dvf2)
-            l1 = both(dvf1, False, lambda c: (s0[c] - 0.0012, s0[c]), "l1")
-            l2 = both(dvf2, False, lambda c: (s0[c] - 0.0022, s0[c] - 0.0003), "l2")
+            l1 = both(dvf1, False, lambda c: ((s0[c] - 0.31 * dose[c], s0[c] - 0.19 * dose[c]), (s0[c] - 0.0012, s0[c])), "l1")
+            l2 = both(dvf2, False, lambda c: ((s0[c] - 0.81 * dose[c], s0[c] - 0.69 * dose[c]),
+                                              (s0[c] - 0.0022, s0[c] - 0.0003)), "l2")
             shift = {c: {"0.25": (s0[c] - l1[c]) / dose[c], "0.75": (s0[c] - l2[c]) / dose[c]} for c in "ab"}
             out["level_shift_dose"] = shift
             for c in "ab":
@@ -141,7 +158,7 @@ def calibrate(seed, cores=4):
                         raise Ineligible(f"cell {c} moves by {shift[c][t]:.3f} dose at the {t} level (tolerance {TOL})")
 
             out["step"] = "3 R placement"
-            lo, hi = bisect(pool, fire_joint, lambda x, t: (seed, x, t), 0.375, 0.395, VTOL, cores, "r_joint", log)
+            lo, hi = bisect(pool, fire_joint, lambda x, t: (seed, x, t), N_VINIT, W_VINIT, VTOL, cores, "r_joint", log)
             rb = (lo + hi) / 2
             lat, dmv = pool.submit(dose_read, seed, "r", AMP_AND, rb - R_RESERVE * 1.344e-3, 1, "r_dose").result()
             if lat is not None or dmv > -0.5:
@@ -151,7 +168,7 @@ def calibrate(seed, cores=4):
             out.update(r_coincidence_boundary=rb, r_dose_mV=dose_r * 1e3, r_vinit=vr)
 
             out["step"] = "4 R read amplitudes"
-            fs = {p: th.submit(bisect, pool, fire_port, lambda x, t, p=p: (seed, p, vr, dvf1, x, t), 0.80, 1.20, ATOL,
+            fs = {p: th.submit(bisect, pool, fire_port, lambda x, t, p=p: (seed, p, vr, dvf1, x, t), N_AMP, W_AMP, ATOL,
                                k, f"r{p}_amp", log, False) for p in (1, 2)}
             amp = {p: sum(fs[p].result()) / 2 for p in (1, 2)}
             out.update(amp_r1=amp[1], amp_r2=amp[2])
@@ -178,6 +195,7 @@ def calibrate(seed, cores=4):
         except Exception as e:     # a software failure is not a property of the circuit: recorded apart
             out["eligible"], out["cause"], out["software_failure"] = None, f"{type(e).__name__}: {e}", True
     out["seconds"] = round(time.time() - t0)
+    out["fallbacks"] = [e[0] for e in log if e[1] == "fallback"]     # scans that left their narrow interval
     for d in (HERE / "work").glob(f"d{seed}_*"):
         if not d.name.startswith(f"d{seed}_e2e_"):
             shutil.rmtree(d, ignore_errors=True)
