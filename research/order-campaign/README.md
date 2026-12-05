@@ -16,12 +16,12 @@ arrival after a holder has made the loser write late, so that A and B can no lon
    procedure; any failure stops everything and forces a new freeze (`PREDICTION.md` §11).
 3. **Publication.** `PREDICTION.md` and the exclusion list are pushed alone; the hash of that commit gives the 45
    campaign seeds (`draw_seeds.py`), published in the next commit (the draw commit).
-4. **Machines** (15, about 2 h 10 each). Each machine session follows `MACHINE_PROMPT.md` and runs
+4. **Machines** (15, about 3 h each). Each machine session follows `MACHINE_PROMPT.md` and runs
    `run_machine.py Knn DRAW_<LABEL>.json`: machine check, noiseless calibration of its 3 circuits, calibration record,
    barrier, 9 noisy runs per eligible circuit, run record. Each pushes only to its own branch
    `research/order-campaign-<label>-<P8>-Knn`.
 5. **Cutoff** (`cutoff.py`): the state of every machine's branch is fixed in a commit; later pushes are ignored.
-6. **Regeneration** (15 fresh sessions, about 45 min): `regen_machine.py Knn` recalibrates one circuit and replays two
+6. **Regeneration** (15 fresh sessions, about 1 h): `regen_machine.py Knn` recalibrates one circuit and replays two
    runs of each machine, which must be identical.
 7. **Checks and analysis**, on a machine that ran nothing: `check_campaign.py check` (draw, frozen files, records,
    regeneration; a failed check removes that machine's circuits), then `analyze_campaign.py` (classification first,
@@ -68,8 +68,9 @@ arrival after a holder has made the loser write late, so that A and B can no lon
 | `05_forced_failures` | refused push, two copies, lost work tree, interrupted write | all handled; runs reproducible |
 | `06_regeneration` | the regeneration of a machine's records | runs identical; a log-order defect fixed |
 | `07_local_dress_rehearsal` | the whole procedure at the smallest scale (freeze, draw, machine, new host, cutoff, regeneration, checks, analysis) | passes; two defects fixed (exclusion list, sync order) |
+| `08_window_and_rounds` | stage D with R's window check and the race-boundary rounds (final code) | 53315 and 74326 eligible, 76805 not; CALIB reproducible |
 
 ## Durations (measured)
 
-Calibration of one circuit about 30 min on 4 cores; one noisy run about 5 min; the 9 runs of a circuit about 12 min
-(4 in parallel). One machine with 3 circuits: about 2 h 10.
+Calibration of one circuit about 40 to 45 min on 4 cores (with the race-boundary rounds and R's window); one noisy
+run about 5 min; the 9 runs of a circuit about 12 min (4 in parallel). One machine with 3 circuits: about 3 h.

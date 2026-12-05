@@ -273,3 +273,23 @@ converged gives the same values.
   (fires with no write, or silent with 1.000-1.003 dose per port), 3 checks passed. **53315** (local) eligible,
   2642 s, boundaries identical to its earlier one-round calibration (round 1 is the previous procedure), window
   [-0.3, 0.3] tu, outside reads 0.999-1.000 dose. Step 3b adds about 6 min per circuit.
+
+## Final audit before the second freeze (5 Dec 2026)
+
+- `research/circuit/blocks.spice` (included by every deck) was in no frozen list: added to SHARED and Appendix A.
+- Cutoff: the regenerations have 3 hours from the cutoff commit, but the cutoff was to be pushed only after the
+  owner's go, so a late go would have made every regeneration "missing". Owner's decision: his go for the rehearsal
+  or the campaign covers the cutoff push in advance; `cutoff.py` runs once, with push, when the machines' phase ends.
+- 5 % cap: a removed machine's runs left the 5 % count, so a removal could lift NOT REACHED to CONFIRMED (against
+  "a failed check can only lower a verdict"). Removed machines' planned and not-completed runs now stay in the 5 %.
+  The regeneration replays not-completed runs in parallel, so time-limit runs fit in its window.
+- `check_campaign.py` reports every `BARRIER` line of each machine's log (a §11 stop that only the machine log
+  showed), and checks the regeneration branch: one regeneration commit on the draw commit, frozen files matching.
+- `analyze_campaign.py`: a run-name anomaly on a removed machine is reported only, like the other anomalies.
+- Text: §3 lists the 4 probes per round of the race-boundary scans; the calib_order docstring places A and B at the
+  race boundary; §10 says runs whose noise seed was not applied are not replayed; §11, the cutoff files stay on their
+  branches, and a `rehearsal2` that misses coverage means a new freeze.
+- MACHINE_PROMPT: `mkdir -p machine_log` / `regen` before redirecting output; durations (machine about 3 h,
+  regeneration about 1 h). README durations.
+- `dev_tests/08_window_and_rounds`: the final-code stage D outputs (53315 local, twice for reproducibility; 74326
+  from the dev session; 76805's file was corrupted in transfer, its cause is quoted above).

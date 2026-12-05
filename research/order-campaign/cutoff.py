@@ -7,7 +7,9 @@ or 6 hours after the first machine session started), after the machine sessions 
 DRAW_<LABEL>.json at DRAWCOMMIT; for every machine, records the commit at the tip of
 research/order-campaign-<label>-<P8>-Knn on origin, or null if the branch does not exist. Writes
 CUTOFF_<LABEL>.json in a commit whose parent is DRAWCOMMIT and which adds only that file, on the branch
-research/order-campaign-<label>-<P8>-cutoff (pushed only with the argument "push", after the owner's go). The
+research/order-campaign-<label>-<P8>-cutoff (pushed with the argument "push"; it is run once, with push, as soon
+as the machines' phase ends: the owner's go for the rehearsal or campaign covers this push, given in advance,
+PREDICTION.md §9). The
 regeneration and the checks read the record branches at these commits only; later pushes are ignored.
 """
 import json

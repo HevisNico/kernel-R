@@ -38,7 +38,7 @@ result is reproducible; other intervals would change it only within the bisectio
 is allowed up to ZONE_AB (A and B scans: 10 uV) and ZONE_R (R's coincidence boundary: 20 uV), and the boundary is
 the zone's midpoint. For R's read amplitudes, any observed non-monotonicity makes the instance ineligible; a
 monotonic bracket is accepted at the existing amplitude resolution (ATOL). A wider zone makes the instance ineligible. A and B
-are placed at their open boundary + PLACE, and a noiseless read at that point must be silent.
+are placed at their race boundary + PLACE (step 1b), and a noiseless read of both together there must be silent.
 The instance is eligible if every step succeeds within these rules; otherwise CALIB.json records the step and cause.
 """
 import json

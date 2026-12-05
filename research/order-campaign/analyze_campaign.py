@@ -4,8 +4,8 @@
                                seeds are taken from CHECKS.json (the draw verified from git), never from another file
 
 CHECKS.json (PREDICTION.md §10): if "abort" is set, nothing is established and nothing else is computed. Instances
-of the "removed" machines are taken out of the counts, of the planned runs and of the 5 % cap, but any refutation
-their runs hold is kept. "not_calibrated" gives the cause for instances without a calibration.
+of the "removed" machines are taken out of the counts, but stay in the 5 % cap (their planned and not-completed runs
+count, so a removal can never lift a verdict), and any refutation their runs hold is kept. "not_calibrated" gives the cause for instances without a calibration.
 
 Order of work:
  (0) inventory of runs/SEED/ for every eligible instance: any file other than cfg_n.json, n.verify, n.seedcheck,
@@ -44,7 +44,8 @@ Verdicts:
   main claim  REFUTED if any refutation above concerns an owner run, whatever the counts reached;
               otherwise CONFIRMED if at least MIN_INSTANCES eligible instances have both a counted tie and a counted
               late loser, at least MIN_TIES counted ties, at least MIN_LATE counted late losers, at most
-              MAX_NOT_COMPLETED of the planned runs not completed, no procedure anomaly (on instances that are not
+              MAX_NOT_COMPLETED of the planned runs of all eligible instances (removed machines included) not
+              completed, no procedure anomaly (on instances that are not
               removed; a removed machine's anomalies are reported only), and no failure exposed by the
               regeneration (a run reported as not completed whose replay completed with a refuting class);
               otherwise NOT REACHED.
@@ -167,7 +168,7 @@ def main(root):
                 line = f.read_text().strip()
                 name, r = verify_blind.parse(line)
                 if name != f"o{s}_{n}":
-                    anomalies.append(f"runs/{s}/{n}.verify: run name {name}")
+                    (anomalies if s not in removed else removed_anomalies).append(f"runs/{s}/{n}.verify: run name {name}")
                 classes[f"o{s}_{n}"] = verify_blind.classify(r)
                 if level2_only(line):
                     oddities[f"o{s}_{n}"] = level2_only(line)
@@ -227,15 +228,18 @@ def main(root):
     owner = [r for r in runs if r["kind"] == "owner"]
     control = [r for r in runs if r["kind"] == "control"]
     kept = [r for r in runs if not r["removed"]]
+    # the 5 % cap counts every eligible instance, removed machines included, so a removal never lifts a verdict
     cnt = [r for r in owner if r["bin"] == "counted" and not r["removed"]]
     ties = sum(r["story"] == "tie" for r in cnt)
     late = len(cnt) - ties
     both = [s for s in eligible if s not in removed and per_inst[s]["ties"] > 0 and per_inst[s]["late"] > 0]
     planned = len(ALL_RUNS) * len([s for s in eligible if s not in removed])
+    planned_all = len(ALL_RUNS) * len(eligible)
     not_completed = [r for r in kept if r["bin"] == "not completed"]
+    not_completed_all = [r for r in runs if r["bin"] == "not completed"]
     m_ref = [r["name"] for r in owner if r["refutes"]]
     c_ref = [r["name"] for r in control if r["refutes"]]
-    nc_ok = len(not_completed) <= MAX_NOT_COMPLETED * planned
+    nc_ok = len(not_completed_all) <= MAX_NOT_COMPLETED * planned_all
     if m_ref:
         main_v = "REFUTED"
     elif (len(both) >= MIN_INSTANCES and ties >= MIN_TIES and late >= MIN_LATE and nc_ok and not anomalies
@@ -269,7 +273,8 @@ def main(root):
         control=dict(verdict=control_v, counted=len(c_cnt), refuting_runs=c_ref, stories=tally(control, "story"),
                      out_of_count_classes={r["name"]: [r["story"], r["cls"]] for r in control if r["bin"] == "out of count"}),
         planned_runs=planned, not_completed={r["name"]: r["cause"] for r in not_completed},
-        not_completed_fraction=round(len(not_completed) / planned, 4) if planned else None,
+        not_completed_fraction=round(len(not_completed_all) / planned_all, 4) if planned_all else None,
+        not_completed_removed_machines={r["name"]: r["cause"] for r in not_completed_all if r["removed"]},
         procedure_anomalies=anomalies, removed_machines_anomalies=removed_anomalies,
         exposed_failures=exposed, interrupted_writes=interrupted, level2_only=oddities,
         verify_store_change_uV_max=max([r["verify_store_change_uV"] for r in runs
@@ -293,7 +298,8 @@ def main(root):
           f"not calibrated {len(i['not_calibrated'])}")
     print(f"main: {main_v}  counted {len(cnt)} (ties {ties}, late losers {late}), refuting runs {m_ref}")
     print(f"control: {control_v} ({len(c_cnt)} counted), refuting runs {c_ref}")
-    print(f"not completed: {len(not_completed)} of {planned}; procedure anomalies: {len(anomalies)}")
+    print(f"not completed: {len(not_completed_all)} of {planned_all} (removed machines included); "
+          f"procedure anomalies: {len(anomalies)}")
     print(f"R writes against the race history: {len(res['r_writes_mismatches'])} mismatches; largest arrival gap "
           f"{res['r_arrival_gap_max_tu']} tu")
     print(f"calibration fallbacks: {res['fallbacks']['total']}; transition zones (uV): {res['transition_zones']['widths_uV']}")

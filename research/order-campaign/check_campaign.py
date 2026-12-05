@@ -48,7 +48,7 @@ FROZEN = ["ordeck.py", "ordrive.py", "shim.c", "verify_blind.py", "calib_order.p
           "check_campaign.py", "cutoff.py", "MACHINE_PROMPT.md", "reference/ref56047.out",
           "reference/ref56047_race.json"]
 SHARED = ["research/layered-networks/session.py", "research/layered-networks/deck.py",
-          "research/layered-networks/config.json", "research/circuit/cell.spice", "research/circuit/noise.json",
+          "research/layered-networks/config.json", "research/circuit/cell.spice", "research/circuit/blocks.spice", "research/circuit/noise.json",
           "research/circuit/spiceinit.txt"]
 SIZES = {"campaign": (45, 15), "rehearsal": (15, 15), "rehearsal2": (15, 15)}
 REHEARSALS_BEFORE = {"rehearsal": 0, "rehearsal2": 1, "campaign": None}   # None: at least one
@@ -135,7 +135,8 @@ def check(label, freeze, publish, draw_c, cutoff_c, root, local_test=False):
     pub8 = publish[:8]
     cb = f"research/order-campaign-{label}-{pub8}-cutoff"
     git("fetch", "-q", "origin", f"+refs/heads/{cb}:refs/remotes/origin/{cb}", check=False)
-    out = dict(abort=[], removed={}, lost=[], not_calibrated={}, exposed=[], restart_check_failures={})
+    out = dict(abort=[], removed={}, lost=[], not_calibrated={}, exposed=[], restart_check_failures={},
+               barrier_restorations={})
     fz = json.loads(blob(freeze, f"{REL}/FREEZE.json") or b"{}")
     if fz != manifest(freeze):
         out["abort"].append("FREEZE.json does not match the freeze commit")
@@ -195,6 +196,9 @@ def check(label, freeze, publish, draw_c, cutoff_c, root, local_test=False):
             reasons.append("its last machine check at restart did not pass")   # (a later checked host) removes
         elif not all(passed):
             out["restart_check_failures"][k] = [Path(f).name for f, ok in zip(sorted(restarts), passed) if not ok]
+        log = (blob(ref, f"{REL}/machine_log/{k}.txt") or b"").decode(errors="replace").splitlines()
+        if [l for l in log if "BARRIER" in l]:    # a calibration restored by the barrier: reported (§11 stop rule)
+            out["barrier_restorations"][k] = [l for l in log if "BARRIER" in l]
         rbr = f"research/order-campaign-{label}-{pub8}-regen-{k}"
         if git("fetch", "-q", "origin", f"+refs/heads/{rbr}:refs/remotes/origin/{rbr}", check=False).returncode != 0:
             reasons.append("regeneration missing")
@@ -203,8 +207,15 @@ def check(label, freeze, publish, draw_c, cutoff_c, root, local_test=False):
             rg = json.loads(rg) if rg else {}
             late = int(git("log", "-1", "--format=%ct", f"origin/{rbr}").stdout) - \
                 int(git("log", "-1", "--format=%ct", cutoff_c).stdout) > 3 * 3600
+            rsub = git("log", "--format=%s", f"{draw_c}..origin/{rbr}").stdout.decode().splitlines()
+            rbad = [p for p, h in manifest(f"origin/{rbr}").items() if h != fz.get(p)]
             if late:
                 reasons.append("regeneration pushed more than 3 hours after the cutoff commit (missing)")
+            elif git("merge-base", "--is-ancestor", draw_c, f"origin/{rbr}", check=False).returncode != 0 or \
+                    rsub != [f"Race-order campaign ({label}): {k} regeneration"]:
+                reasons.append(f"regeneration branch is not one regeneration commit on the draw commit: {rsub}")
+            elif rbad:
+                reasons.append(f"regeneration made with frozen files that differ: {rbad}")
             elif rg.get("record") != ref:
                 reasons.append("regeneration missing or not of the cutoff commit")
             elif not rg.get("passed"):

@@ -180,8 +180,8 @@ are those in the file's docstring and constants, frozen with it:
    - The verify reads of those three runs must change no stored voltage by more than 2 µV.
 
 **Bisection.** Every boundary is found by bisection to 5 µV (stored voltage) or 0.0005 (amplitude). The search
-intervals (a fixed narrow one first, a fixed wide one on fallback) and the number of probes per round (2 for A and B,
-4 for R's coincidence, 2 for R's amplitudes) are frozen rules, so the result does not depend on the machine.
+intervals (a fixed narrow one first, a fixed wide one on fallback) and the number of probes per round (2 for A and B read alone,
+4 for A and B read together, 4 for R's coincidence, 2 for R's amplitudes) are frozen rules, so the result does not depend on the machine.
 - Every probe and every fallback is logged.
 - A search ends when its bracket is within the resolution. It also ends if a round leaves a transition zone's outer
   probes unchanged, or after 40 rounds. How each search ended is logged.
@@ -296,8 +296,8 @@ and each R port, whether it fired at level 1 (dvf1) and at level 2 (dvf2), with 
     - at most 5 % of the planned runs are not completed;
     - no procedure anomaly on the instances that count (a removed machine's anomalies are reported only);
     - no failure exposed by the regeneration (§10);
-    - the instances of machines removed by §10 are left out of these counts, of the planned runs and of the 5 %,
-      but any refutation their runs hold is kept;
+    - the instances of machines removed by §10 are left out of these counts but stay in the 5 % (their planned and
+      not-completed runs count), and any refutation their runs hold is kept;
   - NOT REACHED otherwise.
 - **Control**: REFUTED or PASSED (n counted).
 - A failed check never turns an observed refutation into anything else. If the analysis cannot run to its end,
@@ -388,8 +388,10 @@ started again later. Its steps, logged in `machine_log/Knn.txt`:
 - **The cutoff.** The machines' phase ends when every machine has printed `finished` or has stopped after the same
   error twice, or 6 hours after the first machine session was started, whichever comes first. The machine sessions
   are then stopped, and `cutoff.py <label> D` records the tip of every record branch in `CUTOFF_<LABEL>.json`, in a
-  commit whose parent is the draw commit D and which adds only that file, on `research/order-campaign-<label>-<P8>-cutoff`
-  (pushed after the owner's go). The regeneration and the checks read every record branch at that commit only;
+  commit whose parent is the draw commit D and which adds only that file, on `research/order-campaign-<label>-<P8>-cutoff`.
+  It is run once, with `push`, as soon as the machines' phase ends: the owner's go for the rehearsal or the campaign
+  covers this push, given in advance, so that the regenerations (which have 3 hours from the cutoff commit) never
+  wait for it. The regeneration and the checks read every record branch at that commit only;
   later pushes are ignored.
 - A machine with no record branch at the cutoff is lost: its instances are reported as not calibrated. A machine
   whose branch holds the calibration record but no run record keeps its instances: their runs are not completed and
@@ -413,7 +415,9 @@ its host check) to `research/order-campaign-<label>-<P8>-regen-Knn`:
 - every run of the machine's eligible instances that is not completed at the cutoff and has a published
   configuration is run again. If such a replay completes with a story that would be counted and a class that would
   refute (§7), it is an **exposed failure**: CONFIRMED is then not allowed (a failure reported for a run that in fact
-  completes would hide a refutation). A run with no published configuration is recorded as not started.
+  completes would hide a refutation). A run with no published configuration is recorded as not started. A run that
+  completed but is not completed only because its noise seed was not applied is not run again (§7 already reads its
+  story and class).
 
 **Checks.** Then, on a machine that ran no stage D and no noisy run,
 `check_campaign.py check <label> F P D C ROOT` reads every input from git, gathers the branches at the cutoff, and
@@ -434,10 +438,13 @@ consequence:
   - every frozen file matches `FREEZE.json`;
   - its machine check passed, and its last machine check at restart (if any) passed: a host that fails its check
     computes nothing, so an earlier failed restart check followed by a passed one is reported only;
-  - its regeneration exists, is of that commit, and passed.
+  - its regeneration exists, is of that commit, and passed; its branch holds exactly one regeneration commit on the
+    draw commit, made with frozen files that match `FREEZE.json`.
+- **Reported** (not a removal): every `BARRIER` line of each machine's log at its cutoff commit (a calibration file
+  restored by the barrier, a stop in the rehearsal, §11), in `CHECKS.json`.
 - The runs' configurations are checked against the committed `race.json` by the analysis (§7).
-- **Effect of a failed check.** A removed machine's instances leave the counts, the planned runs and the 5 %, and its
-  procedure anomalies are reported only; so a failed check can only lower a verdict: CONFIRMED becomes NOT REACHED if
+- **Effect of a failed check.** A removed machine's instances leave the counts but stay in the 5 % (planned and
+  not-completed runs), and its procedure anomalies are reported only; so a failed check can only lower a verdict: CONFIRMED becomes NOT REACHED if
   the remaining instances miss a threshold, and PASSED is reported with the reduced count. A failed check never
   raises a verdict and never cancels a refutation: refutations held by a removed machine's runs are kept.
 
@@ -451,7 +458,8 @@ consequence:
   not the claim.
 - **Coverage.** The rehearsal must reach at least 3 eligible instances, one counted tie and one counted late loser.
   Otherwise a further set is drawn, with the label `rehearsal2`, by a publishing and a draw commit on top of the
-  first rehearsal's draw commit.
+  first rehearsal's draw commit. If `rehearsal2` also misses the coverage, a new freeze is made (there is no third
+  rehearsal set).
 - **Stop rule.** Any of the following stops the campaign; its cause is studied and a new freeze is made:
   - a wrong class on a counted rehearsal run, or an exposed failure;
   - a barrier failure, or a calibration file restored by the barrier;
@@ -464,8 +472,8 @@ consequence:
 
   An ineligible instance is not a failure.
 - **A new freeze** is made on the same branch, after the superseded line: its first commit moves the superseded
-  line's `FREEZE.json`, `EXCLUDED_*.json`, `DRAW_*.json` and `CUTOFF_*.json` to `superseded/<n>/` (n = 1, 2, …) and
-  brings in the corrected code and text; then `FREEZE.json` is committed alone on top, and that commit is the new F.
+  line's `FREEZE.json`, `EXCLUDED_*.json` and `DRAW_*.json` to `superseded/<n>/` (n = 1, 2, …; the cutoff files stay
+  on their own `-cutoff` branches) and brings in the corrected code and text; then `FREEZE.json` is committed alone on top, and that commit is the new F.
   The superseded draws stay under `research/`, so their seeds stay in every later exclusion list. Nothing is deleted
   and nothing is rewritten.
 - **Reporting.** Any rehearsal incident, and the change made after it, is reported with the campaign's results.
@@ -486,4 +494,4 @@ this appendix, and of every file in `check_campaign.py`'s FROZEN and SHARED list
 `draw_seeds.py`, `machine_check.py`, `run_machine.py`, `regen_machine.py`, `check_campaign.py`, `cutoff.py`,
 `MACHINE_PROMPT.md`, `reference/ref56047.out`,
 `reference/ref56047_race.json`; and the shared files `research/layered-networks/session.py`, `deck.py`, `config.json`,
-`research/circuit/cell.spice`, `noise.json`, `spiceinit.txt`.
+`research/circuit/cell.spice`, `blocks.spice`, `noise.json`, `spiceinit.txt`.
