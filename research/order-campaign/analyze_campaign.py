@@ -30,7 +30,11 @@ Refutations that do not need the run to be counted:
   - a run not completed only because its noise seed was not applied still has a story and a class: a wrong class on
     a story that would be counted refutes (main claim or control), and it never counts toward the thresholds;
   - control run: any output LATE_A or LATE_B refutes the control, whatever its story and bin.
-Also reported: calibration fallbacks and transition zones; races where R fired with fewer than two arrivals
+Also reported (report only; no effect on the verdicts): R's writes during the race, checked against the race history
+(r_writes: on each of R's ports, the change of vstore between the start and the end of the race, in doses of the
+instance's r_dose_mV (stage D), must be a whole number within DOSE_TOL of the count expected from the TRUTH race slots: one dose on port 1
+for each slot where A's arrival reached R and R stayed silent, likewise port 2 for B; none in a slot where R fired),
+and the largest gap between R's two arrivals in a slot (r_arrival_gap_max_tu); calibration fallbacks and transition zones; races where R fired with fewer than two arrivals
 (flagged); interrupted writes (*.tmp, not an anomaly); cells or ports that fire at level 2 but not at level 1.
 The largest change of a stored quantity during the verify reads of each noisy run, measured on the voltage across
 each integrating capacitor (vstore = vmem minus the summing node), which does not carry the injected reference noise
@@ -55,6 +59,7 @@ from pathlib import Path
 import verify_blind
 
 MIN_INSTANCES, MIN_TIES, MIN_LATE, MAX_NOT_COMPLETED = 20, 60, 80, 0.05
+DOSE_TOL = 0.25     # dose: R's writes during the race against the race history (report only)
 OWNER_RUNS, CONTROL_RUN = range(1, 9), 9
 ALL_RUNS = list(OWNER_RUNS) + [CONTROL_RUN]
 
@@ -84,6 +89,30 @@ def wrong_winner(story, cls):
 def single_arrival_fire(truth):
     """A race slot where R fired with fewer than two arrivals routed to it."""
     return any(r["R"] is not None and len(r.get("r_arrivals", {})) < 2 for r in truth["race"])
+
+
+def r_writes(truth, dose_mv):
+    """R's writes during the race against the race history (dose_mv: R's dose from stage D, positive): None if they
+    agree, otherwise what was found."""
+    vs = truth.get("vstore") or {}
+    if "start" not in vs or "after_race" not in vs:
+        return dict(missing="vstore")
+    exp = {"1": 0, "2": 0}
+    for r in truth["race"]:
+        if r["R"] is None:
+            exp["1"] += r["A"] is not None
+            exp["2"] += r["B"] is not None
+    got = {p: (vs["start"][f"r{p}"] - vs["after_race"][f"r{p}"]) * 1e3 / dose_mv for p in "12"}
+    if all(abs(got[p] - exp[p]) <= DOSE_TOL for p in "12"):
+        return None
+    return dict(expected_doses=exp, measured_doses={p: round(v, 3) for p, v in got.items()})
+
+
+def r_arrival_gap(truth):
+    """The largest gap (tu) between R's two arrivals in a race slot where both cells reached R, or None."""
+    g = [abs(r["r_arrivals"]["a"] - r["r_arrivals"]["b"]) for r in truth["race"]
+         if "a" in r.get("r_arrivals", {}) and "b" in r.get("r_arrivals", {})]
+    return round(max(g), 4) if g else None
 
 
 def level2_only(line):
@@ -175,6 +204,7 @@ def main(root):
             exp = expected(kind, story)
             vs = truth.get("vstore")
             rec.update(story=story, cls=cls, expected=exp, single_arrival_fire=single_arrival_fire(truth),
+                       r_writes=r_writes(truth, calib[s]["r_dose_mV"]), r_arrival_gap_tu=r_arrival_gap(truth),
                        verify_store_change_uV=None if vs is None else
                        round(1e6 * max(abs(vs["end"][k] - vs["before_verify"][k]) for k in vs["end"]), 3))
             if exp is not None and cls != exp:
@@ -245,6 +275,9 @@ def main(root):
         verify_store_change_uV_max=max([r["verify_store_change_uV"] for r in runs
                                         if r.get("verify_store_change_uV") is not None], default=None),
         single_arrival_fires=[r["name"] for r in runs if r.get("single_arrival_fire")],
+        r_writes_mismatches={r["name"]: r["r_writes"] for r in runs if r.get("r_writes")},
+        r_arrival_gap_max_tu=max([r["r_arrival_gap_tu"] for r in runs if r.get("r_arrival_gap_tu") is not None],
+                                 default=None),
         fallbacks=dict(by_instance={str(s): calib[s].get("fallbacks", []) for s in seeds if calib[s] and calib[s].get("fallbacks")},
                        total=sum(len((calib[s] or {}).get("fallbacks", [])) for s in seeds)),
         transition_zones=dict(by_instance={str(s): calib[s].get("zones", {}) for s in seeds if calib[s] and calib[s].get("zones")},
@@ -261,6 +294,8 @@ def main(root):
     print(f"main: {main_v}  counted {len(cnt)} (ties {ties}, late losers {late}), refuting runs {m_ref}")
     print(f"control: {control_v} ({len(c_cnt)} counted), refuting runs {c_ref}")
     print(f"not completed: {len(not_completed)} of {planned}; procedure anomalies: {len(anomalies)}")
+    print(f"R writes against the race history: {len(res['r_writes_mismatches'])} mismatches; largest arrival gap "
+          f"{res['r_arrival_gap_max_tu']} tu")
     print(f"calibration fallbacks: {res['fallbacks']['total']}; transition zones (uV): {res['transition_zones']['widths_uV']}")
     return res
 

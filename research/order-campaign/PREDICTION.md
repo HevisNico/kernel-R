@@ -33,8 +33,14 @@ That was development, not preregistered. This file stands alone.
 
 ## In one page
 
-**The goal.** A learning cell takes part in stopping a race. Once both competitors can no longer be told apart by
-their arrival state, the cell's own ports still give the order.
+**Motivation (not what this campaign tests).** A learning material can write down the order of events by itself,
+with no clock, and only where events compete: its "seam". The map of what it remembers about order is the graph of
+its competitions, known before it learns. Where nothing competes, order is forgotten, and that is what makes the
+record certifiable.
+
+**What this campaign tests** is one seam: two cells racing through a record cell R. It tests whether, once the holder
+has made the loser learn late so that the two cells look the same, R's ports still give the order, as read by a
+verifier fixed in advance.
 
 **The claim tested** (§1). In transistor-level simulation (§2), among drawn A–B–R circuits that pass the noiseless
 calibration, the verifier tells two stories apart: a single winner whose loser was later made to write by its holder,
@@ -146,13 +152,24 @@ are those in the file's docstring and constants, frozen with it:
    **Race boundaries.** Reading A and B together, as in a race read, moves each one's boundary (by tens of µV on some
    circuits: the first rehearsal found circuits on which a cell placed 30 µV on the firing side of its single-read
    boundary stays silent when both are read). So A and B are also read together (both pulsed in slot 0, gate open,
-   no routing): B's boundary with A at its single-read boundary + 30 µV; then A's with B at that boundary + 30 µV;
-   then B's again with A at A's race boundary + 30 µV. These are the race boundaries.
+   no routing): B's boundary with A at its single-read boundary + 30 µV; then, in rounds, A's with B at B's latest
+   boundary + 30 µV and B's with A at that new boundary + 30 µV, until B's boundary moves by less than 10 µV (twice
+   the bisection resolution) from one round to the next. At most 4 rounds; an instance that has not converged by
+   then is ineligible. These are the race boundaries.
 2. **Read levels.** For each cell, the vfire step that would shift its sealed boundary by 0.25 and by 0.75 dose, by
    linear interpolation. dvf1 and dvf2 are the means over A and B. With that single pair applied, **both cells must
    move by 0.25 and 0.75 dose within ±0.05 dose**, at both levels.
 3. **R placement.** R's coincidence boundary (joint read of both ports at amplitude 0.49, sealed) and R's dose. R is
    placed 1.25 dose below its coincidence boundary.
+
+   **R's coincidence window.** At R's placement, gate open as in a race, R's two ports are pulsed at amplitude 0.49
+   with arrival gaps of 0, ±0.1, ±0.2, ±0.26, ±0.3, ±0.36, ±0.4, ±0.6, ±1.0 and ±1.5 tu. Each read must give one of
+   two outcomes: R fires and neither port writes (each change of `vstore` within 0.25 dose of zero), or R stays
+   silent and each port writes one dose (within 0.25 dose). Any other outcome makes the instance ineligible: for
+   instance R firing and still writing a port, which would make the written mark wrong in a race where both cells
+   fired (a behaviour seen in the CELL.md model beyond about 1.1 tu, not seen in SKY130 in development). So does a
+   firing gap outside the run of firing gaps around 0. The window (the widest firing gap of the grid on each side)
+   is recorded.
 4. **R's read amplitudes.** For each port, the smallest amplitude at which a read of that port alone fires at R's
    placement, sealed, at dvf1.
 5. **Configuration and checks.**
@@ -290,6 +307,11 @@ and each R port, whether it fired at level 1 (dvf1) and at level 2 (dvf2), with 
 - instances drawn, eligible, with both stories, not eligible (with causes), software failures and not calibrated;
 - out-of-count stories with their classes;
 - races in which R fired with fewer than two arrivals routed to it (flagged);
+- R's writes during the race, against the race history: on each port of R, the change of `vstore` between the start
+  and the end of the race, counted in that circuit's R dose (stage D), must be within 0.25 dose of the count the reference trace
+  predicts (one dose on port 1 for each race slot where A's arrival reached R and R stayed silent, likewise port 2
+  for B; none in a slot where R fired). Mismatches are listed, and the largest gap between R's two arrivals in a slot
+  is reported. This check reads only reference traces and does not change any verdict;
 - cells or ports that fire at level 2 but not at level 1 (the frozen verifier classes them as it is);
 - interrupted writes (temporary files), which are not anomalies;
 - the largest change, during the verify reads of each noisy run, of the voltage across each integrating capacitor
@@ -335,7 +357,8 @@ adds exactly one file; the final checks verify the line (§10).
 ## 9. Machines, records and barrier
 
 15 machines, K01–K15 (also 15 for a rehearsal, one seed each), each a fresh session starting from the draw commit and pushing to its own
-branch `research/order-campaign-<label>-Knn`. Each machine runs `run_machine.py Knn DRAW_<LABEL>.json` in the
+branch `research/order-campaign-<label>-<P8>-Knn`, P8 being the first 8 hex digits of the publishing commit (so each
+draw has its own branches, and a superseded rehearsal's branches never meet the next one's). Each machine runs `run_machine.py Knn DRAW_<LABEL>.json` in the
 background, following `MACHINE_PROMPT.md`. Only one copy runs at a time (a lock). After an interruption, the same
 command resumes (§4): if the machine's branch already holds a record, the work tree is brought to it and nothing
 published is recomputed. A failure to reach origin is never taken for a missing branch: the machine stops and is
@@ -365,7 +388,7 @@ started again later. Its steps, logged in `machine_log/Knn.txt`:
 - **The cutoff.** The machines' phase ends when every machine has printed `finished` or has stopped after the same
   error twice, or 6 hours after the first machine session was started, whichever comes first. The machine sessions
   are then stopped, and `cutoff.py <label> D` records the tip of every record branch in `CUTOFF_<LABEL>.json`, in a
-  commit whose parent is the draw commit D and which adds only that file, on `research/order-campaign-<label>-cutoff`
+  commit whose parent is the draw commit D and which adds only that file, on `research/order-campaign-<label>-<P8>-cutoff`
   (pushed after the owner's go). The regeneration and the checks read every record branch at that commit only;
   later pushes are ignored.
 - A machine with no record branch at the cutoff is lost: its instances are reported as not calibrated. A machine
@@ -380,7 +403,7 @@ the machine check on its own host (if that fails, nothing is regenerated and the
 is then run on another host). **End of the regeneration phase:** a machine whose regeneration has failed with the
 same error on two hosts, or whose regeneration commit is dated more than 3 hours after the cutoff commit, has its
 regeneration missing, and the checks below remove the machine. It reads that machine's files at its cutoff commit and pushes `regen/Knn.json` (with
-its host check) to `research/order-campaign-<label>-regen-Knn`:
+its host check) to `research/order-campaign-<label>-<P8>-regen-Knn`:
 - the machine's first eligible instance in draw order (or, if none, its first drawn instance with a published
   calibration) is calibrated again; its `CALIB.json` must equal the published one except for the field `seconds`,
   and its `race.json` must be byte-identical;
@@ -436,7 +459,8 @@ consequence:
   - a software failure;
   - a regeneration or reference-replay mismatch, a removed or lost machine, or a failed global check;
   - a time-limit hit;
-  - an analysis crash or an accounting mismatch.
+  - an analysis crash or an accounting mismatch;
+  - a mismatch between R's writes and the race history (§7, "Also reported").
 
   An ineligible instance is not a failure.
 - **A new freeze** is made on the same branch, after the superseded line: its first commit moves the superseded

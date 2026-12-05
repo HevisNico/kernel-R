@@ -2,7 +2,8 @@
 
   run_machine.py Knn DRAW_<LABEL>.json [cores=N]
 
-The machine's branch is research/order-campaign-<label>-Knn (label from the draw file: "rehearsal", "campaign", ...).
+The machine's branch is research/order-campaign-<label>-<publishing commit, 8 hex>-Knn (label and publishing commit
+from the draw file).
 Only one copy runs at a time (a lock on machine_log/Knn.lock; a second copy exits at once).
 
 Steps (PREDICTION.md §9), each skipped if its result is already there, so that the same command resumes after an
@@ -42,6 +43,12 @@ def sh(cmd, check=True, **kw):
     return subprocess.run(cmd, cwd=REPO, check=check, capture_output=True, text=True, **kw)
 
 
+def branch_name(label, publish, part):
+    """research/order-campaign-<label>-<first 8 hex of the publishing commit>-<part> (part: Knn, cutoff, regen-Knn):
+    each draw has its own branches, so a superseded rehearsal's branches never meet the next one's."""
+    return f"research/order-campaign-{label}-{publish[:8]}-{part}"
+
+
 def fetch_main():
     """A fresh session's clone can be shallow and detached, with no origin/main: fetch it (deepened enough to hold the
     owner's commits when the clone is shallow; a full clone is not made shallow)."""
@@ -58,9 +65,9 @@ def identity():
 
 
 class Machine:
-    def __init__(self, machine, draw, logf=None):
+    def __init__(self, machine, draw, logf=None, part=None):
         self.machine, self.draw = machine, draw
-        self.branch = f"research/order-campaign-{draw['label']}-{machine}"
+        self.branch = branch_name(draw["label"], draw["commit"], part or machine)
         self.logf = logf or HERE / "machine_log" / f"{machine}.txt"
 
     def log(self, msg):
@@ -77,7 +84,8 @@ class Machine:
             p = sh(["git", "ls-remote", "--exit-code", "origin", f"refs/heads/{self.branch}"], check=False)
             if p.returncode == 2:
                 return False
-            if p.returncode == 0 and sh(["git", "fetch", "-q", "origin", self.branch], check=False).returncode == 0:
+            if p.returncode == 0 and sh(["git", "fetch", "-q", "origin", f"+refs/heads/{self.branch}:refs/remotes/origin/{self.branch}"],
+                                                  check=False).returncode == 0:
                 return True
             time.sleep(2 ** (i + 1))
         raise SystemExit(f"cannot reach origin for {self.branch}: run the same command again later")

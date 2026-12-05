@@ -19,7 +19,7 @@ arrival after a holder has made the loser write late, so that A and B can no lon
 4. **Machines** (15, about 2 h 10 each). Each machine session follows `MACHINE_PROMPT.md` and runs
    `run_machine.py Knn DRAW_<LABEL>.json`: machine check, noiseless calibration of its 3 circuits, calibration record,
    barrier, 9 noisy runs per eligible circuit, run record. Each pushes only to its own branch
-   `research/order-campaign-<label>-Knn`.
+   `research/order-campaign-<label>-<P8>-Knn`.
 5. **Cutoff** (`cutoff.py`): the state of every machine's branch is fixed in a commit; later pushes are ignored.
 6. **Regeneration** (15 fresh sessions, about 45 min): `regen_machine.py Knn` recalibrates one circuit and replays two
    runs of each machine, which must be identical.

@@ -200,12 +200,76 @@ Freeze F = 987976b9, rehearsal publishing 7f318d9c, draw 4bd1f5b4 (15 seeds, 15 
 - **Procedure failure:** a fresh session's clone is shallow and detached, with no origin/main; `identity()` failed
   at the first record commit on every machine (after stage D). Nothing was pushed. Fixed: `run_machine.py` and
   `cutoff.py` fetch main first (deepened when the clone is shallow).
-- **Machine checks:** the reference replay passed on the 14 hosts that reported (at start and at restart):
-  byte-identical results across fresh hosts.
-- **Stage D on 14 drawn circuits:** 12 eligible; 2 ineligible (74326, 76805), both "end-to-end checks failed:
+- **Machine checks:** the reference replay passed on all 15 hosts (at start and at restart): byte-identical results
+  across fresh hosts.
+- **Stage D on the 15 drawn circuits** (all 15 machines reported, K12 last): 13 eligible; 2 ineligible (K01 74326,
+  K14 76805), both "end-to-end checks failed:
   win_no_owner, late". Diagnosis on 74326: B placed 30 uV on the firing side of its single-read boundary fires when
   read alone but stays silent in the race (A read at the same time); it fires from 60 uV on that side. Reading A and
   B together moves the boundary by 30 to 60 uV on that circuit. Fixed: `calib_order.py` step 1b measures the race
   boundaries (A and B read together, `ordrive.pair_read`) and places A and B, and the end-to-end checks, relative to
   them.
 - PREDICTION.md §3 (race boundaries) and §11 (how a new freeze is made on the same branch).
+- After review: branch names carry the first 8 hex digits of the publishing commit
+  (`research/order-campaign-<label>-<P8>-Knn`, `-cutoff`, `-regen-Knn`), so a superseded rehearsal's branches never
+  meet the next one's and no branch ever has to be renamed or deleted; `check_campaign.py` unshallows its clone and
+  fetches the freeze line and the cutoff commit before checking.
+- Fresh sessions: `ngspice` fails to install until `apt-get update` has run; MACHINE_PROMPT step 0 runs it first.
+  The regeneration and the checks fetch the cutoff by its branch name (a fetch by commit can be refused) and check
+  that the branch tip is the cutoff commit.
+
+## R's coincidence window (5 Dec 2026)
+
+Concern (from the CELL.md model only): if A and B reach R more than about 1.1 tu apart, R fires but still writes the
+port that arrived first, which would make the written mark wrong in a race where both cells fired; the campaign did
+not flag it. Measured in SKY130, noiseless, R at its placement, gate open, both ports at 0.49, gap scan
+(`gapscan` in the session's scratchpad, then `ordrive.gap_read`):
+
+| circuit | R fires for gaps (tu) | outside the window | inside the window |
+|---|---|---|---|
+| 74326 | -0.30 to +0.32 | silent, each port one dose (-1.35 mV) | fires, no write (< 0.001 mV) |
+| 76805 | -0.30 to +0.32 | silent, -1.347 / -1.348 mV | fires, no write |
+| 53315 | -0.32 to +0.30 | silent, -1.357 / -1.354 mV | fires, no write |
+
+The transition is binary on all three: no read fired and wrote. Beyond the window R stays silent and both ports
+write, so the race is and_miss (out of count), not a wrong mark. Two checks are added so that the campaign would see
+the concern if it occurred:
+- **Stage D, step 3b** (`calib_order.py`): R's window read on a fixed grid of 19 gaps (to ±1.5 tu); any read that is
+  neither "fires, no write" nor "silent, one dose on each port", or a firing gap outside the run around 0, makes the
+  instance ineligible; the window is recorded (`r_window_tu`, `r_window_reads`).
+- **Analysis** (`analyze_campaign.py`, report only): R's writes during each noisy race against the race history in
+  the reference trace (dose count per port within 0.25 dose), and the largest arrival gap. On the 9 runs of the
+  local dress rehearsal: all agree (written ports -1.342 to -1.361 mV, others below 0.001 mV). A mismatch in the
+  rehearsal stops the campaign (§11).
+
+## Race boundaries: rounds until they converge (5 Dec 2026)
+
+On 76805 B's race boundary moved by 21.6 uV between its first scan (A at its single-read placement) and its second
+(A at its race placement), so one round was not shown to be enough. Step 1b now repeats the A then B scans until B
+moves by less than 10 uV (twice the bisection resolution: two scans of the same boundary from differently centred
+intervals can differ by up to one resolution step) from one round to the next, at most 4 rounds, otherwise the
+instance is ineligible. The first round is the previous procedure (same scans, same tags), so a circuit that already
+converged gives the same values.
+
+## After the audit of these changes (5 Dec 2026)
+
+- `regen_machine.py`: the start check accepted only HEAD = the draw commit, so a regeneration whose push was refused
+  could not be resumed (HEAD is then its kept record commit). It now requires the draw commit to be an ancestor of
+  HEAD with `DRAW_<LABEL>.json` unchanged.
+- Window gaps are all on the 0.02 tu time grid (±0.26 and ±0.36 instead of ±0.25 and ±0.35, which `snap` rounded),
+  so the recorded gaps are the applied ones.
+- The analysis counts R's writes in each instance's own R dose (`r_dose_mV`), not a fixed -1.35 mV, and reports a
+  trace without `vstore` instead of failing.
+- PREDICTION.md, "In one page": "The goal" is replaced by a motivation paragraph (marked as not what the campaign
+  tests) and "What this campaign tests" (wording agreed with the owner); it changes the frozen text's hash.
+- Tested on 76805 (dev session, patched code): **not eligible**, "b_pair5: transition zone of width 48 uV" (limit
+  10 uV). Round 1 left B moving by more than 10 uV; in round 2, B's race scan (A at its race placement) is
+  non-monotonic over 48 uV, wider than the 30 uV placement margin. This is the cause of the 21.6 uV difference seen
+  with the single round: on that circuit the race boundary is not sharp, and the frozen zone rule now refuses it
+  (in the first rehearsal's procedure it would have counted as eligible). The rounds completed so far are now kept in
+  CALIB.json when a round stops (`boundary_race_rounds`).
+- Final code, two full stage D runs: **74326** (the circuit that stopped the first rehearsal; dev session) eligible,
+  2353 s, race boundaries converged in 1 round (B moved 0.8 uV), window [-0.3, 0.3] tu, every window read clean
+  (fires with no write, or silent with 1.000-1.003 dose per port), 3 checks passed. **53315** (local) eligible,
+  2642 s, boundaries identical to its earlier one-round calibration (round 1 is the previous procedure), window
+  [-0.3, 0.3] tu, outside reads 0.999-1.000 dose. Step 3b adds about 6 min per circuit.
