@@ -3,6 +3,7 @@ import OrderSufficiency
 import OrderHidden
 import OrderTwoPort
 import OrderLocation
+import OrderKey
 
 /-! Axiom audit: every listed theorem must depend only on
 `propext`, `Classical.choice` and `Quot.sound` (no `sorryAx`). -/
@@ -76,3 +77,21 @@ import OrderLocation
 #print axioms OrderNecessity.Location.flagged_planFlagged
 #print axioms OrderNecessity.Location.diffCells_subset_planFlagged
 #print axioms OrderNecessity.Location.location_of_structural
+#print axioms OrderNecessity.OrderKey.X_reach
+#print axioms OrderNecessity.OrderKey.Y_reach
+#print axioms OrderNecessity.OrderKey.X_final
+#print axioms OrderNecessity.OrderKey.Y_final
+#print axioms OrderNecessity.OrderKey.X_ne_Y_iff
+#print axioms OrderNecessity.OrderKey.reach_iff
+#print axioms OrderNecessity.OrderKey.finals_iff
+#print axioms OrderNecessity.OrderKey.stepX
+#print axioms OrderNecessity.OrderKey.stepX_eq_Y_iff
+#print axioms OrderNecessity.OrderKey.key_works
+#print axioms OrderNecessity.OrderKey.only_keys
+#print axioms OrderNecessity.OrderKey.only_keys_sat
+#print axioms OrderNecessity.OrderKey.run_ne_of_lt
+#print axioms OrderNecessity.OrderKey.tamper
+#print axioms OrderNecessity.OrderKey.tamper_forever
+#print axioms OrderNecessity.OrderKey.lie_iff_sat
+#print axioms OrderNecessity.OrderKey.recover_X_iff
+#print axioms OrderNecessity.OrderKey.reach_Y_after
