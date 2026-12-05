@@ -3,8 +3,8 @@
   regen_machine.py Knn LABEL CUTOFFCOMMIT [cores=N]
 
 CUTOFF_<LABEL>.json is read at CUTOFFCOMMIT (cutoff.py); the machine's records are read at the commit it gives for
-research/order-campaign-<label>-Knn (never from a local copy, never from a later push). Writes regen/Knn.json and
-pushes it, once, as "Race-order campaign (<label>): Knn regeneration" on research/order-campaign-<label>-regen-Knn.
+research/order-campaign-<label>-<P8>-Knn (never from a local copy, never from a later push). Writes regen/Knn.json and
+pushes it, once, as "Race-order campaign (<label>): Knn regeneration" on research/order-campaign-<label>-<P8>-regen-Knn.
  1. Stage D: the machine's first eligible instance in draw order (or, if none is eligible, its first drawn instance
     with a published calibration) is calibrated again into regen/calib/ with the frozen code; its CALIB.json must
     equal the published one except for the field "seconds", and its race.json (if any) must be byte-identical.
@@ -22,6 +22,7 @@ comparison of step 2 matches. Only one copy runs at a time; resumable (each resu
 is kept in regen/Knn.partial.json).
 """
 import fcntl
+from concurrent.futures import ThreadPoolExecutor
 import json
 import subprocess
 import sys
@@ -29,7 +30,7 @@ from pathlib import Path
 
 import verify_blind
 from analyze_campaign import expected, wrong_winner
-from run_machine import Machine, REL
+from run_machine import Machine, REL, branch_name
 
 HERE = Path(__file__).resolve().parent
 ALL_RUNS = range(1, 10)
@@ -73,9 +74,16 @@ def replay(ref, s, n):
 
 
 def main(machine, label, cutoff_commit, cores):
-    git("fetch", "-q", "origin", f"research/order-campaign-{label}-cutoff", check=False)
+    draw = json.loads(show("HEAD", f"DRAW_{label.upper()}.json"))     # the session starts from the draw commit
+    cb = branch_name(label, draw["commit"], "cutoff")
+    git("fetch", "-q", "origin", f"+refs/heads/{cb}:refs/remotes/origin/{cb}")
+    if git("rev-parse", f"origin/{cb}").stdout.decode().strip() != cutoff_commit:
+        raise SystemExit(f"origin/{cb} is not the cutoff commit {cutoff_commit}: stop and report")
     cut = json.loads(show(cutoff_commit, f"CUTOFF_{label.upper()}.json"))
-    draw = json.loads(show(cut["draw_commit"], f"DRAW_{label.upper()}.json"))
+    # HEAD is the draw commit, or (on a rerun after a refused push) the regeneration commit kept on top of it
+    if git("merge-base", "--is-ancestor", cut["draw_commit"], "HEAD", check=False).returncode != 0 or \
+            git("diff", "--name-only", cut["draw_commit"], "HEAD", "--", f"{REL}/DRAW_{label.upper()}.json").stdout.strip():
+        raise SystemExit("this session does not start from the cutoff's draw commit: stop and report")
     seeds = draw["machines"][machine]
     (HERE / "regen").mkdir(exist_ok=True)
     lock = open(HERE / "regen" / f"{machine}.lock", "w")
@@ -90,7 +98,8 @@ def main(machine, label, cutoff_commit, cores):
     ref = cut["tips"].get(machine)
     if ref is None:
         raise SystemExit(f"{machine} had no record branch at the cutoff: the machine is lost; nothing to regenerate")
-    git("fetch", "-q", "origin", f"research/order-campaign-{label}-{machine}")
+    b = branch_name(label, draw["commit"], machine)
+    git("fetch", "-q", "origin", f"+refs/heads/{b}:refs/remotes/origin/{b}")
     part = HERE / "regen" / f"{machine}.partial.json"
     res = json.loads(part.read_text()) if part.exists() else dict(machine=machine, record=ref, host_check="passed")
 
@@ -136,27 +145,26 @@ def main(machine, label, cutoff_commit, cores):
     # 3. runs not completed at the cutoff
     if "not_completed_replays" not in res:
         res["not_completed_replays"], res["exposed"] = {}, []
-        for s in elig:
-            for n in ALL_RUNS:
-                if show(ref, f"runs/{s}/{n}.truth") is not None:
-                    continue
-                st, v, t = replay(ref, s, n)
-                rec = dict(status=st)
-                if st == "ok":
-                    story = json.loads(t.split(" ", 2)[2])["story"]
-                    cls = verify_blind.classify(verify_blind.parse(v)[1])
-                    kind = "owner" if n != 9 else "control"
-                    exp = expected(kind, story)
-                    refutes = (exp is not None and cls != exp) or (kind == "owner" and wrong_winner(story, cls)) \
-                        or (kind == "control" and cls in ("LATE_A", "LATE_B"))
-                    rec.update(story=story, cls=cls, would_refute=refutes)
-                    if refutes:
-                        res["exposed"].append(f"o{s}_{n}")
-                res["not_completed_replays"][f"o{s}_{n}"] = rec
-                save()
+        todo = [(s, n) for s in elig for n in ALL_RUNS if show(ref, f"runs/{s}/{n}.truth") is None]
+        with ThreadPoolExecutor(cores) as tp:      # in parallel, so that time-limit runs fit in the regeneration window
+            done = list(tp.map(lambda sn: replay(ref, *sn), todo))
+        for (s, n), (st, v, t) in zip(todo, done):
+            rec = dict(status=st)
+            if st == "ok":
+                story = json.loads(t.split(" ", 2)[2])["story"]
+                cls = verify_blind.classify(verify_blind.parse(v)[1])
+                kind = "owner" if n != 9 else "control"
+                exp = expected(kind, story)
+                refutes = (exp is not None and cls != exp) or (kind == "owner" and wrong_winner(story, cls)) \
+                    or (kind == "control" and cls in ("LATE_A", "LATE_B"))
+                rec.update(story=story, cls=cls, would_refute=refutes)
+                if refutes:
+                    res["exposed"].append(f"o{s}_{n}")
+            res["not_completed_replays"][f"o{s}_{n}"] = rec
+            save()
     res["passed"] = bool(res["stage_d"]["ok"]) and all(r["ok"] for r in res["runs"].values())
     (HERE / "regen" / f"{machine}.json").write_text(json.dumps(res, indent=1))
-    dst = Machine(machine, dict(draw, label=f"{label}-regen"), logf=HERE / "regen" / f"{machine}.txt")
+    dst = Machine(machine, draw, logf=HERE / "regen" / f"{machine}.txt", part=f"regen-{machine}")
     dst.record([f"{REL}/regen/{machine}.json", f"{REL}/regen/{machine}.host_check.json"],
                f"Race-order campaign ({label}): {machine} regeneration")
     print("REGENERATION", machine, "passed" if res["passed"] else "FAILED", "exposed:", res["exposed"], flush=True)

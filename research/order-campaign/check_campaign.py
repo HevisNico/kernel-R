@@ -48,7 +48,7 @@ FROZEN = ["ordeck.py", "ordrive.py", "shim.c", "verify_blind.py", "calib_order.p
           "check_campaign.py", "cutoff.py", "MACHINE_PROMPT.md", "reference/ref56047.out",
           "reference/ref56047_race.json"]
 SHARED = ["research/layered-networks/session.py", "research/layered-networks/deck.py",
-          "research/layered-networks/config.json", "research/circuit/cell.spice", "research/circuit/noise.json",
+          "research/layered-networks/config.json", "research/circuit/cell.spice", "research/circuit/blocks.spice", "research/circuit/noise.json",
           "research/circuit/spiceinit.txt"]
 SIZES = {"campaign": (45, 15), "rehearsal": (15, 15), "rehearsal2": (15, 15)}
 REHEARSALS_BEFORE = {"rehearsal": 0, "rehearsal2": 1, "campaign": None}   # None: at least one
@@ -127,8 +127,16 @@ def check(label, freeze, publish, draw_c, cutoff_c, root, local_test=False):
         raise SystemExit(f"{root} is not empty")
     root.mkdir(parents=True, exist_ok=True)
     L = label.upper()
-    git("fetch", "-q", "origin", f"research/order-campaign-{label}-cutoff", check=False)
-    out = dict(abort=[], removed={}, lost=[], not_calibrated={}, exposed=[], restart_check_failures={})
+    # a fresh session's clone can be shallow: make it complete, and fetch the freeze line and the cutoff commit
+    if git("rev-parse", "--is-shallow-repository").stdout.decode().strip() == "true":
+        git("fetch", "-q", "--unshallow", "origin")
+    git("fetch", "-q", "origin", "+refs/heads/research/order-campaign-freeze:refs/remotes/origin/research/order-campaign-freeze",
+        check=False)
+    pub8 = publish[:8]
+    cb = f"research/order-campaign-{label}-{pub8}-cutoff"
+    git("fetch", "-q", "origin", f"+refs/heads/{cb}:refs/remotes/origin/{cb}", check=False)
+    out = dict(abort=[], removed={}, lost=[], not_calibrated={}, exposed=[], restart_check_failures={},
+               barrier_restorations={})
     fz = json.loads(blob(freeze, f"{REL}/FREEZE.json") or b"{}")
     if fz != manifest(freeze):
         out["abort"].append("FREEZE.json does not match the freeze commit")
@@ -154,6 +162,8 @@ def check(label, freeze, publish, draw_c, cutoff_c, root, local_test=False):
         if re_draw["seeds"] != draw["seeds"] or draw["machines"] != {f"K{j + 1:02d}": re_draw["seeds"][j::m]
                                                                        for j in range(m)}:
             out["abort"].append("the draw does not rebuild identically")
+    if git("rev-parse", f"origin/{cb}", check=False).stdout.decode().strip() != cutoff_c:
+        out["abort"].append(f"the tip of {cb} is not the cutoff commit")
     if cut.get("draw_commit") != draw_c:
         out["abort"].append("the cutoff is not of this draw commit")
     for k, seeds in draw.get("machines", {}).items():
@@ -163,7 +173,8 @@ def check(label, freeze, publish, draw_c, cutoff_c, root, local_test=False):
             for s in seeds:
                 out["not_calibrated"][str(s)] = "machine lost"
             continue
-        git("fetch", "-q", "origin", f"research/order-campaign-{label}-{k}", check=False)
+        mb = f"research/order-campaign-{label}-{pub8}-{k}"
+        git("fetch", "-q", "origin", f"+refs/heads/{mb}:refs/remotes/origin/{mb}", check=False)
         reasons = []
         if git("merge-base", "--is-ancestor", draw_c, ref, check=False).returncode != 0:
             reasons.append("record branch does not start from the draw commit")
@@ -185,16 +196,26 @@ def check(label, freeze, publish, draw_c, cutoff_c, root, local_test=False):
             reasons.append("its last machine check at restart did not pass")   # (a later checked host) removes
         elif not all(passed):
             out["restart_check_failures"][k] = [Path(f).name for f, ok in zip(sorted(restarts), passed) if not ok]
-        rbr = f"research/order-campaign-{label}-regen-{k}"
-        if git("fetch", "-q", "origin", rbr, check=False).returncode != 0:
+        log = (blob(ref, f"{REL}/machine_log/{k}.txt") or b"").decode(errors="replace").splitlines()
+        if [l for l in log if "BARRIER" in l]:    # a calibration restored by the barrier: reported (§11 stop rule)
+            out["barrier_restorations"][k] = [l for l in log if "BARRIER" in l]
+        rbr = f"research/order-campaign-{label}-{pub8}-regen-{k}"
+        if git("fetch", "-q", "origin", f"+refs/heads/{rbr}:refs/remotes/origin/{rbr}", check=False).returncode != 0:
             reasons.append("regeneration missing")
         else:
             rg = blob(f"origin/{rbr}", f"{REL}/regen/{k}.json")
             rg = json.loads(rg) if rg else {}
             late = int(git("log", "-1", "--format=%ct", f"origin/{rbr}").stdout) - \
                 int(git("log", "-1", "--format=%ct", cutoff_c).stdout) > 3 * 3600
+            rsub = git("log", "--format=%s", f"{draw_c}..origin/{rbr}").stdout.decode().splitlines()
+            rbad = [p for p, h in manifest(f"origin/{rbr}").items() if h != fz.get(p)]
             if late:
                 reasons.append("regeneration pushed more than 3 hours after the cutoff commit (missing)")
+            elif git("merge-base", "--is-ancestor", draw_c, f"origin/{rbr}", check=False).returncode != 0 or \
+                    rsub != [f"Race-order campaign ({label}): {k} regeneration"]:
+                reasons.append(f"regeneration branch is not one regeneration commit on the draw commit: {rsub}")
+            elif rbad:
+                reasons.append(f"regeneration made with frozen files that differ: {rbad}")
             elif rg.get("record") != ref:
                 reasons.append("regeneration missing or not of the cutoff commit")
             elif not rg.get("passed"):

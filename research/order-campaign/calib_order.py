@@ -13,11 +13,23 @@ Every read is noiseless and uses the instance's mismatch seed (ordrive.calib_rea
  3. R: the coincidence boundary (highest vinit at which a joint read of both ports at amplitude AMP_AND fires,
     sealed, dvf = 0); R's dose (one AMP_AND pulse on port 1, gate open, silent, near R's placement); R placed
     R_RESERVE dose below its coincidence boundary.
+ 3b. R's coincidence window: R at its placement, gate open, its two ports pulsed at AMP_AND with each arrival gap of
+    GAPS (tu; port 2 later, negative: port 1 later). Each read must be one of two outcomes: R fires and neither port
+    writes (each change of vstore within WRITE_TOL dose of zero), or R stays silent and each port writes one dose
+    (within WRITE_TOL of R's dose). Any other outcome (for instance R firing and a port writing) makes the instance
+    ineligible, and so does a firing gap outside the run of firing gaps around 0. The window (the widest firing gap
+    of the grid on each side) is recorded.
  4. R's read amplitudes: for each port, the smallest amplitude at which a read of that port alone fires at R's
     placement, sealed, at dvf1 (a blank port sits on its boundary at level 1, +0.25 dose at dvf = 0).
- 5. Race configuration: A and B each PLACE above their open boundary (silent side), R as in 3, amplitudes and levels
+ 1b. Race boundaries: A and B are read together, as in a race read (both pulsed in slot 0, gate open, no routing),
+    because reading them together moves each one's boundary (by tens of uV on some circuits). B's boundary with A at
+    its single-read boundary + PLACE; then, in rounds, A's with B at B's latest boundary + PLACE and B's with A at
+    that new boundary + PLACE, until B's boundary moves by less than CONV from one round to the next (at most
+    MAX_ROUNDS rounds; otherwise the instance is ineligible). A and B read together at their race boundaries + PLACE
+    must both be silent.
+5. Race configuration: A and B each PLACE above their race boundary (silent side), R as in 3, amplitudes and levels
     as above. Three noiseless end-to-end runs: a tie (expected TIE), A wins with no owner (B placed PLACE below its
-    boundary; expected WIN_A) and the same with a late loser (expected LATE_A). Each must give its expected class
+    race boundary; expected WIN_A) and the same with a late loser (expected LATE_A). Each must give its expected class
     with the frozen verifier, and the verify reads must change no stored voltage by more than VERIFY_DRIFT.
 Every boundary is found by bisection to VTOL (vinit) or ATOL (amplitude), starting in a fixed narrow interval and
 falling back to a fixed wide one when the narrow interval's ends do not bracket it (bisect). The intervals and the
@@ -26,7 +38,7 @@ result is reproducible; other intervals would change it only within the bisectio
 is allowed up to ZONE_AB (A and B scans: 10 uV) and ZONE_R (R's coincidence boundary: 20 uV), and the boundary is
 the zone's midpoint. For R's read amplitudes, any observed non-monotonicity makes the instance ineligible; a
 monotonic bracket is accepted at the existing amplitude resolution (ATOL). A wider zone makes the instance ineligible. A and B
-are placed at their open boundary + PLACE, and a noiseless read at that point must be silent.
+are placed at their race boundary + PLACE (step 1b), and a noiseless read of both together there must be silent.
 The instance is eligible if every step succeeds within these rules; otherwise CALIB.json records the step and cause.
 """
 import json
@@ -49,6 +61,11 @@ AMP_AND, AMP_OWNER, AMP_RACE, AMP_VERIFY = 0.49, 0.95, 1.0, 1.0
 VERIFY_DRIFT = 2e-6          # V
 VTOL, ATOL = 5e-6, 0.0005    # bisection resolution: vinit (V), amplitude
 K_CELL, K_JOINT, K_AMP = 2, 4, 2   # probes per bisection round (A/B scans, R coincidence, R amplitudes): fixed rules
+K_PAIR = 4                         # probes per round of the race-boundary scans (A and B read together)
+CONV, MAX_ROUNDS = 10e-6, 4         # race boundaries (step 1b): convergence (V; twice VTOL) and most rounds
+GAPS = (-1.5, -1.0, -0.6, -0.4, -0.36, -0.3, -0.26, -0.2, -0.1, 0.0, 0.1, 0.2, 0.26, 0.3, 0.36, 0.4, 0.6, 1.0, 1.5)
+                                   # tu; all on the 0.02 tu time grid (snap), so each is the gap actually applied
+WRITE_TOL = 0.25                   # dose: R's window reads (step 3b)
 ZONE_AB, ZONE_R, ZONE_AMP = 10e-6, 20e-6, None   # widest transition zone allowed: A and B scans, R coincidence, R
                                                   # read amplitudes (None: any non-monotonicity is ineligible); see bisect
 # Search intervals, the same for every instance (narrow first, wide on fallback; see bisect). The narrow intervals of
@@ -57,7 +74,7 @@ ZONE_AB, ZONE_R, ZONE_AMP = 10e-6, 20e-6, None   # widest transition zone allowe
 N_VINIT, W_VINIT = (0.3825, 0.3865), (0.375, 0.395)   # V: A and B open boundaries, R coincidence boundary
 N_AMP, W_AMP = (0.90, 1.05), (0.80, 1.20)             # R port read amplitudes
 RULES = dict(DVF_PROBE=DVF_PROBE, TOL=TOL, R_RESERVE=R_RESERVE, PLACE=PLACE, AMP_AND=AMP_AND, AMP_OWNER=AMP_OWNER,
-             AMP_RACE=AMP_RACE, AMP_VERIFY=AMP_VERIFY, VERIFY_DRIFT=VERIFY_DRIFT, VTOL=VTOL, ATOL=ATOL, K_CELL=K_CELL, K_JOINT=K_JOINT, K_AMP=K_AMP, ZONE_AB=ZONE_AB, ZONE_R=ZONE_R, ZONE_AMP=ZONE_AMP,
+             AMP_RACE=AMP_RACE, AMP_VERIFY=AMP_VERIFY, VERIFY_DRIFT=VERIFY_DRIFT, VTOL=VTOL, ATOL=ATOL, K_PAIR=K_PAIR, CONV=CONV, MAX_ROUNDS=MAX_ROUNDS, GAPS=GAPS, WRITE_TOL=WRITE_TOL, K_CELL=K_CELL, K_JOINT=K_JOINT, K_AMP=K_AMP, ZONE_AB=ZONE_AB, ZONE_R=ZONE_R, ZONE_AMP=ZONE_AMP,
              N_VINIT=N_VINIT, W_VINIT=W_VINIT, N_AMP=N_AMP, W_AMP=W_AMP)
 
 
@@ -69,6 +86,19 @@ class Ineligible(Exception):
 def fire_cell(seed, cell, v, dvf, opened, tag):
     lat, _, _ = ordrive.calib_read(f"d{seed}_{tag}", seed, cell, 1, AMP_RACE, v, dvf, 0, opened)
     return lat is not None
+
+
+def fire_pair(seed, cell, v, other_v, tag):
+    va, vb = (v, other_v) if cell == "a" else (other_v, v)
+    return ordrive.pair_read(f"d{seed}_{tag}", seed, va, vb)[cell] is not None
+
+
+def pair_latencies(seed, va, vb, tag):
+    return ordrive.pair_read(f"d{seed}_{tag}", seed, va, vb)
+
+
+def window_read(seed, vr, gap, tag):
+    return ordrive.gap_read(f"d{seed}_{tag}", seed, vr, AMP_AND, gap)
 
 
 def fire_joint(seed, v, tag):
@@ -173,10 +203,31 @@ def calibrate(seed, cores=4):
                 dose[c] = -dmv * 1e-3
             out.update(boundary_open=bo, boundary_sealed0=s0, boundary_probe=sp, dose_mV={c: dose[c] * 1e3 for c in "ab"})
 
-            fs = {c: pool.submit(fire_cell, seed, c, bo[c] + PLACE, 0.0, True, f"{c}_place") for c in "ab"}
-            for c in "ab":
-                if fs[c].result():
-                    raise Ineligible(f"{c}: fires at its placement (open boundary + {PLACE:.3g} V), noiseless")
+            out["step"] = "1b race boundaries of A and B (read together, as in the race)"
+
+            def pairscan(cell, other_v, center, tag):
+                b = bisect(pool, fire_pair, lambda x, t: (seed, cell, x, other_v, t),
+                           (center - 300e-6, center + 100e-6), (center - 0.002, center + 0.001), VTOL, K_PAIR,
+                           f"{cell}_{tag}", log, ZONE_AB)
+                return b["mid"]
+            rb1 = pairscan("b", bo["a"] + PLACE, bo["b"], "pair1")      # B, with A read at its single-read placement
+            hist, ra, rb = [{"b": rb1}], bo["a"], rb1
+            out.update(boundary_race_b_first=rb1, boundary_race_rounds=hist)    # kept even if a round stops
+            for i in range(MAX_ROUNDS):
+                ra = pairscan("a", rb + PLACE, ra, f"pair{2 * i + 2}")      # A, with B at B's latest placement
+                hist.append({"a": ra})
+                rb_new = pairscan("b", ra + PLACE, rb, f"pair{2 * i + 3}")  # B, with A at that new placement
+                hist[-1]["b"] = rb_new
+                moved, rb = abs(rb_new - rb), rb_new
+                if moved < CONV:
+                    break
+            race = {"a": ra, "b": rb}
+            out.update(boundary_race=race)
+            if moved >= CONV:
+                raise Ineligible(f"race boundaries: B still moves by {moved * 1e6:.1f} uV after {MAX_ROUNDS} rounds")
+            lat = pool.submit(pair_latencies, seed, race["a"] + PLACE, race["b"] + PLACE, "pair_place").result()
+            if lat["a"] is not None or lat["b"] is not None:
+                raise Ineligible(f"a fire at the placement (race boundary + {PLACE:.3g} V, read together): {lat}")
 
             out["step"] = "2 read levels"
             ideal = {c: {str(t): DVF_PROBE * t * dose[c] / (s0[c] - sp[c]) for t in (0.25, 0.75)} for c in "ab"}
@@ -203,6 +254,26 @@ def calibrate(seed, cores=4):
             vr = rb - R_RESERVE * dose_r
             out.update(r_coincidence_boundary=rb, r_dose_mV=dose_r * 1e3, r_vinit=vr)
 
+            out["step"] = "3b R coincidence window"
+            reads = list(pool.map(window_read, [seed] * len(GAPS), [vr] * len(GAPS), GAPS,
+                                  [f"r_gap{g:+.2f}" for g in GAPS]))
+            win = []
+            for g, (lat, w1, w2) in zip(GAPS, reads):
+                d1, d2 = w1 / -dose_r, w2 / -dose_r
+                win.append(dict(gap_tu=g, fired=lat, doses_port1=round(d1, 4), doses_port2=round(d2, 4)))
+                fire_ok = lat is not None and abs(d1) <= WRITE_TOL and abs(d2) <= WRITE_TOL
+                silent_ok = lat is None and abs(d1 - 1) <= WRITE_TOL and abs(d2 - 1) <= WRITE_TOL
+                if not (fire_ok or silent_ok):
+                    out["r_window_reads"] = win
+                    raise Ineligible(f"R: gap {g} tu gives neither a fire without writes nor two writes without a fire "
+                                     f"(latency {lat}, {d1:.3f} and {d2:.3f} dose)")
+            fired = [w["gap_tu"] for w in win if w["fired"] is not None]
+            run = [g for g in GAPS if min(fired, default=0) <= g <= max(fired, default=0)]
+            if 0.0 not in fired or fired != run:
+                out["r_window_reads"] = win
+                raise Ineligible(f"R: the firing gaps {fired} are not one run around 0")
+            out.update(r_window_reads=win, r_window_tu=[min(fired), max(fired)])
+
             out["step"] = "4 R read amplitudes"
             fs = {p: th.submit(bisect, pool, fire_port, lambda x, t, p=p: (seed, p, vr, dvf1, x, t), N_AMP, W_AMP, ATOL,
                                K_AMP, f"r{p}_amp", log, ZONE_AMP, False) for p in (1, 2)}
@@ -210,10 +281,10 @@ def calibrate(seed, cores=4):
             out.update(amp_r1=amp[1], amp_r2=amp[2])
 
             out["step"] = "5 end-to-end checks"
-            cfg = dict(seed=seed, story="late", NR=3, K=3, vinit={"a": bo["a"] + PLACE, "b": bo["b"] + PLACE, "r": vr},
+            cfg = dict(seed=seed, story="late", NR=3, K=3, vinit={"a": race["a"] + PLACE, "b": race["b"] + PLACE, "r": vr},
                        amp_race=AMP_RACE, amp_and=AMP_AND, amp_owner=AMP_OWNER, amp_verify=AMP_VERIFY,
                        amp_r1=amp[1], amp_r2=amp[2], dvf1=dvf1, dvf2=dvf2)
-            win = dict(cfg, vinit={"a": bo["a"] + PLACE, "b": bo["b"] - PLACE, "r": vr})
+            win = dict(cfg, vinit={"a": race["a"] + PLACE, "b": race["b"] - PLACE, "r": vr})
             checks = {"tie": (cfg, "TIE"), "win_no_owner": (dict(win, story="none"), "WIN_A"), "late": (win, "LATE_A")}
             fs = {n: pool.submit(e2e, seed, f"e2e_{n}", c) for n, (c, _) in checks.items()}
             out["checks"] = {}

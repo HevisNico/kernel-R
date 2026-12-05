@@ -2,7 +2,7 @@
 
   run_instance.py SEED record=REF [cores=N]
 
-Barrier: REF is the remote ref of this machine's calibration record (e.g. origin/research/order-campaign-K01). The
+Barrier: REF is the remote ref of this machine's calibration record (e.g. origin/research/order-campaign-<label>-<P8>-K01). The
 ref is fetched, and calib/SEED/CALIB.json and calib/SEED/race.json must be byte-identical to the files in it; a local
 copy that differs is restored from the record (and the restoration printed), so the runs always use the published
 calibration. A run is never rerun: a run with any file already written (verify, seedcheck, truth or failed) is
@@ -45,7 +45,8 @@ def barrier(seed, ref):
     """The calibration files must be those of the published record. A local file that differs (for instance written
     late by an orphaned process) is restored from the record, and the restoration is printed (machine log)."""
     remote, _, branch = ref.partition("/")
-    subprocess.run(["git", "fetch", "-q", remote, branch], cwd=HERE, check=True)
+    subprocess.run(["git", "fetch", "-q", remote, f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}"], cwd=HERE,
+                   check=True)    # explicit refspec: a fresh clone's fetch refspec may not cover this branch
     for f in ("CALIB.json", "race.json"):
         rel = f"research/order-campaign/calib/{seed}/{f}"
         pub = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=HERE, capture_output=True, check=True).stdout

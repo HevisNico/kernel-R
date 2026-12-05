@@ -245,6 +245,44 @@ def calib_read(name, seed, x, p, amp, vin, dvf, slot=1, opened=False):
     return f.get(x), dmv, v0
 
 
+def pair_read(name, seed, va, vb, slot=0, amp=1.0):
+    """One noiseless read of A and B together (port 1, amplitude amp, gate open, vfire unchanged, no routing), as in
+    a race read: A at vinit va, B at vb, R out of the way. Returns the latencies {"a": tu or None, "b": tu or None}."""
+    c = dict(NR=0, K=0, dvf1=0.0, dvf2=0.0, seed=seed, vinit={"a": va, "b": vb, "r": 0.3895})
+    T = snap(FIRST + slot * SLOT)
+    r = Run(name, c, horizon=(T + 8 * TU, dict(tsw1=1.0, tsw2=1.0)))
+    r.ses.run(T - 3 * TU)
+    for y in "abr":
+        r.gate(y, True)
+    r.pulse("a", 1, T, amp)
+    r.pulse("b", 1, T, amp)
+    f = r.watch("ab", T, T + 1.5 * TU)
+    r.ses.run(r.stop)
+    r.ses.close()
+    return {"a": f.get("a"), "b": f.get("b")}
+
+
+def gap_read(name, seed, vin_r, amp, gap):
+    """One noiseless read of R's coincidence window: R's two ports pulsed at amplitude amp, port 2 later than port 1
+    by `gap` tu (negative: port 1 later), R at vinit vin_r, gate open as in a race, slot 1. Returns (R's latency in tu
+    after the first pulse or None, the change of vstore on port 1 and on port 2 in V)."""
+    c = dict(NR=0, K=0, dvf1=0.0, dvf2=0.0, seed=seed, vinit={"a": 0.3895, "b": 0.3895, "r": vin_r})
+    T = snap(FIRST + SLOT)
+    t1, t2 = (T, snap(T + gap * TU)) if gap >= 0 else (snap(T - gap * TU), T)
+    r = Run(name, c, horizon=(T + 10 * TU, dict(tsw1=1.0, tsw2=1.0)))
+    r.ses.run(T - 3 * TU)
+    for y in "abr":
+        r.gate(y, True)
+    v0 = r.vstore()
+    r.pulse("r", 1, t1, amp)
+    r.pulse("r", 2, t2, amp)
+    f = r.watch("r", T, max(t1, t2) + 2.6 * TU)
+    r.ses.run(r.stop)
+    v1 = r.vstore()
+    r.ses.close()
+    return f.get("r"), v1["r1"] - v0["r1"], v1["r2"] - v0["r2"]
+
+
 def joint_read(name, seed, vin_r, amp, dvf=0.0):
     """One noiseless joint read of R's two ports (the coincidence of the race), R at vinit vin_r, slot 1, sealed."""
     c = dict(NR=0, K=0, dvf1=dvf, dvf2=dvf, seed=seed, vinit={"a": 0.3895, "b": 0.3895, "r": vin_r})

@@ -33,8 +33,14 @@ That was development, not preregistered. This file stands alone.
 
 ## In one page
 
-**The goal.** A learning cell takes part in stopping a race. Once both competitors can no longer be told apart by
-their arrival state, the cell's own ports still give the order.
+**Motivation (not what this campaign tests).** A learning material can write down the order of events by itself,
+with no clock, and only where events compete: its "seam". The map of what it remembers about order is the graph of
+its competitions, known before it learns. Where nothing competes, order is forgotten, and that is what makes the
+record certifiable.
+
+**What this campaign tests** is one seam: two cells racing through a record cell R. It tests whether, once the holder
+has made the loser learn late so that the two cells look the same, R's ports still give the order, as read by a
+verifier fixed in advance.
 
 **The claim tested** (§1). In transistor-level simulation (§2), among drawn A–B–R circuits that pass the noiseless
 calibration, the verifier tells two stories apart: a single winner whose loser was later made to write by its holder,
@@ -142,22 +148,40 @@ are those in the file's docstring and constants, frozen with it:
 1. **Boundaries of A and B** (port 1, amplitude 1.0, slot 0). A boundary is the highest stored voltage that fires.
    It is measured with the gate open, and with the gate sealed at dvf = 0 and at the probe step −0.0146 V. Each
    cell's dose is measured on one silent open read.
+
+   **Race boundaries.** Reading A and B together, as in a race read, moves each one's boundary (by tens of µV on some
+   circuits: the first rehearsal found circuits on which a cell placed 30 µV on the firing side of its single-read
+   boundary stays silent when both are read). So A and B are also read together (both pulsed in slot 0, gate open,
+   no routing): B's boundary with A at its single-read boundary + 30 µV; then, in rounds, A's with B at B's latest
+   boundary + 30 µV and B's with A at that new boundary + 30 µV, until B's boundary moves by less than 10 µV (twice
+   the bisection resolution) from one round to the next. At most 4 rounds; an instance that has not converged by
+   then is ineligible. These are the race boundaries.
 2. **Read levels.** For each cell, the vfire step that would shift its sealed boundary by 0.25 and by 0.75 dose, by
    linear interpolation. dvf1 and dvf2 are the means over A and B. With that single pair applied, **both cells must
    move by 0.25 and 0.75 dose within ±0.05 dose**, at both levels.
 3. **R placement.** R's coincidence boundary (joint read of both ports at amplitude 0.49, sealed) and R's dose. R is
    placed 1.25 dose below its coincidence boundary.
+
+   **R's coincidence window.** At R's placement, gate open as in a race, R's two ports are pulsed at amplitude 0.49
+   with arrival gaps of 0, ±0.1, ±0.2, ±0.26, ±0.3, ±0.36, ±0.4, ±0.6, ±1.0 and ±1.5 tu. Each read must give one of
+   two outcomes: R fires and neither port writes (each change of `vstore` within 0.25 dose of zero), or R stays
+   silent and each port writes one dose (within 0.25 dose). Any other outcome makes the instance ineligible: for
+   instance R firing and still writing a port, which would make the written mark wrong in a race where both cells
+   fired (a behaviour seen in the CELL.md model beyond about 1.1 tu, not seen in SKY130 in development). So does a
+   firing gap outside the run of firing gaps around 0. The window (the widest firing gap of the grid on each side)
+   is recorded.
 4. **R's read amplitudes.** For each port, the smallest amplitude at which a read of that port alone fires at R's
    placement, sealed, at dvf1.
 5. **Configuration and checks.**
-   - A and B are placed 30 µV above their open boundary (silent side). A noiseless read at that point must be silent.
+   - A and B are placed 30 µV above their race boundary (silent side). A noiseless read of both together at that point
+     must leave both silent.
    - Three noiseless end-to-end runs must give their expected class with the frozen verifier: a tie (`TIE`), A wins
-     with no owner (`WIN_A`), and A wins with a late loser (`LATE_A`).
+     with no owner (`WIN_A`, B placed 30 µV below its race boundary), and A wins with a late loser (`LATE_A`).
    - The verify reads of those three runs must change no stored voltage by more than 2 µV.
 
 **Bisection.** Every boundary is found by bisection to 5 µV (stored voltage) or 0.0005 (amplitude). The search
-intervals (a fixed narrow one first, a fixed wide one on fallback) and the number of probes per round (2 for A and B,
-4 for R's coincidence, 2 for R's amplitudes) are frozen rules, so the result does not depend on the machine.
+intervals (a fixed narrow one first, a fixed wide one on fallback) and the number of probes per round (2 for A and B read alone,
+4 for A and B read together, 4 for R's coincidence, 2 for R's amplitudes) are frozen rules, so the result does not depend on the machine.
 - Every probe and every fallback is logged.
 - A search ends when its bracket is within the resolution. It also ends if a round leaves a transition zone's outer
   probes unchanged, or after 40 rounds. How each search ended is logged.
@@ -272,8 +296,8 @@ and each R port, whether it fired at level 1 (dvf1) and at level 2 (dvf2), with 
     - at most 5 % of the planned runs are not completed;
     - no procedure anomaly on the instances that count (a removed machine's anomalies are reported only);
     - no failure exposed by the regeneration (§10);
-    - the instances of machines removed by §10 are left out of these counts, of the planned runs and of the 5 %,
-      but any refutation their runs hold is kept;
+    - the instances of machines removed by §10 are left out of these counts but stay in the 5 % (their planned and
+      not-completed runs count), and any refutation their runs hold is kept;
   - NOT REACHED otherwise.
 - **Control**: REFUTED or PASSED (n counted).
 - A failed check never turns an observed refutation into anything else. If the analysis cannot run to its end,
@@ -283,6 +307,11 @@ and each R port, whether it fired at level 1 (dvf1) and at level 2 (dvf2), with 
 - instances drawn, eligible, with both stories, not eligible (with causes), software failures and not calibrated;
 - out-of-count stories with their classes;
 - races in which R fired with fewer than two arrivals routed to it (flagged);
+- R's writes during the race, against the race history: on each port of R, the change of `vstore` between the start
+  and the end of the race, counted in that circuit's R dose (stage D), must be within 0.25 dose of the count the reference trace
+  predicts (one dose on port 1 for each race slot where A's arrival reached R and R stayed silent, likewise port 2
+  for B; none in a slot where R fired). Mismatches are listed, and the largest gap between R's two arrivals in a slot
+  is reported. This check reads only reference traces and does not change any verdict;
 - cells or ports that fire at level 2 but not at level 1 (the frozen verifier classes them as it is);
 - interrupted writes (temporary files), which are not anomalies;
 - the largest change, during the verify reads of each noisy run, of the voltage across each integrating capacitor
@@ -328,7 +357,8 @@ adds exactly one file; the final checks verify the line (§10).
 ## 9. Machines, records and barrier
 
 15 machines, K01–K15 (also 15 for a rehearsal, one seed each), each a fresh session starting from the draw commit and pushing to its own
-branch `research/order-campaign-<label>-Knn`. Each machine runs `run_machine.py Knn DRAW_<LABEL>.json` in the
+branch `research/order-campaign-<label>-<P8>-Knn`, P8 being the first 8 hex digits of the publishing commit (so each
+draw has its own branches, and a superseded rehearsal's branches never meet the next one's). Each machine runs `run_machine.py Knn DRAW_<LABEL>.json` in the
 background, following `MACHINE_PROMPT.md`. Only one copy runs at a time (a lock). After an interruption, the same
 command resumes (§4): if the machine's branch already holds a record, the work tree is brought to it and nothing
 published is recomputed. A failure to reach origin is never taken for a missing branch: the machine stops and is
@@ -358,8 +388,10 @@ started again later. Its steps, logged in `machine_log/Knn.txt`:
 - **The cutoff.** The machines' phase ends when every machine has printed `finished` or has stopped after the same
   error twice, or 6 hours after the first machine session was started, whichever comes first. The machine sessions
   are then stopped, and `cutoff.py <label> D` records the tip of every record branch in `CUTOFF_<LABEL>.json`, in a
-  commit whose parent is the draw commit D and which adds only that file, on `research/order-campaign-<label>-cutoff`
-  (pushed after the owner's go). The regeneration and the checks read every record branch at that commit only;
+  commit whose parent is the draw commit D and which adds only that file, on `research/order-campaign-<label>-<P8>-cutoff`.
+  It is run once, with `push`, as soon as the machines' phase ends: the owner's go for the rehearsal or the campaign
+  covers this push, given in advance, so that the regenerations (which have 3 hours from the cutoff commit) never
+  wait for it. The regeneration and the checks read every record branch at that commit only;
   later pushes are ignored.
 - A machine with no record branch at the cutoff is lost: its instances are reported as not calibrated. A machine
   whose branch holds the calibration record but no run record keeps its instances: their runs are not completed and
@@ -373,7 +405,7 @@ the machine check on its own host (if that fails, nothing is regenerated and the
 is then run on another host). **End of the regeneration phase:** a machine whose regeneration has failed with the
 same error on two hosts, or whose regeneration commit is dated more than 3 hours after the cutoff commit, has its
 regeneration missing, and the checks below remove the machine. It reads that machine's files at its cutoff commit and pushes `regen/Knn.json` (with
-its host check) to `research/order-campaign-<label>-regen-Knn`:
+its host check) to `research/order-campaign-<label>-<P8>-regen-Knn`:
 - the machine's first eligible instance in draw order (or, if none, its first drawn instance with a published
   calibration) is calibrated again; its `CALIB.json` must equal the published one except for the field `seconds`,
   and its `race.json` must be byte-identical;
@@ -383,7 +415,9 @@ its host check) to `research/order-campaign-<label>-regen-Knn`:
 - every run of the machine's eligible instances that is not completed at the cutoff and has a published
   configuration is run again. If such a replay completes with a story that would be counted and a class that would
   refute (§7), it is an **exposed failure**: CONFIRMED is then not allowed (a failure reported for a run that in fact
-  completes would hide a refutation). A run with no published configuration is recorded as not started.
+  completes would hide a refutation). A run with no published configuration is recorded as not started. A run that
+  completed but is not completed only because its noise seed was not applied is not run again (§7 already reads its
+  story and class).
 
 **Checks.** Then, on a machine that ran no stage D and no noisy run,
 `check_campaign.py check <label> F P D C ROOT` reads every input from git, gathers the branches at the cutoff, and
@@ -404,10 +438,13 @@ consequence:
   - every frozen file matches `FREEZE.json`;
   - its machine check passed, and its last machine check at restart (if any) passed: a host that fails its check
     computes nothing, so an earlier failed restart check followed by a passed one is reported only;
-  - its regeneration exists, is of that commit, and passed.
+  - its regeneration exists, is of that commit, and passed; its branch holds exactly one regeneration commit on the
+    draw commit, made with frozen files that match `FREEZE.json`.
+- **Reported** (not a removal): every `BARRIER` line of each machine's log at its cutoff commit (a calibration file
+  restored by the barrier, a stop in the rehearsal, §11), in `CHECKS.json`.
 - The runs' configurations are checked against the committed `race.json` by the analysis (§7).
-- **Effect of a failed check.** A removed machine's instances leave the counts, the planned runs and the 5 %, and its
-  procedure anomalies are reported only; so a failed check can only lower a verdict: CONFIRMED becomes NOT REACHED if
+- **Effect of a failed check.** A removed machine's instances leave the counts but stay in the 5 % (planned and
+  not-completed runs), and its procedure anomalies are reported only; so a failed check can only lower a verdict: CONFIRMED becomes NOT REACHED if
   the remaining instances miss a threshold, and PASSED is reported with the reduced count. A failed check never
   raises a verdict and never cancels a refutation: refutations held by a removed machine's runs are kept.
 
@@ -421,7 +458,8 @@ consequence:
   not the claim.
 - **Coverage.** The rehearsal must reach at least 3 eligible instances, one counted tie and one counted late loser.
   Otherwise a further set is drawn, with the label `rehearsal2`, by a publishing and a draw commit on top of the
-  first rehearsal's draw commit.
+  first rehearsal's draw commit. If `rehearsal2` also misses the coverage, a new freeze is made (there is no third
+  rehearsal set).
 - **Stop rule.** Any of the following stops the campaign; its cause is studied and a new freeze is made:
   - a wrong class on a counted rehearsal run, or an exposed failure;
   - a barrier failure, or a calibration file restored by the barrier;
@@ -429,9 +467,15 @@ consequence:
   - a software failure;
   - a regeneration or reference-replay mismatch, a removed or lost machine, or a failed global check;
   - a time-limit hit;
-  - an analysis crash or an accounting mismatch.
+  - an analysis crash or an accounting mismatch;
+  - a mismatch between R's writes and the race history (§7, "Also reported").
 
   An ineligible instance is not a failure.
+- **A new freeze** is made on the same branch, after the superseded line: its first commit moves the superseded
+  line's `FREEZE.json`, `EXCLUDED_*.json` and `DRAW_*.json` to `superseded/<n>/` (n = 1, 2, …; the cutoff files stay
+  on their own `-cutoff` branches) and brings in the corrected code and text; then `FREEZE.json` is committed alone on top, and that commit is the new F.
+  The superseded draws stay under `research/`, so their seeds stay in every later exclusion list. Nothing is deleted
+  and nothing is rewritten.
 - **Reporting.** Any rehearsal incident, and the change made after it, is reported with the campaign's results.
 - **The owner's go.** The campaign's publishing commit is made only after the owner has read the rehearsal's report
   (its cutoff, regeneration, checks and analysis, all clean under the stop rule) and given his go. The line check of
@@ -450,4 +494,4 @@ this appendix, and of every file in `check_campaign.py`'s FROZEN and SHARED list
 `draw_seeds.py`, `machine_check.py`, `run_machine.py`, `regen_machine.py`, `check_campaign.py`, `cutoff.py`,
 `MACHINE_PROMPT.md`, `reference/ref56047.out`,
 `reference/ref56047_race.json`; and the shared files `research/layered-networks/session.py`, `deck.py`, `config.json`,
-`research/circuit/cell.spice`, `noise.json`, `spiceinit.txt`.
+`research/circuit/cell.spice`, `blocks.spice`, `noise.json`, `spiceinit.txt`.
