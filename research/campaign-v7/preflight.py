@@ -11,8 +11,11 @@ Items (each dict(ok, want, got)):
                     pinned one);
   <tree>.pdk        the tree's research/circuit/pdk resolves to a SKY130 model checkout at config.json's pdk_commit,
                     clean (the model files are the pinned ones);
-  <tree>.files      the files the steps read from the tree exist (the kit's inverter instances, the noise budget),
-                    with their sha256 recorded;
+  <tree>.files      the files the steps read from the tree (the kit's inverter instances, the noise budget) exist and
+                    equal their pinned sha256 (PLACEHOLDERS.json tree_pins; without a pin, campaign mode refuses and
+                    test mode records them);
+  code.freeze       the v7 code commit (this tree's HEAD, clean) equals the pinned freeze commit (PLACEHOLDERS.json
+                    freeze_commit, a placeholder until the freeze; test mode passes without it);
   disk              free space at OUTROOT >= the plan's disk_guard_gb;
   outroot           THE NEUTRAL OUTROOT: in campaign mode OUTROOT must be exactly /srv/campaign-v7/out (OUTROOT), the
                     same on every machine, as a real directory or mount point (its resolved path is that path, since
@@ -40,6 +43,7 @@ import time
 HERE = Path(__file__).resolve().parent
 LN = HERE.parent / "layered-networks"
 sys.path.insert(0, str(LN))
+sys.path.insert(0, str(HERE))
 
 PREFLIGHT = "PREFLIGHT.json"
 LOG = "PREFLIGHT_LOG.jsonl"
@@ -100,10 +104,24 @@ def outroot_item(root, mode):
                 got="the fixed path" if fixed else "another path", policy="fixed" if fixed else "test-override")
 
 
-def items(plan_raw, root, env=env_checks, want_pdk=None, mode="campaign"):
-    """{item: dict(ok, want, got, ...)}. MODE: the driver's mode (campaign or test)."""
+def code_item(mode, freeze=None, code=None):
+    """The v7 code commit (this tree's HEAD, clean) against the pinned freeze commit (PLACEHOLDERS.json freeze_commit,
+    null until the freeze): campaign mode needs both equal and clean; test mode passes without a pin."""
+    head, clean = head_clean(code or HERE)
+    if freeze is None:
+        return dict(ok=mode == "test", want="the pinned freeze commit (not pinned yet)", got=head, clean=clean)
+    return dict(ok=head == freeze and clean, want=freeze, got=head, clean=clean)
+
+
+def items(plan_raw, root, env=env_checks, want_pdk=None, mode="campaign", pins=None, freeze=None, code=None):
+    """{item: dict(ok, want, got, ...)}. MODE: the driver's mode (campaign or test). PINS: {kit, noise: {file:
+    sha256}} and FREEZE: the freeze commit, both read from PLACEHOLDERS.json when not given."""
+    import placeholders
+    pins = placeholders.get("tree_pins") if pins is None else pins
+    freeze = placeholders.get("freeze_commit") if freeze is None else freeze
     out = {f"env.{k}": dict(ok=bool(v.get("ok")), want=v.get("want"), got=v.get("got")) for k, v in env().items()}
     out["outroot"] = outroot_item(root, mode)
+    out["code.freeze"] = code_item(mode, freeze, code)
     want_pdk = want_pdk or pdk_commit()
     for key, ck in (("kit_tree", "kit_commit"), ("noise_tree", "noise_commit")):
         name = key.split("_")[0]
@@ -122,7 +140,13 @@ def items(plan_raw, root, env=env_checks, want_pdk=None, mode="campaign"):
         for rel in TREE_FILES[key]:
             p = tree / rel
             files[rel] = tree_sha(p) if p.exists() else None
-        out[f"{name}.files"] = dict(ok=all(v is not None for v in files.values()), want="present", got=files)
+        pin = (pins or {}).get(name)
+        present = all(v is not None for v in files.values())
+        if pin is None:                                              # no pin yet: campaign mode refuses, test notes it
+            out[f"{name}.files"] = dict(ok=present and mode == "test", want="present, at the pinned sha256 (no pin)",
+                                        got=files)
+        else:
+            out[f"{name}.files"] = dict(ok=present and files == pin, want=pin, got=files)
     have = free_gb(root)
     out["disk"] = dict(ok=have >= float(plan_raw["disk_guard_gb"]), want=f">= {plan_raw['disk_guard_gb']} GB",
                        got=f"{have:.1f} GB")
@@ -133,11 +157,11 @@ def failing(its):
     return sorted(k for k, v in its.items() if not v["ok"])
 
 
-def run(plan_raw, root, env=env_checks, want_pdk=None, mode="campaign"):
+def run(plan_raw, root, env=env_checks, want_pdk=None, mode="campaign", pins=None, freeze=None, code=None):
     """The blocking preflight of one driver start (MODE: the driver's). Returns the recorded (first passing)
     preflight; raises Refused."""
     root = Path(root)
-    its = items(plan_raw, root, env, want_pdk, mode)
+    its = items(plan_raw, root, env, want_pdk, mode, pins, freeze, code)
     bad = failing(its)
     doc = dict(format=FORMAT, machine=plan_raw["machine"], at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                ok=not bad, failing=bad, mode=mode, outroot_policy=its["outroot"]["policy"], items=its)

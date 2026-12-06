@@ -6,7 +6,8 @@ happened; it compares nothing (analysis_v7.py does).
   campaign_v7.py steps MODE PLAN.json OUTROOT      every step of every pair, as JSON lines (no run)
   campaign_v7.py run   MODE PLAN.json OUTROOT      the run, in the foreground
 
-MODE is campaign or test. Campaign mode refuses while PLACEHOLDERS.json holds a null, and (the preflight) unless
+MODE is campaign or test. Campaign mode refuses while PLACEHOLDERS.json holds a null or differs from the plan (tau_min,
+single_port, eta_k3, time limits, disk guard, cores, threads: placeholders.plan_mismatches), and (the preflight) unless
 OUTROOT is exactly /srv/campaign-v7/out, the neutral OUTROOT every machine uses; it publishes through
 records_v7 (the record commit, the barrier, one results publication per stage, C.6). Test mode publishes into
 OUTROOT/PUBLISHED only, or, with publish=git in the plan's mode "rehearsal", through records_v7 to the plan's remote.
@@ -26,15 +27,22 @@ the D-5 limit", a result; its partial output stays in place. A failure or a time
 is refused, before the preflight and writing nothing, while a child of a stale step is still alive (a live process
 whose command line is the step's recorded argv: only the driver died).
 
-PREFIX AUDIT (prefix_audit): when a step with reruns completes, each interrupted attempt is compared, mechanically,
-with the completed one: (a) every file the attempt wrote is byte-identical to the completed attempt's file of the same
+PREFIX AUDIT (prefix_audit): when the final attempt of a step with reruns finishes (done, failed or timed out), each
+interrupted attempt is compared, mechanically, with that final attempt ("the completed one" below): (a) every file the attempt wrote is byte-identical to the completed attempt's file of the same
 path (a symbolic link: the same target), session.log excepted; (b) each session.log, normalised (CR and CR/LF read as
 line ends, trailing blanks dropped, ngspice's wall-clock progress lines - "Reference value" - removed), is a line
 prefix of the completed attempt's normalised log: every complete line equal, and a last line cut mid-write (no final
 line end) a prefix of the corresponding line. The result per attempt (ok, or the first mismatch) is written into the
 step's `reruns` entry, so it is in RECORD.json for calib and stage D and in status/<stage>.json for N0-N3. A failed
-audit makes the step's status "rerun audit failed", a result (its outputs are kept and recorded). A completed or
+audit makes the step's status "rerun audit failed", a result (its outputs are kept and recorded, the final
+attempt's own status in `finished_as`); a passed audit leaves a failed or timed-out step as it was. A completed or
 failed step is never rerun. The audit runs once, also when the driver stopped between the completion and the audit.
+
+EVERY ATTEMPT IS PUBLISHED (C.8): the stage_d publication carries every pair's status (status/stage_d.json) and every
+interrupted attempt of its deck, inverters, calib, D, v5 and seal steps; each N publication every interrupted attempt
+of that round; each attempt whole (its moved folder's files as written, symbolic links and build folders left out) with
+its moved log <step>.interrupted<k>.log as a neutral copy; the result publication the final status
+(status/result.json).
 
 NO LOCAL PATH IN WHAT IS PUBLISHED: status.json keeps the absolute argv (the orphan guard needs them), but the status
 published with each stage is a copy (PAIR/public/status.<stage>.json) in which neutral() replaces OUTROOT, the repo,
@@ -69,12 +77,14 @@ sys.path.insert(0, str(LN))
 sys.path.insert(0, str(HERE))
 import campaign as V6  # noqa: E402
 import draw_v7  # noqa: E402
+import placeholders  # noqa: E402
 import preflight  # noqa: E402
 
 PY = sys.executable
 MAX_RERUNS = 3                                                    # D-5: reruns per step
 BEYOND = "interrupted beyond the D-5 limit"
 AUDIT_FAILED = "rerun audit failed"
+FINISHED = ("done", "failed", "timeout")                         # a final attempt the prefix audit judges
 PROGRESS = b"Reference value"                                     # ngspice's wall-clock progress lines
 ARMS = ("selftrim", "sham")
 ROUNDS = (1, 2, 3)
@@ -121,16 +131,8 @@ def live_pids(argv):
     return sorted(out)
 
 
-def nulls(x, path=""):
-    if x is None:
-        return [path]
-    if isinstance(x, dict):
-        return [p for k, v in x.items() for p in nulls(v, f"{path}.{k}" if path else k)]
-    return []
-
-
 def placeholders_missing(path=PLACEHOLDERS):
-    return nulls(json.loads(Path(path).read_text())["values"])
+    return placeholders.missing(path)
 
 
 # ================================================================================================ the plan
@@ -151,6 +153,10 @@ class Plan:
             miss = placeholders_missing()
             if miss:
                 raise Refused(f"refused: placeholders not set: {miss}")
+            bad = placeholders.plan_mismatches(p)
+            if bad:
+                raise Refused("refused: the plan differs from PLACEHOLDERS.json: " +
+                              "; ".join(f"{k} {a!r} against {b!r}" for k, a, b in bad))
         self.raw, self.mode = p, mode
         self.campaign = dict(mode=p["mode"])
         self.cores = int(p["cores"])
@@ -249,8 +255,9 @@ class Pair(V6.Instance):
             self.save()
         ok = super().step(name, argv, outputs, kind, cwd, cores)
         r = reruns.get(name)
-        if ok and r and not r.get("audited"):
-            return self.audit(name, outputs, r)
+        final = (self.status["steps"].get(name) or {}).get("status")
+        if r and not r.get("audited") and final in FINISHED:
+            return self.audit(name, outputs, r) and ok
         return ok
 
     def audit(self, name, outputs, r):
@@ -261,10 +268,13 @@ class Pair(V6.Instance):
             a["audit"] = prefix_audit(self.dir, pairs)
             if not a["audit"]["ok"]:
                 bad.append(f"attempt {a['attempt']}: {a['audit']['first_mismatch']}")
+        st = self.status["steps"][name]
         r["audited"] = V6.now()
         r["audit_ok"] = not bad
+        r["audited_against"] = st["status"]
         if bad:
-            self.status["steps"][name].update(status=AUDIT_FAILED, why="; ".join(bad))
+            st.update(status=AUDIT_FAILED, why="; ".join(bad), finished_as=st["status"],
+                      **({"finished_why": st["why"]} if st.get("why") else {}))
         self.save()
         return not bad
 
@@ -364,6 +374,11 @@ class LocalPublisher:
         if pf.is_file():
             files[preflight.PREFLIGHT] = pf
         self.publish("record", files)
+        extra = {}
+        for p in pairs:
+            extra[f"{p.dir.name}/status/stage_d.json"] = public_status(p, "stage_d")
+            extra |= attempt_files(p, stage_d_steps(p))
+        self.publish("stage_d", extra)
         return dict(commit="0" * 40, branch="TEST")
 
     def barrier(self):
@@ -415,8 +430,13 @@ class GitPublisher:
         if not self.push_f.exists():
             self.RC.push_record(self.plan.remote, self.plan.record_branch, self.plan.base, rec, dirs, self.push_f,
                                 pf if (pf := self.root / preflight.PREFLIGHT).is_file() else None)
+        extra = {}
+        for p in pairs:                                             # C.8: the stage D steps' status and attempts
+            extra[f"{p.dir.name}/status/stage_d.json"] = public_status(p, "stage_d")
+            extra |= attempt_files(p, stage_d_steps(p))
         self.publish("stage_d", {f"{r['pair']}/{rel}": dirs[r["pair"]] / rel for r in rec["seeds"]
-                                 for rel in sorted(set(r["sealed_commands"]) | {x for a in ARMS for x in r["arms"][a]["files"]})})
+                                 for rel in sorted(set(r["sealed_commands"]) | {x for a in ARMS for x in r["arms"][a]["files"]})}
+                     | extra)
         self.rec = rec
         return dict(commit=json.loads(self.push_f.read_text())["commit"], branch=self.plan.record_branch)
 
@@ -541,20 +561,51 @@ def public_status(p, name):
     return f
 
 
+ATTEMPT_SKIP = ("lean_build", "kernel_build", "__pycache__", "build")
+
+
+def attempt_files(p, steps=None):
+    """{published path: source}: every interrupted attempt of the pair's steps STEPS (every step if None), C.8: each
+    moved folder's files as written (the prefix audit compares their bytes; symbolic links, such as the pdk link, and
+    build folders left out) and each moved step log <step>.interrupted<k>.log as a neutral copy (neutral(): no local
+    path) in PAIR/public/."""
+    out, roots = {}, local_roots(p.plan, p.m.root)
+    for name, r in sorted(p.status.get("reruns", {}).items()):
+        if steps is not None and name not in steps:
+            continue
+        for a in r.get("attempts", []):
+            for rel in a.get("moved_to", []):
+                src = p.dir / rel
+                found = [src] if src.is_file() else sorted(src.rglob("*")) if src.is_dir() else []
+                for f in found:
+                    if f.is_file() and not f.is_symlink() and not any(x in ATTEMPT_SKIP for x in f.relative_to(p.dir).parts):
+                        out[f"{p.dir.name}/{f.relative_to(p.dir)}"] = f
+            if a.get("log") and (p.dir / a["log"]).is_file():
+                dst = p.dir / "public" / a["log"]
+                dst.parent.mkdir(exist_ok=True)
+                dst.write_text(neutral((p.dir / a["log"]).read_text(errors="replace"), roots))
+                out[f"{p.dir.name}/{a['log']}"] = dst
+    return out
+
+
+def stage_d_steps(p):
+    return {n for n, *_ in p.steps_chain()}
+
+
 def stage_files(pairs, name):
     """Per pair: its status as of the stage (the neutral copy, public_status); per arm, the run's record, trace
-    digest, trim log and extract sums, and the same files of each interrupted attempt (<run>.interrupted<k>, C.8: every
-    attempt is published)."""
+    digest, trim log and extract sums; and every interrupted attempt of the stage's steps, whole (attempt_files, C.8:
+    every attempt is published)."""
     files = {}
     for p in pairs:
         files[f"{p.dir.name}/status/{name}.json"] = public_status(p, name)
         for arm in ARMS:
-            for run in (name, *(f"{name}.interrupted{k}" for k in range(1, MAX_RERUNS + 1))):
-                for f in ("noisy_record.json", "trace.digest.json", "TRIM_ACTIONS.json", "TRIM_VERIFY.json",
-                          "extract/SHA256SUMS"):
-                    src = p.dir / arm / run / f
-                    if src.is_file():
-                        files[f"{p.dir.name}/{arm}/{run}/{f}"] = src
+            for f in ("noisy_record.json", "trace.digest.json", "TRIM_ACTIONS.json", "TRIM_VERIFY.json",
+                      "extract/SHA256SUMS"):
+                src = p.dir / arm / name / f
+                if src.is_file():
+                    files[f"{p.dir.name}/{arm}/{name}/{f}"] = src
+        files |= attempt_files(p, {f"{name}_{arm}" for arm in ARMS})
     return files
 
 
@@ -596,7 +647,8 @@ def run_pairs(plan, root, env_add, publisher):
     result = dict(pairs=[p.summary() for p in pairs], job_errors=errors, threads=plan.threads,
                   core_budget=dict(cores=m.budget.cores, peak_in_use=m.budget.peak))
     (root / "RESULT.json").write_text(V6.dumps(result))
-    publisher.publish("result", {"RESULT.json": root / "RESULT.json"} | env_resumes_file(root, "result"))
+    publisher.publish("result", {"RESULT.json": root / "RESULT.json"} | env_resumes_file(root, "result")
+                      | {f"{p.dir.name}/status/result.json": public_status(p, "result") for p in pairs})
     return result
 
 

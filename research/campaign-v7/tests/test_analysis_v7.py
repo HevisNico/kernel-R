@@ -101,7 +101,9 @@ class TrimLean(unittest.TestCase):
         pred = dict(cells=[self.cell("c2_0", "copy", 0, 20000, 0, 30000, 2)])
         r = A.trim_lean_conditions(pred, self.plan("c2_0"))
         self.assertTrue(any("stop above maxWrites" in x for x in r), r)
-        self.assertEqual(A.trim_lean_conditions(pred, self.plan("c3_0")), [])     # not trimmed: not judged here
+        r = A.trim_lean_conditions(pred, self.plan("c3_0"))                     # skipped write: judged too (A.5)
+        self.assertTrue(any("stop above maxWrites" in x for x in r), r)
+        self.assertEqual(A.trim_lean_conditions(pred, dict(writes=[])), r)
 
     def test_post_trim_start_near_threshold_not_judged(self):
         # a stop-1 group after a centred trim sits about T steps below the threshold: not a condition here (the
@@ -114,6 +116,8 @@ class TrimLean(unittest.TestCase):
         pred = dict(cells=[self.cell("c1_0", "both", 0, 90000, -40000, 10000, 4)])   # stop 3; port 1 alone 120 000
         r = A.trim_lean_conditions(pred, self.plan("c1_0"))
         self.assertTrue(any("equal split breaks silent mask (1,)" in x for x in r), r)
+        r = A.trim_lean_conditions(pred, dict(writes=[]))                       # no write: no split to judge
+        self.assertFalse(any("equal split" in x for x in r), r)
 
 
 class Statistics(unittest.TestCase):
@@ -148,6 +152,8 @@ class LettersVsOutputs(unittest.TestCase):
         self.assertEqual(self.cls([])["cls"], A.LETTER_CLASSES[0])
         self.assertEqual(self.cls([LETTER])["cls"], A.LETTER_CLASSES[1])
         self.assertEqual(self.cls([CELL_LOW])["cls"], A.LETTER_CLASSES[2])
+        self.assertEqual(self.cls([CELL_LOW])["first_cell_bit"], dict(slot=32, pattern="2", cell="c1_0"))   # class 3 too
+        self.assertNotIn("first_cell_bit", self.cls([LETTER]))
         self.assertEqual(self.cls([LETTER, CELL_LOW])["cls"], A.LETTER_CLASSES[2])
         self.assertEqual(self.cls([LETTER, OUT, CELL_TOP])["cls"], A.LETTER_CLASSES[3])
         r = self.cls([OUT, CELL_TOP, CELL_LOW])

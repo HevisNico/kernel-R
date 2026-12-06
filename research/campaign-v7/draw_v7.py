@@ -14,8 +14,9 @@ The rule (draft E.2): for k = 0, 1, 2, ...: H = SHA-256(randomness + "|" + round
 big-endian integer, label "NET7" for the campaign; candidate S = 10 000 + (H mod 90 000) (draw_seeds.draw's formula
 with the randomness in place of the beacon). A candidate
 is kept if it is not in the exclusion list, not already kept, and none of 10 S + j, j = 0..4 (D-7), is in the list.
-The first SIZES[mode] kept seeds are the pairs' seeds, in draw order. The split: dealt in draw order to the machines
-one at a time in turn (MACHINES: a placeholder until the rehearsal fixes their number).
+The first N kept seeds are the pairs' seeds, in draw order (N = 60 for the campaign; for the rehearsal, if P-12 chooses
+drand, its size and label from PLACEHOLDERS.json). The split: dealt in draw order to the machines one at a time in
+turn (their number is P-19, n_machines_P19 in PLACEHOLDERS.json, the one source).
 """
 import hashlib
 import json
@@ -33,9 +34,20 @@ LO, SPAN = 10000, 90000
 GROUP = "XOR3"
 NOISE_J = range(5)
 ANNOUNCE_DELAY_S = 600                                      # D-10
-SIZES = dict(rehearsal=None, campaign=60)                   # rehearsal: PLACEHOLDER
-LABELS = dict(rehearsal="NET7-REHEARSAL", campaign="NET7")   # the rehearsal's, if P-12 chooses drand
-N_MACHINES = None                                           # PLACEHOLDER: fixed by the rehearsal (D-13)
+CAMPAIGN_SIZE, CAMPAIGN_LABEL = 60, "NET7"                   # E.2
+
+
+def sizes_labels():
+    """{mode: (size, label)}: the campaign's (E.2) and the rehearsal's, read from PLACEHOLDERS.json (P-12: size, source
+    and label; null until the freeze names them)."""
+    import placeholders
+    r = placeholders.get("rehearsal_P12") or {}
+    return dict(campaign=(CAMPAIGN_SIZE, CAMPAIGN_LABEL), rehearsal=(r.get("size"), r.get("label")))
+
+
+def n_machines_placeholder():
+    import placeholders
+    return placeholders.get("n_machines_P19")                 # P-19, the one source of the number of machines
 SPEC = "specs/xor3.json"
 FORMAT = "campaign-v7-draw/1"
 EXCLUDED_FORMAT = "campaign-v7-excluded/1"
@@ -77,7 +89,7 @@ def draw_core(randomness, rnd, label, ex, n):
 
 def split(seeds, n_machines):
     if not isinstance(n_machines, int) or n_machines < 1:
-        raise SystemExit("refused: the number of machines is not set (N_MACHINES is a placeholder)")
+        raise SystemExit("refused: the number of machines is not set (P-19, n_machines_P19 in PLACEHOLDERS.json)")
     names = [f"K{i:02d}" for i in range(1, n_machines + 1)]
     out = {m: [] for m in names}
     for i, s in enumerate(seeds):
@@ -102,18 +114,22 @@ def checked_round(rnd_doc, push_time, verify=beacon_verify.verify):
     return want, rand
 
 
-def draw(mode, rnd_doc, push_time, excluded_bytes, n_machines=N_MACHINES, verify=beacon_verify.verify):
-    if mode not in SIZES:
+def draw(mode, rnd_doc, push_time, excluded_bytes, n_machines=None, verify=beacon_verify.verify):
+    """N_MACHINES: None reads P-19 from PLACEHOLDERS.json (the one source; tests pass a number)."""
+    sl = sizes_labels()
+    if mode not in sl:
         raise SystemExit(f"refused: mode {mode!r}")
-    n = SIZES[mode]
-    if not isinstance(n, int) or n < 1 or not LABELS[mode]:
-        raise SystemExit(f"refused: the {mode} size or label is not set (a placeholder)")
+    n, label = sl[mode]
+    if not isinstance(n, int) or n < 1 or not label:
+        raise SystemExit(f"refused: the {mode} size or label is not set (a placeholder: P-12 for the rehearsal)")
+    if n_machines is None:
+        n_machines = n_machines_placeholder()
     rnd, rand = checked_round(rnd_doc, push_time, verify)
     ex = load_excluded(excluded_bytes)
-    seeds, tried = draw_core(rand, rnd, LABELS[mode], ex, n)
+    seeds, tried = draw_core(rand, rnd, label, ex, n)
     if len(set(seeds)) != len(seeds) or any(excluded_test(s, ex) for s in seeds):
         raise SystemExit("refused: the drawn seeds are not distinct, or one of them or of their noise seeds is excluded")
-    return dict(format=FORMAT, mode=mode, label=LABELS[mode], group=GROUP, spec=SPEC, size=n,
+    return dict(format=FORMAT, mode=mode, label=label, group=GROUP, spec=SPEC, size=n,
                 beacon=dict(chain_hash=beacon_chain.CHAIN_HASH, round=rnd, randomness=rand,
                             signature=rnd_doc["signature"], announce_push_time=push_time,
                             announce_delay_s=ANNOUNCE_DELAY_S),

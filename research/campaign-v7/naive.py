@@ -12,13 +12,13 @@ level (K0: N0; K3: N1-N3), on the completed runs:
   3. the untrimmed seal: the sham arm's sealed prediction, scored on the self-trim arm's runs.
 
 D.2. For every read group of every cell, in both arms, from the sealed K0 Lean record (E: trainError, testError; the
-step D: dose, or 2 dose for a both group) and the measured eps and tau (in steps, converted to the guarded scale by one
-step = D, P-14): at the target T = (D - tau)/2,
+step D: dose, or 2 dose for a both group) and the measured eps and tau (in steps, converted to the guarded scale by
+P-14's score_per_step: "dose", one step = D, or a number): at the target T = (D - tau)/2,
   guarded:  trainError + eps < T  and  T + eps + (tau - 1) + max(trainError, testError) <= D;
   both (one group write):  T + eps + (tau - 1) + 1 + max(trainError, testError) <= D;
   native:   eps_ln + tau_ln / 2 < d_ln / 2 - E_ln - 1/8000, with d = the port's nominal dose of the sealed Lean record
-            and E = the cell's sealed K3 bound max(trainError, testError), both converted to ln units by P-14 (one
-            score unit = P14 ln units), eps_ln = eps_steps d_ln, tau_ln = tau_steps d_ln; computed only when P14 is
+            and E = the cell's sealed K3 bound max(trainError, testError), both converted to ln units by P-14's
+            ln_per_score, eps_ln = eps_steps d_ln, tau_ln = tau_steps d_ln; computed only when P14 is
             given. Beside it, not in the condition: the calibration's measured local dose ln(X_{n-1} / X_n) per group
             (A.3), d in ln units directly, with any difference beyond eps listed.
 Reported, not a gate.
@@ -100,11 +100,24 @@ def naive_table(runs, nominal_words=None):
 
 # ================================================================================================ D.2
 
+def p14_parts(p14):
+    """P-14 as (score_per_step, ln_per_score): SCORE_PER_STEP is "dose" (one step = the read group's nominal dose D of
+    the sealed record) or a number of score units; LN_PER_SCORE the ln units of one score unit (None: native not
+    computed). A bare number is LN_PER_SCORE with one step = D."""
+    if p14 is None:
+        return None, None
+    if isinstance(p14, dict):
+        return p14.get("score_per_step"), p14.get("ln_per_score")
+    return "dose", p14
+
+
 def budget_rows(cells, eps_steps, tau_steps, p14=None, measured_ln=None):
     """CELLS: the sealed prediction's cells (lean_cell K0 and K3). EPS_STEPS, TAU_STEPS: Fractions or decimal strings
-    (steps). P14: ln units per score unit (None: native not computed). MEASURED_LN: {cell/g: ln(X_{n-1}/X_n)} from the
-    calibration (the cross-check). One row per read group."""
+    (steps). P14: the unit conversion (p14_parts): steps to the guarded score scale, and score units to ln units; the
+    guarded and both forms need the first, the native form the second (each "not computed (P-14)" without it).
+    MEASURED_LN: {cell/g: ln(X_{n-1}/X_n)} from the calibration (the cross-check). One row per read group."""
     eps_s, tau_s = F(str(eps_steps)), F(str(tau_steps))
+    per_step, ln_per = p14_parts(p14)
     rows = []
     for c in cells:
         if not c.get("measured"):
@@ -113,16 +126,21 @@ def budget_rows(cells, eps_steps, tau_steps, p14=None, measured_ln=None):
         lc = c["lean_cell"]["K0"]
         for g, ports in enumerate(GROUP_PORTS[lc["gate"]]):
             D = F(lc["dose"]) * len(ports)
-            eps, tau = eps_s * D, tau_s * D
-            T = (D - tau) / 2
             tr, te = F(lc["trainError"]), F(lc["testError"])
-            row = dict(cell=c["cell"], group=g, gate=lc["gate"], D=str(D), eps=str(eps), tau=str(tau), T=str(T),
-                       guarded=bool(tr + eps < T and T + eps + (tau - 1) + max(tr, te) <= D))
-            if lc["gate"] == "both":
-                row["both_group_write"] = bool(T + eps + (tau - 1) + 1 + max(tr, te) <= D)
+            row = dict(cell=c["cell"], group=g, gate=lc["gate"], D=str(D))
+            if per_step is None:
+                row["guarded"] = "not computed (steps to score units, P-14)"
+            else:
+                unit = D if per_step == "dose" else F(str(per_step)) * len(ports)
+                eps, tau = eps_s * unit, tau_s * unit
+                T = (D - tau) / 2
+                row.update(eps=str(eps), tau=str(tau), T=str(T),
+                           guarded=bool(tr + eps < T and T + eps + (tau - 1) + max(tr, te) <= D))
+                if lc["gate"] == "both":
+                    row["both_group_write"] = bool(T + eps + (tau - 1) + 1 + max(tr, te) <= D)
             k3 = c["lean_cell"]["K3"]
-            if p14 is not None:
-                f = F(str(p14))
+            if ln_per is not None:
+                f = F(str(ln_per))
                 d_ln, E_ln = F(lc["dose"]) * f, max(F(k3["trainError"]), F(k3["testError"])) * f
                 e_ln, t_ln = eps_s * d_ln, tau_s * d_ln
                 row.update(d_ln=str(d_ln), E_ln=str(E_ln), native=bool(e_ln + t_ln / 2 < d_ln / 2 - E_ln - F(1, 8000)))

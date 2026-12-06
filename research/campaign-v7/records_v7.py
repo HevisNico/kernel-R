@@ -13,7 +13,8 @@ unchanged; the v7 layout and branch names are here.
   of the results log is stage_d); every stage D file on disk matches its SHA-256 in the record. No network run of the
   machine starts before it holds.
 - THE RESULTS BRANCH: one publication per stage (stage_d, N0, N1, N2, N3, result), each one commit that only adds
-  files, a fast-forward of the last; every attempt of a rerun step (C.8) is published with the N stages.
+  files, a fast-forward of the last; every attempt of a rerun step (C.8) is published with its stage
+  (stage_d for the deck, inverters, calibration, D, v5 and seal steps; N0-N3), by campaign_v7.attempt_files.
 """
 import hashlib
 import json

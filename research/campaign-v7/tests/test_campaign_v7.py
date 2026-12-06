@@ -3,6 +3,7 @@ checks. No simulation: v6's child launcher is replaced, in this test only, by a 
 
   python -B tests/test_campaign_v7.py
 """
+from fractions import Fraction
 import json
 from pathlib import Path
 import sys
@@ -112,7 +113,35 @@ class Plans(unittest.TestCase):
         self.assertIn("single_port=1", argv)
 
     def test_placeholders_listed(self):
-        self.assertIn("epsilon", R.placeholders_missing())
+        miss = R.placeholders_missing()
+        for k in ("epsilon_P1.P-1_total", "epsilon_P1.P-1a_probe", "epsilon_P1.P-1f_rule", "d4_bound_P11",
+                  "deck_P28.sha256", "n_machines_P19", "freeze_commit"):
+            self.assertIn(k, miss)
+        v = R.placeholders.values()
+        for gone in ("rerun_wait_s", "disk_launch_gb", "epsilon", "n_machines"):
+            self.assertNotIn(gone, v)
+
+    def test_placeholder_cross_check(self):
+        import placeholders as PH
+        with tempfile.TemporaryDirectory() as t:
+            f = Path(t) / "P.json"
+            v = json.loads(PH.PATH.read_text())
+            v["values"].update(tau_min_P2="1/64", single_port_P25=False, eta_k3_P26="0")
+            f.write_text(json.dumps(v))
+            self.assertEqual(PH.plan_mismatches(plan(), f), [])                  # 1/64, False, 0 as the plan
+            bad = PH.plan_mismatches(plan(tau_min="1/32", single_port=True, eta_k3="0.001"), f)
+            self.assertEqual(sorted(k for k, *_ in bad), ["eta_k3", "single_port", "tau_min"])
+            v["values"]["epsilon_P1"] = {"P-1a_probe": "0.01", "P-1b_interp": "0.02", "P-1c_write": "0.01",
+                                         "P-1d_reset": "0", "P-1e_noise": "0.01", "P-1f_rule": "sum", "P-1_total": "0.05"}
+            f.write_text(json.dumps(v))
+            self.assertEqual(PH.epsilon(f), Fraction(1, 20))
+            v["values"]["epsilon_P1"]["P-1_total"] = "0.04"
+            f.write_text(json.dumps(v))
+            with self.assertRaises(ValueError):
+                PH.epsilon(f)
+            v["values"]["epsilon_P1"]["P-1f_rule"] = "root sum of squares"           # another rule: the total given
+            f.write_text(json.dumps(v))
+            self.assertEqual(PH.epsilon(f), Fraction(1, 25))
 
 
 class Runs(unittest.TestCase):
@@ -167,9 +196,9 @@ class FakeD5(FakeChildren):
     partial attempt (partial_log and the first output; PARTIAL(folder, n) instead) and leaves the step running, as a
     machine stopping mid-step does."""
 
-    def __init__(self, die=(), partial=None):
+    def __init__(self, die=(), partial=None, fail=()):
         super().__init__()
-        self.die, self.partial, self.n = set(die), partial, 0
+        self.die, self.partial, self.n, self.fail_late = set(die), partial, 0, set(fail)
 
     def __call__(self, argv, cwd, log, timeout):
         name, pair = Path(log).stem, Path(log).parent
@@ -184,8 +213,12 @@ class FakeD5(FakeChildren):
             else:                                                        # its log so far, its first output
                 (folder / "session.log").write_bytes(partial_log(self.n))
                 (pair / outs[0]).write_text("{}\n")
-            Path(log).write_text("partial\n")
+            Path(log).write_text(f"partial attempt in {pair}\n")         # a local path, neutralised when published
             raise Died(name)
+        if name in self.fail_late:                                      # runs on, then fails: its first output only
+            (pair / outs[0]).write_text("{}\n")
+            (folder / "session.log").write_bytes(full_log(self.n))
+            return 1, 0.0, False
         for o in outs:
             (pair / o).write_text("{}\n" if o.endswith(".json") else f"{name}\n")
         (folder / "session.log").write_bytes(full_log(self.n))
@@ -253,9 +286,12 @@ class D5(unittest.TestCase):
             pub = json.loads((Path(t) / "PUBLISHED" / "N1" / "XOR3_11111" / "status" / "N1.json").read_text())
             self.assertEqual(pub["steps"]["N1_selftrim"]["status"], R.BEYOND)
             self.assertEqual(len(pub["reruns"]["N1_selftrim"]["attempts"]), 3)
-            for k in (1, 2, 3):                                          # every attempt's files are published
-                self.assertTrue((Path(t) / "PUBLISHED" / "N1" / "XOR3_11111" / "selftrim" / f"N1.interrupted{k}" /
-                                 "noisy_record.json").is_file())
+            for k in (1, 2, 3):                                          # every attempt's files are published, whole
+                pub_dir = Path(t) / "PUBLISHED" / "N1" / "XOR3_11111"
+                for f in ("noisy_record.json", "session.log"):
+                    self.assertTrue((pub_dir / "selftrim" / f"N1.interrupted{k}" / f).is_file())
+                self.assertEqual((pub_dir / f"N1_selftrim.interrupted{k}.log").read_text(),
+                                 "partial attempt in $OUTROOT/XOR3_11111\n")
             fake = FakeD5()
             run_dying(t, fake)                                           # final: never run again
             self.assertNotIn("N1_selftrim", fake.calls)
@@ -312,6 +348,30 @@ class D5(unittest.TestCase):
             (f / "stray.json").write_text("{}\n")
         self.audit_fails(partial, "selftrim/N1/stray.json: not in the completed attempt")
 
+    def test_audit_runs_when_the_final_attempt_fails(self):
+        with tempfile.TemporaryDirectory() as t:
+            run_dying(t, FakeD5(die={"N1_selftrim"}), die_on={"N1"})
+            run_dying(t, FakeD5(fail={"N1_selftrim"}))
+            st = n1_status(t)
+            self.assertEqual(st["steps"]["N1_selftrim"]["status"], "failed")       # a passed audit leaves it failed
+            r = st["reruns"]["N1_selftrim"]
+            self.assertEqual((r["audit_ok"], r["audited_against"]), (True, "failed"))
+            self.assertEqual(r["attempts"][0]["audit"], dict(ok=True, files=1, logs=1))
+
+    def test_failed_audit_of_a_failed_final_attempt(self):
+        def partial(f, n):
+            (f / "noisy_record.json").write_text('{"other": 1}\n')
+        with tempfile.TemporaryDirectory() as t:
+            run_dying(t, FakeD5(die={"N1_selftrim"}, partial=partial), die_on={"N1"})
+            run_dying(t, FakeD5(fail={"N1_selftrim"}))
+            st = n1_status(t)["steps"]["N1_selftrim"]
+            self.assertEqual((st["status"], st["finished_as"]), (R.AUDIT_FAILED, "failed"))
+            self.assertIn("noisy_record.json: bytes differ", st["why"])
+            self.assertTrue(st["finished_why"].startswith("exit 1"))
+            fake = FakeD5()
+            run_dying(t, fake)
+            self.assertNotIn("N1_selftrim", fake.calls)
+
     def test_log_prefix_rules(self):
         full = full_log(1)
         self.assertIsNone(R.log_prefix(partial_log(2), full))           # progress lines, CR/LF, blanks, a cut line
@@ -365,6 +425,18 @@ class D5(unittest.TestCase):
             self.assertEqual(r["attempts"][0]["audit"], dict(ok=True, files=1, logs=1))
             self.assertEqual(r["attempts"][0]["moved_to"], [moved])
             self.assertEqual([rec["seeds"][0]["arms"][a]["status"] for a in R.ARMS], ["done", "done"])
+            rb = "evidence/campaign-v7-rehearsal-K01"                     # C.8: the attempt is published, whole
+            top = "research/campaign-v7/results/K01/XOR3_11111"
+            files = g("--git-dir", str(t / "r.git"), "ls-tree", "-r", "--name-only", rb).split()
+            self.assertIn(f"{top}/{moved}/session.log", files)
+            self.assertIn(f"{top}/{step}.interrupted1.log", files)
+            self.assertIn(f"{top}/status/stage_d.json", files)
+            log = g("--git-dir", str(t / "r.git"), "show", f"{rb}:{top}/{step}.interrupted1.log")
+            self.assertEqual(log, "partial attempt in $OUTROOT/XOR3_11111")
+            st = json.loads(g("--git-dir", str(t / "r.git"), "show", f"{rb}:{top}/status/stage_d.json"))
+            self.assertTrue(st["reruns"][step]["audit_ok"])
+            hits, n = local_hits(t, p["base"])
+            self.assertEqual(hits, [])
 
 
 def fake_env(kernel="k1", ngspice="n1"):

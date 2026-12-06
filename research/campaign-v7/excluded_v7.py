@@ -10,10 +10,15 @@ The sources (draft Appendix E.5), each read from this tree (main) or fixed below
 - TUNING, every instance used to shape or test the self-trim rule: the margin-trim-sim pilot XOR3_42193; the 19
   margin-trim-sim step-2 instances; XOR3_32449, ANDOR3_99597, XOR3_36892, XOR3_34461; the timing-family test
   instances XOR3_60616, XOR3_29811, XOR3_33202; with the noise seeds the self-trim study used (421934..421938);
-- FEASIBILITY: any further feasibility instance (PLACEHOLDER P-22, empty until given);
+- FEASIBILITY: every instance of the feasibility study and any instance listed later (BLOCKING PLACEHOLDER P-22: None
+  until given, an empty tuple once it is known to be empty);
 - LAYERS_5_7: the five- and seven-layer design seeds 56047, 84439, 91132;
-- V7_DEV: every v7 rehearsal and development seed, under any freeze (filled before the announce commit);
-- CRYPTO: the crypto/PUF campaign's instances (PLACEHOLDER P-34 until given).
+- V7_DEV: every v7 rehearsal and development seed, under any freeze (BLOCKING PLACEHOLDER: None until filled, before
+  the announce commit);
+- OTHER_TRACKS: the seeds of other tracks, as listed at draw time (E.5, P-34 closed): today (56047,), the crypto
+  exploration's single mismatch seed, already on the design-seed line above.
+`build final` refuses while a blocking placeholder (FEASIBILITY, V7_DEV) is None; `build test` builds a draft list
+without them.
 Every source seed is added with 10 S + 0..4; the explicit noise seeds are added as they are. The check: the file is
 draw_v7's format, its seeds are sorted distinct non-negative integers, and they are exactly the union above.
 """
@@ -38,11 +43,11 @@ TUNING = dict(pilot=(42193,),
               self_trim=(32449, 99597, 36892, 34461),
               timing_family=(60616, 29811, 33202),
               noise_seeds=(421934, 421935, 421936, 421937, 421938))
-FEASIBILITY = ()                                            # PLACEHOLDER P-22: further feasibility instances
+FEASIBILITY = None                                          # BLOCKING PLACEHOLDER P-22: a tuple of seeds
 LAYERS_5_7 = (56047, 84439, 91132)
-V7_DEV = ()                                                 # every v7 rehearsal and development seed, when known
-CRYPTO = None                                               # PLACEHOLDER P-34: a tuple of seeds, to be given
-PLACEHOLDERS = ("CRYPTO",)
+V7_DEV = None                                               # BLOCKING PLACEHOLDER: every v7 rehearsal and development seed
+OTHER_TRACKS = (56047,)                                     # E.5: other tracks' seeds at draw time (also in LAYERS_5_7)
+PLACEHOLDERS = ("FEASIBILITY", "V7_DEV")
 
 
 def with_noise(seeds):
@@ -58,11 +63,11 @@ def sources(final=True):
     tuning = sorted({s for k, v in TUNING.items() if k != "noise_seeds" for s in v})
     out = dict(v6_list=dict(path=str(V6_LIST.relative_to(HERE.parent.parent)), sha256=hashlib.sha256(V6_LIST.read_bytes()).hexdigest(),
                             count=len(v6["seeds"])),
-               v6_drawn=drawn, tuning={k: list(v) for k, v in TUNING.items()}, feasibility=list(FEASIBILITY),
-               layers_5_7=list(LAYERS_5_7), v7_dev=list(V7_DEV), crypto=None if CRYPTO is None else sorted(CRYPTO),
-               missing=missing)
+               v6_drawn=drawn, tuning={k: list(v) for k, v in TUNING.items()},
+               feasibility=None if FEASIBILITY is None else list(FEASIBILITY), layers_5_7=list(LAYERS_5_7),
+               v7_dev=None if V7_DEV is None else list(V7_DEV), other_tracks=list(OTHER_TRACKS), missing=missing)
     seeds = set(v6["seeds"]) | with_noise(drawn) | with_noise(tuning) | set(TUNING["noise_seeds"]) | \
-        with_noise(FEASIBILITY) | with_noise(LAYERS_5_7) | with_noise(V7_DEV) | with_noise(CRYPTO or ())
+        with_noise(FEASIBILITY or ()) | with_noise(LAYERS_5_7) | with_noise(V7_DEV or ()) | with_noise(OTHER_TRACKS)
     return seeds, out
 
 

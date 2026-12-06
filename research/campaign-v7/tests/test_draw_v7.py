@@ -76,10 +76,11 @@ class Draw(unittest.TestCase):
 
     def test_placeholders_refuse(self):
         with self.assertRaises(SystemExit):
-            D.draw("campaign", ROUND, PUSH, excluded(), verify=ok_verify)              # N_MACHINES unset
+            D.draw("campaign", ROUND, PUSH, excluded(), verify=ok_verify)              # P-19 unset
         with self.assertRaises(SystemExit):
-            D.draw("rehearsal", ROUND, PUSH, excluded(), n_machines=4, verify=ok_verify)  # size unset
-        self.assertEqual(D.LABELS["rehearsal"], "NET7-REHEARSAL")
+            D.draw("rehearsal", ROUND, PUSH, excluded(), n_machines=4, verify=ok_verify)  # P-12 size and label unset
+        self.assertEqual(D.sizes_labels()["rehearsal"], (None, None))
+        self.assertFalse(hasattr(D, "N_MACHINES"))
 
     def test_bad_excluded_refused(self):
         with self.assertRaises(SystemExit):
@@ -91,14 +92,33 @@ class Draw(unittest.TestCase):
         import hashlib
         h = int.from_bytes(hashlib.sha256(f"{ROUND['randomness']}|1000000|NET7|0".encode()).digest(), "big")
         self.assertEqual(D.candidate(ROUND["randomness"], 1000000, "NET7", 0), 10000 + h % 90000)
-        self.assertEqual(D.LABELS["campaign"], "NET7")
+        self.assertEqual(D.sizes_labels()["campaign"], (60, "NET7"))
 
 
 class Excluded(unittest.TestCase):
     def test_final_refuses_while_placeholders(self):
-        if X.CRYPTO is None:
-            with self.assertRaises(SystemExit):
-                X.build(final=True)
+        self.assertEqual(X.PLACEHOLDERS, ("FEASIBILITY", "V7_DEV"))
+        self.assertFalse(hasattr(X, "CRYPTO"))
+        for name in X.PLACEHOLDERS:
+            saved = {n: getattr(X, n) for n in X.PLACEHOLDERS}
+            try:
+                for n in X.PLACEHOLDERS:
+                    setattr(X, n, ())
+                setattr(X, name, None)                               # one blocking source unset
+                with self.assertRaises(SystemExit) as e:
+                    X.build(final=True)
+                self.assertIn(name, str(e.exception))
+                for n in X.PLACEHOLDERS:
+                    setattr(X, n, ())
+                self.assertEqual(X.build(final=True)["sources"]["missing"], [])   # all given (even empty): builds
+            finally:
+                for n, v in saved.items():
+                    setattr(X, n, v)
+
+    def test_other_tracks(self):
+        self.assertEqual(X.OTHER_TRACKS, (56047,))
+        self.assertIn(56047, X.LAYERS_5_7)                           # already on the design-seed line
+        self.assertEqual(X.build(final=False)["sources"]["other_tracks"], [56047])
 
     def test_test_build_covers_sources(self):
         doc = X.build(final=False)

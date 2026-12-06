@@ -225,7 +225,7 @@ def letter_class(r, top_cell):
                                        direction=f"sealed {x['predicted']} observed {x['observed']}")
         else:
             res["first_letter"] = dict(word=letters[0]["key"], why="missing word")
-    if cls == 4:
+    if cls in (2, 4):                                  # classes 3 and 5: the first wrong cell bit
         tests = r.get("tests") or {}
         x = min(cells, key=lambda x: (tests.get(str(x["pattern"]), 10 ** 9), x["cell"])) if cells else None
         if x:
@@ -325,11 +325,12 @@ def lean_cell(lc):
 
 
 def trim_lean_conditions(pred, plan):
-    """A.6's conditions that need the sealed Lean record (decided here, Q5), on every cell trimmed by the plan (a kept
-    write), from the self-trim arm's sealed K0 lean_cell, with v6's own fit.cell_valid clauses:
-    - a stop above maxWrites at the centred target (clause "0 < stop <= maxWrites");
-    - a both cell whose equal split breaks a single-port silent clause or the rail (clauses "silent mask (1,)",
-      "silent mask (2,)", "rail port q");
+    """A.6's conditions that need the sealed Lean record (decided here, Q5), from the self-trim arm's sealed K0
+    lean_cell, with v6's own fit.cell_valid clauses:
+    - on EVERY measured cell, a skipped write included (A.5: the centred target applies to every cell), a stop above
+      maxWrites at the centred target (clause "0 < stop <= maxWrites");
+    - on every both cell trimmed by the plan (a kept write), an equal split that breaks a single-port silent clause or
+      the rail (clauses "silent mask (1,)", "silent mask (2,)", "rail port q");
     The trim crossing the threshold (s* < T) is a controller refusal decided on terminal data before any write
     (controller.plan), not judged here. Returns [reasons]; a cell not measured is left to stage D's own categories."""
     sys.path.insert(0, str(LN))
@@ -337,7 +338,7 @@ def trim_lean_conditions(pred, plan):
     trimmed = {w["group"].split("/")[0] for w in plan.get("writes", [])}
     out = []
     for c in (pred or {}).get("cells", []):
-        if c["cell"] not in trimmed or not c.get("measured"):
+        if not c.get("measured"):
             continue
         p = lean_cell(c["lean_cell"]["K0"])
         _, clauses = fit.cell_valid(p)
@@ -346,7 +347,8 @@ def trim_lean_conditions(pred, plan):
                 continue
             if "stop ≤ maxWrites" in name:
                 out.append(f"{c['cell']}: stop above maxWrites at the centred target ({name})")
-            elif p["gate"] == "both" and (name in ("silent mask (1,)", "silent mask (2,)") or name.startswith("rail port")):
+            elif c["cell"] in trimmed and p["gate"] == "both" and (name in ("silent mask (1,)", "silent mask (2,)")
+                                                                    or name.startswith("rail port")):
                 out.append(f"{c['cell']}: the equal split breaks {name}")
     return out
 

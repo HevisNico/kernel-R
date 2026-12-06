@@ -45,15 +45,19 @@ class Budget(unittest.TestCase):
 
     def test_guarded(self):
         # D = 1000, eps = 0.1 step = 100, tau = 1/64 step = 15.625: T = 492.1875
-        r = N.budget_rows([self.cell("copy", 1000, 300, 300)], "0.1", F(1, 64))[0]
+        r = N.budget_rows([self.cell("copy", 1000, 300, 300)], "0.1", F(1, 64), dict(score_per_step="dose", ln_per_score=None))[0]
         self.assertTrue(r["guarded"])          # 400 < 492.19 and 492.19 + 100 + 14.625 + 300 = 906.8 <= 1000
-        r = N.budget_rows([self.cell("copy", 1000, 400, 400)], "0.1", F(1, 64))[0]
+        r = N.budget_rows([self.cell("copy", 1000, 400, 400)], "0.1", F(1, 64), dict(score_per_step="dose", ln_per_score=None))[0]
         self.assertFalse(r["guarded"])         # 500 >= T
+        r = N.budget_rows([self.cell("copy", 1000, 300, 300)], "0.1", F(1, 64))[0]
+        self.assertEqual(r["guarded"], "not computed (steps to score units, P-14)")   # no P-14: not computed
+        r = N.budget_rows([self.cell("copy", 1000, 400, 400)], "0.1", F(1, 64), dict(score_per_step=500))[0]
+        self.assertTrue(r["guarded"])          # P-14 says one step = 500 units: eps 50, tau 7.8125, T 496.09
 
     def test_both_costs_one_unit(self):
         # both: D = 2 dose = 1000; choose errors so that guarded holds with exactly < 1 unit to spare
         c = self.cell("both", 500, 300, F("392.5625"))
-        r = N.budget_rows([c], "0.1", F(1, 64))[0]
+        r = N.budget_rows([c], "0.1", F(1, 64), dict(score_per_step="dose", ln_per_score=None))[0]
         self.assertTrue(r["guarded"])
         self.assertFalse(r["both_group_write"])
 
@@ -61,7 +65,9 @@ class Budget(unittest.TestCase):
         c = self.cell("either", 1000, 10, 10)
         self.assertIsInstance(N.budget_rows([c], 0, F(1, 64))[0]["native"], str)
         # P14 = 3e-4 ln per unit: d_ln = 0.3, E_ln = 0.003; eps 0.01 step = 0.003, tau = 0.3/64
-        rows = N.budget_rows([c], "0.01", F(1, 64), p14="0.0003", measured_ln={"c/g1": 0.36})
+        rows = N.budget_rows([c], "0.01", F(1, 64), p14=dict(score_per_step="dose", ln_per_score="0.0003"),
+                             measured_ln={"c/g1": 0.36})
+        self.assertEqual(N.budget_rows([c], "0.01", F(1, 64), p14="0.0003")[0]["native"], rows[0]["native"])   # bare number
         self.assertEqual([r["group"] for r in rows], [0, 1])
         self.assertTrue(rows[0]["native"])
         self.assertEqual(F(rows[0]["d_ln"]), F("0.3"))

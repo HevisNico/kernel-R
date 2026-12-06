@@ -170,6 +170,9 @@ class NeutralOutroot(Fixture):
         super().setUp()
         self.saved = PF.OUTROOT
         PF.OUTROOT = str((self.t / "srv" / "campaign-v7" / "out").resolve())
+        its = PF.items(self.plan(), self.t / "out", env_ok, self.pdk, "test")
+        self.kw = dict(pins=dict(kit=its["kit.files"]["got"], noise=its["noise.files"]["got"]),   # pinned as they are
+                       freeze=self.kit, code=self.t / "kit")       # a clean tree at its pinned commit stands for the code
 
     def tearDown(self):
         PF.OUTROOT = self.saved
@@ -177,9 +180,9 @@ class NeutralOutroot(Fixture):
 
     def test_campaign_mode_refuses_another_outroot(self):
         with self.assertRaises(PF.Refused) as e:
-            PF.run(self.plan(), self.t / "out", env_ok, self.pdk, "campaign")
+            PF.run(self.plan(), self.t / "out", env_ok, self.pdk, "campaign", **self.kw)
         msg = str(e.exception)
-        self.assertIn("preflight fails: outroot", msg)
+        self.assertIn("preflight fails: outroot", msg)                # the only failing item
         self.assertIn(f"campaign mode requires exactly {PF.OUTROOT}", msg)
         self.assertIn("not a symlink", msg)
         self.assertIn("nothing was run or published", msg)
@@ -192,10 +195,10 @@ class NeutralOutroot(Fixture):
         Path(PF.OUTROOT).parent.mkdir(parents=True)
         Path(PF.OUTROOT).symlink_to(real)                          # resolves elsewhere: refused
         with self.assertRaises(PF.Refused):
-            PF.run(self.plan(), PF.OUTROOT, env_ok, self.pdk, "campaign")
+            PF.run(self.plan(), PF.OUTROOT, env_ok, self.pdk, "campaign", **self.kw)
 
     def test_campaign_mode_at_the_fixed_path(self):
-        doc = PF.run(self.plan(), PF.OUTROOT, env_ok, self.pdk, "campaign")
+        doc = PF.run(self.plan(), PF.OUTROOT, env_ok, self.pdk, "campaign", **self.kw)
         self.assertTrue(doc["ok"])
         self.assertEqual((doc["mode"], doc["outroot_policy"]), ("campaign", "fixed"))
         self.assertEqual(doc["items"]["outroot"]["got"], "the fixed path")
@@ -209,6 +212,21 @@ class NeutralOutroot(Fixture):
         self.assertNotIn(str(self.t / "out"), json.dumps(on_disk))   # the override path is not recorded
         self.assertEqual(PF.run(self.plan(), PF.OUTROOT, env_ok, self.pdk, "test")["outroot_policy"], "fixed")
 
+    def test_tree_pins_and_freeze_commit(self):
+        k = self.kw
+        PF.run(self.plan(), PF.OUTROOT, env_ok, self.pdk, "campaign", **k)        # all pinned: passes
+        bad_pins = dict(k, pins=dict(k["pins"], kit={r: "0" * 64 for r in k["pins"]["kit"]}))
+        its = PF.items(self.plan(), PF.OUTROOT, env_ok, self.pdk, "campaign", **bad_pins)
+        self.assertEqual(PF.failing(its), ["kit.files"])                           # a sha256 off its pin
+        its = PF.items(self.plan(), PF.OUTROOT, env_ok, self.pdk, "campaign", **dict(k, freeze="f" * 40))
+        self.assertEqual(PF.failing(its), ["code.freeze"])                         # not the freeze commit
+        (self.t / "kit" / "research/circuit/inverter/instances/n0.json").write_text("[]")   # a tracked file changed
+        its = PF.items(self.plan(), PF.OUTROOT, env_ok, self.pdk, "campaign", **k)
+        self.assertIn("code.freeze", PF.failing(its))
+        its = PF.items(self.plan(), self.t / "out", env_ok, self.pdk, "test", pins={}, freeze=None)
+        self.assertNotIn("code.freeze", PF.failing(its))                           # test mode: no pin needed
+        self.assertNotIn("kit.files", PF.failing(its))
+
     def test_driver_campaign_mode_refuses_before_anything_runs(self):
         p = self.plan()
         (self.t / "PLAN.json").write_text(json.dumps(p))
@@ -221,7 +239,7 @@ class NeutralOutroot(Fixture):
                 R.cmd_run("campaign", self.t / "PLAN.json", self.t / "out")
         finally:
             R.V6.set_env, R.V6.build_kernel, R.V6.run_child, PF.env_checks, PF.pdk_commit, R.placeholders_missing = saved
-        self.assertIn("preflight fails: outroot", str(e.exception))
+        self.assertIn("outroot (want", str(e.exception))
         self.assertEqual(called, [])
 
 
