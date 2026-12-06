@@ -1,4 +1,4 @@
-# Appendix B. The network: v6's XOR3, unchanged (DRAFT)
+# Appendix B. The network: v6's XOR3, unchanged [SET (DRAFT)]
 
 Part of the campaign-v7 draft preregistration (`PREDICTION.md`). "v6" is
 `research/layered-networks/campaign-v6/PREDICTION.md`, cited by section.

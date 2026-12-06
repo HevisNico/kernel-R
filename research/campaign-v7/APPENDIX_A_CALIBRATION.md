@@ -1,4 +1,4 @@
-# Appendix A. The controller and the calibration procedure (DRAFT)
+# Appendix A. The controller and the calibration procedure [SET (DRAFT)]
 
 Part of the campaign-v7 draft preregistration (`PREDICTION.md`). Placeholders `⟨P-n⟩` and decisions `[OPEN D-n]` are
 listed in `OPEN_ITEMS.md`. The procedure is the one validated terminal-only in the feasibility study (branch to be

@@ -1,4 +1,4 @@
-# Appendix E. Draw, integrity and exclusion list (DRAFT)
+# Appendix E. Draw, integrity and exclusion list [SET (DRAFT)]
 
 Part of the campaign-v7 draft preregistration (`PREDICTION.md`).
 

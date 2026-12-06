@@ -1,4 +1,4 @@
-# Appendix C. The rules that fix a count or a verdict (DRAFT)
+# Appendix C. The rules that fix a count or a verdict [SET (DRAFT)]
 
 Part of the campaign-v7 draft preregistration (`PREDICTION.md`). Where a rule says "as in v6", it is the rule of
 `research/layered-networks/campaign-v6/PREDICTION.md`, Appendix A, with the number given.

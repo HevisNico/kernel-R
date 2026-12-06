@@ -1,6 +1,6 @@
-# Campaign v7: terminal-only self-trim on the v6 XOR3 networks, predictions (DRAFT)
+# Campaign v7: terminal-only self-trim on the v6 XOR3 networks, predictions [SET (DRAFT)]
 
-**Status: draft, not frozen, not timestamped.** Nothing here is in force until the freeze (section 9). Every value
+**Status: [SET draft, not frozen, not timestamped].** Nothing here is in force until the freeze (section 9). Every value
 written `⟨P-n⟩` is a placeholder; every `[OPEN D-n]` is a decision not yet taken; every `[SET …]` is a switch or
 table cell completed from the rehearsal (C.10). Placeholders and decisions are listed in
 `OPEN_ITEMS.md`. The appendices are `APPENDIX_A_CALIBRATION.md` (the controller and its procedure),
@@ -213,8 +213,8 @@ The status column is updated in the completed text (C.10).
 | The terminal-only controller code | [SET **validated in the feasibility study** (branch to be named) — to be frozen] |
 | The code still to write (OPEN_ITEMS) | [SET **not written**: replay of sealed commands, sham arm, two-arm analysis, controller-boundary check, public-beacon draw] |
 | The timing-family test (XOR3_60616, XOR3_29811, XOR3_33202) | [SET **done in development** (§5a); N1–N3 not run] |
-| ε and τ_min measured under the injected noise, with sources (Appendix D) | [SET **not measured** — ⟨P-1⟩, ⟨P-2⟩] |
-| Compute budget | [SET **estimated** about 500 machine-hours, about 1 day on 20 machines — ⟨P-3⟩] |
+| ε and τ_min measured under the injected noise, with sources (Appendix D) | [SET **not measured**] — ⟨P-1⟩, ⟨P-2⟩ |
+| Compute budget | [SET **estimated** about 500 machine-hours, about 1 day on 20 machines] — ⟨P-3⟩ |
 | The freeze of the code | [SET **not done**] |
 | The rehearsal, on the frozen code (C.9) | [SET **not run**] |
 | The completed text and its OSF timestamp | [SET **not done** (owner action)] |

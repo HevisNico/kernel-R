@@ -1,4 +1,4 @@
-# Appendix D. The proof budget (DRAFT)
+# Appendix D. The proof budget [SET (DRAFT)]
 
 Part of the campaign-v7 draft preregistration (`PREDICTION.md`). This is the model–circuit link v7 tests. The
 theorems are those of the self-trim study (`research/self-trim/README.md` on branch `research/self-trim-lean`), which
