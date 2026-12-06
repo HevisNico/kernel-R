@@ -51,7 +51,7 @@ Each is frozen with the rest before the rehearsal (§9).
 | P-11 | C.7 | sealed D4 bound |
 | P-12 | C.9 | rehearsal seeds: number and source |
 | P-13 | C.9 | rehearsal criteria |
-| P-14 | D.2 | unit conversion between steps, guarded scores and ln units |
+| P-14 | D.2 | unit conversion: score_per_step ("dose", one step = the group's nominal dose D, or a number) and ln_per_score |
 | P-15 | E.1 | OSF registration identifier and time |
 | P-16 | E.2 | announce branch and file name |
 | P-19 | E.2 | split of seeds and arms over machines |

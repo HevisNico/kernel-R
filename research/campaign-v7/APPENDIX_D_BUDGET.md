@@ -40,7 +40,8 @@ network, in both arms (the sham arm's values say what the trim would have needed
     converted from steps by ⟨P-14⟩.
   - Native form, in ln units: **d** is the port's nominal dose from the sealed Lean record; **E** is the cell's sealed
     error bound with the **K3 errors**, max(trainError, testError), from the same record; ε and τ from steps.
-  - The step → native conversion uses P-14 in both forms.
+  - The step → native conversion uses P-14 in both forms. **P-14 carries two numbers**: score_per_step, either
+    "dose" (one step equals the group's nominal dose D) or a number; and ln_per_score.
   - Cross-check: in the native model a read fires at the rest charge iff the stored log-gain reaches the firing
     log-gain (`pulseFires_rest_iff`), so a shift of ln(crossing) is a shift of log-gain. The calibration's local dose
     ln(X_{n−1}/X_n) (A.3) is therefore d measured directly in ln units; it is reported beside the converted d, and a

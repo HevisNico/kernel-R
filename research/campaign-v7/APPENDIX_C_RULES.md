@@ -13,7 +13,8 @@ An arm holds on a seed iff all of the following:
    its sealed range (v6 A.3; B.1–B.2);
 3. each of the three noisy rounds N1, N2, N3 completed and conforms in the same way (R1: each round judged alone,
    v6 A.4);
-4. no blocking check of the analysis failed for that arm (C.10);
+4. no blocking check of the analysis failed for that arm (C.10), and no premise of the arm is flagged by the D4
+   audit (C.7);
 5. for the self-trim arm: no condition of A.6 on any group (a controller refusal, or an analysis-side condition from
    the sealed Lean record); otherwise it fails with `trim not applicable`, whatever its seal and runs.
 
@@ -28,7 +29,8 @@ Every failure is named with exactly one category, the first that applies:
 `not eligible` · `no room at K3` · `trim not applicable` (self-trim arm only: any condition of A.6 on any group, including a stop above maxWrites,
 even with a seal and conforming runs) · `stage D failed` · `interrupted beyond the D-5 limit` (C.8) · `rerun audit failed` (C.8) ·
 `simulator failure` · `timeout` · `stopped by its own check` · `arrival out of range` (with the port and round) ·
-`differs` (with the first differing letter, bit, output or skew slot, and the round) · `check failed`.
+`differs` (with the first differing letter, bit, output or skew slot, and the round) · `check failed` (including
+"premise flagged (D4)", C.7).
 The order applies literally: if the calibration session or stage D ends `interrupted beyond the D-5 limit` or
 `rerun audit failed`, the arm's category is `stage D failed`, with that status kept in the detail.
 
@@ -135,8 +137,13 @@ As in v6 A.12–A.14, adapted:
 ## C.7 D4
 
 v6 sealed with an assumed bound D4 = 0.005 and found 0.005847 on one XOR3 audit. v7 seals with ⟨P-11: the D4 bound,
-from the rehearsal⟩, with v6 A.9's audit rule unchanged (the 6th, 12th, … seed, after the record commit; an
-exceedance rechecks margins, never refutes).
+from the rehearsal⟩, with v6 A.9's audit rule, adapted to two arms:
+- the audit runs on **both arms** of the 6th, 12th, … seed in draw order (each arm has its own stage D and seal),
+  after the record commit, alongside N0, and is published as "D4";
+- an exceedance rechecks the margins of the group's arms at the audited maximum (v6 A.9). An arm whose premise is
+  flagged (it loses its margin there) **does not hold**: its category is `check failed`, with the detail
+  "premise flagged (D4)". An arm already failing keeps its category and gets the mark. The sealed predictions are
+  unchanged.
 
 ## C.8 Restart rules
 
