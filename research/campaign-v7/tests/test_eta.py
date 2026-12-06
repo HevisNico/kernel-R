@@ -1,5 +1,6 @@
 """Campaign v7: the eta_K3 wrapper of v6's K3 budget (eta.py). With eta = 0, or without a trimmed cell, the prediction
 re-fitted from a real stage D record is byte-identical to v6's; with eta > 0 only the trimmed cells' K3 budgets grow.
+The same holds for eta.regate, v6's D4 regate with the term (C.7).
 The record is XOR3_36892's stage D of research/self-trim-sim at e7b3e182 (read from git; skipped when absent).
 
   python -B tests/test_eta.py
@@ -19,7 +20,7 @@ import eta  # noqa: E402
 
 COMMIT = "e7b3e182c76de28104553000a1904736c53c70dc"
 SRC = "research/self-trim-sim/phase2/term_XOR3_36892/D"
-FILES = ("record.json", "overlay_d.json")
+FILES = ("record.json", "overlay_d.json", "prediction.json")
 
 
 def have():
@@ -92,6 +93,28 @@ class Eta(unittest.TestCase):
         with self.assertRaises(ValueError):
             with eta.k3("-1", ["c1_0"]):
                 pass
+
+    def test_regate_zero_is_v6_and_eta_counts(self):
+        import json
+        import d4_regate
+        inst = Path(self.tmp) / "XOR3_36892"
+        (inst / "D").mkdir(parents=True)
+        for f in FILES:
+            shutil.copyfile(self.src / f, inst / "D" / f)
+        spec = str(LN / "specs" / "xor3.json")
+        v6 = d4_regate.regate(spec, inst, "3/500")
+        dump = lambda r: json.dumps(r, sort_keys=True)
+        self.assertEqual(dump(eta.regate(spec, inst, "3/500", 0, ["c1_0", "c1_1", "c2_0", "c3_0"])), dump(v6))
+        self.assertEqual(dump(eta.regate(spec, inst, "3/500", "1/8", [])), dump(v6))        # the sham arm: no cell
+        audit = []
+        big = eta.regate(spec, inst, "3/500", "1/8", ["c1_0"], audit=audit)
+        self.assertEqual(big["gate_holds_K0"], v6["gate_holds_K0"])                         # K0 never gains the term
+        self.assertEqual({x["cell"] for x in audit}, {"c1_0"})                              # the trimmed cell only
+        self.assertTrue(all(x["terms"] for x in audit))                                     # its K3 terms, in the refits
+        self.assertEqual(len(audit), 2)                                                     # the frozen and the D4* refit
+        import fit
+        import fit3
+        self.assertIs(fit.read_budget, fit3._read_budget)                                  # restored after the block
 
 
 if __name__ == "__main__":

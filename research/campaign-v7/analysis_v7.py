@@ -526,19 +526,23 @@ def d4_values(pair_dir, arm):
     return (max((Fraction(x) for x in sealed), default=None), max(audit) if audit else None)
 
 
-def d4_regate(pair_dir, arm, allowance, spec, rule="one-port"):
-    """v6's d4_regate.regate on ARM's sealed stage D at ALLOWANCE: {K0: keeps margin, K3: keeps margin}."""
+def d4_regate(pair_dir, arm, allowance, spec, rule="one-port", eta_steps=None):
+    """v6's d4_regate.regate on ARM's sealed stage D at ALLOWANCE, through eta.regate: the self-trim arm's K3 gate keeps
+    its trim write's noise term (eta_K3 from the arm's D/ETA_K3.json, its trimmed cells), as sealed; byte-identical to
+    v6's at eta = 0. Returns {K0: keeps margin, K3: keeps margin}."""
     import tempfile
-    sys.path.insert(0, str(LN))
-    import d4_regate as RG
+    import eta
     pd = Path(pair_dir)
+    e = checks_v7.read_json(pd / arm / "D" / "ETA_K3.json") or {}
+    eta_steps = e.get("eta_k3_steps", 0) if eta_steps is None else eta_steps
+    cells = e.get("trimmed_cells") or []
     with tempfile.TemporaryDirectory() as t:
         inst = Path(t) / pd.name
         inst.mkdir()
         (inst / "D").symlink_to((pd / arm / "D").resolve())
         if (pd / "inv").is_dir():
             (inst / "inv").symlink_to((pd / "inv").resolve())
-        r = RG.regate(spec, inst, str(allowance), rule)
+        r = eta.regate(spec, inst, str(allowance), eta_steps, cells, rule)
     return dict(K0=bool(r["gate_holds_K0"]), K3=bool(r["gate_holds_K3"]))
 
 

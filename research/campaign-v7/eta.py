@@ -3,6 +3,7 @@ measures it). No v6 file is edited and the gate is not copied: v6's fit.read_bud
 integer scale) is wrapped.
 
   with eta.k3(eta_steps, cells, audit): ...
+  eta.regate(spec, inst, allowance, eta_steps, cells)     v6's D4 regate with the same term (C.7, analysis_v7)
       inside the block, while the fit of a cell of CELLS (the trimmed cells: a kept write in the sealed plan) runs,
       every K3 read budget over ports P gains ceil(sum_{q in P} eta_mV[q] * sens[q]), where eta_mV[q] = eta_steps *
       D_mV[q] (D_mV: the port's nominal dose in mV, the record's scans.D) and sens[q] = dose / D_mV[q] (fit.py's exact
@@ -88,3 +89,13 @@ def k3(eta_steps, cells, audit=None):
 def trimmed_cells(plan):
     """The cells with a kept write in the sealed plan."""
     return sorted({w["group"].split("/")[0] for w in plan["writes"]})
+
+
+def regate(spec, inst, allowance, eta_steps, cells, rule="one-port", audit=None):
+    """v6's d4_regate.regate (C.7's recheck at the audited D4) with the trim write's noise term of the arm's sealed K3
+    budget: inside k3(ETA_STEPS, CELLS), so the K3 gate it recomputes is the one the arm sealed with. CELLS: the
+    trimmed cells (the self-trim arm), [] for the sham arm. With eta = 0 or no cell it is v6's regate, byte for byte.
+    AUDIT (a list) receives k3's rows: every K3 term added during the regate's refits."""
+    import d4_regate
+    with k3(eta_steps, cells, audit):
+        return d4_regate.regate(spec, inst, allowance, rule)
