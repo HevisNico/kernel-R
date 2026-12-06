@@ -51,9 +51,9 @@ import math
 
 FORMAT_CALIB = "campaign-v7-calib/1"
 FORMAT_PLAN = "campaign-v7-plan/1"
-LO, HI, STEPS = 0.1, 8.0, 14          # termprobe.py
-MAX_WRITES = 6                         # termtrim.py
-K_Q = 0.25                             # the k = 1/4 point
+LO, HI, STEPS = 0.1, 8.0, 14          # A.2 (P-4): frozen constants of the controller, as termprobe.py
+MAX_WRITES = 6                         # termtrim.py; a frozen constant (the "still above A_train" refusal)
+K_Q = 0.25                             # A.3 (P-5): the k = 1/4 point, the second of the two frozen dose points
 TAU_MIN = 1 / 64                       # D-3 / P-2: the skip threshold tau_min, in steps (a parameter of plan())
 K_MIN = 1 / 64                         # the write path's minimum k (frozen, a property of the write path)
 TARGET = (1 - TAU_MIN) / 2             # A.5: T = (step - tau_min) / 2 = 63/128 at the default (exact in binary)
