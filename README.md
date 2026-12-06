@@ -287,6 +287,16 @@ fails on admitted proofs. Each campaign folder holds its `PREDICTION.md`,
 frozen code, evidence, `REPORT.md` and the commands that reproduce its
 predictions. [Validation ledger](docs/VALIDATION_LEDGER.md) · [reviewer's path](REVIEW.md)
 
+## Predictable or untraceable: the other side of this repository
+
+> **Predictable before the run, or untraceable after it — never both. Competition between lessons decides.**
+
+This repository computes a network's final memory before the run. The companion repository [Kernel-R-Unforgeable-Learning](https://github.com/HevisNico/Kernel-R-Unforgeable-Learning) proves in Lean 4, in the idealised guarded network of `research/order-necessity/`, why that prediction and a secret past exclude each other.
+
+- **Without competition between lessons,** every reachable final state equals a closed formula of the curriculum, and a secret-free run reaches it. This is the regime studied here.
+- **A secret past needs competition.**
+- **With competition, the past can be as hard to trace as a one-way function is to invert.** In a Goldreich-wired guarded network, recovering any admissible history from the final state is exactly inverting Goldreich's function, in both directions. Hardness is conditional on Goldreich's conjecture.
+
 ## History
 
 | Version | What it added |
