@@ -287,6 +287,16 @@ fails on admitted proofs. Each campaign folder holds its `PREDICTION.md`,
 frozen code, evidence, `REPORT.md` and the commands that reproduce its
 predictions. [Validation ledger](docs/VALIDATION_LEDGER.md) · [reviewer's path](REVIEW.md)
 
+## Cryptography from the learning law
+
+The companion repository [Kernel-R-Cryptography](https://github.com/HevisNico/Kernel-R-Cryptography) asks whether a key can be *lived* rather than chosen. The secret is the history a guarded learner lived, and the public key is the state that history leaves behind. Its main result:
+
+- **The learned key is a one-way function.** Recovering the past of a guarded learner is exactly as hard as inverting Goldreich's one-way function, proved in Lean 4 in both directions.
+- **The natural key.** For a random curriculum, the valid secrets are exactly the exact covers of what was learned.
+- **Three ingredients.** The hardness needs the silence guard, forward-only writes and whole doses. The first two are proved necessary in Lean and all three are measured in simulation.
+
+It builds on this repository's order-necessity results (`research/order-necessity/`).
+
 ## History
 
 | Version | What it added |
