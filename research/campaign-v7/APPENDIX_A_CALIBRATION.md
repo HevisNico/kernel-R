@@ -71,7 +71,7 @@ construction (D.1). Both arms start from that same preset. Per read group:
 added, for the silent-clause check, **if and only if the rehearsal shows them measurable** by the criterion
 ⟨P-25: measurability criterion⟩. The frozen code holds both modes behind one switch; the switch's value is written in
 the completed text **before its OSF timestamp** (section 9, step 4), from the rehearsal on the frozen code, and does
-not change after it. [Decision point fixed; outcome pending the rehearsal.]
+not change after it. Switch value: [SET single-port crossings in both cells: on or off, from the rehearsal].
 
 ## A.4 Trim plan and trim write
 
@@ -80,7 +80,7 @@ applied by replaying the sealed plan at the preset, before training, at the star
 there is no separate trim session.
 - **Shift**, in steps: u = (s* − T) mod 1, with T the target phase in steps (A.5).
 - **Minimum write (skip rule).** If u < τ_min (in steps), no write. Otherwise one write.
-- **Realisation.** The fraction is k = (u − B)/A (A.3, step 4); with the clamp, k ≥ u. The skip rule is unchanged. The write is at **half X_0** (sub-threshold); the
+- **Realisation.** The fraction is k = (u − B)/A (A.3, step 4); with the clamp, k ≥ u. The skip rule is unchanged. The write is at **half the lower end of X_0's final bracket** (sub-threshold); the
   dose levels are switched to encode k for that write only; the write gate is open on the trimmed port only; then the
   levels return to nominal.
 - **Gate types.**

@@ -18,8 +18,9 @@ Part of the campaign-v7 draft preregistration (`PREDICTION.md`). "v6" is
   port at T + 11 200 ns, the guard computed on N0 and applied as is to N1–N3; bound (b).
 - **K3 and rule R1** (v6 A.4), **D4** (v6 A.9, with v7's sealed value, C.7), **the zero-noise identity** (v6 A.11, run
   in the rehearsal), **the controls U and S** (v6 A.5, A.10). **U** is designated per arm, on the first seed eligible
-  in that arm in draw order: the sham U is v6's untrained run unchanged; the self-trim U is the same run with the
-  sealed trim replayed at the preset first. Both are judged with v6's U rule and reported outside the claim. The skew
+  in that arm in draw order. Like every network run (A.7), it starts with the sealed command stream replayed at the
+  preset: the sham U is v6's untrained run preceded by that stream with every trim write gate closed; the self-trim
+  U is the same with the gates as computed. Both are judged with v6's U rule and reported outside the claim. The skew
   slots of **S** also count in "holds" and in conformity (C.1, C.4.1), as in v6's verdict rule.
 - **Noise**: the injected model of v6, unchanged (v6 §3).
 

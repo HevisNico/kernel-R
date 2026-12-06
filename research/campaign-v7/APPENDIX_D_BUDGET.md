@@ -11,14 +11,14 @@ sources (file and commit). Units: steps (one nominal dose = 1), unless stated.
 
 | Quantity | Meaning | Value | Source |
 |---|---|---|---|
-| ε_probe | bisection resolution of the crossing in log amplitude, converted to steps | ⟨P-1a⟩ | |
-| ε_interp | error of the interpolated fractional stop s* (A.3) | ⟨P-1b⟩ | |
-| ε_write | difference between the commanded and the obtained fractional dose (dose(k) law), from internal voltages | ⟨P-1c⟩ | |
-| ε_reset | return to the preset after the calibration session | **0 by construction**: the calibration is a separate simulator session (A.3) | the code |
-| ε_noise | spread of the crossing under the calibration noise | ⟨P-1e⟩ | |
-| **ε** | the total, by a rule fixed before the measurement ⟨P-1f: sum or other⟩ | ⟨P-1⟩ | |
-| **τ_min** | the smallest fractional dose the write path realises within ε_write | ⟨P-2⟩ | |
-| η_K3 | error of the replayed trim write under one round's noise (D.4); stated in steps, and converted per port to mV (stored voltage) inside the fit; both recorded | ⟨P-26⟩ | |
+| ε_probe | bisection resolution of the crossing in log amplitude, converted to steps | ⟨P-1a⟩ | [SET source: file and commit] |
+| ε_interp | error of the interpolated fractional stop s* (A.3) | ⟨P-1b⟩ | [SET source: file and commit] |
+| ε_write | difference between the commanded and the obtained fractional dose (dose(k) law), from internal voltages | ⟨P-1c⟩ | [SET source: file and commit] |
+| ε_reset | return to the preset after the calibration session | **the constant 0**: the calibration is a separate simulator session (A.3) | the code |
+| ε_noise | spread of the crossing under the calibration noise | ⟨P-1e⟩ | [SET source: file and commit] |
+| **ε** | the total, by a rule fixed before the measurement ⟨P-1f: sum or other⟩ | ⟨P-1⟩ | [SET source: file and commit] |
+| **τ_min** | the smallest fractional dose the write path realises within ε_write | ⟨P-2⟩ | [SET source: file and commit] |
+| η_K3 | error of the replayed trim write under one round's noise (D.4); stated in steps, and converted per port to mV (stored voltage) inside the fit; both recorded | ⟨P-26⟩ | [SET source: file and commit] |
 
 **Granularity**: each quantity is measured **per read group of each cell**, and summarised (maximum, and
 distribution) **per gate type** (copy, both, either) and **per layer**.
@@ -64,5 +64,6 @@ the calibration did not see.
   error, measured in the rehearsal (D.1), added to the K3 allowance in the gate that decides room_K3.
 - **Fallback**: the rehearsal shows the term negligible by a criterion fixed now ⟨P-27: criterion, e.g. η_K3 below a
   stated fraction of the smallest K3 slack observed⟩, and no term is added.
-- Which applies is decided from the rehearsal and written in the completed text before its OSF timestamp. The frozen
-  code holds the term as a parameter (zero under the fallback).
+- Which applies is decided from the rehearsal and written in the completed text before its OSF timestamp:
+  [SET first option or fallback, from the rehearsal]. The frozen code holds the term as a parameter (zero under the
+  fallback).

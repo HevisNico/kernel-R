@@ -1,7 +1,8 @@
 # Campaign v7: terminal-only self-trim on the v6 XOR3 networks, predictions (DRAFT)
 
 **Status: draft, not frozen, not timestamped.** Nothing here is in force until the freeze (section 9). Every value
-written `⟨P-n⟩` is a placeholder; every `[OPEN D-n]` is a decision not yet taken. Both are listed in
+written `⟨P-n⟩` is a placeholder; every `[OPEN D-n]` is a decision not yet taken; every `[SET …]` is a switch or
+table cell completed from the rehearsal (C.10). Placeholders and decisions are listed in
 `OPEN_ITEMS.md`. The appendices are `APPENDIX_A_CALIBRATION.md` (the controller and its procedure),
 `APPENDIX_B_NETWORK.md` (the network, taken from v6), `APPENDIX_C_RULES.md` (outcomes, verdicts, analysis, restart
 rules), `APPENDIX_D_BUDGET.md` (the proof budget) and `APPENDIX_E_DRAW.md` (the draw, the integrity measures and the
@@ -102,7 +103,8 @@ v7 runs no other network: there is no five-layer annex (D-14, decided: no).
   seed (the barrier, C.6).
 - **The trim write under noise.** The sealed trim write, replayed in each noisy round, sees that round's noise. The
   sealed K3 budget includes this write error as an explicit term, measured in the rehearsal; as a fallback, the
-  rehearsal shows it negligible by a criterion fixed in advance. Which applies is decided before the freeze (D.4).
+  rehearsal shows it negligible by a criterion fixed in advance. Which applies is decided from the rehearsal, before
+  the OSF timestamp (D.4).
 - **Compute budget**: about 4 h per XOR3 arm; about 500 machine-hours for the campaign, about 1 day on 20 machines,
   to be confirmed in the rehearsal ⟨P-3⟩. Running two 2-thread runs side by side on a 4-thread machine is
   [OPEN D-13], adopted only if the rehearsal shows it byte-identical to the 4-thread runs.
@@ -203,17 +205,19 @@ and the run still counts.
 
 ## 8. Prerequisites, with status
 
+The status column is updated in the completed text (C.10).
+
 | Prerequisite | Status |
 |---|---|
-| v6's XOR3 deck and rules | **frozen in v6**; reused unchanged |
-| The terminal-only controller code | **validated in the feasibility study** (branch to be named) — to be frozen |
-| The code still to write (OPEN_ITEMS) | **not written**: replay of sealed commands, sham arm, two-arm analysis, controller-boundary check, public-beacon draw |
-| The timing-family test (XOR3_60616, XOR3_29811, XOR3_33202) | **done in development** (§5a); N1–N3 not run |
-| ε and τ_min measured under the injected noise, with sources (Appendix D) | **not measured** — ⟨P-1⟩, ⟨P-2⟩ |
-| Compute budget | **estimated** about 500 machine-hours, about 1 day on 20 machines — ⟨P-3⟩ |
-| The freeze of the code | **not done** |
-| The rehearsal, on the frozen code (C.9) | **not run** |
-| The completed text and its OSF timestamp | **not done** (owner action) |
+| v6's XOR3 deck and rules | [SET **frozen in v6**; reused unchanged] |
+| The terminal-only controller code | [SET **validated in the feasibility study** (branch to be named) — to be frozen] |
+| The code still to write (OPEN_ITEMS) | [SET **not written**: replay of sealed commands, sham arm, two-arm analysis, controller-boundary check, public-beacon draw] |
+| The timing-family test (XOR3_60616, XOR3_29811, XOR3_33202) | [SET **done in development** (§5a); N1–N3 not run] |
+| ε and τ_min measured under the injected noise, with sources (Appendix D) | [SET **not measured** — ⟨P-1⟩, ⟨P-2⟩] |
+| Compute budget | [SET **estimated** about 500 machine-hours, about 1 day on 20 machines — ⟨P-3⟩] |
+| The freeze of the code | [SET **not done**] |
+| The rehearsal, on the frozen code (C.9) | [SET **not run**] |
+| The completed text and its OSF timestamp | [SET **not done** (owner action)] |
 
 ## 9. Order
 
@@ -225,7 +229,7 @@ As in v6:
    limits. **A difference in the rehearsal that requires a code change means a new freeze and a new rehearsal**; the
    old freeze stays public with the reason, and its seeds join the exclusion list.
 4. **The completed text**: the placeholders filled with the measured values only (C.10 checks that nothing else
-   changed), with `LIMITS.json` and the campaign's exclusion list; **timestamped on OSF**.
+   changed), with the limits (C.7a) and the campaign's exclusion list; **timestamped on OSF**.
 5. **The announce commit** is pushed; the drand round is the first at least 600 s after its push (E.2); the draw is
    computed and published in the next commit.
 6. Per seed and arm: calibration, trim (or sham), stage D, the seal commit, then the network runs (N0, then N1–N3).

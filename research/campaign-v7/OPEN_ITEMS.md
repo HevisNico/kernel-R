@@ -45,7 +45,7 @@ Each is frozen with the rest before the rehearsal (§9).
 
 | Id | Where | Value |
 |---|---|---|
-| P-1 (a–f) | D.1, §8 | **calibration error ε**: probe, interpolation, write and noise components (reset is 0 by construction), and the combination rule |
+| P-1 (a–f) | D.1, §8 | **calibration error ε**: probe (a), interpolation (b), write (c) and noise (e) components, and the combination rule (f); P-1d retired, ε_reset is the constant 0 |
 | P-2 | A.5, D.1, §8 | **minimum dose τ_min**: a controller parameter; default 1/64 (T = 63/128) in the rehearsal; in the campaign max(measured, k_min = 1/64), both values printed |
 | P-3 | §4, §8 | compute budget: about 4 h per XOR3 arm, about 500 machine-hours, about 1 day on 20 machines; confirm in rehearsal |
 | P-11 | C.7 | sealed D4 bound |
@@ -67,7 +67,7 @@ Each is frozen with the rest before the rehearsal (§9).
 | P-29 | §5a, C.9 | share of cells with a stop above maxWrites at the centred target, from the rehearsal |
 | P-35 | §5a, §8 | **filled** with the development result on XOR3_60616, XOR3_29811 and XOR3_33202 (not a test; N1–N3 not run) |
 | P-36 | C.5, C.9 | pinned lean_cell table of the nominal (zero-mismatch) stage D: file name and SHA-256 |
-| P-37 | C.7a | time limits per step kind (calibration, stage D, N0–N3, D4 audit, U), in `LIMITS.json` |
+| P-37 | C.7a | time limits per step kind (deck, inverters, calibration, stage D, V5, seal, N0–N3, D4, U), in the code's `PLACEHOLDERS.json` |
 | P-38 | C.9, E.2 | draw labels: the rehearsal's, and the campaign's ("NET7" unless changed), filled at the freeze |
 | P-39 | C.10, E.4 | pin of the Lean kernel build used for seal regeneration |
 

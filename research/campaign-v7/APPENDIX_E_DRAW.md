@@ -23,6 +23,7 @@ visible. The OSF registration identifier and its time are ⟨P-15⟩.
   the beacon); a candidate is kept if neither S nor any of **10 S + j, j = 0 to 4**, is in the exclusion list, and S
   is not already kept. The first N = 60 kept seeds are the campaign's, in draw order. The split across machines is
   ⟨P-19⟩.
+- **The draw check** pins the label (P-38) and the size N = 60.
 - **Guarantee**: the seeds could not be known when the plan was dated; the draw is recomputable by anyone from the
   public round.
 

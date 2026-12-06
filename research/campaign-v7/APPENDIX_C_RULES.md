@@ -140,8 +140,9 @@ v6 sealed with an assumed bound D4 = 0.005 and found 0.005847 on one XOR3 audit.
 from the rehearsal⟩, with v6 A.9's audit rule, adapted to two arms:
 - the audit runs on **both arms** of the 6th, 12th, … seed in draw order (each arm has its own stage D and seal),
   after the record commit, alongside N0, and is published as "D4";
-- an exceedance rechecks the margins of the group's arms at the audited maximum (v6 A.9). An arm whose premise is
-  flagged (it loses its margin there) **does not hold**: its category is `check failed`, with the detail
+- **D4\*** is the maximum over all audited arms (both arms, all audited seeds). An exceedance of the sealed bound
+  regates **every arm of every seed** at D4\*, each with its own η_K3 (0 for the sham arm), with the plan's test-error
+  rule; this is the conservative reading of v6 A.9's "the group's instances". An arm whose premise is flagged (it loses its margin there) **does not hold**: its category is `check failed`, with the detail
   "premise flagged (D4)". An arm already failing keeps its category and gets the mark. The sealed predictions are
   unchanged;
 - the D4 regate of the self-trim arm includes the η_K3 term (D.4), like its K3 budget; at η_K3 = 0 it is identical to
@@ -151,8 +152,9 @@ from the rehearsal⟩, with v6 A.9's audit rule, adapted to two arms:
 ## C.7a Limits
 
 Per step kind, the time limit is `10 × ceil(2 × expected / 10)` seconds, with "expected" the largest wall time of the
-kind measured in the rehearsal (v6 A.14): calibration, stage D, N0–N3, the D4 audit and U ⟨P-37: the limits, written
-in `LIMITS.json` with the completed text⟩.
+kind measured in the rehearsal (v6 A.14). The values ⟨P-37⟩ live in the code's `PLACEHOLDERS.json`, keyed by the
+driver's step kinds: deck, inverters, calibration, stage D, V5, seal, N0–N3, D4, U. There is no separate
+`LIMITS.json`.
 
 ## C.8 Restart rules
 
@@ -181,7 +183,8 @@ in `LIMITS.json` with the completed text⟩.
     - the session log, with ngspice's wall-clock progress lines removed, line endings normalised and trailing blanks
       dropped, is an exact line prefix of the completed attempt's; a cut last line (no final line end) passes if it
       is a prefix of the corresponding completed line.
-    The audit runs whenever the final attempt finished, whether done or failed. A failed audit is a result:
+    The audit runs whenever the final attempt finished, whether done, failed or timed out. Each step's own interrupted
+    log file is published but not audited. A failed audit is a result:
     `rerun audit failed`. A completed or failed step is never rerun.
   - Rationale: every step is byte-deterministic (the end-to-end test showed it across two interruptions), so a rerun
     cannot change a result, and the audit checks this each time.
@@ -213,7 +216,8 @@ in `LIMITS.json` with the completed text⟩.
 - **On the frozen code** (`PREDICTION.md` §9, step 3), with no code change; a needed change means a new freeze and a
   new rehearsal (C.8).
 - **Seeds**: ⟨P-12: number, and the source named in the freeze commit: a drand round fixed by the announce-commit rule,
-  or the freeze commit's hash with the v6 rule⟩, with the rehearsal's draw label ⟨P-38: filled at the freeze⟩; all of them, with 10 S + 0..4, join the campaign's exclusion list.
+  or the freeze commit's hash with the v6 rule⟩, with the rehearsal's draw label ⟨P-38: filled at the freeze⟩. The
+  draw check pins the label (P-38) and the size (N = 60 for the campaign); all of them, with 10 S + 0..4, join the campaign's exclusion list.
 - **It runs** the nominal (zero-mismatch) stage D of C.5 and pins its lean_cell table (P-36).
 - **It measures**: ε and its components, τ_min, the trim write's noise term in the K3 budget (D.4), the
   measurability of single-port crossings in both cells (A.3), the share of cells whose stop exceeds maxWrites at the
@@ -228,8 +232,12 @@ in `LIMITS.json` with the completed text⟩.
 
 As in v6 §6 and A.12: one analysis, frozen with the code, run after the last stage; the per-machine and global checks
 (regeneration of every seal to the byte, order, one record, draw, pins, limits), plus the boundary audit of A.8, and:
-- **text**: the completed text differs from the text frozen at the freeze (by SHA-256) only inside the placeholders
-  `⟨P-n⟩` and the decision switches set from the rehearsal; any other difference is a failed global check;
+- **text**: the frozen text is pinned by `frozen_text_commit` (the `research/campaign-v7-plan` commit at the freeze)
+  and its SHA-256, both in the code's `PLACEHOLDERS`. The analysis compares it with the completed text at a commit it
+  is given (the final text, merged after the rehearsal). **The completed text may differ from the frozen text only
+  inside `⟨P-n …⟩`, `[OPEN D-n …]` and `[SET …]` spans**: `⟨P-n⟩` for values, `[OPEN D-n]` for open decisions,
+  `[SET …]` for decision switches and table cells completed from the rehearsal. Any other difference is a failed
+  global check;
 - **reruns**: every rerun matches the definition of C.8, at most three per step, every attempt is published, and
   each completed step with reruns passed the prefix audit;
 - **seal regeneration** needs the pinned Lean kernel build ⟨P-39: its pin⟩. In campaign mode, a check that cannot be
