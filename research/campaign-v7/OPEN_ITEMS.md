@@ -45,11 +45,9 @@ Each is frozen with the rest before the rehearsal (§9).
 
 | Id | Where | Value |
 |---|---|---|
-| P-1 (a–f) | D.1, §8 | **calibration error ε**: probe, interpolation, write, reset and noise components, and the combination rule |
+| P-1 (a–f) | D.1, §8 | **calibration error ε**: probe, interpolation, write and noise components (reset is 0 by construction), and the combination rule |
 | P-2 | A.5, D.1, §8 | **minimum dose τ_min**: a controller parameter; default 1/64 (T = 63/128) in the rehearsal; in the campaign max(measured, k_min = 1/64), both values printed |
 | P-3 | §4, §8 | compute budget: about 4 h per XOR3 arm, about 500 machine-hours, about 1 day on 20 machines; confirm in rehearsal |
-| P-4 | A.2 | bisection range and number of reads (14 in the feasibility study) |
-| P-5 | A.3 | whether the dose(k) law uses more than k = 1/4 and k = 1 |
 | P-11 | C.7 | sealed D4 bound |
 | P-12 | C.9 | rehearsal seeds: number and source |
 | P-13 | C.9 | rehearsal criteria |
@@ -70,7 +68,8 @@ Each is frozen with the rest before the rehearsal (§9).
 | P-35 | §5a, §8 | **filled** with the development result on XOR3_60616, XOR3_29811 and XOR3_33202 (not a test; N1–N3 not run) |
 | P-36 | C.5, C.9 | pinned lean_cell table of the nominal (zero-mismatch) stage D: file name and SHA-256 |
 
-Retired: P-6 to P-10 (the network is v6's; no new deck, schedule, patterns or windows), P-17, P-18, P-30 to P-33
+Retired: P-4 and P-5 (frozen constants of the algorithm: probe range [0.1, 8.0] with 14 reads; dose points k = 1 and
+k = 1/4; A.2–A.3), P-6 to P-10 (the network is v6's; no new deck, schedule, patterns or windows), P-17, P-18, P-30 to P-33
 (five-layer timing variant and costs), P-34 (closed: other tracks' seeds are excluded as listed at draw time, E.5).
 
 ## Owner actions
@@ -90,9 +89,9 @@ Retired: P-6 to P-10 (the network is v6's; no new deck, schedule, patterns or wi
 4. **The native model has no closed write gate**; the rehearsal checks that a closed-gate read writes nothing (D.3).
 5. **The interpolation** s* assumes ln(crossing) locally linear over the last step; ε_interp measures it.
 6. **D4.** v6's assumed bound was exceeded (0.005847 > 0.005); v7 needs its own sealed value (P-11).
-7. **The sham arm is not exactly v6.** It adds the calibration session (nominal writes, then reset and preset) before
-   training. If reset and preset are exact, the sham arm's training starts from v6's state; ε_reset measures how
-   close. "Replicates v6 on new seeds" holds up to that.
+7. **The sham arm and v6** (resolved by the code). The calibration is a separate simulator session; stage D and every
+   run start a new session from the same preset, so the sham arm's runs start from v6's state and ε_reset = 0 by
+   construction.
 8. **Expected sham count.** 6/69 × 60 ≈ 5.2; a binomial at rate 6/69 gives roughly 1 to 10 for a central 95 % range
    on 60 seeds. Only the point value is stated in §5a; the range could be added.
 9. **The timing family and 60 / 60.** The development result (§5a) rescued all 3 tested instances (noise-off), 2 of

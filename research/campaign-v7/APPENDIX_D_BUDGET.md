@@ -14,7 +14,7 @@ sources (file and commit). Units: steps (one nominal dose = 1), unless stated.
 | ε_probe | bisection resolution of the crossing in log amplitude, converted to steps | ⟨P-1a⟩ | |
 | ε_interp | error of the interpolated fractional stop s* (A.3) | ⟨P-1b⟩ | |
 | ε_write | difference between the commanded and the obtained fractional dose (dose(k) law), from internal voltages | ⟨P-1c⟩ | |
-| ε_reset | reproducibility of reset and preset after the calibration session | ⟨P-1d⟩ | |
+| ε_reset | return to the preset after the calibration session | **0 by construction**: the calibration is a separate simulator session (A.3) | the code |
 | ε_noise | spread of the crossing under the calibration noise | ⟨P-1e⟩ | |
 | **ε** | the total, by a rule fixed before the measurement ⟨P-1f: sum or other⟩ | ⟨P-1⟩ | |
 | **τ_min** | the smallest fractional dose the write path realises within ε_write | ⟨P-2⟩ | |
@@ -36,10 +36,11 @@ network, in both arms (the sham arm's values say what the trim would have needed
 - **Native** (skip rule, rest-charge band; `native_skip_needIs_bound`): `ε + τ/2 < d/2 − E − 1/8000`, at exactly the
   chosen target `(d − τ)/2`.
 - **Units and sources, per read group.**
-  - Guarded form: E and D in the integer scale of each cell's sealed Lean record; ε and τ converted from steps by
-    ⟨P-14⟩.
-  - Native form, in ln units: **d** is the port's nominal dose from the sealed Lean record, converted by P-14; **E**
-    is the cell's sealed error bound at K3, max(trainError, testError), from the same record, converted by P-14.
+  - Guarded form: E and D in the integer scale of each cell's sealed Lean record, with the **K0 errors**; ε and τ
+    converted from steps by ⟨P-14⟩.
+  - Native form, in ln units: **d** is the port's nominal dose from the sealed Lean record; **E** is the cell's sealed
+    error bound with the **K3 errors**, max(trainError, testError), from the same record; ε and τ from steps.
+  - The step → native conversion uses P-14 in both forms.
   - Cross-check: in the native model a read fires at the rest charge iff the stored log-gain reaches the firing
     log-gain (`pulseFires_rest_iff`), so a shift of ln(crossing) is a shift of log-gain. The calibration's local dose
     ln(X_{n−1}/X_n) (A.3) is therefore d measured directly in ln units; it is reported beside the converted d, and a

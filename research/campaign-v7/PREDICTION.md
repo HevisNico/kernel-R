@@ -16,7 +16,7 @@ XOR3 network, unchanged (Appendix B). v7 tests the self-trim, not depth.
 cell's letter in a read (fires / stays silent); a **seal** is the prediction committed and public before the first
 network run of its instance. New here: an **arm** is one of the two treatments of the same seed (self-trim or sham);
 the **controller** is the external calibration algorithm of Appendix A; a **trajectory** is the full sealed record of
-a network run (every training word, every cell bit, every output, and every arrival window).
+a network run (every training word, every cell bit, every output, every skew slot, and every arrival window).
 
 ---
 
@@ -44,7 +44,7 @@ tested on fresh, publicly drawn instances, with a paired sham control on the sam
 
 ## 2. The mechanism: automatic calibration from local measurements
 
-An **external controller** calibrates every trainable cell of the network, one cell at a time, before training,
+An **external controller** calibrates every trainable cell of the network before training, the read groups of a phase in parallel,
 under a strict boundary (Appendix A, A.1):
 
 - **It may only**: send probes through declared inputs (each port's input pulse amplitude); read the cell's terminal
@@ -57,11 +57,12 @@ under a strict boundary (Appendix A, A.1):
   simulation; a limit, section 7).
 
 **Procedure**, as validated terminal-only in the feasibility study (detailed in A.2–A.6):
-1. *Calibration session*, under its own noise seed (C.6). The crossing is the probe amplitude at which the latch
-   fires, found by bisection in log amplitude. Nominal writes at half the current crossing (sub-threshold) are
-   repeated until the crossing falls below the training amplitude; the fractional stop is found by local
-   interpolation between the last silent and the first firing state, which does not multiply the dose error by the
-   number of steps. One write at k = 1/4 calibrates the fractional dose. Then reset and preset.
+1. *Calibration session*, a separate simulator session under its own noise seed (C.6). The crossing is the probe
+   amplitude at which the latch fires, found by bisection in log amplitude (14 reads over [0.1, 8.0]). Nominal writes
+   at half the lower end of the current bracket (sub-threshold) are repeated, at most 6, until the bracket's upper end
+   is at or below the training amplitude; the fractional stop is found by local interpolation between the last silent
+   and the first firing state, which does not multiply the dose error by the number of steps. One write at k = 1/4
+   calibrates the fractional dose. Stage D and every run then start a new session from the same preset.
    The session runs once per seed and is shared by both arms.
 2. *Trim write*, at the preset, before training: one fractional write per port, at half the initial crossing,
    with the two dose levels switched for that write only and the write gate open on that port only. A both cell is
@@ -92,8 +93,9 @@ v7 runs no other network: there is no five-layer annex (D-14, decided: no).
   - **self-trim arm**: the plan replayed with the trim write gates as computed;
   - **sham arm**: the same plan, slots and level commands, with every trim write gate **closed** (a sham trim). The
     two arms differ only by the fractional writes.
-- **The sham arm replicates v6 on new seeds**: it is v6's XOR3 network, untrimmed, with the calibration probes
-  added. It is the real "before" of this campaign, on the same seeds as the self-trim arm.
+- **The sham arm replicates v6 on new seeds**: it is v6's XOR3 network, untrimmed. The shared calibration is a
+  separate session, and both arms start from the same preset, so the sham arm's runs start from v6's state. It is
+  the real "before" of this campaign, on the same seeds as the self-trim arm.
 - **Levels** as in v6: **K0** (one noiseless run, N0) and **K3** (three noisy rounds N1–N3, each judged alone, rule
   R1). The claim therefore needs every counted noisy round of the self-trim arm to hold, on every seed.
 - Each arm of each seed has its own stage D and its own seal, committed and public before any network run of that
@@ -108,7 +110,7 @@ v7 runs no other network: there is no five-layer annex (D-14, decided: no).
 ## 5. Outcomes, fixed in advance
 
 **Holds.** An arm *holds* on a seed when its complete sealed trajectory is realised at K0 **and** in each of the
-three K3 rounds: every training word, cell bit and output, and every arrival inside its sealed range. A seed for
+three K3 rounds: every training word, cell bit, output and skew slot, and every arrival inside its sealed range. A seed for
 which an arm has no seal at a level (not eligible, no room, a failed stage D) is **unpredictable** in that arm and
 counts as a **failure** of that arm, never as an exclusion. Interruptions and abstentions are counted as failures
 and named one by one, after the mandatory reruns (at most three per step) of platform interruptions (C.8).

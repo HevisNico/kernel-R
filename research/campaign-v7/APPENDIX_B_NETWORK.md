@@ -17,7 +17,8 @@ Part of the campaign-v7 draft preregistration (`PREDICTION.md`). "v6" is
 - **Arrival windows** (v6 A.3): the sealed ranges per port, latch ± 50 ns on the network's 400 ns grid, the direct
   port at T + 11 200 ns, the guard computed on N0 and applied as is to N1–N3; bound (b).
 - **K3 and rule R1** (v6 A.4), **D4** (v6 A.9, with v7's sealed value, C.7), **the zero-noise identity** (v6 A.11, run
-  in the rehearsal), **the controls U and S** (v6 A.5, A.10), reported, outside the claim.
+  in the rehearsal), **the controls U and S** (v6 A.5, A.10): U is reported, outside the claim; the skew slots of S
+  also count in "holds" and in conformity (C.1, C.4.1), as in v6's verdict rule.
 - **Noise**: the injected model of v6, unchanged (v6 §3).
 
 ## B.2 What v7 changes in the counting

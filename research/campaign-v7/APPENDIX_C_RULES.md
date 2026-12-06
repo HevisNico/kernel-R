@@ -9,8 +9,8 @@ An arm holds on a seed iff all of the following:
 1. the arm has a seal at K0 and at K3 (eligible and with room at K3, by the v6 gates, Lean kernel as the last word,
    applied to the trimmed cells in the self-trim arm and to the untrimmed cells in the sham arm; the K3 budget
    includes the trim write's noise term, D.4);
-2. N0 completed, and every training word, cell bit and output equals the seal, and every arrival lies in its sealed
-   range (v6 A.3; B.1–B.2);
+2. N0 completed, and every training word, cell bit, output and skew slot equals the seal, and every arrival lies in
+   its sealed range (v6 A.3; B.1–B.2);
 3. each of the three noisy rounds N1, N2, N3 completed and conforms in the same way (R1: each round judged alone,
    v6 A.4);
 4. no blocking check of the analysis failed for that arm (C.10);
@@ -18,6 +18,9 @@ An arm holds on a seed iff all of the following:
    the sealed Lean record); otherwise it fails with `trim not applicable`, whatever its seal and runs.
 
 Anything else is a failure of the arm. "Completed" is judged after the mandatory reruns of C.8, where they apply.
+**Skew slots count**, as in v6's verdict rule (compare_d2 compares the skew slots too): a difference in a skew slot
+(control S) is a difference. This is stricter than the list of training words, cell bits and outputs, and can only
+lower a verdict.
 
 ## C.2 Failure categories
 
@@ -25,7 +28,9 @@ Every failure is named with exactly one category, the first that applies:
 `not eligible` · `no room at K3` · `trim not applicable` (self-trim arm only: any condition of A.6 on any group, including a stop above maxWrites,
 even with a seal and conforming runs) · `stage D failed` · `interrupted beyond the D-5 limit` (C.8) · `rerun audit failed` (C.8) ·
 `simulator failure` · `timeout` · `stopped by its own check` · `arrival out of range` (with the port and round) ·
-`differs` (with the first differing letter, bit or output, and the round) · `check failed`.
+`differs` (with the first differing letter, bit, output or skew slot, and the round) · `check failed`.
+The order applies literally: if the calibration session or stage D ends `interrupted beyond the D-5 limit` or
+`rerun audit failed`, the arm's category is `stage D failed`, with that status kept in the detail.
 
 ## C.3 Primary outcome and test
 
@@ -44,8 +49,8 @@ even with a seal and conforming runs) · `stage D failed` · `interrupted beyond
 
 **C.4.1 Conformity to the noiseless seal** (preregistered secondary, with a test).
 - For each arm and each of the 60 seeds: **conforms** iff the arm has a K0 seal, and N0 and every noisy round
-  completed, and in each of these runs every training word, cell bit and output equals the **K0 seal**, and every arrival lies
-  in its sealed range. Room at K3 is not required. No K0 seal means "does not conform".
+  completed, and in each of these runs every training word, cell bit, output and skew slot equals the **K0 seal**
+  (skew slots count, as in C.1), and every arrival lies in its sealed range. Room at K3 is not required. No K0 seal means "does not conform".
 - The paired table (both conform / trim only / sham only / neither) over all 60 seeds, and the **exact one-sided
   McNemar test** of C.3 on its discordant cells, α = 0.05.
 - It is not selected on a post-treatment variable: every seed is in the denominator in both arms. It is the measure
@@ -154,12 +159,14 @@ exceedance rechecks margins, never refutes).
   - Each platform interruption of a step adds rerun k, **k = 1, 2, 3**: the driver reruns the step automatically, from
     the same sealed inputs and the same noise seed; it is never optional and never skipped. A fourth interruption of
     the same step is a result: `interrupted beyond the D-5 limit`.
-  - **Prefix audit**, when a step with reruns completes:
+  - **Prefix audit**, when a step with reruns finishes:
     - every file an interrupted attempt wrote is byte-identical to the completed attempt's file of the same name, the
       session log excepted;
-    - the session log, with ngspice's wall-clock progress lines removed and line endings normalised, is an exact line
-      prefix of the completed attempt's.
-    A failed audit is a result: `rerun audit failed`. A completed or failed step is never rerun.
+    - the session log, with ngspice's wall-clock progress lines removed, line endings normalised and trailing blanks
+      dropped, is an exact line prefix of the completed attempt's; a cut last line (no final line end) passes if it
+      is a prefix of the corresponding completed line.
+    The audit runs whenever the final attempt finished, whether done or failed. A failed audit is a result:
+    `rerun audit failed`. A completed or failed step is never rerun.
   - Rationale: every step is byte-deterministic (the end-to-end test showed it across two interruptions), so a rerun
     cannot change a result, and the audit checks this each time.
   - Every attempt is published (each interrupted one with its partial files and status). The completed attempt's

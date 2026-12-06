@@ -25,8 +25,9 @@ dose or a gate.
 **One algorithm.** The same frozen code, with the same constants, calibrates every cell of every network in both
 arms. It holds no per-cell, per-group or per-seed constant other than what it measures through its inputs. Its only
 cell-type inputs are the gate type (copy, both, either) and the declared schedule, both part of the declared
-schematic. Its only other constants are frozen controller parameters, the same for every cell (τ_min, A.5; k_min,
-A.6); nothing else that is not measured at the cell's terminals.
+schematic. Its only other constants are frozen, the same for every cell: the probe range [0.1, 8.0] and its 14
+reads (A.2), the dose points k = 1 and k = 1/4 and maxWrites_cal = 6 (A.3), τ_min (A.5) and k_min (A.6); nothing
+else that is not measured at the cell's terminals.
 
 **Bench criterion.** A cell on a bench with the same declared signals (input amplitudes, levels, gates, reset,
 preset, latch output) could be calibrated by the same code. In a network this requires **test access** to each
@@ -36,28 +37,35 @@ it through an ideal router (a stated limit). The audit (A.8) checks the boundary
 ## A.2 Crossing
 
 The **crossing** X of a read group is the probe amplitude at which the latch fires. It is found by **bisection in
-log amplitude**, write gates closed, over a declared range ⟨P-4: range, and number of reads; 14 reads in the
-feasibility study⟩. A read with the write gate closed writes nothing (checked in the rehearsal from internal
-voltages, D.3).
+log amplitude**, write gates closed, over the frozen probe range **[0.1, 8.0]** with **14 reads** (frozen constants
+of the algorithm). The bisection ends with a bracket [X_lo, X_hi]: the latch stays silent at X_lo and fires at X_hi.
+The crossing used in calculations is the **geometric mid** of the final bracket, X = √(X_lo · X_hi). A read with the
+write gate closed writes nothing (checked in the rehearsal from internal voltages, D.3).
 
 ## A.3 Calibration session
 
-Per cell, per read group, from the preset, under the calibration noise seed (C.6):
+**A separate simulator session**, from the preset, under the calibration noise seed (C.6). Within a phase, the read
+groups of all cells are probed **in parallel**, not one cell at a time. An either cell's port 2 is calibrated in a
+**second phase, without a preset** in between. Because the calibration is a separate session, stage D and every
+network run start a new session from the same preset: the return to the preset is exact, and ε_reset = 0 by
+construction (D.1). Both arms start from that same preset. Per read group:
 1. **Initial crossing** X_0 (A.2).
-2. **Climb.** Nominal writes, each at **half the current crossing** (a sub-threshold amplitude, so the write is
-   silent), gate open on the group's ports; after write n, the crossing X_n. Repeat until X_n < A_train, the training
-   amplitude. Let n be the first such write.
-3. **Fractional stop**, by local interpolation between the last silent state (n − 1) and the first firing state (n):
+2. **Climb.** Nominal writes, gate open on the group's ports, each at **half the lower end of the current bracket**
+   (0.5 · X_lo, a sub-threshold amplitude, so the write is silent); after write n, the crossing X_n. The climb stops at
+   the first write n whose bracket's upper end is ≤ A_train, the training amplitude. It is capped at
+   **maxWrites_cal = 6** nominal writes (a frozen constant of the algorithm, from the terminal-trim code of the
+   self-trim simulation study); a group still above A_train after 6 writes is refused (A.6).
+3. **Fractional stop**, by local interpolation between the last silent state (n − 1) and the first firing state (n),
+   with each X the geometric mid of its final bracket:
    s* = (n − 1) + ln(X_{n−1} / A_train) / ln(X_{n−1} / X_n).
    Only the last step's local dose ln(X_{n−1}/X_n) enters, so its error is not multiplied by the number of steps.
 4. **Fractional dose.** One write at fraction **k = 1/4** (the levels switched for that write only), then the
-   crossing; with the nominal write (k = 1), this fixes the normalised dose law dose(k) = A·k + B, in steps
-   (dose(1) = 1 step), from the two measured points ⟨P-5: whether more points are used⟩. **The offset is then
-   clamped**: B := min(B_est, 0), A := 1 − B. Under calibration noise the fitted offset is noisy in both directions
-   while the physical offset is slightly negative (about −0.007 step); a positive estimate would command a fraction too
-   small to be realised (seen in development: k = 0.007 commanded for a 0.033 step shift, 0.002 step realised).
-5. **Reset, then preset**: the cell returns to its pre-calibration state, up to the reset reproducibility, which is
-   part of ε (D.1).
+   crossing. With the nominal write (k = 1), these **two frozen dose points** fix the normalised dose law
+   dose(k) = A·k + B, in steps (dose(1) = 1 step). **The offset is then clamped**: B := min(B_est, 0), A := 1 − B.
+   Under calibration noise the fitted offset is noisy in both directions while the physical offset is slightly
+   negative (about −0.007 step); a positive estimate would command a fraction too small to be realised (seen in
+   development: k = 0.007 commanded for a 0.033 step shift, 0.002 step realised).
+5. **End of the session.** Nothing of the calibration session's state is carried over; only the sealed plan is (A.7).
 
 **Both cells.** The group crossing (both ports driven together) is always measured. **Single-port crossings** are
 added, for the silent-clause check, **if and only if the rehearsal shows them measurable** by the criterion
@@ -108,10 +116,15 @@ counted per network. Conformity (C.4.1) is unchanged.
     already fires at A_train with a fractional stop below T; then u = s* + 1 − T > s*, and the trimmed cell would fire
     at the first training read. Known in advance: 0 of 70 development group plans and 0 of 334 v6 XOR3 sealed groups
     have s* < T (smallest s* 0.654);
+  - **a write pulse fired**: the cell fired during a nominal write of the climb;
+  - **still above A_train after 6 writes** (maxWrites_cal, A.3);
   - a crossing outside the probe range;
   - a fraction k outside the level box;
   - a fraction k below the write path's minimum k_min = 1/64, a frozen constant. With the clamp (k ≥ u) and the
     skip rule (no write when u < τ_min, and τ_min ≥ k_min by A.5) it cannot fire; it is kept as a check.
+  Frequency of the two climb refusals: 0 of 45 terminal calibration groups in development and 0 of 10 in the two
+  end-to-end tests; at most 4 writes were seen per group. Like every condition here, each fails the self-trim arm as
+  `trim not applicable`.
 - **Decided by the analysis** after stage D, from the sealed Lean record:
   - a both cell for which the equal split breaks a single-port silent clause or the rail (no greedy split with one
     group write);
