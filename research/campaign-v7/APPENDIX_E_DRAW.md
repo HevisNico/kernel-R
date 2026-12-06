@@ -10,7 +10,8 @@ visible. The OSF registration identifier and its time are ⟨P-15⟩.
 
 ## E.2 Unpredictable draw
 
-- **Beacon**: drand quicknet (scheme `bls-unchained-g1-rfc9380`, chain hash
+- **Beacon**: drand quicknet, the only source allowed in campaign mode (the freeze-commit-hash source is for the
+  rehearsal only, C.9) (scheme `bls-unchained-g1-rfc9380`, chain hash
   `52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971`), pinned and checked offline as in
   `research/layered-networks/beacon_chain.py`; each round verified as in `beacon_verify.py`.
 - **The round, by the announce-commit rule**: an announce commit, adding one announce file ⟨P-16: branch and file
@@ -19,11 +20,12 @@ visible. The OSF registration identifier and its time are ⟨P-15⟩.
   equals t + 600 counting (`beacon_verify.round_after`). The announce file names the completed text's SHA-256 and
   the OSF identifier.
 - **Seeds**: for k = 0, 1, 2, …, H = SHA-256(randomness + "|" + round + "|" + label + "|" + k) as a big-endian
-  integer, with label "NET7" ⟨P-38: confirmed at the freeze⟩; candidate S = 10 000 + (H mod 90 000) (the formula of `draw_seeds.draw`, with the randomness in place of
+  integer, with the campaign draw label "NET7" ⟨P-38: confirmed at the freeze⟩; candidate S = 10 000 + (H mod 90 000) (the formula of `draw_seeds.draw`, with the randomness in place of
   the beacon); a candidate is kept if neither S nor any of **10 S + j, j = 0 to 4**, is in the exclusion list, and S
   is not already kept. The first N = 60 kept seeds are the campaign's, in draw order. The split across machines is
   ⟨P-19⟩.
-- **The draw check** pins the label (P-38) and the size N = 60.
+- **The draw check** pins the label (P-38) and the size N = 60. The published draw is
+  `research/campaign-v7/draws/DRAW_<MODE>.json`, committed in the completion commit after the announce (C.9).
 - **Guarantee**: the seeds could not be known when the plan was dated; the draw is recomputable by anyone from the
   public round.
 
@@ -42,7 +44,9 @@ is. **Guarantee**: the verdicts follow from the published data and the frozen co
 
 ## E.5 Exclusion list, by construction
 
-Built before the announce commit and listed in a file inside the completed-text commit ⟨P-21: file name and count⟩.
+Built by the frozen code from its sources before the announce commit, the rehearsal seeds and the feasibility instances
+being listed in `PLACEHOLDERS.json`. The SHA-256 of the canonical built list ⟨P-21⟩ is recorded in the completed
+text and checked by the analysis.
 It holds every seed S and its noise seeds 10 S + j (j = 0 to 4 for v7 seeds; as used for earlier ones) of:
 - every earlier campaign and rehearsal: the v6 campaign list (`campaign-v6/EXCLUDED_CAMPAIGN.json`, 16 519 numbers)
   and every seed simulated since, including the v6 campaign's 168 seeds;

@@ -226,12 +226,13 @@ As in v6:
 2. **The freeze**: the code, this text with its placeholders unfilled (SHA-256), the rehearsal's exclusion list and
    seed source.
 3. **The rehearsal, on the frozen code** (C.9). It measures ε, τ_min, the trim write's noise term, the costs and the
-   limits. **A difference in the rehearsal that requires a code change means a new freeze and a new rehearsal**; the
+   limits. The frozen code may change only by the completion commit of C.9 (`PLACEHOLDERS.json` and `draws/`).
+   **A difference in the rehearsal that requires any other code change means a new freeze and a new rehearsal**; the
    old freeze stays public with the reason, and its seeds join the exclusion list.
 4. **The completed text**: the placeholders filled with the measured values only (C.10 checks that nothing else
    changed), with the limits (C.7a) and the campaign's exclusion list; **timestamped on OSF**.
 5. **The announce commit** is pushed; the drand round is the first at least 600 s after its push (E.2); the draw is
-   computed and published in the next commit.
+   computed and published in the next commit, at `research/campaign-v7/draws/DRAW_<MODE>.json`.
 6. Per seed and arm: calibration, trim (or sham), stage D, the seal commit, then the network runs (N0, then N1–N3).
 7. The one analysis, then the report.
 

@@ -213,11 +213,15 @@ driver's step kinds: deck, inverters, calibration, stage D, V5, seal, N0–N3, D
 
 ## C.9 Rehearsal
 
-- **On the frozen code** (`PREDICTION.md` §9, step 3), with no code change; a needed change means a new freeze and a
+- **On the frozen code** (`PREDICTION.md` §9, step 3). The frozen code may later differ only by a **completion
+  commit** touching `research/campaign-v7/PLACEHOLDERS.json` (values, rehearsal seeds, feasibility instances, pins)
+  and `research/campaign-v7/draws/` (the published draw, `DRAW_<MODE>.json`, committed after the announce); every
+  machine runs at the same such commit. Any other change means a new freeze and a
   new rehearsal (C.8).
-- **Seeds**: ⟨P-12: number, and the source named in the freeze commit: a drand round fixed by the announce-commit rule,
-  or the freeze commit's hash with the v6 rule⟩, with the rehearsal's draw label ⟨P-38: filled at the freeze⟩. The
-  draw check pins the label (P-38) and the size (N = 60 for the campaign); all of them, with 10 S + 0..4, join the campaign's exclusion list.
+- **Seeds**: ⟨P-12: number, draw label and source named in the freeze commit: a drand round fixed by the
+  announce-commit rule, or the freeze commit's hash with the v6 rule⟩. The freeze-commit-hash source is for the
+  rehearsal only; in campaign mode the draw source must be drand quicknet (E.2). The draw check pins the label and the
+  size; all of them, with 10 S + 0..4, join the campaign's exclusion list.
 - **It runs** the nominal (zero-mismatch) stage D of C.5 and pins its lean_cell table (P-36).
 - **It measures**: ε and its components, τ_min, the trim write's noise term in the K3 budget (D.4), the
   measurability of single-port crossings in both cells (A.3), the share of cells whose stop exceeds maxWrites at the
@@ -233,7 +237,10 @@ driver's step kinds: deck, inverters, calibration, stage D, V5, seal, N0–N3, D
 As in v6 §6 and A.12: one analysis, frozen with the code, run after the last stage; the per-machine and global checks
 (regeneration of every seal to the byte, order, one record, draw, pins, limits), plus the boundary audit of A.8, and:
 - **text**: the frozen text is pinned by `frozen_text_commit` (the `research/campaign-v7-plan` commit at the freeze)
-  and its SHA-256, both in the code's `PLACEHOLDERS`. The analysis compares it with the completed text at a commit it
+  and `frozen_text_sha256`, both in the code's `PLACEHOLDERS`. `frozen_text_sha256` is the SHA-256 of the
+  `sha256sum` manifest of the six files `PREDICTION.md`, `APPENDIX_A_CALIBRATION.md`, `APPENDIX_B_NETWORK.md`,
+  `APPENDIX_C_RULES.md`, `APPENDIX_D_BUDGET.md`, `APPENDIX_E_DRAW.md`, in that order, with bare file names;
+  `OPEN_ITEMS.md` is not frozen. The analysis compares it with the completed text at a commit it
   is given (the final text, merged after the rehearsal). **The completed text may differ from the frozen text only
   inside `⟨P-n …⟩`, `[OPEN D-n …]` and `[SET …]` spans**: `⟨P-n⟩` for values, `[OPEN D-n]` for open decisions,
   `[SET …]` for decision switches and table cells completed from the rehearsal. Any other difference is a failed

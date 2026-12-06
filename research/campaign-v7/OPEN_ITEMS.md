@@ -49,26 +49,26 @@ Each is frozen with the rest before the rehearsal (§9).
 | P-2 | A.5, D.1, §8 | **minimum dose τ_min**: a controller parameter; default 1/64 (T = 63/128) in the rehearsal; in the campaign max(measured, k_min = 1/64), both values printed |
 | P-3 | §4, §8 | compute budget: about 4 h per XOR3 arm, about 500 machine-hours, about 1 day on 20 machines; confirm in rehearsal |
 | P-11 | C.7 | sealed D4 bound |
-| P-12 | C.9 | rehearsal seeds: number and source |
-| P-13 | C.9 | rehearsal criteria |
+| P-12 | C.9 | rehearsal seeds: number, draw label and source (drand round, or the freeze commit's hash) |
+| P-13 | C.9 | rehearsal criteria *(text only, not a code value)* |
 | P-14 | D.2 | unit conversion: score_per_step ("dose", one step = the group's nominal dose D, or a number) and ln_per_score |
-| P-15 | E.1 | OSF registration identifier and time |
-| P-16 | E.2 | announce branch and file name |
+| P-15 | E.1 | OSF registration identifier and time *(text only, not a code value)* |
+| P-16 | E.2 | announce branch and file name *(text only, not a code value)* |
 | P-19 | E.2 | split of seeds and arms over machines |
-| P-20 | E.4 | the rerun command |
-| P-21 | E.5 | exclusion file name and count |
+| P-20 | E.4 | the rerun command *(text only, not a code value)* |
+| P-21 | E.5 | SHA-256 of the canonical exclusion list built by the frozen code |
 | P-22 | E.5 | feasibility-study instances and later additions |
-| P-23 | §5a | p, the probability that a network holds N0 and N1–N3 in the self-trim arm, from the rehearsal, with its uncertainty |
-| P-24 | A | the feasibility study's branch |
+| P-23 | §5a | p, the probability that a network holds N0 and N1–N3 in the self-trim arm, from the rehearsal, with its uncertainty *(text only, not a code value)* |
+| P-24 | A | the feasibility study's branch *(text only, not a code value)* |
 | P-25 | A.3 | measurability criterion for single-port crossings |
 | P-26 | D.1, D.4 | η_K3, the replayed trim write's error under one round's noise |
-| P-27 | D.4 | negligibility criterion for η_K3 (fallback) |
+| P-27 | D.4 | negligibility criterion for η_K3 (fallback) *(text only, not a code value)* |
 | P-28 | B.1 | v6 XOR3 deck SHA-256 (4 trainable cells: c1_0 both, c1_1 both, c2_0 either, c3_0 copy; 5 read groups) |
-| P-29 | §5a, C.9 | share of cells with a stop above maxWrites at the centred target, from the rehearsal |
+| P-29 | §5a, C.9 | share of cells with a stop above maxWrites at the centred target, from the rehearsal *(text only, not a code value)* |
 | P-35 | §5a, §8 | **filled** with the development result on XOR3_60616, XOR3_29811 and XOR3_33202 (not a test; N1–N3 not run) |
 | P-36 | C.5, C.9 | pinned lean_cell table of the nominal (zero-mismatch) stage D: file name and SHA-256 |
 | P-37 | C.7a | time limits per step kind (deck, inverters, calibration, stage D, V5, seal, N0–N3, D4, U), in the code's `PLACEHOLDERS.json` |
-| P-38 | C.9, E.2 | draw labels: the rehearsal's, and the campaign's ("NET7" unless changed), filled at the freeze |
+| P-38 | E.2 | the campaign draw label ("NET7"), confirmed at the freeze |
 | P-39 | C.10, E.4 | pin of the Lean kernel build used for seal regeneration |
 
 Retired: P-4 and P-5 (frozen constants of the algorithm: probe range [0.1, 8.0] with 14 reads; dose points k = 1 and
