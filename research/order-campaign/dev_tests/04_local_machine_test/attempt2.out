@@ -1,0 +1,35 @@
+2026-12-05T04:59:52Z KT start: draw test 0000000000000000000000000000000000000000, seeds [61001]
+2026-12-05T04:59:52Z KT stage D 61001: eligible=True cause=None
+2026-12-05T04:59:52Z KT pushed: Race-order campaign (test): KT calibration record
+2026-12-05T04:59:52Z KT runs 61001 start
+DONE 61001 1
+DONE 61001 2
+DONE 61001 3
+DONE 61001 4
+DONE 61001 5
+DONE 61001 6
+DONE 61001 7
+DONE 61001 8
+DONE 61001 9
+2026-12-05T05:12:11Z KT runs 61001 done
+2026-12-05T05:12:12Z KT run record
+Traceback (most recent call last):
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest/repo/research/order-campaign/run_machine.py", line 119, in <module>
+    main(sys.argv[1], sys.argv[2], int(a.get("cores", 4)))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest/repo/research/order-campaign/run_machine.py", line 112, in main
+    commit_push(machine, [f"{REL}/runs/{s}" for s in eligible] + [f"{REL}/machine_log/{machine}.log"],
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                runs_subject, log)
+                ^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest/repo/research/order-campaign/run_machine.py", line 44, in commit_push
+    sh(["git", "add", "--"] + paths)
+    ~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/s/267374957069/scratchpad/mtest/repo/research/order-campaign/run_machine.py", line 31, in sh
+    return subprocess.run(cmd, cwd=REPO, check=check, capture_output=True, text=True, **kw)
+           ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['git', 'add', '--', 'research/order-campaign/runs/61001', 'research/order-campaign/machine_log/KT.log']' returned non-zero exit status 1.
+exit=1
