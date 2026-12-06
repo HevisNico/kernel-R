@@ -287,13 +287,16 @@ fails on admitted proofs. Each campaign folder holds its `PREDICTION.md`,
 frozen code, evidence, `REPORT.md` and the commands that reproduce its
 predictions. [Validation ledger](docs/VALIDATION_LEDGER.md) · [reviewer's path](REVIEW.md)
 
-## Cryptography from the learning law
+## Unforgeable learning
 
-The companion repository [Kernel-R-Cryptography](https://github.com/HevisNico/Kernel-R-Cryptography) asks whether a key can be *lived* rather than chosen. The secret is the history a guarded learner lived, and the public key is the state that history leaves behind. Its main result:
+> **Learning that ends by itself in a state computed before the run, and whose path no one can forge: weights that prove their own training.**
 
-- **The learned key is a one-way function.** Recovering the past of a guarded learner is exactly as hard as inverting Goldreich's one-way function, proved in Lean 4 in both directions.
-- **The natural key.** For a random curriculum, the valid secrets are exactly the exact covers of what was learned.
-- **Three ingredients.** The hardness needs the silence guard, forward-only writes and whole doses. The first two are proved necessary in Lean and all three are measured in simulation.
+This repository proves the first half of that sentence. The companion repository [Kernel-R-Unforgeable-Learning](https://github.com/HevisNico/Kernel-R-Unforgeable-Learning) studies the second half. Its claims assume that the curriculum is committed in advance.
+
+- **Inversion is as hard as inverting a one-way function.** For a curriculum wired from Goldreich's local function, producing any admissible training path to given final weights is exactly as hard as inverting that function. This is proved in Lean 4, in both directions.
+- **For natural random curricula, the valid paths are exactly the exact covers of what was learned** (Lean). Finding one is NP-complete in the worst case and measured exponential at 4–5 lessons per port.
+- **The hardness rests on three ingredients:** the silence guard, forward-only writes and whole doses. The first two are proved necessary in Lean, the third is shown necessary in simulation.
+- **Not established yet:** resistance to a *second* path forged by someone who knows the true one.
 
 It builds on this repository's order-necessity results (`research/order-necessity/`).
 
