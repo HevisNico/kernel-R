@@ -18,8 +18,8 @@ visible. The OSF registration identifier and its time are ⟨P-15⟩.
   600 s after the GitHub push time of that commit**: round = ⌈(t + 600 − genesis) / period⌉ + 1, a round whose time
   equals t + 600 counting (`beacon_verify.round_after`). The announce file names the completed text's SHA-256 and
   the OSF identifier.
-- **Seeds**: for k = 0, 1, 2, …, H = SHA-256(randomness + "|" + round + "|" + "NET7" + "|" + k) as a big-endian
-  integer, candidate S = 10 000 + (H mod 90 000) (the formula of `draw_seeds.draw`, with the randomness in place of
+- **Seeds**: for k = 0, 1, 2, …, H = SHA-256(randomness + "|" + round + "|" + label + "|" + k) as a big-endian
+  integer, with label "NET7" ⟨P-38: confirmed at the freeze⟩; candidate S = 10 000 + (H mod 90 000) (the formula of `draw_seeds.draw`, with the randomness in place of
   the beacon); a candidate is kept if neither S nor any of **10 S + j, j = 0 to 4**, is in the exclusion list, and S
   is not already kept. The first N = 60 kept seeds are the campaign's, in draw order. The split across machines is
   ⟨P-19⟩.
@@ -35,7 +35,8 @@ announce commit make a withheld campaign visible.
 ## E.4 Independent rerun
 
 The frozen analysis runs from a fresh clone, from the published records alone, with one command ⟨P-20⟩, and
-reproduces `RESULTS.json` byte for byte. An outside person is invited to run it and to report the result, whatever it
+reproduces `RESULTS.json` byte for byte. Seal regeneration needs the pinned Lean kernel build (C.10); a check that
+cannot be run lowers the claim to "not established". An outside person is invited to run it and to report the result, whatever it
 is. **Guarantee**: the verdicts follow from the published data and the frozen code, not from the authors' machines.
 
 ## E.5 Exclusion list, by construction

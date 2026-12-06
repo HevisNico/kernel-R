@@ -63,10 +63,13 @@ Each is frozen with the rest before the rehearsal (§9).
 | P-25 | A.3 | measurability criterion for single-port crossings |
 | P-26 | D.1, D.4 | η_K3, the replayed trim write's error under one round's noise |
 | P-27 | D.4 | negligibility criterion for η_K3 (fallback) |
-| P-28 | §5a, B.1 | v6 XOR3 deck SHA-256 and cell count by gate type (5 trainable cells expected) |
+| P-28 | B.1 | v6 XOR3 deck SHA-256 (4 trainable cells: c1_0 both, c1_1 both, c2_0 either, c3_0 copy; 5 read groups) |
 | P-29 | §5a, C.9 | share of cells with a stop above maxWrites at the centred target, from the rehearsal |
 | P-35 | §5a, §8 | **filled** with the development result on XOR3_60616, XOR3_29811 and XOR3_33202 (not a test; N1–N3 not run) |
 | P-36 | C.5, C.9 | pinned lean_cell table of the nominal (zero-mismatch) stage D: file name and SHA-256 |
+| P-37 | C.7a | time limits per step kind (calibration, stage D, N0–N3, D4 audit, U), in `LIMITS.json` |
+| P-38 | C.9, E.2 | draw labels: the rehearsal's, and the campaign's ("NET7" unless changed), filled at the freeze |
+| P-39 | C.10, E.4 | pin of the Lean kernel build used for seal regeneration |
 
 Retired: P-4 and P-5 (frozen constants of the algorithm: probe range [0.1, 8.0] with 14 reads; dose points k = 1 and
 k = 1/4; A.2–A.3), P-6 to P-10 (the network is v6's; no new deck, schedule, patterns or windows), P-17, P-18, P-30 to P-33

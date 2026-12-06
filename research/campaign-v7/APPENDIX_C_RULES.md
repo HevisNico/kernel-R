@@ -143,7 +143,16 @@ from the rehearsal⟩, with v6 A.9's audit rule, adapted to two arms:
 - an exceedance rechecks the margins of the group's arms at the audited maximum (v6 A.9). An arm whose premise is
   flagged (it loses its margin there) **does not hold**: its category is `check failed`, with the detail
   "premise flagged (D4)". An arm already failing keeps its category and gets the mark. The sealed predictions are
-  unchanged.
+  unchanged;
+- the D4 regate of the self-trim arm includes the η_K3 term (D.4), like its K3 budget; at η_K3 = 0 it is identical to
+  v6's;
+- the campaign plan carries d4_bound (P-11) and d4_audit (the 6th, 12th, … seeds, from the draw).
+
+## C.7a Limits
+
+Per step kind, the time limit is `10 × ceil(2 × expected / 10)` seconds, with "expected" the largest wall time of the
+kind measured in the rehearsal (v6 A.14): calibration, stage D, N0–N3, the D4 audit and U ⟨P-37: the limits, written
+in `LIMITS.json` with the completed text⟩.
 
 ## C.8 Restart rules
 
@@ -204,7 +213,7 @@ from the rehearsal⟩, with v6 A.9's audit rule, adapted to two arms:
 - **On the frozen code** (`PREDICTION.md` §9, step 3), with no code change; a needed change means a new freeze and a
   new rehearsal (C.8).
 - **Seeds**: ⟨P-12: number, and the source named in the freeze commit: a drand round fixed by the announce-commit rule,
-  or the freeze commit's hash with the v6 rule⟩; all of them, with 10 S + 0..4, join the campaign's exclusion list.
+  or the freeze commit's hash with the v6 rule⟩, with the rehearsal's draw label ⟨P-38: filled at the freeze⟩; all of them, with 10 S + 0..4, join the campaign's exclusion list.
 - **It runs** the nominal (zero-mismatch) stage D of C.5 and pins its lean_cell table (P-36).
 - **It measures**: ε and its components, τ_min, the trim write's noise term in the K3 budget (D.4), the
   measurability of single-port crossings in both cells (A.3), the share of cells whose stop exceeds maxWrites at the
@@ -222,6 +231,8 @@ As in v6 §6 and A.12: one analysis, frozen with the code, run after the last st
 - **text**: the completed text differs from the text frozen at the freeze (by SHA-256) only inside the placeholders
   `⟨P-n⟩` and the decision switches set from the rehearsal; any other difference is a failed global check;
 - **reruns**: every rerun matches the definition of C.8, at most three per step, every attempt is published, and
-  each completed step with reruns passed the prefix audit.
+  each completed step with reruns passed the prefix audit;
+- **seal regeneration** needs the pinned Lean kernel build ⟨P-39: its pin⟩. In campaign mode, a check that cannot be
+  run lowers the claim to "not established", as in v6.
 A failed check can only lower a verdict; an observed difference stays a failure. The analysis is rerunnable from a
 fresh clone (E.4).

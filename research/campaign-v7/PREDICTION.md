@@ -162,8 +162,9 @@ in the training words, the cell bits and the arrival dates (C.5).
   **and all three noisy rounds N1–N3**. If networks succeed independently, P(60 / 60) = p^60: p = 0.99 gives 55 %,
   p = 0.98 gives 30 %, p = 0.95 gives 5 %. p, estimated in the rehearsal, is ⟨P-23⟩ (printed with its uncertainty),
   giving P(60 / 60) ≈ ⟨P-23⟩^60.
-- **Per cell.** With 5 trainable cells per network ⟨P-28: confirm from the v6 deck⟩ and independent cell failures at
-  rate q, p ≈ (1 − q)^5 before any network effect: p = 0.98 needs q ≈ 0.40 %, p = 0.99 needs q ≈ 0.20 %.
+- **Per read group.** The v6 XOR3 network has 4 trainable cells (c1_0 both, c1_1 both, c2_0 either, c3_0 copy), that
+  is 5 read groups (the either cell has two). With independent failures at rate q per read group, p ≈ (1 − q)^5
+  before any network effect: p = 0.98 needs q ≈ 0.40 %, p = 0.99 needs q ≈ 0.20 % per read group.
 - **The known risk: v6's families of ineligibility.** v6's XOR3 had **28 of 69 instances ineligible**. The 60 / 60
   claim depends on the trim rescuing every family of them, and that is not yet shown for all:
   - **rescued in development**, one instance each: the measurement family (XOR3_36892) and the maxWrites family
