@@ -287,18 +287,15 @@ fails on admitted proofs. Each campaign folder holds its `PREDICTION.md`,
 frozen code, evidence, `REPORT.md` and the commands that reproduce its
 predictions. [Validation ledger](docs/VALIDATION_LEDGER.md) · [reviewer's path](REVIEW.md)
 
-## Unforgeable learning
+## Predictable or untraceable: the other side of this repository
 
-> **Learning that ends by itself in a state computed before the run, and whose path no one can forge: weights that prove their own training.**
+> **Predictable before the run, or untraceable after it — never both. Competition between lessons decides.**
 
-This repository proves the first half of that sentence. The companion repository [Kernel-R-Unforgeable-Learning](https://github.com/HevisNico/Kernel-R-Unforgeable-Learning) studies the second half. Its claims assume that the curriculum is committed in advance.
+This repository computes a network's final memory before the run. The companion repository [Kernel-R-Unforgeable-Learning](https://github.com/HevisNico/Kernel-R-Unforgeable-Learning) proves in Lean 4, in the idealised guarded network of `research/order-necessity/`, why that prediction and a secret past exclude each other.
 
-- **Inversion is as hard as inverting a one-way function.** For a curriculum wired from Goldreich's local function, producing any admissible training path to given final weights is exactly as hard as inverting that function. This is proved in Lean 4, in both directions.
-- **For natural random curricula, the valid paths are exactly the exact covers of what was learned** (Lean). Finding one is NP-complete in the worst case and measured exponential at 4–5 lessons per port.
-- **The hardness rests on three ingredients:** the silence guard, forward-only writes and whole doses. The first two are proved necessary in Lean, the third is shown necessary in simulation.
-- **Not established yet:** resistance to a *second* path forged by someone who knows the true one.
-
-It builds on this repository's order-necessity results (`research/order-necessity/`).
+- **Without competition between lessons,** every reachable final state equals a closed formula of the curriculum, and a secret-free run reaches it. This is the regime studied here.
+- **A secret past needs competition.**
+- **With competition, the past can be as hard to trace as a one-way function is to invert.** In a Goldreich-wired guarded network, recovering any admissible history from the final state is exactly inverting Goldreich's function, in both directions. Hardness is conditional on Goldreich's conjecture.
 
 ## History
 
