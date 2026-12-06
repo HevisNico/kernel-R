@@ -2,7 +2,24 @@
 builds the facts of one pair from its folder with v6's code, imported unchanged (seal.load, compare_d2.observed and
 differences, report_v5.ranges_of, arrival_bound.check_record); `analyse` applies the rules to every drawn seed.
 
-  analysis_v7.py SEEDS.json OUTROOT [OUTROOT ...] OUT.json      SEEDS.json: {"seeds": [...]} (the 60 drawn seeds)
+  analysis_v7.py SEEDS.json ROOT [ROOT ...] OUT.json [draw=DRAW.json] [excluded=EXCLUDED.json] [kernel_build=DIR]
+      ROOT: a machine's OUTROOT, or a published tree (checks_v7.fetch_published); SEEDS.json: {"seeds": [...]}
+  analysis_v7.py published REMOTE MODE OUT.json [draw=DRAW.json] [excluded=EXCLUDED.json] [kernel_build=DIR]
+      E.4's one command: a fresh clone of every evidence branch of MODE on REMOTE, then the analysis of the published
+      records alone (the seeds: the draw's, else the records' plans); the same RESULTS.json as from the OUTROOTs
+
+THE INPUTS (E.4): only what is published: each pair's status (the last status/<stage>.json, or the local status.json:
+the same facts), its calibration records, seals, stage D, D4 and network run records; each machine's RECORD.json,
+record commit and PREFLIGHT.json; U_STATUS.json and the U runs. From PLACEHOLDERS.json: eps (P-1, the total, checked
+against its components when P-1f is "sum"), tau (P-2), the unit conversion (P-14) and the pinned nominal table (P-36,
+its sha256 checked): the budget (D.2) and the nominal predictor (C.5) are computed once they are set.
+
+ALSO REPORTED: the calibration cost per pair and in total (A.9: reads, nominal, fractional and skipped writes, slots,
+simulated time, wall and CPU time); the D4 rule (C.7, v6 A.9: the audited maximum against the sealed bound, every
+sealed arm regated when it is above, a held arm that loses its margin fails with "check failed", "premise flagged
+(D4)"); the controls U and S (B.1, v6 A.5 and A.10, outside the claim); the global checks of C.10 (checks_v7: one
+record, draw, pins, limits, text, seal regeneration), each failed one leaving the claim "not established", and the
+per-arm checks (seal verification and regeneration, order, reruns, the boundary audit), each failing its arm.
 
 THE FACTS of one arm of one seed (dict):
   seal          True when the arm's chain (deck, inverters, calib, D, v5, seal) is done; chain_cause otherwise
@@ -31,6 +48,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 LN = HERE.parent / "layered-networks"
 sys.path.insert(0, str(HERE))
+import checks_v7  # noqa: E402
 
 ARMS = ("selftrim", "sham")
 RUNS = ("N0", "N1", "N2", "N3")
@@ -100,6 +118,8 @@ def category(f, arm):
                 return cat, dict(round=n, detail=per[n][1])
     if f.get("checks"):
         return "check failed", f["checks"][0]
+    if f.get("d4_flagged"):                          # C.7 / v6 A.9: a held arm that loses its margin no longer counts
+        return "check failed", f"premise flagged (D4) at {', '.join(f['d4_flagged'])}"
     return None, None
 
 
@@ -109,7 +129,8 @@ def holds(f, arm):
 
 def holds_k0(f, arm):
     """K0 alone (description): eligible, the trim applicable, N0 conforms, no failed check."""
-    if not (f.get("seal") and f.get("eligible")) or (arm == "selftrim" and f.get("trim_refused")) or f.get("checks"):
+    if not (f.get("seal") and f.get("eligible")) or (arm == "selftrim" and f.get("trim_refused")) or f.get("checks") \
+            or "K0" in (f.get("d4_flagged") or []):
         return False
     return conforms_run(f.get("runs", {}).get("N0"))
 
@@ -117,7 +138,7 @@ def holds_k0(f, arm):
 def holds_k3(f, arm):
     """K3 alone (description): eligible with room, the trim applicable, N1-N3 each conform, no failed check."""
     if not (f.get("seal") and f.get("eligible") and f.get("room")) or (arm == "selftrim" and f.get("trim_refused")) \
-            or f.get("checks"):
+            or f.get("checks") or f.get("d4_flagged"):
         return False
     return all(conforms_run(f.get("runs", {}).get(n)) for n in NOISY)
 
@@ -267,7 +288,7 @@ def analyse_facts(facts, n_pairs=N_PAIRS, top_cell="c3_0", eps_steps=None, tau_s
         rows[s] = {}
         for arm in ARMS:
             cat, det = category(facts[s][arm], arm)
-            rows[s][arm] = dict(holds=cat is None, category=cat, detail=det,
+            rows[s][arm] = dict(holds=cat is None, category=cat, detail=det, d4_flagged=facts[s][arm].get("d4_flagged"),
                                 k0=holds_k0(facts[s][arm], arm), k3=holds_k3(facts[s][arm], arm),
                                 conforms=conforms(facts[s][arm]))
     held = sum(1 for s in seeds if rows[s]["selftrim"]["holds"])
@@ -356,7 +377,20 @@ def trim_lean_conditions(pred, plan):
 # ================================================================================================ from the records
 
 def run_facts(spec, arm_dir, n, step):
-    """One run's facts from ARM_DIR/N<n> and the driver's step record STEP."""
+    """One run's facts from ARM_DIR/N<n> and the driver's step record STEP (an unreadable record: not completed)."""
+    st = (step or {}).get("status", "missing")
+    f = dict(step=st, why=(step or {}).get("why"), record_status=None,
+             own_check=False, outside=[], diffs=None, lessons=[], tests={}, obs=None)
+    rec_path = Path(arm_dir) / n / "noisy_record.json"
+    if not rec_path.is_file():
+        return f
+    try:
+        return _run_facts(f, rec_path, spec, arm_dir, n)
+    except (ValueError, KeyError, TypeError, IndexError) as e:              # an unreadable record: not completed
+        return dict(f, record_status=f"unreadable record: {e!r}")
+
+
+def _run_facts(f, rec_path, spec, arm_dir, n):
     sys.path.insert(0, str(LN))
     import analysis
     import arrival_bound
@@ -364,12 +398,6 @@ def run_facts(spec, arm_dir, n, step):
     import report_v5
     import seal as sealmod
     import spec as specmod
-    st = (step or {}).get("status", "missing")
-    f = dict(step=st, why=(step or {}).get("why"), record_status=None,
-             own_check=False, outside=[], diffs=None, lessons=[], tests={}, obs=None)
-    rec_path = Path(arm_dir) / n / "noisy_record.json"
-    if not rec_path.is_file():
-        return f
     rec = json.loads(rec_path.read_text())
     s = specmod.load(spec)
     f.update(record_status=rec.get("status"), own_check=bool(analysis.own_check(rec.get("status"))),
@@ -388,12 +416,13 @@ def run_facts(spec, arm_dir, n, step):
     return f
 
 
-def facts_of(pair_dir, spec, boundary=None):
-    """{arm: facts} of one pair folder (campaign_v7.py's layout)."""
+def facts_of(pair_dir, spec, boundary=None, status=None):
+    """{arm: facts} of one pair folder (campaign_v7.py's layout, local or published). STATUS: the pair's status (the
+    local status.json, or the last published status/<stage>.json; read from PAIR_DIR/status.json when not given)."""
     sys.path.insert(0, str(LN))
     import seal as sealmod
     pd = Path(pair_dir)
-    status = json.loads((pd / "status.json").read_text())
+    status = status if status is not None else json.loads((pd / "status.json").read_text())
     steps = status.get("steps", {})
     plan = json.loads((pd / "calib" / "PLAN.json").read_text()) if (pd / "calib" / "PLAN.json").is_file() else None
     out = {}
@@ -405,7 +434,10 @@ def facts_of(pair_dir, spec, boundary=None):
                  eligible=None, room=None, trim_refused=[], runs={}, checks=[])
         pred = None
         if bad is None:
-            pred = sealmod.load(pd / arm / "seal", status["tag"], status["seed"])
+            try:
+                pred = sealmod.load(pd / arm / "seal", status["tag"], status["seed"])
+            except (OSError, ValueError, KeyError):                 # an unreadable seal: no prediction
+                pred = None
             v5 = (pred or {}).get("v5") or {}
             f.update(eligible=bool((v5.get("eligibility") or {}).get("eligible")), room=bool((pred or {}).get("room_K3")),
                      sealed_cells=(pred or {}).get("cells"), sealed_prediction=(pred or {}).get("prediction"))
@@ -426,7 +458,7 @@ def facts_of(pair_dir, spec, boundary=None):
 
 def boundary_problems(pair_dir):
     """The boundary audit (A.8) of one pair: {arm: [problems]} (a problem fails both arms' checks when it is in the
-    shared calibration)."""
+    shared calibration). The judged attempts only (C.8): an interrupted attempt's trim log is left out."""
     import boundary_check
     pd = Path(pair_dir)
     cal = pd / "calib"
@@ -434,45 +466,310 @@ def boundary_problems(pair_dir):
         cj = json.loads((cal / "CELLS.json").read_text())
         calib_log = json.loads((cal / "CALIB_ACTIONS.json").read_text())
         plan = json.loads((cal / "PLAN.json").read_text())
-    except (OSError, ValueError) as e:
-        return {a: [f"calibration records unreadable: {e}"] for a in ARMS}
+        cells, a_train = cj["cells"], cj["a_train"]
+    except (OSError, ValueError, KeyError) as e:
+        return {a: [f"calibration records unreadable: {e!r}"] for a in ARMS}
     out = {}
     for arm in ARMS:
         trims = []
         for f in sorted((pd / arm).rglob("TRIM_ACTIONS.json")):
+            if any(".interrupted" in x for x in f.relative_to(pd).parts):
+                continue
             doc = json.loads(f.read_text())
             if doc.get("arm") != arm or doc.get("plan_sha256") != plan.get("sha256"):
                 out.setdefault(arm, []).append(f"{f.relative_to(pd)}: arm or plan sha256 differs")
             trims.append(doc)
-        ok, bad, _ = boundary_check.check(cj["cells"], cj["a_train"], calib_log, plan, trims)
+        ok, bad, _ = boundary_check.check(cells, a_train, calib_log, plan, trims)
         out.setdefault(arm, []).extend(bad)
     return out
 
 
-def analyse(seeds, roots, spec):
-    facts, found = {}, {}
-    for root in roots:
-        for pd in sorted(p for p in Path(root).iterdir() if p.is_dir() and (p / "pair.json").is_file()):
-            found[json.loads((pd / "pair.json").read_text())["seed"]] = pd
+# ================================================================================================ A.9: the calibration cost
+
+def calibration_cost(pair_dir, status):
+    """A.9 for one pair (reported, no comparison): controller.cost of the calibration's action log and plan (per cell
+    and in total: probe reads, nominal, fractional and skipped writes, slots), the simulated time (the last slot's end,
+    from the verification records) and the wall and CPU time of the calibration step."""
+    import controller as C
+    pd = Path(pair_dir)
+    try:
+        actions = json.loads((pd / "calib" / "CALIB_ACTIONS.json").read_text())["actions"]
+        plan = json.loads((pd / "calib" / "PLAN.json").read_text())
+    except (OSError, ValueError, KeyError):
+        return None
+    out = C.cost(actions, plan)
+    ver = pd / "calib" / "CALIB_VERIFY.json"
+    t = [r["T_ns"] for r in json.loads(ver.read_text())["records"] if "T_ns" in r] if ver.is_file() else []
+    st = (status.get("steps") or {}).get("calib") or {}
+    out.update(simulated_ns=max(t) if t else None, wall_s=st.get("wall_s"), cpu_s=st.get("cpu_s"))
+    return out
+
+
+def cost_total(costs):
+    rows = [c for c in costs.values() if c]
+    keys = ("reads", "nominal_writes", "fractional_writes", "skipped_writes", "slots")
+    return dict({k: sum(c["total"][k] for c in rows) for k in keys}, pairs=len(rows),
+                simulated_ns=sum(c["simulated_ns"] or 0 for c in rows), wall_s=round(sum(c["wall_s"] or 0 for c in rows), 1))
+
+
+# ================================================================================================ C.7: D4 (v6 A.9)
+
+def d4_values(pair_dir, arm):
+    """(sealed bound, audited value or None): the bound the arm's stage D sealed with (D/fit_d.json) and, for an audited
+    arm, the largest D4 its solo scans measured (D4/fit_d.json, D4_source "this run's solo scans")."""
+    def fit(rel):
+        f = Path(pair_dir) / arm / rel / "fit_d.json"
+        return json.loads(f.read_text()).get("cells", []) if f.is_file() else []
+    sealed = {b["D4_stage"] for c in fit("D") for b in (c.get("budgets") or {}).values() if "D4_stage" in b}
+    audit = [Fraction(b["D4_stage"]) for c in fit("D4") for b in (c.get("budgets") or {}).values()
+             if b.get("D4_source") == "this run's solo scans"]
+    return (max((Fraction(x) for x in sealed), default=None), max(audit) if audit else None)
+
+
+def d4_regate(pair_dir, arm, allowance, spec, rule="one-port"):
+    """v6's d4_regate.regate on ARM's sealed stage D at ALLOWANCE: {K0: keeps margin, K3: keeps margin}."""
+    import tempfile
+    sys.path.insert(0, str(LN))
+    import d4_regate as RG
+    pd = Path(pair_dir)
+    with tempfile.TemporaryDirectory() as t:
+        inst = Path(t) / pd.name
+        inst.mkdir()
+        (inst / "D").symlink_to((pd / arm / "D").resolve())
+        if (pd / "inv").is_dir():
+            (inst / "inv").symlink_to((pd / "inv").resolve())
+        r = RG.regate(spec, inst, str(allowance), rule)
+    return dict(K0=bool(r["gate_holds_K0"]), K3=bool(r["gate_holds_K3"]))
+
+
+def d4_rule(pairs, facts, spec, regate=d4_regate):
+    """C.7 with v6 A.9 unchanged, per arm: D4* = the largest audited value; if it is strictly above the bound the arm
+    sealed with, every sealed arm is regated at D4*, and one that loses its margin at a level it is judged at is
+    flagged (premise flagged (D4)). Returns {arm: dict(d4_star, sealed, audited, flagged={seed: [levels]})}."""
+    out = {}
+    for arm in ARMS:
+        vals = {s: d4_values(pd, arm) for s, pd in pairs.items()}
+        audited = {s: str(v[1]) for s, v in vals.items() if v[1] is not None}
+        star = max((v[1] for v in vals.values() if v[1] is not None), default=None)
+        sealed = max((v[0] for v in vals.values() if v[0] is not None), default=None)
+        flagged = {}
+        if star is not None and sealed is not None and star > sealed:
+            for s, pd in pairs.items():
+                f = facts[s][arm]
+                if not (f.get("seal") and f.get("eligible")):
+                    continue
+                keeps = regate(pd, arm, star, spec)
+                lost = [lv for lv in ("K0", "K3") if not keeps[lv] and (lv == "K0" or f.get("room"))]
+                if lost:
+                    flagged[s] = lost
+        out[arm] = dict(d4_star=None if star is None else str(star), sealed=None if sealed is None else str(sealed),
+                        audited={str(k): v for k, v in sorted(audited.items())},
+                        exceeds=bool(star is not None and sealed is not None and star > sealed),
+                        flagged={str(k): v for k, v in sorted(flagged.items())})
+    return out
+
+
+# ================================================================================================ B.1: controls U and S
+
+def controls(srcs, facts, pairs):
+    """B.1, reported outside the claim: U per arm (v6 A.10: the designated seed, its run, rules_v6.u_verdict) and S
+    per arm (v6 A.5: rules_v6.s_verdict over every network run record of the arm)."""
+    sys.path.insert(0, str(LN))
+    import rules_v6
+    u = {a: dict(state="not run") for a in ARMS}
+    for src in srcs:
+        st = checks_v7.read_json(Path(src.top) / "U_STATUS.json")
+        if not st:
+            continue
+        for arm, d in st.get("designations", {}).items():
+            row = dict(d)
+            run = st.get("runs", {}).get(arm)
+            if d.get("state") == "designated":
+                rec = checks_v7.read_json(Path(src.top) / f"U_{arm}_{d['seed']}" / "U" / "untrained_record.json")
+                verdict, fires = rules_v6.u_verdict(rec)
+                row.update(ran=run is not None and run.get("seed") == d["seed"], verdict=verdict, fires=fires)
+            u[arm] = row
+    s = {}
+    for arm in ARMS:
+        recs = []
+        for seed, pd in sorted(pairs.items()):
+            for n in RUNS:
+                f = Path(pd) / arm / n / "noisy_record.json"
+                if f.is_file():
+                    recs.append((f"{seed}/{n}", json.loads(f.read_text())))
+        s[arm] = rules_v6.s_verdict(recs)
+    return dict(U=u, S=s)
+
+
+# ================================================================================================ the analysis
+
+def pinned_nominal(ph, repo=None):
+    """P-36: the nominal words from the pinned lean_cell table (a sealed prediction with "cells", or {cell: lean_cell
+    K0}), or None while P-36 is a placeholder or its file is not the pinned one (the pins check says so)."""
+    import naive
+    nt = ph.get("nominal_table_P36") or {}
+    if not nt.get("file"):
+        return None
+    f = (repo or HERE.parent.parent) / nt["file"]
+    if not f.is_file() or checks_v7.sha_bytes(f.read_bytes()) != nt.get("sha256"):
+        return None
+    doc = json.loads(f.read_text())
+    return naive.nominal_words(naive.nominal_table(doc) if "cells" in doc else doc)
+
+
+def inputs_from_placeholders(ph):
+    """(eps, tau, p14) in steps / the P-14 conversion, each None while a placeholder (D.2)."""
+    import placeholders as PH
+    eps = PH.epsilon()
+    tau = ph.get("tau_min_P2")
+    p14 = ph.get("p14_P14") or {}
+    p14 = None if all(v is None for v in p14.values()) else p14
+    return eps, (None if tau is None else Fraction(str(tau))), p14
+
+
+def analyse(seeds, roots, spec, draw_bytes=None, excluded_bytes=None, text=None, regen=None, ph=None, verify=None,
+            mode=None, regate=d4_regate):
+    """The analysis over ROOTS (OUTROOTs or published trees, checks_v7.sources) for every seed of SEEDS."""
+    import placeholders as PH
+    ph = ph if ph is not None else PH.values()
+    srcs = checks_v7.sources(roots)
+    modes = {(s.record() or {}).get("mode") for s in srcs} - {None}
+    mode = mode or (modes.pop() if len(modes) == 1 else "test")
+    facts, pairs, statuses, costs, where = {}, {}, {}, {}, {}
+    for src in srcs:
+        rc = src.record_commit()
+        for seed, pd in src.pairs().items():
+            pairs[seed], statuses[seed], where[seed] = pd, src.status(pd), (src, rc)
     for s in seeds:
-        pd = found.get(s)
+        pd = pairs.get(s)
         if pd is None:
             facts[s] = {a: dict(seal=False, chain_cause="no records", runs={}, checks=["no records"]) for a in ARMS}
             continue
-        facts[s] = facts_of(pd, spec, boundary_problems(pd))
-    return analyse_facts(facts)
+        st = statuses[s]
+        facts[s] = facts_of(pd, spec, boundary_problems(pd), st)
+        src, rc = where[s]
+        extra = [checks_v7.reruns_problems(pd, st), checks_v7.order_problems(st, (rc or {}).get("time"))]
+        for arm in ARMS:
+            for x in extra:
+                facts[s][arm]["checks"] += x[arm]
+            facts[s][arm]["checks"] += checks_v7.seal_problems(pd, arm, st, regen)
+        costs[s] = calibration_cost(pd, st)
+    d4 = d4_rule({s: pairs[s] for s in seeds if s in pairs}, facts, spec, regate)
+    for arm in ARMS:
+        for s, lost in d4[arm]["flagged"].items():
+            facts[int(s)][arm]["d4_flagged"] = lost
+    eps, tau, p14 = inputs_from_placeholders(ph)
+    res = analyse_facts(facts, eps_steps=eps, tau_steps=tau, nominal_words=pinned_nominal(ph), p14=p14)
+    rows = checks_v7.global_checks(srcs, ph, mode, draw_bytes, excluded_bytes, text, verify, regen_given=regen is not None)
+    lowered = checks_v7.lowers_claim(rows, mode)
+    if lowered and res["primary"]["claim"] == "established":
+        res["primary"]["claim"] = "not established"
+    res["primary"]["lowered_by"] = lowered
+    res.update(mode=mode, global_checks=rows, d4=d4, controls=controls(srcs, facts, pairs),
+               calibration_cost=dict({str(s): costs.get(s) for s in seeds}, total=cost_total(costs)))
+    return res
 
 
-def main(argv):
-    if len(argv) < 3:
-        print(__doc__)
-        return 2
-    seeds_path, *roots, out = argv
-    seeds = [int(s) for s in json.loads(Path(seeds_path).read_text())["seeds"]]
-    res = analyse(seeds, roots, str(LN / "specs" / "xor3.json"))
+def regenerator(kernel_build, plans):
+    """The seal regeneration (v6's regenerate with v7's stage D): arms.py predict on a copy of the arm's D record,
+    then stage_d7 augment; byte-compared with the seal. PLANS: {pair name: the record's plan summary}."""
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+
+    def regen(pd, arm):
+        pd = Path(pd)
+        plan = plans.get(pd.name) or {}
+        spec = LN / "specs" / "xor3.json"
+        sealed = pd / arm / "seal" / f"{pd.name}.json"
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            for f in ("record.json", "overlay_d.json"):
+                if not (pd / arm / "D" / f).is_file():
+                    return False, f"no D/{f} to regenerate from"
+                shutil.copyfile(pd / arm / "D" / f, t / f)
+            inv = []
+            if (pd / "inv" / "inverter_gate.json").is_file():
+                inv = [f"inverters={pd / 'inv' / 'inverter_gate.json'}"]
+            env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG") if k in os.environ}
+            env["LAYERED_KERNEL_BUILD"] = str(kernel_build)
+            st = checks_v7.read_status(pd) or {}
+            if st.get("env_sha256"):
+                env["LAYERED_ENV_SHA256"] = st["env_sha256"]
+            d4 = [] if plan.get("d4_bound") is None else [f"d4={plan['d4_bound']}"]
+            for argv in ([sys.executable, "-B", str(HERE / "arms.py"), "predict", arm, str(pd / "calib" / "PLAN.json"),
+                          str(spec), str(t), f"eta_k3={plan.get('eta_k3', 0)}", *d4,
+                          f"rule={plan.get('testError_rule', 'one-port')}", *inv],
+                         [sys.executable, "-B", str(LN / "stage_d7.py"), "augment", str(spec), str(t), str(t / "V5"), *inv]):
+                r = subprocess.run(argv, cwd=LN, capture_output=True, text=True, env=env)
+                if r.returncode:
+                    return False, "regeneration failed: " + r.stderr.strip().replace(str(t), "<scratch>")[-300:]
+            again = t / "V5" / "prediction.json"
+            if not again.is_file() or not sealed.is_file() or again.read_bytes() != sealed.read_bytes():
+                return False, "the regenerated prediction differs from the seal"
+        return True, None
+    return regen
+
+
+def texts(repo, freeze, pins):
+    """(frozen, completed, pins) for the text check: each pinned file at the freeze commit (git) and in REPO's tree."""
+    import subprocess
+    if not pins or not freeze:
+        return ({}, {}, pins)
+    frozen, completed = {}, {}
+    for name in pins:
+        r = subprocess.run(["git", "show", f"{freeze}:{name}"], cwd=repo, capture_output=True, text=True)
+        if r.returncode == 0:
+            frozen[name] = r.stdout
+        f = Path(repo) / name
+        if f.is_file():
+            completed[name] = f.read_text()
+    return frozen, completed, pins
+
+
+def options(rest):
+    kw = dict(x.split("=", 1) for x in rest if "=" in x)
+    pos = [x for x in rest if "=" not in x]
+    return pos, kw
+
+
+def run_cli(seeds, roots, out, kw):
+    import placeholders as PH
+    ph = PH.values()
+    repo = HERE.parent.parent
+    draw = Path(kw["draw"]).read_bytes() if kw.get("draw") else None
+    excluded = Path(kw["excluded"]).read_bytes() if kw.get("excluded") else None
+    if seeds is None:
+        seeds = json.loads(draw)["seeds"] if draw else sorted({s for src in checks_v7.sources(roots)
+                                                                for s in ((src.record() or {}).get("plan") or {}).get("seeds", [])})
+    plans = {}
+    for src in checks_v7.sources(roots):
+        rec = src.record() or {}
+        for r in rec.get("seeds", []):
+            plans[r["pair"]] = rec.get("plan") or {}
+    regen = regenerator(kw["kernel_build"], plans) if kw.get("kernel_build") else None
+    text = texts(repo, ph.get("freeze_commit"), ph.get("frozen_text_sha256"))
+    res = analyse([int(s) for s in seeds], roots, str(LN / "specs" / "xor3.json"), draw, excluded, text, regen, ph)
     Path(out).write_text(json.dumps(res, indent=1, sort_keys=True, default=str) + "\n")
     print(json.dumps(res["primary"], indent=1, sort_keys=True))
     return 0
+
+
+def main(argv):
+    if argv[:1] == ["published"] and len(argv) >= 4:
+        import tempfile
+        pos, kw = options(argv[1:])
+        remote, mode, out = pos
+        with tempfile.TemporaryDirectory() as t:
+            tree = checks_v7.fetch_published(remote, mode, t)
+            return run_cli(None, [tree], out, kw)
+    pos, kw = options(argv)
+    if len(pos) < 3:
+        print(__doc__)
+        return 2
+    seeds_path, *roots, out = pos
+    return run_cli([int(s) for s in json.loads(Path(seeds_path).read_text())["seeds"]], roots, out, kw)
 
 
 if __name__ == "__main__":

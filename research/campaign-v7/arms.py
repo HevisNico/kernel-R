@@ -9,6 +9,9 @@
                                                                  BOUND (P-11, C.7) in place of v6's assumed 0.005 when
                                                                  given (D4_BOUND.json records which): the arm's seal;
                                                                  with solo=1, the D4 audit (v6 A.9) into D4/
+  arms.py predict ARM PLAN.json SPEC OUT eta_k3=STEPS [d4=BOUND] [stage_d6 flags]
+                                                                 the seal's regeneration: stage_d6 predict on OUT's
+                                                                 record, with the same eta_K3 and D4 bound
   arms.py stagen  ARM PLAN.json NOISE_TREE SPEC OUT SEED ROUND [controls4 flags]
                                                                  one network run of ARM (N0, N1-N3): the trim session's
                                                                  writes, then controls4 stagen unchanged
@@ -154,6 +157,16 @@ def trim_session(net, arm, plan, out):
 
 
 def cmd_stage_d(arm, plan_path, spec_path, out, seed, *flags):
+    return _stage_d("run", arm, plan_path, spec_path, out, [seed], flags)
+
+
+def cmd_predict(arm, plan_path, spec_path, out, *flags):
+    """The seal's regeneration (C.10, v6's regenerate): stage_d6 predict on OUT/record.json and OUT/overlay_d.json,
+    with the same eta_K3 and D4 bound as the arm's stage D; no simulation, no trim session."""
+    return _stage_d("predict", arm, plan_path, spec_path, out, [], flags)
+
+
+def _stage_d(cmd, arm, plan_path, spec_path, out, pos, flags):
     sys.path.insert(0, str(LN))
     import eta
     import stage_d
@@ -172,7 +185,8 @@ def cmd_stage_d(arm, plan_path, spec_path, out, seed, *flags):
         def __init__(self, s, cfg, out_, seed_):
             super().__init__(s, cfg, out_, seed_)
             trim_session(self, arm, plan, out_)
-    stage_d.StageDNetwork = TrimmedNetwork
+    if cmd == "run":
+        stage_d.StageDNetwork = TrimmedNetwork
     import fit
     v6_d4 = fit.CAL.get("d4_stage")
     if d4:                                                  # C.7: seal with P-11 in place of v6's assumed 0.005
@@ -180,7 +194,7 @@ def cmd_stage_d(arm, plan_path, spec_path, out, seed, *flags):
     try:
         cells = eta.trimmed_cells(plan) if arm == "selftrim" else []
         with eta.k3(eta_k3[0], cells) as audit:
-            ok = stage_d6.main(["run", spec_path, out, seed, *flags])
+            ok = stage_d6.main([cmd, spec_path, out, *pos, *flags])
         write(Path(out) / "ETA_K3.json", dict(eta_k3_steps=eta_k3[0], arm=arm, trimmed_cells=cells,
                                               rule="K3 term = ceil(sum_q eta_steps * D_mV[q] * sens[q])", cells=audit))
         write(Path(out) / "D4_BOUND.json", dict(d4_stage=str(fit.CAL.get("d4_stage")), v6_d4_stage=str(v6_d4),
@@ -252,7 +266,8 @@ def sha_file(p):
 
 if __name__ == "__main__":
     cmd, *a = sys.argv[1:] or ["help"]
-    fn = dict(calib=cmd_calib, stage_d=cmd_stage_d, stagen=cmd_stagen, untrained=cmd_untrained).get(cmd)
+    fn = dict(calib=cmd_calib, stage_d=cmd_stage_d, predict=cmd_predict, stagen=cmd_stagen,
+              untrained=cmd_untrained).get(cmd)
     if fn is None:
         sys.exit(__doc__)
     sys.exit(fn(*a) or 0)

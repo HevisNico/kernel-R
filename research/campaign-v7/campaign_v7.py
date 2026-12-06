@@ -455,7 +455,8 @@ class GitPublisher:
             self.rec_f.write_text(V6.dumps(self.RC.record(self.plan.raw["mode"], self.plan.machine, self.plan.base,
                                                           plan_sha, rows,
                                                           V6.sha_bytes(pf.read_bytes()) if pf.is_file() else None,
-                                                          json.loads(rs.read_text()) if rs.is_file() else [])))
+                                                          json.loads(rs.read_text()) if rs.is_file() else [],
+                                                          plan=self.plan.raw)))
         rec = json.loads(self.rec_f.read_text())
         dirs = {p.dir.name: p.dir for p in pairs}
         if not self.push_f.exists():

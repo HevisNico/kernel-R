@@ -90,10 +90,20 @@ def stage_d_files(pair_dir, arm):
     return out
 
 
-def record(mode, machine, base, plan_sha256, pairs, preflight_sha256=None, env_resumes=None):
+PLAN_SUMMARY = ("mode", "machine", "seeds", "draw_sha256", "time_limits_s", "tau_min", "single_port", "eta_k3",
+                "d4_bound", "d4_audit", "threads", "cores", "kit_commit", "noise_commit", "overlay", "testError_rule")
+
+
+def plan_summary(plan_raw):
+    """The plan's keys the global checks read (draw, pins, limits), without its local paths (no tree, remote or base)."""
+    return {k: plan_raw[k] for k in PLAN_SUMMARY if k in plan_raw}
+
+
+def record(mode, machine, base, plan_sha256, pairs, preflight_sha256=None, env_resumes=None, plan=None):
     """RECORD.json. PAIRS: [dict(seed, dir, arms={arm: dict(stage_d_done, cause, prediction)}, reruns)] for EVERY seed
     drawn for the machine; PREDICTION: the arm's sealed V5/prediction.json, or None; RERUNS: the pair's D-5 reruns
-    (status.json `reruns`); ENV_RESUMES: OUTROOT's ENV_RESUMES.json entries (a resume, a kernel change)."""
+    (status.json `reruns`); ENV_RESUMES: OUTROOT's ENV_RESUMES.json entries (a resume, a kernel change); PLAN: the
+    plan, of which plan_summary goes in (for the analysis's draw, pins and limits checks)."""
     rows = []
     for p in pairs:
         arms = {}
@@ -110,6 +120,7 @@ def record(mode, machine, base, plan_sha256, pairs, preflight_sha256=None, env_r
                          plan_sha256=json.loads((d / "calib" / "PLAN.json").read_text()).get("sha256")
                          if (d / "calib" / "PLAN.json").is_file() else None))
     return dict(format=FORMAT, mode=mode, machine=machine, base=base, plan_sha256=plan_sha256,
+                plan=plan_summary(plan) if plan is not None else None,
                 preflight_sha256=preflight_sha256, env_resumes=list(env_resumes or []), seeds=sorted(rows, key=lambda r: r["seed"]))
 
 
@@ -158,7 +169,9 @@ def push_record(remote, branch, base, rec, pair_dirs, out, preflight=None):
                                  files, None)
     finally:
         shutil.rmtree(w, ignore_errors=True)
-    out.write_text(dumps(dict(commit=commit, branch=branch, base=base, record_sha256=rec_sha)))
+    import time
+    out.write_text(dumps(dict(commit=commit, branch=branch, base=base, record_sha256=rec_sha,
+                              pushed_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))))
     return commit
 
 

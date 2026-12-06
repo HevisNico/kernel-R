@@ -782,6 +782,22 @@ class GitE2E(unittest.TestCase):
             hits, n = local_hits(t, base)
             self.assertGreater(n, 20)
             self.assertEqual(hits, [])
+            # E.4: the analysis from a fresh clone of the published branches gives the local run's RESULTS.json
+            import analysis_v7 as A
+            import checks_v7 as K
+            spec = str(R.LN / "specs" / "xor3.json")
+            local = A.analyse([11111], [t / "out"], spec)
+            tree = K.fetch_published(t / "r.git", "rehearsal", t / "fresh")
+            published = A.analyse([11111], [tree], spec)
+            dump = lambda r: json.dumps(r, indent=1, sort_keys=True, default=str)
+            self.assertEqual(dump(published), dump(local))
+            self.assertTrue(any(x["check"] == "one record" and x["ok"] for x in local["global_checks"]))
+            self.assertEqual(local["rows"]["11111"]["selftrim"]["category"], "not eligible")   # fake seals
+            self.assertFalse(any("attempts" in c for a in R.ARMS                          # the rerun passed C.10's check
+                                 for c in [local["rows"]["11111"][a]["detail"] or ""]))
+            fresh_cli = t / "R2.json"
+            self.assertEqual(A.main(["published", str(t / "r.git"), "rehearsal", str(fresh_cli)]), 0)
+            self.assertEqual(json.loads(fresh_cli.read_text())["rows"], json.loads(dump(local))["rows"])
 
 
 class ControlU(unittest.TestCase):
