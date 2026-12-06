@@ -14,8 +14,9 @@ Items (each dict(ok, want, got)):
   <tree>.files      the files the steps read from the tree (the kit's inverter instances, the noise budget) exist and
                     equal their pinned sha256 (PLACEHOLDERS.json tree_pins; without a pin, campaign mode refuses and
                     test mode records them);
-  code.freeze       the v7 code commit (this tree's HEAD, clean) equals the pinned freeze commit (PLACEHOLDERS.json
-                    freeze_commit, a placeholder until the freeze; test mode passes without it);
+  code.freeze       the v7 code commit (this tree's HEAD, clean) is the pinned freeze commit (PLACEHOLDERS.json
+                    freeze_commit, a placeholder until the freeze; test mode passes without it), or the completion
+                    commit, whose diff from it touches only research/campaign-v7/PLACEHOLDERS.json;
   disk              free space at OUTROOT >= the plan's disk_guard_gb;
   outroot           THE NEUTRAL OUTROOT: in campaign mode OUTROOT must be exactly /srv/campaign-v7/out (OUTROOT), the
                     same on every machine, as a real directory or mount point (its resolved path is that path, since
@@ -104,13 +105,33 @@ def outroot_item(root, mode):
                 got="the fixed path" if fixed else "another path", policy="fixed" if fixed else "test-override")
 
 
+COMPLETION_PATH = "research/campaign-v7/PLACEHOLDERS.json"    # the only file the completion commit may change
+
+
+def freeze_ok(repo, freeze, head):
+    """(ok, why): HEAD is the freeze commit, or a commit whose diff from it touches only PLACEHOLDERS.json (the
+    completion commit, which also fills freeze_commit itself; C.8)."""
+    if head == freeze:
+        return True, None
+    names = _git(repo, "diff", "--name-only", freeze, head) if head else None
+    if names is None:
+        return False, f"the freeze commit {freeze} or {head} is not in this repository"
+    changed = names.splitlines()
+    if changed == [COMPLETION_PATH]:
+        return True, None
+    return False, f"{head} differs from the freeze commit in {changed[:5]}, not only {COMPLETION_PATH}"
+
+
 def code_item(mode, freeze=None, code=None):
     """The v7 code commit (this tree's HEAD, clean) against the pinned freeze commit (PLACEHOLDERS.json freeze_commit,
-    null until the freeze): campaign mode needs both equal and clean; test mode passes without a pin."""
+    null until the freeze): campaign mode needs a clean tree at the freeze commit or at its completion commit
+    (freeze_ok); test mode passes without a pin."""
     head, clean = head_clean(code or HERE)
     if freeze is None:
         return dict(ok=mode == "test", want="the pinned freeze commit (not pinned yet)", got=head, clean=clean)
-    return dict(ok=head == freeze and clean, want=freeze, got=head, clean=clean)
+    ok, why = freeze_ok(code or HERE, freeze, head)
+    return dict(ok=bool(ok and clean), want=f"{freeze} or its completion commit", got=head, clean=clean,
+                **({"why": why} if why else {}))
 
 
 def items(plan_raw, root, env=env_checks, want_pdk=None, mode="campaign", pins=None, freeze=None, code=None):

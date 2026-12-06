@@ -86,6 +86,6 @@ class NetTerminal(C.Terminal):
             net.ses.alter_dc("vhi", self.vhi0)
         net.gate_ports(set())
         u1 = net.measure_u()
-        self.verification.append(dict(event="slot", T_ns=T, k=k, gates_commanded=sorted(C.port_key(*x) for x in open_ports),
+        self.verification.append(dict(event="slot", T_ns=T, end_ns=net.next_T, k=k, gates_commanded=sorted(C.port_key(*x) for x in open_ports),
                                       gates_applied=sorted(C.port_key(*x) for x in applied), u_before=u0, u_after=u1))
         return fired

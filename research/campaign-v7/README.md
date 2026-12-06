@@ -17,8 +17,8 @@ runs as a pair on the same mismatch and noise: a self-trim arm and a sham arm (s
 | `naive.py` | the naive predictors (C.5) and the proof-budget report (D.2) |
 | `eta.py` | the trim write's noise term eta_K3 in the K3 budget (D.4), a wrapper of v6's budget, byte-identical at 0 |
 | `records_v7.py` | the record commit, the barrier and the results publications (C.6) |
-| `draw_v7.py`, `excluded_v7.py` | the drand quicknet draw (600 s announce rule, NET7 formula) and the exclusion list (E.5, 10 S + 0..4; other tracks: 56047; `build final` refuses while the feasibility (P-22) or v7 development lines are unset) |
-| `PLACEHOLDERS.json`, `placeholders.py` | the values the rehearsal or the freeze fixes, keyed by the text's placeholder ids (P-1a-f, P-2, P-11, P-12, P-14, P-19, P-25, P-26, P-28, P-36, the tree pins, the freeze commit); null until then; campaign mode refuses while any is null or differs from the plan |
+| `draw_v7.py`, `excluded_v7.py` | the drand quicknet draw (600 s announce rule, the label P-38, N = 60), the rehearsal's second source (the freeze commit's hash, v6's rule), the published draw's place (`draws/DRAW_<MODE>.json`), and the exclusion list (E.5, 10 S + 0..4; other tracks: 56047; `build final` refuses while the feasibility (P-22) or v7 development lines are unset) |
+| `PLACEHOLDERS.json`, `placeholders.py` | the values the rehearsal or the freeze fixes, keyed by the text's placeholder ids (P-1a-f with P-1d = 0, P-2, P-11, P-12, P-14, P-19, P-25, P-26, P-28, P-36, P-37 limits, P-38, P-39 kernel build, the tree pins, the freeze commit, the frozen text's commit and sha256); null until then; campaign mode refuses while any is null or differs from the plan |
 
 Tests: `python -B tests/run_suite.py` (no simulation).
 

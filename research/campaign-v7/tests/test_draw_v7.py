@@ -80,6 +80,25 @@ class Draw(unittest.TestCase):
         self.assertEqual(r["d4_audit"], r["seeds"][5::6])
         self.assertEqual(len(r["d4_audit"]), 10)
 
+    def test_rehearsal_from_the_freeze_commit(self):
+        import draw_v6
+        commit = "a" * 40
+        with self.assertRaises(SystemExit):
+            D.draw_from_commit("rehearsal", commit, excluded(), 1)                      # P-12 size and label unset
+        saved = D.sizes_labels
+        D.sizes_labels = lambda: dict(campaign=(60, "NET7"), rehearsal=(3, "NET7-R"))
+        try:
+            r = D.draw_from_commit("rehearsal", commit, excluded(), 1)
+            first = [draw_v6.candidate(commit, "NET7-R", "XOR3", k) for k in range(3)]     # v6's rule, reused
+            self.assertEqual(r["seeds"], first if len(set(first)) == 3 else r["seeds"])
+            self.assertEqual((r["seed_commit"], r["label"], r["size"]), (commit, "NET7-R", 3))
+            got = D.draw_from_commit("rehearsal", commit, excluded([10 * r["seeds"][0] + 4]), 1)["seeds"]
+            self.assertNotIn(r["seeds"][0], got)                                            # 10 S + 4 excludes too
+            with self.assertRaises(SystemExit):
+                D.draw_from_commit("rehearsal", "abc", excluded(), 1)
+        finally:
+            D.sizes_labels = saved
+
     def test_placeholders_refuse(self):
         with self.assertRaises(SystemExit):
             D.draw("campaign", ROUND, PUSH, excluded(), verify=ok_verify)              # P-19 unset

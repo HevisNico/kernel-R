@@ -96,11 +96,11 @@ class Order(unittest.TestCase):
 
 
 class Text(unittest.TestCase):
-    FROZEN = "A value ⟨P-23⟩ and ⟨P-1a: eps⟩; switch [OPEN D-13]: two threads.\nEnd.\n"
+    FROZEN = "A value ⟨P-23⟩ and ⟨P-1a: eps⟩; switch [OPEN D-13]: two threads.\nStatus [SET not run].\nEnd.\n"
 
     def test_only_inside_placeholders(self):
         pins = {"PREDICTION.md": hashlib.sha256(self.FROZEN.encode()).hexdigest()}
-        good = "A value 0.98 ± 0.01 and 0.012 steps; switch adopted: two threads.\nEnd.\n"
+        good = "A value 0.98 ± 0.01 and 0.012 steps; switch adopted: two threads.\nStatus done (file X, commit Y).\nEnd.\n"
         self.assertEqual(K.text_check({"PREDICTION.md": self.FROZEN}, {"PREDICTION.md": good}, pins), (True, []))
         bad = good.replace("End.", "The end.")
         ok, p = K.text_check({"PREDICTION.md": self.FROZEN}, {"PREDICTION.md": bad}, pins)
@@ -109,6 +109,29 @@ class Text(unittest.TestCase):
         ok, p = K.text_check({"PREDICTION.md": self.FROZEN + " "}, {"PREDICTION.md": good}, pins)
         self.assertFalse(ok)                                                             # not the pinned frozen text
         self.assertEqual(K.text_check({}, {}, None)[0], None)                             # not pinned: not checked
+
+    def test_frozen_and_completed_read_at_their_commits(self):
+        import os
+        import subprocess
+        os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+        g = lambda *a, cwd: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+        with tempfile.TemporaryDirectory() as t:
+            c = Path(t)
+            g("init", "-q", ".", cwd=c)
+            name = "research/campaign-v7/PREDICTION.md"
+            (c / "research/campaign-v7").mkdir(parents=True)
+            (c / name).write_text(self.FROZEN)
+            g("add", "-A", cwd=c)
+            g("commit", "-q", "-m", "frozen", cwd=c)
+            frozen = g("rev-parse", "HEAD", cwd=c)
+            (c / name).write_text(self.FROZEN.replace("⟨P-23⟩", "0.97").replace("[SET not run]", "done"))
+            g("commit", "-q", "-am", "completed", cwd=c)
+            done = g("rev-parse", "HEAD", cwd=c)
+            pins = {name: hashlib.sha256(self.FROZEN.encode()).hexdigest()}
+            self.assertEqual(K.text_check(*A.texts(c, frozen, done, pins)), (True, []))
+            ok, p = K.text_check(*A.texts(c, frozen, None, pins))
+            self.assertFalse(ok)                                                        # no completed text given
+            self.assertEqual(A.texts(c, None, done, pins), ({}, {}, pins))              # frozen commit not pinned
 
 
 class Records(unittest.TestCase):
@@ -144,6 +167,9 @@ class Records(unittest.TestCase):
         ok, p = K.draw_check(srcs[1:], D.canon(d2), ex, "campaign", ok_verify)
         self.assertTrue(any("do not recompute" in x for x in p) and any("cover every drawn seed" in x for x in p), p)
         self.assertEqual(K.draw_check(srcs, None, None, "test")[0], None)
+        d3 = dict(d, label="OTHER")                                                        # not the pinned label
+        ok, p = K.draw_check(srcs, D.canon(d3), ex, "campaign", ok_verify)
+        self.assertTrue(any("not the pinned 60, NET7" in x for x in p), p)
 
     def test_pins_and_limits(self):
         with tempfile.TemporaryDirectory() as t:
@@ -169,9 +195,9 @@ class Records(unittest.TestCase):
             src.pf = pf + b" "
             self.assertTrue(any("not the one the record commit names" in x for x in K.pins_check([src], ph, "test")[1]))
             r["plan"]["time_limits_s"] = dict(N=10)
-            self.assertEqual(K.limits_check([src], dict(time_limits_s=dict(N=None)))[0], None)
-            self.assertEqual(K.limits_check([src], dict(time_limits_s=dict(N=10))), (True, []))
-            self.assertFalse(K.limits_check([src], dict(time_limits_s=dict(N=11)))[0])
+            self.assertEqual(K.limits_check([src], dict(time_limits_s_P37=dict(N=None)))[0], None)
+            self.assertEqual(K.limits_check([src], dict(time_limits_s_P37=dict(N=10))), (True, []))
+            self.assertFalse(K.limits_check([src], dict(time_limits_s_P37=dict(N=11)))[0])
 
     def test_failed_global_check_lowers_the_claim(self):
         rows = [dict(check="draw", ok=False, problems=["x"]), dict(check="text", ok=None, problems=["not pinned"])]
@@ -199,15 +225,15 @@ class D4(unittest.TestCase):
             facts = {s: {a: dict(seal=True, eligible=True, room=True) for a in A.ARMS} for s in pairs}
             calls = []
 
-            def regate(pd, arm, allowance, spec):
-                calls.append((Path(pd).name, arm, allowance))
-                return dict(K0=True, K3=Path(pd).name != "XOR3_1")
-            r = A.d4_rule(pairs, facts, "spec", regate)
-            self.assertEqual((r["selftrim"]["d4_star"], r["selftrim"]["sealed"], r["selftrim"]["exceeds"]),
-                             ("3/500", "1/200", True))
-            self.assertEqual(r["selftrim"]["flagged"], {"1": ["K3"]})                       # loses its K3 margin
-            self.assertEqual(r["sham"], dict(d4_star=None, sealed="1/200", audited={}, exceeds=False, flagged={}))
-            self.assertEqual({c[0] for c in calls}, {"XOR3_1", "XOR3_2"})                    # every sealed arm rechecked
+            def regate(pd, arm, allowance, spec, rule):
+                calls.append((Path(pd).name, arm, allowance, rule))
+                return dict(K0=True, K3=not (Path(pd).name == "XOR3_1" and arm == "sham"))
+            r = A.d4_rule(pairs, facts, "spec", regate, {1: "one-port", 2: "two-port"})
+            self.assertEqual((r["d4_star"], r["sealed"], r["exceeds"]), ("3/500", "1/200", True))
+            self.assertEqual(r["audited"], dict(selftrim={"2": "3/500"}, sham={}))
+            self.assertEqual(r["flagged"], dict(selftrim={}, sham={"1": ["K3"]}))     # an unaudited arm, rechecked too
+            self.assertEqual(sorted(calls), sorted((f"XOR3_{s}", a, Fraction(3, 500), "one-port" if s == 1 else "two-port")
+                                                   for s in (1, 2) for a in A.ARMS))   # every sealed arm, its own rule
             f = dict(seal=True, eligible=True, room=True, runs={n: dict(step="done", record_status="done", diffs=[])
                                                                 for n in A.RUNS}, d4_flagged=["K3"], checks=[])
             self.assertEqual(A.category(f, "sham"), ("check failed", "premise flagged (D4) at K3"))
@@ -251,10 +277,14 @@ class Cost(unittest.TestCase):
                     dict(op="latch", read={"c1_0": False})]
             (pd / "calib" / "CALIB_ACTIONS.json").write_text(json.dumps(dict(actions=acts)))
             (pd / "calib" / "PLAN.json").write_text(json.dumps(dict(groups={"c1_0/g0": dict(cell="c1_0", skipped=True)})))
-            (pd / "calib" / "CALIB_VERIFY.json").write_text(json.dumps(dict(records=[dict(T_ns=100), dict(T_ns=900)])))
+            (pd / "calib" / "CALIB_VERIFY.json").write_text(json.dumps(dict(records=[
+                dict(event="preset"), dict(event="slot", T_ns=100, end_ns=500), dict(event="slot", T_ns=500, end_ns=900)])))
             c = A.calibration_cost(pd, dict(steps=dict(calib=dict(wall_s=12.5, cpu_s=10))))
             self.assertEqual(c["total"], dict(reads=1, nominal_writes=1, fractional_writes=1, skipped_writes=1, slots=3))
-            self.assertEqual((c["simulated_ns"], c["wall_s"]), (900, 12.5))
+            self.assertEqual((c["simulated_ns"], c["wall_s"]), (900, 12.5))                # the last slot's end
+            (pd / "calib" / "CALIB_VERIFY.json").write_text(json.dumps(dict(records=[            # older: no end_ns
+                dict(event="slot", T_ns=100), dict(event="slot", T_ns=500)])))
+            self.assertEqual(A.calibration_cost(pd, {})["simulated_ns"], 900)
             tot = A.cost_total({1: c, 2: c, 3: None})
             self.assertEqual((tot["pairs"], tot["reads"], tot["wall_s"]), (2, 2, 25.0))
 
@@ -267,7 +297,7 @@ class PlaceholderInputs(unittest.TestCase):
             f = Path(t) / "P.json"
             v = json.loads(PH.PATH.read_text())
             v["values"]["epsilon_P1"].update({"P-1_total": "0.05", "P-1f_rule": "other"})
-            v["values"].update(tau_min_P2="1/64", p14_P14=dict(score_per_step="dose", ln_per_score="0.0003"))
+            v["values"].update(tau_min_P2="1/128", p14_P14=dict(score_per_step="dose", ln_per_score="0.0003"))
             f.write_text(json.dumps(v))
             saved = PH.PATH
             PH.PATH = f
@@ -275,7 +305,7 @@ class PlaceholderInputs(unittest.TestCase):
                 eps, tau, p14 = A.inputs_from_placeholders(PH.values())
             finally:
                 PH.PATH = saved
-            self.assertEqual((eps, tau, p14["ln_per_score"]), (Fraction(1, 20), Fraction(1, 64), "0.0003"))
+            self.assertEqual((eps, tau, p14["ln_per_score"]), (Fraction(1, 20), Fraction(1, 64), "0.0003"))   # max(1/128, 1/64)
             lc = dict(gate="copy", help=0, gain={"1": 30000, "2": 0}, dose=25000, threshold=100000, maxWrites=4,
                       rail=10 ** 6, trainError=0, testError=0)
             table = Path(t) / "nominal.json"
@@ -284,6 +314,58 @@ class PlaceholderInputs(unittest.TestCase):
             self.assertEqual(A.pinned_nominal(ph, Path(t)), {"2/0/0": "sssFF"})       # (100000 - 30000) / 25000: 3 writes
             ph["nominal_table_P36"]["sha256"] = "0" * 64
             self.assertIsNone(A.pinned_nominal(ph, Path(t)))                                  # not the pinned file
+
+
+class KernelPin(unittest.TestCase):
+    def test_p39(self):
+        with tempfile.TemporaryDirectory() as t:
+            b = Path(t) / "build"
+            (b / "lib").mkdir(parents=True)
+            (b / "lib" / "A.olean").write_bytes(b"x")
+            sha = K.kernel_build_sha(b)
+            self.assertEqual(K.regen_state(str(b), sha), (True, dict(ok=True, problems=[])))
+            run, row = K.regen_state(str(b), "0" * 64)
+            self.assertEqual((run, row["ok"]), (False, False))                           # a wrong build: not run, failed
+            run, row = K.regen_state(None, sha)
+            self.assertEqual((run, row["ok"]), (False, None))                            # no build: not run
+            run, row = K.regen_state(str(b), None)
+            self.assertEqual((run, row["ok"]), (True, None))                             # no pin: regenerated, not ok
+            self.assertEqual(K.lowers_claim([dict(check="seal regeneration", **row)], "campaign"), ["seal regeneration"])
+            (b / "lib" / "A.olean").write_bytes(b"y")
+            self.assertNotEqual(K.kernel_build_sha(b), sha)
+
+
+class FreezeInPins(unittest.TestCase):
+    def test_completion_commit_accepted_other_change_refused(self):
+        import os
+        import subprocess
+        import preflight as PF
+        os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+        g = lambda *a, cwd: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+        with tempfile.TemporaryDirectory() as t:
+            c = Path(t)
+            (c / "research/campaign-v7").mkdir(parents=True)
+            (c / PF.COMPLETION_PATH).write_text("{}")
+            (c / "research/campaign-v7/x.py").write_text("1")
+            g("init", "-q", ".", cwd=c)
+            g("add", "-A", cwd=c)
+            g("commit", "-q", "-m", "freeze", cwd=c)
+            freeze = g("rev-parse", "HEAD", cwd=c)
+            (c / PF.COMPLETION_PATH).write_text('{"filled": 1}')
+            g("commit", "-q", "-am", "completion", cwd=c)
+            done = g("rev-parse", "HEAD", cwd=c)
+            (c / "research/campaign-v7/x.py").write_text("2")
+            g("commit", "-q", "-am", "other", cwd=c)
+            other = g("rev-parse", "HEAD", cwd=c)
+
+            def check(head):
+                pf = json.dumps(dict(outroot_policy="fixed", items={"code.freeze": dict(ok=True, got=head)})).encode()
+                src = Src("K01", dict(preflight_sha256=hashlib.sha256(pf).hexdigest()), pf=pf)
+                return [x for x in K.pins_check([src], dict(freeze_commit=freeze, deck_P28=dict(sha256="d")), "campaign",
+                                                repo=c)[1] if "freeze commit" in x]
+            self.assertEqual(check(freeze), [])
+            self.assertEqual(check(done), [])
+            self.assertTrue(check(other))
 
 
 if __name__ == "__main__":

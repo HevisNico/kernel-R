@@ -599,7 +599,7 @@ ATTEMPT_SKIP = ("lean_build", "kernel_build", "__pycache__", "build")
 def attempt_files(p, steps=None):
     """{published path: source}: every interrupted attempt of the pair's steps STEPS (every step if None), C.8: each
     moved folder's files as written (the prefix audit compares their bytes; symbolic links, such as the pdk link, and
-    build folders left out) and each moved step log <step>.interrupted<k>.log as a neutral copy (neutral(): no local
+    build folders left out; a folder left with nothing gets a neutral stub, <folder>/ATTEMPT.json) and each moved step log <step>.interrupted<k>.log as a neutral copy (neutral(): no local
     path) in PAIR/public/."""
     out, roots = {}, local_roots(p.plan, p.m.root)
     for name, r in sorted(p.status.get("reruns", {}).items()):
@@ -609,9 +609,17 @@ def attempt_files(p, steps=None):
             for rel in a.get("moved_to", []):
                 src = p.dir / rel
                 found = [src] if src.is_file() else sorted(src.rglob("*")) if src.is_dir() else []
+                kept = 0
                 for f in found:
                     if f.is_file() and not f.is_symlink() and not any(x in ATTEMPT_SKIP for x in f.relative_to(p.dir).parts):
                         out[f"{p.dir.name}/{f.relative_to(p.dir)}"] = f
+                        kept += 1
+                if not kept and (src.exists() or src.is_symlink()):  # nothing publishable: a neutral stub keeps it visible
+                    stub = p.dir / "public" / "attempts" / rel / "ATTEMPT.json"
+                    stub.parent.mkdir(parents=True, exist_ok=True)
+                    stub.write_text(V6.dumps(dict(step=name, attempt=a.get("attempt"), moved_to=rel,
+                                                  note="every file of this attempt is a link or a build file")))
+                    out[f"{p.dir.name}/{rel}/ATTEMPT.json"] = stub
             if a.get("log") and (p.dir / a["log"]).is_file():
                 dst = p.dir / "public" / a["log"]
                 dst.parent.mkdir(exist_ok=True)

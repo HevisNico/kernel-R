@@ -2,11 +2,14 @@
 builds the facts of one pair from its folder with v6's code, imported unchanged (seal.load, compare_d2.observed and
 differences, report_v5.ranges_of, arrival_bound.check_record); `analyse` applies the rules to every drawn seed.
 
-  analysis_v7.py SEEDS.json ROOT [ROOT ...] OUT.json [draw=DRAW.json] [excluded=EXCLUDED.json] [kernel_build=DIR]
+  analysis_v7.py SEEDS.json ROOT [ROOT ...] OUT.json [kernel_build=DIR] [text_commit=SHA] [draw=F] [excluded=F]
       ROOT: a machine's OUTROOT, or a published tree (checks_v7.fetch_published); SEEDS.json: {"seeds": [...]}
-  analysis_v7.py published REMOTE MODE OUT.json [draw=DRAW.json] [excluded=EXCLUDED.json] [kernel_build=DIR]
+  analysis_v7.py published REMOTE MODE OUT.json [kernel_build=DIR] [text_commit=SHA]
       E.4's one command: a fresh clone of every evidence branch of MODE on REMOTE, then the analysis of the published
-      records alone (the seeds: the draw's, else the records' plans); the same RESULTS.json as from the OUTROOTs
+      records alone (the seeds: the draw's, else the records' plans); the same RESULTS.json as from the OUTROOTs. The
+      draw is the published one (draws/DRAW_<MODE>.json in this tree), the exclusion list the code's own
+      (excluded_v7 build final); the only local input is the Lean kernel build, pinned by P-39 (kernel_build=);
+      TEXT_COMMIT is the final text's commit (C.10's text check, against frozen_text_commit)
 
 THE INPUTS (E.4): only what is published: each pair's status (the last status/<stage>.json, or the local status.json:
 the same facts), its calibration records, seals, stage D, D4 and network run records; each machine's RECORD.json,
@@ -17,7 +20,8 @@ its sha256 checked): the budget (D.2) and the nominal predictor (C.5) are comput
 ALSO REPORTED: the calibration cost per pair and in total (A.9: reads, nominal, fractional and skipped writes, slots,
 simulated time, wall and CPU time); the D4 rule (C.7, v6 A.9: the audited maximum against the sealed bound, every
 sealed arm regated when it is above, a held arm that loses its margin fails with "check failed", "premise flagged
-(D4)"); the controls U and S (B.1, v6 A.5 and A.10, outside the claim); the global checks of C.10 (checks_v7: one
+(D4)"; D4* is the maximum over both arms and every audited seed, every sealed arm regated at it with its own eta_K3
+and testError rule); the controls U and S (B.1, v6 A.5 and A.10, outside the claim); the global checks of C.10 (checks_v7: one
 record, draw, pins, limits, text, seal regeneration), each failed one leaving the claim "not established", and the
 per-arm checks (seal verification and regeneration, order, reruns, the boundary audit), each failing its arm.
 
@@ -488,8 +492,8 @@ def boundary_problems(pair_dir):
 
 def calibration_cost(pair_dir, status):
     """A.9 for one pair (reported, no comparison): controller.cost of the calibration's action log and plan (per cell
-    and in total: probe reads, nominal, fractional and skipped writes, slots), the simulated time (the last slot's end,
-    from the verification records) and the wall and CPU time of the calibration step."""
+    and in total: probe reads, nominal, fractional and skipped writes, slots), the simulated time (the end of the last
+    slot, from the verification records) and the wall and CPU time of the calibration step."""
     import controller as C
     pd = Path(pair_dir)
     try:
@@ -499,9 +503,13 @@ def calibration_cost(pair_dir, status):
         return None
     out = C.cost(actions, plan)
     ver = pd / "calib" / "CALIB_VERIFY.json"
-    t = [r["T_ns"] for r in json.loads(ver.read_text())["records"] if "T_ns" in r] if ver.is_file() else []
+    slots = [r for r in json.loads(ver.read_text())["records"] if r.get("event") == "slot"] if ver.is_file() else []
+    end = None
+    if slots:                                        # the end of the last slot (its end_ns; older records: one period on)
+        last = slots[-1]
+        end = last.get("end_ns", last["T_ns"] + (last["T_ns"] - slots[-2]["T_ns"] if len(slots) > 1 else 0))
     st = (status.get("steps") or {}).get("calib") or {}
-    out.update(simulated_ns=max(t) if t else None, wall_s=st.get("wall_s"), cpu_s=st.get("cpu_s"))
+    out.update(simulated_ns=end, wall_s=st.get("wall_s"), cpu_s=st.get("cpu_s"))
     return out
 
 
@@ -546,31 +554,31 @@ def d4_regate(pair_dir, arm, allowance, spec, rule="one-port", eta_steps=None):
     return dict(K0=bool(r["gate_holds_K0"]), K3=bool(r["gate_holds_K3"]))
 
 
-def d4_rule(pairs, facts, spec, regate=d4_regate):
-    """C.7 with v6 A.9 unchanged, per arm: D4* = the largest audited value; if it is strictly above the bound the arm
-    sealed with, every sealed arm is regated at D4*, and one that loses its margin at a level it is judged at is
-    flagged (premise flagged (D4)). Returns {arm: dict(d4_star, sealed, audited, flagged={seed: [levels]})}."""
-    out = {}
-    for arm in ARMS:
-        vals = {s: d4_values(pd, arm) for s, pd in pairs.items()}
-        audited = {s: str(v[1]) for s, v in vals.items() if v[1] is not None}
-        star = max((v[1] for v in vals.values() if v[1] is not None), default=None)
-        sealed = max((v[0] for v in vals.values() if v[0] is not None), default=None)
-        flagged = {}
-        if star is not None and sealed is not None and star > sealed:
-            for s, pd in pairs.items():
+def d4_rule(pairs, facts, spec, regate=d4_regate, rules=None):
+    """C.7 with v6 A.9 (decided: the recheck covers every instance): D4* = the largest audited value over BOTH arms and
+    every audited seed; if it is strictly above the sealed bound, EVERY sealed arm of every seed is regated at D4*,
+    each with its own eta_K3 (the sham arm's is 0) and its plan's testError rule (RULES: {seed: rule}); an arm that
+    loses its margin at a level it is judged at is flagged (premise flagged (D4)).
+    Returns dict(d4_star, sealed, audited={arm: {seed: value}}, exceeds, flagged={arm: {seed: [levels]}})."""
+    vals = {(s, arm): d4_values(pd, arm) for s, pd in pairs.items() for arm in ARMS}
+    star = max((v[1] for v in vals.values() if v[1] is not None), default=None)
+    sealed = max((v[0] for v in vals.values() if v[0] is not None), default=None)
+    exceeds = bool(star is not None and sealed is not None and star > sealed)
+    flagged = {arm: {} for arm in ARMS}
+    if exceeds:
+        for s, pd in sorted(pairs.items()):
+            for arm in ARMS:
                 f = facts[s][arm]
                 if not (f.get("seal") and f.get("eligible")):
                     continue
-                keeps = regate(pd, arm, star, spec)
+                keeps = regate(pd, arm, star, spec, (rules or {}).get(s, "one-port"))
                 lost = [lv for lv in ("K0", "K3") if not keeps[lv] and (lv == "K0" or f.get("room"))]
                 if lost:
-                    flagged[s] = lost
-        out[arm] = dict(d4_star=None if star is None else str(star), sealed=None if sealed is None else str(sealed),
-                        audited={str(k): v for k, v in sorted(audited.items())},
-                        exceeds=bool(star is not None and sealed is not None and star > sealed),
-                        flagged={str(k): v for k, v in sorted(flagged.items())})
-    return out
+                    flagged[arm][str(s)] = lost
+    return dict(d4_star=None if star is None else str(star), sealed=None if sealed is None else str(sealed),
+                audited={arm: {str(s): str(v[1]) for (s, a), v in sorted(vals.items()) if a == arm and v[1] is not None}
+                         for arm in ARMS},
+                exceeds=exceeds, flagged=flagged)
 
 
 # ================================================================================================ B.1: controls U and S
@@ -622,17 +630,20 @@ def pinned_nominal(ph, repo=None):
 
 
 def inputs_from_placeholders(ph):
-    """(eps, tau, p14) in steps / the P-14 conversion, each None while a placeholder (D.2)."""
+    """(eps, tau, p14): eps in steps (P-1), tau the tau_min used (A.5: max(P-2, k_min = 1/64)) and the P-14
+    conversion, each None while a placeholder (D.2)."""
     import placeholders as PH
+    import controller
     eps = PH.epsilon()
     tau = ph.get("tau_min_P2")
     p14 = ph.get("p14_P14") or {}
     p14 = None if all(v is None for v in p14.values()) else p14
-    return eps, (None if tau is None else Fraction(str(tau))), p14
+    used = None if tau is None else max(Fraction(str(tau)), Fraction(controller.K_MIN).limit_denominator(64))
+    return eps, used, p14                            # tau: the tau_min actually used, max(measured P-2, k_min = 1/64)
 
 
 def analyse(seeds, roots, spec, draw_bytes=None, excluded_bytes=None, text=None, regen=None, ph=None, verify=None,
-            mode=None, regate=d4_regate):
+            mode=None, regate=d4_regate, regen_row=None):
     """The analysis over ROOTS (OUTROOTs or published trees, checks_v7.sources) for every seed of SEEDS."""
     import placeholders as PH
     ph = ph if ph is not None else PH.values()
@@ -658,13 +669,21 @@ def analyse(seeds, roots, spec, draw_bytes=None, excluded_bytes=None, text=None,
                 facts[s][arm]["checks"] += x[arm]
             facts[s][arm]["checks"] += checks_v7.seal_problems(pd, arm, st, regen)
         costs[s] = calibration_cost(pd, st)
-    d4 = d4_rule({s: pairs[s] for s in seeds if s in pairs}, facts, spec, regate)
+    rules = {}
+    for src in srcs:
+        rec = src.record() or {}
+        rule = (rec.get("plan") or {}).get("testError_rule", "one-port")
+        for r in rec.get("seeds", []):
+            rules[r["seed"]] = rule
+    d4 = d4_rule({s: pairs[s] for s in seeds if s in pairs}, facts, spec, regate, rules)
     for arm in ARMS:
-        for s, lost in d4[arm]["flagged"].items():
+        for s, lost in d4["flagged"][arm].items():
             facts[int(s)][arm]["d4_flagged"] = lost
     eps, tau, p14 = inputs_from_placeholders(ph)
     res = analyse_facts(facts, eps_steps=eps, tau_steps=tau, nominal_words=pinned_nominal(ph), p14=p14)
-    rows = checks_v7.global_checks(srcs, ph, mode, draw_bytes, excluded_bytes, text, verify, regen_given=regen is not None)
+    if regen_row is None:
+        regen_row = dict(ok=True, problems=[]) if regen is not None else None
+    rows = checks_v7.global_checks(srcs, ph, mode, draw_bytes, excluded_bytes, text, verify, regen_row)
     lowered = checks_v7.lowers_claim(rows, mode)
     if lowered and res["primary"]["claim"] == "established":
         res["primary"]["claim"] = "not established"
@@ -716,20 +735,59 @@ def regenerator(kernel_build, plans):
     return regen
 
 
-def texts(repo, freeze, pins):
-    """(frozen, completed, pins) for the text check: each pinned file at the freeze commit (git) and in REPO's tree."""
+def read_at(repo, commit, path, remote=None):
+    """PATH's text at COMMIT, from REPO, or fetched from REMOTE when REPO lacks the commit (None when unreadable)."""
     import subprocess
-    if not pins or not freeze:
+    import tempfile
+    r = subprocess.run(["git", "show", f"{commit}:{path}"], cwd=repo, capture_output=True, text=True)
+    if r.returncode == 0:
+        return r.stdout
+    if remote is None:
+        return None
+    with tempfile.TemporaryDirectory() as w:
+        subprocess.run(["git", "init", "-q", "--bare"], cwd=w, capture_output=True)
+        f = subprocess.run(["git", "fetch", "-q", "--depth", "1", str(remote), commit], cwd=w, capture_output=True)
+        if f.returncode:
+            return None
+        r = subprocess.run(["git", "show", f"{commit}:{path}"], cwd=w, capture_output=True, text=True)
+        return r.stdout if r.returncode == 0 else None
+
+
+def texts(repo, frozen_commit, text_commit, pins, remote=None):
+    """(frozen, completed, pins) for C.10's text check: each pinned file at the frozen text's commit (the plan branch
+    at the freeze, PLACEHOLDERS.json frozen_text_commit) and at TEXT_COMMIT (the final text, given to the analysis)."""
+    if not pins or not frozen_commit:
         return ({}, {}, pins)
     frozen, completed = {}, {}
     for name in pins:
-        r = subprocess.run(["git", "show", f"{freeze}:{name}"], cwd=repo, capture_output=True, text=True)
-        if r.returncode == 0:
-            frozen[name] = r.stdout
-        f = Path(repo) / name
-        if f.is_file():
-            completed[name] = f.read_text()
+        f = read_at(repo, frozen_commit, name, remote)
+        if f is not None:
+            frozen[name] = f
+        if text_commit:
+            c = read_at(repo, text_commit, name, remote)
+            if c is not None:
+                completed[name] = c
     return frozen, completed, pins
+
+
+def default_inputs(mode, kw):
+    """The draw (published in the tree: draw_v7.draw_path) and the code's own exclusion list (excluded_v7, final),
+    unless given: the same on the local and the published side."""
+    import draw_v7
+    import excluded_v7
+    if kw.get("draw"):
+        draw = Path(kw["draw"]).read_bytes()
+    else:
+        f = draw_v7.draw_path(mode)
+        draw = f.read_bytes() if f.is_file() else None
+    if kw.get("excluded"):
+        excluded = Path(kw["excluded"]).read_bytes()
+    else:
+        try:
+            excluded = draw_v7.canon(excluded_v7.build(final=True))
+        except SystemExit:                                     # a blocking source unset: no final list yet
+            excluded = None
+    return draw, excluded
 
 
 def options(rest):
@@ -738,12 +796,12 @@ def options(rest):
     return pos, kw
 
 
-def run_cli(seeds, roots, out, kw):
+def run_cli(seeds, roots, out, kw, remote=None):
     import placeholders as PH
     ph = PH.values()
     repo = HERE.parent.parent
-    draw = Path(kw["draw"]).read_bytes() if kw.get("draw") else None
-    excluded = Path(kw["excluded"]).read_bytes() if kw.get("excluded") else None
+    modes = {(s.record() or {}).get("mode") for s in checks_v7.sources(roots)} - {None}
+    draw, excluded = default_inputs(kw.get("mode") or (modes.pop() if len(modes) == 1 else "test"), kw)
     if seeds is None:
         seeds = json.loads(draw)["seeds"] if draw else sorted({s for src in checks_v7.sources(roots)
                                                                 for s in ((src.record() or {}).get("plan") or {}).get("seeds", [])})
@@ -752,9 +810,11 @@ def run_cli(seeds, roots, out, kw):
         rec = src.record() or {}
         for r in rec.get("seeds", []):
             plans[r["pair"]] = rec.get("plan") or {}
-    regen = regenerator(kw["kernel_build"], plans) if kw.get("kernel_build") else None
-    text = texts(repo, ph.get("freeze_commit"), ph.get("frozen_text_sha256"))
-    res = analyse([int(s) for s in seeds], roots, str(LN / "specs" / "xor3.json"), draw, excluded, text, regen, ph)
+    run, regen_row = checks_v7.regen_state(kw.get("kernel_build"), ph.get("lean_kernel_build_P39"))
+    regen = regenerator(kw["kernel_build"], plans) if run else None
+    text = texts(repo, ph.get("frozen_text_commit"), kw.get("text_commit"), ph.get("frozen_text_sha256"), remote)
+    res = analyse([int(s) for s in seeds], roots, str(LN / "specs" / "xor3.json"), draw, excluded, text, regen, ph,
+                  regen_row=regen_row)
     Path(out).write_text(json.dumps(res, indent=1, sort_keys=True, default=str) + "\n")
     print(json.dumps(res["primary"], indent=1, sort_keys=True))
     return 0
@@ -767,7 +827,7 @@ def main(argv):
         remote, mode, out = pos
         with tempfile.TemporaryDirectory() as t:
             tree = checks_v7.fetch_published(remote, mode, t)
-            return run_cli(None, [tree], out, kw)
+            return run_cli(None, [tree], out, dict(kw, mode=mode), remote)
     pos, kw = options(argv)
     if len(pos) < 3:
         print(__doc__)

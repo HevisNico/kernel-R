@@ -68,6 +68,9 @@ class Budget(unittest.TestCase):
         rows = N.budget_rows([c], "0.01", F(1, 64), p14=dict(score_per_step="dose", ln_per_score="0.0003"),
                              measured_ln={"c/g1": 0.36})
         self.assertEqual(N.budget_rows([c], "0.01", F(1, 64), p14="0.0003")[0]["native"], rows[0]["native"])   # bare number
+        # score_per_step a number: eps and tau in ln units scale with it, not with the dose
+        tight = dict(score_per_step=100000, ln_per_score="0.0003")                 # one step = 30 ln units
+        self.assertFalse(N.budget_rows([c], "0.01", F(1, 64), p14=tight)[0]["native"])
         self.assertEqual([r["group"] for r in rows], [0, 1])
         self.assertTrue(rows[0]["native"])
         self.assertEqual(F(rows[0]["d_ln"]), F("0.3"))

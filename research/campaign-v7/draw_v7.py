@@ -34,15 +34,47 @@ LO, SPAN = 10000, 90000
 GROUP = "XOR3"
 NOISE_J = range(5)
 ANNOUNCE_DELAY_S = 600                                      # D-10
-CAMPAIGN_SIZE, CAMPAIGN_LABEL = 60, "NET7"                   # E.2
+CAMPAIGN_SIZE = 60                                          # E.2, N = 60
+DRAWS = HERE / "draws"                                      # where a draw is published: in the tree, on main
+
+
+def draw_path(mode):
+    """The published draw of MODE: research/campaign-v7/draws/DRAW_<MODE>.json, committed (after the announce commit,
+    E.2) where the analysis's fresh clone reads it (E.4)."""
+    return DRAWS / f"DRAW_{mode.upper()}.json"
 
 
 def sizes_labels():
-    """{mode: (size, label)}: the campaign's (E.2) and the rehearsal's, read from PLACEHOLDERS.json (P-12: size, source
-    and label; null until the freeze names them)."""
+    """{mode: (size, label)}: the campaign's (N = 60, the label P-38) and the rehearsal's (P-12: size and label), read
+    from PLACEHOLDERS.json; a null is refused by draw()."""
     import placeholders
     r = placeholders.get("rehearsal_P12") or {}
-    return dict(campaign=(CAMPAIGN_SIZE, CAMPAIGN_LABEL), rehearsal=(r.get("size"), r.get("label")))
+    return dict(campaign=(CAMPAIGN_SIZE, placeholders.get("draw_label_P38")), rehearsal=(r.get("size"), r.get("label")))
+
+
+def draw_from_commit(mode, commit, excluded_bytes, n_machines=None):
+    """P-12's second source for the rehearsal: the seeds from the freeze commit's 40-hex hash by v6's rule (draw_v6:
+    candidate S from SHA-256(commit | label | group | k), reused), with v7's exclusion test (10 S + 0..4)."""
+    import draw_v6
+    n, label = sizes_labels()[mode]
+    if not isinstance(n, int) or n < 1 or not label:
+        raise SystemExit(f"refused: the {mode} size or label is not set (a placeholder)")
+    if not re.fullmatch(r"[0-9a-f]{40}", commit or ""):
+        raise SystemExit(f"refused: {commit!r} is not a full 40-hex commit hash")
+    ex = load_excluded(excluded_bytes)
+    out, k = [], 0
+    while len(out) < n:
+        s = draw_v6.candidate(commit, label, GROUP, k)
+        k += 1
+        if s in out or excluded_test(s, ex):
+            continue
+        out.append(s)
+    if n_machines is None:
+        n_machines = n_machines_placeholder()
+    return dict(format=FORMAT, mode=mode, label=label, group=GROUP, spec=SPEC, size=n, source="freeze commit (v6 rule)",
+                seed_commit=commit, seeds=out, candidates_tried=k, machines=split(out, n_machines), d4_audit=d4_audit(out),
+                excluded_sha256=hashlib.sha256(excluded_bytes).hexdigest(), excluded_count=len(ex),
+                noise_seeds="10 S + 1..3 (N1-N3), 10 S + 4 (calibration)")
 
 
 def n_machines_placeholder():

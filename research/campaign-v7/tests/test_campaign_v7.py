@@ -791,6 +791,9 @@ class GitE2E(unittest.TestCase):
             published = A.analyse([11111], [tree], spec)
             dump = lambda r: json.dumps(r, indent=1, sort_keys=True, default=str)
             self.assertEqual(dump(published), dump(local))
+            rp = json.loads((t / "out" / "record_push.json").read_text())             # read back from git at push
+            self.assertEqual(rp["parents"], [base])
+            self.assertTrue(rp["commit_time"])
             self.assertTrue(any(x["check"] == "one record" and x["ok"] for x in local["global_checks"]))
             self.assertEqual(local["rows"]["11111"]["selftrim"]["category"], "not eligible")   # fake seals
             self.assertFalse(any("attempts" in c for a in R.ARMS                          # the rerun passed C.10's check
@@ -860,6 +863,27 @@ class ControlU(unittest.TestCase):
         self.assertTrue((pub / "U_STATUS.json").is_file())
         self.assertTrue((pub / "U_selftrim_22222" / "U" / "untrained_record.json").is_file())
         self.assertNotIn("files", json.loads((pub / "U_STATUS.json").read_text())["designations"]["sham"])
+
+
+class AttemptStub(unittest.TestCase):
+    def test_an_attempt_with_nothing_publishable_gets_a_stub(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as t:
+            pd = Path(t) / "XOR3_11111"
+            moved = pd / "selftrim" / "D.interrupted1"
+            moved.mkdir(parents=True)
+            (moved / "pdk").symlink_to(Path(t))                                    # only a link
+            (pd / "calib.interrupted1" / "build").mkdir(parents=True)
+            (pd / "calib.interrupted1" / "build" / "x.so").write_bytes(b"x")       # only a build file
+            st = dict(reruns=dict(D_selftrim=dict(attempts=[dict(attempt=1, moved_to=["selftrim/D.interrupted1"])]),
+                                  calib=dict(attempts=[dict(attempt=1, moved_to=["calib.interrupted1"])])))
+            p = SimpleNamespace(dir=pd, status=st, plan=R.Plan(plan(), "test"), m=SimpleNamespace(root=Path(t)))
+            files = R.attempt_files(p)
+            self.assertEqual(sorted(files), ["XOR3_11111/calib.interrupted1/ATTEMPT.json",
+                                             "XOR3_11111/selftrim/D.interrupted1/ATTEMPT.json"])
+            doc = json.loads(files["XOR3_11111/selftrim/D.interrupted1/ATTEMPT.json"].read_text())
+            self.assertEqual((doc["step"], doc["attempt"]), ("D_selftrim", 1))
+            self.assertFalse((moved / "ATTEMPT.json").exists())                     # the attempt itself is untouched
 
 
 if __name__ == "__main__":

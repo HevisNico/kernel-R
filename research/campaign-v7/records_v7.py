@@ -145,6 +145,18 @@ def record_files(rec, pair_dirs, preflight=None):
     return files
 
 
+def commit_meta(remote, branch):
+    """dict(commit, commit_time, parents) of BRANCH's tip on REMOTE, read from git (the time the analysis also reads
+    from a fresh clone: the committer time)."""
+    with tempfile.TemporaryDirectory() as w:
+        RV.git("init", "-q", "--bare", cwd=w)
+        RV.git("fetch", "-q", "--depth", "2", str(remote), f"refs/heads/{branch}:refs/heads/r", cwd=w)
+        commit = RV.git("rev-parse", "refs/heads/r", cwd=w).stdout.strip()
+        when = RV.git("show", "-s", "--format=%cI", "refs/heads/r", cwd=w).stdout.strip()
+        parents = RV.git("rev-list", "--parents", "-n", "1", "refs/heads/r", cwd=w).stdout.split()[1:]
+    return dict(commit=commit, commit_time=when, parents=parents)
+
+
 def push_record(remote, branch, base, rec, pair_dirs, out, preflight=None):
     """The record commit (records_v6.push_record's rule, v7's files): one commit above BASE, only adding, pushed once;
     a branch already there is accepted only if it is this record (the crash window)."""
@@ -158,7 +170,9 @@ def push_record(remote, branch, base, rec, pair_dirs, out, preflight=None):
         ok, why = RV.same_record(remote, branch, base, files)
         if not ok:
             raise SystemExit(f"refused: {branch} already exists and is not this record ({why}): one record commit per machine")
-        out.write_text(dumps(dict(commit=tip, branch=branch, base=base, adopted=True, record_sha256=rec_sha)))
+        meta = commit_meta(remote, branch)
+        out.write_text(dumps(dict(commit=tip, branch=branch, base=base, adopted=True, record_sha256=rec_sha,
+                                  commit_time=meta["commit_time"], parents=meta["parents"])))
         return tip
     w = RV._work(remote, base, keep=True)
     try:
@@ -169,9 +183,9 @@ def push_record(remote, branch, base, rec, pair_dirs, out, preflight=None):
                                  files, None)
     finally:
         shutil.rmtree(w, ignore_errors=True)
-    import time
+    meta = commit_meta(remote, branch)                         # as pushed: its git time and parents (C.10's checks)
     out.write_text(dumps(dict(commit=commit, branch=branch, base=base, record_sha256=rec_sha,
-                              pushed_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))))
+                              commit_time=meta["commit_time"], parents=meta["parents"])))
     return commit
 
 

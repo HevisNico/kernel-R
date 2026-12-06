@@ -19,7 +19,8 @@ P-14's score_per_step: "dose", one step = D, or a number): at the target T = (D 
   native:   eps_ln + tau_ln / 2 < d_ln / 2 - E_ln - 1/8000, with d = the port's nominal dose of the sealed Lean record
             and E = the cell's sealed K3 bound max(trainError, testError), both converted to ln units by P-14's
             ln_per_score, eps_ln = eps_steps d_ln, tau_ln = tau_steps d_ln; computed only when P14 is
-            given. Beside it, not in the condition: the calibration's measured local dose ln(X_{n-1} / X_n) per group
+            given; one step in ln units is d_ln, or P-14's score_per_step times ln_per_score when it is a number.
+            Beside it, not in the condition: the calibration's measured local dose ln(X_{n-1} / X_n) per group
             (A.3), d in ln units directly, with any difference beyond eps listed.
 Reported, not a gate.
 """
@@ -142,7 +143,8 @@ def budget_rows(cells, eps_steps, tau_steps, p14=None, measured_ln=None):
             if ln_per is not None:
                 f = F(str(ln_per))
                 d_ln, E_ln = F(lc["dose"]) * f, max(F(k3["trainError"]), F(k3["testError"])) * f
-                e_ln, t_ln = eps_s * d_ln, tau_s * d_ln
+                step_ln = d_ln if per_step in (None, "dose") else F(str(per_step)) * f     # one step, in ln units
+                e_ln, t_ln = eps_s * step_ln, tau_s * step_ln
                 row.update(d_ln=str(d_ln), E_ln=str(E_ln), native=bool(e_ln + t_ln / 2 < d_ln / 2 - E_ln - F(1, 8000)))
                 m = (measured_ln or {}).get(f"{c['cell']}/g{g}")
                 if m is not None:

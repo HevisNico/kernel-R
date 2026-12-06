@@ -23,9 +23,11 @@ THE GLOBAL CHECKS (C.10):
 - limits: the plan's time limits are PLACEHOLDERS.json's;
 - order: every network run (N0-N3, the D4 audit) of a seed started after its machine's record commit (the barrier);
 - seals: every seal verifies (seal.verify) and regenerates to the byte from its stage D record (v6's regeneration:
-  stage_d6 predict, with v7's eta_K3 and D4 bound, then stage_d7 augment), given the Lean kernel build;
-- text: the completed text differs from the frozen text (each file's SHA-256 pinned) only inside the placeholders
-  <P-n> and the decision switches [OPEN D-n];
+  stage_d6 predict, with v7's eta_K3 and D4 bound, then stage_d7 augment), with the Lean kernel build pinned by P-39
+  (kernel_build_sha); "ok" means regenerated AND the build matched its pin;
+- text: the completed text (read at the commit given to the analysis, text_commit=) differs from the frozen text (read
+  at PLACEHOLDERS.json frozen_text_commit, on the plan branch, each file's SHA-256 pinned in frozen_text_sha256) only
+  inside the placeholders <P-n...>, the decision switches [OPEN D-n...] and the [SET ...] markers;
 - reruns: every rerun matches C.8 (each attempt found "interrupted" at a resume), at most three per step, every
   attempt published (its moved folders and log), and each finished step with reruns audited (C.8's prefix audit).
 The seal, order and reruns checks are per arm (a problem fails that arm: C.1 condition 4); the others are global (a
@@ -50,7 +52,7 @@ RESULTS_DIR = "research/campaign-v7/results"
 STAGES = ("result", "N3", "N2", "N1", "N0", "D4", "stage_d")
 MAX_RERUNS = 3
 FINISHED = ("done", "failed", "timeout", "rerun audit failed")
-PLACEHOLDER = re.compile(r"⟨P-\d+[a-z]?(?:[^⟩]*)⟩|\[OPEN D-\d+[^\]]*\]")
+PLACEHOLDER = re.compile(r"⟨P-\d+[a-z]?(?:[^⟩]*)⟩|\[OPEN D-\d+[^\]]*\]|\[SET[^\]]*\]")
 
 
 def sha_bytes(b):
@@ -95,8 +97,10 @@ class LocalRoot:
         return read_json(self.path / "RECORD.json")
 
     def record_commit(self):
+        """The record commit as pushed: its commit, git committer time and parents, read back from the remote at push
+        time (record_push.json), the same values a fresh clone gives."""
         rp = read_json(self.path / "record_push.json")
-        return None if rp is None else dict(commit=rp["commit"], time=rp.get("pushed_at"), parents=[rp["base"]])
+        return None if rp is None else dict(commit=rp["commit"], time=rp.get("commit_time"), parents=rp.get("parents"))
 
     def preflight_bytes(self):
         f = self.path / "PREFLIGHT.json"
@@ -282,21 +286,30 @@ def one_record(src):
 
 
 def draw_check(srcs, draw_bytes, excluded_bytes, mode, verify=None):
-    """(ok or None when not given, [problems]): the draw recomputed and matched against every record."""
+    """(ok or None when not given, [problems]): the draw recomputed and matched against every record. The label and
+    the size are the pinned ones (draw_v7.sizes_labels: P-38 and N = 60, or P-12 for the rehearsal), never the draw
+    file's own; a rehearsal drawn from the freeze commit (P-12's second source) is recomputed by draw_from_commit."""
     import draw_v7
     if draw_bytes is None:
         return None, ["no draw given"]
     draw = json.loads(draw_bytes)
     bad = []
+    size, label = draw_v7.sizes_labels().get("campaign" if mode == "campaign" else "rehearsal", (None, None))
+    if (draw.get("size"), draw.get("label")) != (size, label):
+        bad.append(f"the draw's size and label {draw.get('size')}, {draw.get('label')} are not the pinned {size}, {label}")
     try:
-        b = draw["beacon"]
-        kw = {} if verify is None else dict(verify=verify)
-        rnd, rand = draw_v7.checked_round(dict(round=b["round"], randomness=b["randomness"], signature=b["signature"]),
-                                          b["announce_push_time"], **kw)
         if excluded_bytes is None or sha_bytes(excluded_bytes) != draw.get("excluded_sha256"):
             bad.append("the exclusion list is not the draw's (excluded_sha256)")
+        elif draw.get("seed_commit"):
+            again = draw_v7.draw_from_commit(mode, draw["seed_commit"], excluded_bytes, len(draw.get("machines") or {}) or 1)
+            if again["seeds"] != draw["seeds"]:
+                bad.append("the drawn seeds do not recompute from the freeze commit")
         else:
-            seeds, _ = draw_v7.draw_core(rand, rnd, draw["label"], draw_v7.load_excluded(excluded_bytes), draw["size"])
+            b = draw["beacon"]
+            kw = {} if verify is None else dict(verify=verify)
+            rnd, rand = draw_v7.checked_round(dict(round=b["round"], randomness=b["randomness"], signature=b["signature"]),
+                                              b["announce_push_time"], **kw)
+            seeds, _ = draw_v7.draw_core(rand, rnd, label, draw_v7.load_excluded(excluded_bytes), size)
             if seeds != draw["seeds"]:
                 bad.append("the drawn seeds do not recompute")
         if draw.get("d4_audit") != draw_v7.d4_audit(draw["seeds"]):
@@ -340,9 +353,13 @@ def pins_check(srcs, ph, mode, repo=None):
             if mode == "campaign":
                 if doc.get("outroot_policy") != "fixed":
                     bad.append(f"{src.machine}: OUTROOT was not the fixed path")
-                if ph.get("freeze_commit") and (its.get("code.freeze") or {}).get("got") != ph["freeze_commit"]:
-                    bad.append(f"{src.machine}: the code ran at {(its.get('code.freeze') or {}).get('got')}, not "
-                               f"the freeze commit")
+                if ph.get("freeze_commit"):
+                    import preflight
+                    got = (its.get("code.freeze") or {}).get("got")
+                    ok, why = preflight.freeze_ok(repo or HERE.parent.parent, ph["freeze_commit"], got)
+                    if not ok:
+                        bad.append(f"{src.machine}: the code ran at {got}, not the freeze commit or its completion "
+                                   f"commit ({why})")
         for seed, pd in src.pairs().items():
             f = Path(pd) / "deck.spice"
             if deck.get("sha256") and f.is_file() and sha_bytes(f.read_bytes()) != deck["sha256"]:
@@ -365,7 +382,7 @@ def pins_check(srcs, ph, mode, repo=None):
 
 
 def limits_check(srcs, ph):
-    want = ph.get("time_limits_s")
+    want = ph.get("time_limits_s_P37")
     import placeholders as PH
     if want is None or PH.nulls(want):
         return None, ["not checked: the time limits are placeholders"]
@@ -400,7 +417,28 @@ def text_check(frozen, completed, pins):
     return not bad, bad
 
 
-def global_checks(srcs, ph, mode, draw_bytes=None, excluded_bytes=None, text=None, verify=None, regen_given=True,
+def kernel_build_sha(path):
+    """P-39: the sha256 identifying a Lean kernel build: of its manifest, the sorted (relative path, file sha256) list."""
+    p = Path(path)
+    rows = sorted((str(f.relative_to(p)), sha_bytes(f.read_bytes())) for f in p.rglob("*") if f.is_file())
+    return sha_bytes(json.dumps(rows).encode())
+
+
+def regen_state(kernel_build, pin):
+    """(regenerate?, dict(ok, problems)) of the seal-regeneration check: the build given and equal to P-39 (ok), given
+    but not P-39's (failed, nothing regenerated), not given (not run), or P-39 unset (regenerated, ok None: a pin
+    missing)."""
+    if not kernel_build:
+        return False, dict(ok=None, problems=["not run: no Lean kernel build given"])
+    got = kernel_build_sha(kernel_build)
+    if pin is None:
+        return True, dict(ok=None, problems=[f"regenerated, but P-39 (the kernel build's sha256) is not pinned: {got}"])
+    if got != pin:
+        return False, dict(ok=False, problems=[f"the kernel build is not P-39's ({got[:12]}, pinned {pin[:12]}): not run"])
+    return True, dict(ok=True, problems=[])
+
+
+def global_checks(srcs, ph, mode, draw_bytes=None, excluded_bytes=None, text=None, verify=None, regen=None,
                   repo=None):
     """[dict(check, ok, problems)]: ok True, False, or None (not checked, said why). TEXT: (frozen, completed, pins)."""
     rows = [dict(check="one record", ok=None, problems=[])]
@@ -414,8 +452,7 @@ def global_checks(srcs, ph, mode, draw_bytes=None, excluded_bytes=None, text=Non
     rows.append(dict(check="limits", ok=ok, problems=bad))
     ok, bad = text_check(*(text or ({}, {}, None)))
     rows.append(dict(check="text", ok=ok, problems=bad))
-    rows.append(dict(check="seal regeneration", ok=True if regen_given else None,
-                     problems=[] if regen_given else ["not run: no Lean kernel build given"]))
+    rows.append(dict(check="seal regeneration", **(regen or dict(ok=None, problems=["not run: no Lean kernel build given"]))))
     return rows
 
 

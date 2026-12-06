@@ -243,5 +243,29 @@ class NeutralOutroot(Fixture):
         self.assertEqual(called, [])
 
 
+class FreezeCommit(unittest.TestCase):
+    """C.8: campaign mode runs at the freeze commit or its completion commit (only PLACEHOLDERS.json changed)."""
+
+    def test_completion_commit_rule(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = Path(t) / "code"
+            freeze = repo(c, {PF.COMPLETION_PATH: "{}", "research/campaign-v7/analysis_v7.py": "x = 1\n"})
+            self.assertEqual(PF.code_item("campaign", freeze, c)["ok"], True)                 # at the freeze commit
+            (c / PF.COMPLETION_PATH).write_text('{"freeze_commit": "%s"}' % freeze)
+            git("commit", "-q", "-am", "completion", cwd=c)
+            it = PF.code_item("campaign", freeze, c)
+            self.assertTrue(it["ok"], it)                                                     # the completion commit
+            (c / "research/campaign-v7/analysis_v7.py").write_text("x = 2\n")
+            it = PF.code_item("campaign", freeze, c)
+            self.assertFalse(it["ok"])                                                        # a dirty tree
+            self.assertFalse(it["clean"])
+            git("commit", "-q", "-am", "code change", cwd=c)
+            it = PF.code_item("campaign", freeze, c)
+            self.assertFalse(it["ok"])                                                        # another file changed
+            self.assertIn("analysis_v7.py", it["why"])
+            self.assertFalse(PF.code_item("campaign", "e" * 40, c)["ok"])                     # an unknown freeze commit
+            self.assertTrue(PF.code_item("test", None, c)["ok"])                              # test mode, no pin
+
+
 if __name__ == "__main__":
     unittest.main()
