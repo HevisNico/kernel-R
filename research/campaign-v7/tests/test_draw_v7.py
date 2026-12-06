@@ -74,6 +74,12 @@ class Draw(unittest.TestCase):
         got = D.draw("campaign", ROUND, PUSH, excluded([10 * first + 5]), n_machines=1, verify=ok_verify)["seeds"]
         self.assertEqual(got[0], first)
 
+    def test_d4_audit_sample(self):
+        self.assertEqual(D.d4_audit(list(range(100, 113))), [105, 111])
+        r = D.draw("campaign", ROUND, PUSH, excluded(), n_machines=4, verify=ok_verify)
+        self.assertEqual(r["d4_audit"], r["seeds"][5::6])
+        self.assertEqual(len(r["d4_audit"]), 10)
+
     def test_placeholders_refuse(self):
         with self.assertRaises(SystemExit):
             D.draw("campaign", ROUND, PUSH, excluded(), verify=ok_verify)              # P-19 unset

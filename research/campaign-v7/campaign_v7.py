@@ -5,6 +5,9 @@ happened; it compares nothing (analysis_v7.py does).
 
   campaign_v7.py steps MODE PLAN.json OUTROOT      every step of every pair, as JSON lines (no run)
   campaign_v7.py run   MODE PLAN.json OUTROOT      the run, in the foreground
+  campaign_v7.py u     MODE PLAN.json OUTROOT DRAW.json
+                                                   control U (B.1, v6 A.10), the final step, once every machine's
+                                                   record commit is public: per arm, U on its first eligible seed
 
 MODE is campaign or test. Campaign mode refuses while PLACEHOLDERS.json holds a null or differs from the plan (tau_min,
 single_port, eta_k3, time limits, disk guard, cores, threads: placeholders.plan_mismatches), and (the preflight) unless
@@ -64,6 +67,7 @@ machine: each network or stage D job takes 2 cores and runs with OMP_NUM_THREADS
 rehearsal has shown it byte-identical.
 """
 import concurrent.futures as cf
+from fractions import Fraction
 import json
 import os
 from pathlib import Path
@@ -91,8 +95,8 @@ ROUNDS = (1, 2, 3)
 PLACEHOLDERS = HERE / "PLACEHOLDERS.json"
 PLAN_KEYS = {"mode", "machine", "seeds", "draw_sha256", "overlay", "testError_rule", "kit_tree", "noise_tree",
              "kit_commit", "noise_commit", "threads", "cores", "disk_guard_gb", "time_limits_s", "remote", "base",
-             "tau_min", "single_port", "eta_k3"}
-KINDS = ("deck", "inverters", "calib", "D", "v5", "seal", "N")
+             "tau_min", "single_port", "eta_k3", "d4_bound", "d4_audit"}
+KINDS = ("deck", "inverters", "calib", "D", "v5", "seal", "N", "D4", "U")
 
 
 class Refused(SystemExit):
@@ -177,6 +181,20 @@ class Plan:
             raise Refused("refused: tau_min must lie in (0, 1), single_port be a boolean, eta_k3 >= 0")
         self.tau_min, self.single_port, self.eta_k3 = str(tm), p["single_port"], p["eta_k3"]
         self.seeds = [int(s) for s in p["seeds"]]
+        if p["d4_bound"] is None:                                   # test only: v6's assumed 0.005 (calibration.json)
+            if mode == "campaign":
+                raise Refused("refused: d4_bound (P-11) is not set")
+            self.d4_bound = None
+        else:
+            try:
+                self.d4_bound = str(Fraction(str(p["d4_bound"])))
+            except (ValueError, ZeroDivisionError):
+                raise Refused(f"refused: d4_bound {p['d4_bound']!r} is not a fraction")
+            if not Fraction(self.d4_bound) > 0:
+                raise Refused("refused: d4_bound must be positive")
+        self.d4_audit = [int(s) for s in p["d4_audit"]]
+        if not set(self.d4_audit) <= set(self.seeds):
+            raise Refused("refused: d4_audit names seeds this machine does not hold")
         self.remote, self.base, self.machine = p["remote"], p["base"], p["machine"]
         self.record_branch, self.results_branch = __import__("records_v7").branches(p["mode"], p["machine"])
 
@@ -303,8 +321,8 @@ class Pair(V6.Instance):
         for arm in ARMS:
             a = d / arm
             out.append((f"D_{arm}", self.threaded([PY, "-B", HERE / "arms.py", "stage_d", arm, d / "calib" / "PLAN.json",
-                                                   sp, a / "D", seed, f"eta_k3={p.eta_k3}", f"overlay={p.overlay}",
-                                                   f"rule={p.rule}", *inv]),
+                                                   sp, a / "D", seed, f"eta_k3={p.eta_k3}", *self.d4_flag(),
+                                                   f"overlay={p.overlay}", f"rule={p.rule}", *inv]),
                         [f"{arm}/D/record.json", f"{arm}/D/prediction.json", f"{arm}/D/TRIM_ACTIONS.json", f"{arm}/D/ETA_K3.json"], "D", LN,
                         self.cores_of()))
             out.append((f"v5_{arm}", [PY, "-B", LN / "stage_d7.py", "augment", sp, a / "D", a / "V5", *inv],
@@ -312,6 +330,19 @@ class Pair(V6.Instance):
             out.append((f"seal_{arm}", [PY, "-B", sd, "seal", a / "seal", a / "V5"],
                         [f"{arm}/seal/SHA256SUMS", f"{arm}/seal/MANIFEST.json"], "seal", LN, 1))
         return out
+
+    def d4_flag(self):
+        return [] if self.plan.d4_bound is None else [f"d4={self.plan.d4_bound}"]
+
+    def step_d4(self, arm):
+        """The D4 audit (C.7, v6 A.9 unchanged): ARM's stage D again, with solo scans, into ARM/D4; its gate is not used.
+        On the plan's d4_audit seeds (the 6th, 12th, ... seed in draw order), after the record commit."""
+        d, sp, p = self.dir, LN / self.spec_path, self.plan
+        inv = [f"inverters={d / 'inv' / 'inverter_gate.json'}"] if self.s["front"] else []
+        return (f"D4_{arm}", self.threaded([PY, "-B", HERE / "arms.py", "stage_d", arm, d / "calib" / "PLAN.json", sp,
+                                            d / arm / "D4", self.seed, f"eta_k3={p.eta_k3}", *self.d4_flag(),
+                                            f"overlay={p.overlay}", f"rule={p.rule}", *inv, "solo=1"]),
+                [f"{arm}/D4/record.json", f"{arm}/D4/prediction.json"], "D4", LN, self.cores_of())
 
     def step_round(self, arm, n, record):
         d, sp, p = self.dir, LN / self.spec_path, self.plan
@@ -592,6 +623,23 @@ def stage_d_steps(p):
     return {n for n, *_ in p.steps_chain()}
 
 
+def d4_files(pairs, audited):
+    """The D4 publication (v6 A.9: every measured value published): each audited arm's D4/ folder (build folders and
+    links left out), its status (neutral) and its interrupted attempts."""
+    files = {}
+    for p in pairs:
+        if p.seed not in audited:
+            continue
+        files[f"{p.dir.name}/status/D4.json"] = public_status(p, "D4")
+        for arm in ARMS:
+            d = p.dir / arm / "D4"
+            for f in sorted(d.rglob("*")) if d.is_dir() else []:
+                if f.is_file() and not f.is_symlink() and not any(x in ATTEMPT_SKIP for x in f.relative_to(p.dir).parts):
+                    files[f"{p.dir.name}/{f.relative_to(p.dir)}"] = f
+        files |= attempt_files(p, {f"D4_{arm}" for arm in ARMS})
+    return files
+
+
 def stage_files(pairs, name):
     """Per pair: its status as of the stage (the neutral copy, public_status); per arm, the run's record, trace
     digest, trim log and extract sums; and every interrupted attempt of the stage's steps, whole (attempt_files, C.8:
@@ -642,8 +690,12 @@ def run_pairs(plan, root, env_add, publisher):
         raise Refused(f"refused: the barrier does not hold: {why}")
     for n in (0, *ROUNDS):
         jobs = [(p, p.step_round(arm, n, record), retained(arm, n)) for p in pairs for arm in ARMS if p.arm_sealed(arm)]
-        all_of(lambda j: j[0].run(j[1], j[2]), jobs, errors, f"N{n}")
+        audits = [(p, p.step_d4(arm)) for p in pairs for arm in ARMS
+                  if n == 0 and p.seed in plan.d4_audit and p.arm_sealed(arm)]             # C.7: alongside N0
+        all_of(lambda j: j[0].run(j[1], j[2]) if len(j) == 3 else j[0].step(*j[1]), jobs + audits, errors, f"N{n}")
         publisher.publish(f"N{n}", stage_files(pairs, f"N{n}") | env_resumes_file(root, f"N{n}"))
+        if n == 0 and plan.d4_audit:
+            publisher.publish("D4", d4_files(pairs, plan.d4_audit))
     result = dict(pairs=[p.summary() for p in pairs], job_errors=errors, threads=plan.threads,
                   core_budget=dict(cores=m.budget.cores, peak_in_use=m.budget.peak))
     (root / "RESULT.json").write_text(V6.dumps(result))
@@ -710,6 +762,91 @@ def set_env(plan_raw, root, campaign):
     return V6.set_env(plan_raw, root, campaign)
 
 
+def u_designations(plan, draw, public=None):
+    """B.1, v6 A.10, once every machine's record commit is public: {arm: dict(state="designated", seed, machine,
+    record=dict(commit, branch), files)} for the arm's first recorded-eligible seed in draw order (rules_v6.u_designation),
+    or its other states ("no eligible U", "waiting"). Refused while a machine's record commit is missing."""
+    import records_v7
+    import rules_v6
+    public = public or records_v7.public_record
+    recs, missing = {}, []
+    for k in sorted(draw["machines"]):
+        branch = records_v7.branches(plan.raw["mode"], k)[0]
+        pub = public(plan.remote, branch, k)
+        if pub is None or pub[2] != [plan.base]:
+            missing.append(k)
+        else:
+            recs[k] = (branch, *pub)
+    if missing:
+        raise Refused(f"refused: U runs once every machine's record commit is public; not yet public: {missing}")
+    holder = {s: k for k, v in draw["machines"].items() for s in v}
+    out = {}
+    for arm in ARMS:
+        fate = {}
+        for k, (branch, commit, rec, parents, files) in recs.items():
+            for r in rec["seeds"]:
+                a = r["arms"][arm]
+                fate[r["seed"]] = bool(a["status"] == "done" and a.get("eligible"))
+        state, x = rules_v6.u_designation(list(draw["seeds"]), fate)
+        if state == "designated":
+            k = holder[x]
+            branch, commit, rec, parents, files = recs[k]
+            row = next(r for r in rec["seeds"] if r["seed"] == x)
+            out[arm] = dict(state=state, seed=x, machine=k, pair=row["pair"], record=dict(commit=commit, branch=branch),
+                            plan_sha256=row["sealed_commands"].get("calib/PLAN.json"), files=files)
+        else:
+            out[arm] = dict(state=state, **({"seeds": x} if x else {}))
+    return out
+
+
+def cmd_u(mode, plan_path, root, draw_path, public=None, publisher=None):
+    """Control U (B.1, v6 A.10), the final step, on a finished OUTROOT of any machine of the plan: refused until every
+    machine's record commit is public; then, per arm, U on the designated seed (U is deterministic: it needs the
+    spec, the seed and the seed's sealed calib/PLAN.json, read from its record commit), published as "U" on this
+    machine's results branch with U_STATUS.json."""
+    import hashlib
+    plan = Plan(json.loads(Path(plan_path).read_text()), mode)
+    root = Path(root).resolve()
+    raw = Path(draw_path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != plan.raw["draw_sha256"] and not (mode == "test" and
+                                                                          set(plan.raw["draw_sha256"]) == {"0"}):
+        raise Refused("refused: the draw file is not the plan's (draw_sha256)")
+    draw = json.loads(raw)
+    des = u_designations(plan, draw, public)
+    status, files = dict(designations={a: {k: v for k, v in d.items() if k != "files"} for a, d in des.items()},
+                         runs={}), {}
+    for arm, d in des.items():
+        if d["state"] != "designated":
+            continue
+        u = root / f"U_{arm}_{d['seed']}"
+        u.mkdir(parents=True, exist_ok=True)
+        pb = d["files"](f"{d['pair']}/calib/PLAN.json")
+        if hashlib.sha256(pb).hexdigest() != d["plan_sha256"]:
+            raise Refused(f"refused: {d['pair']}'s calib/PLAN.json does not match its record")
+        (u / "PLAN.json").write_bytes(pb)
+        res_path = u / "untrained.json"
+        if not res_path.exists():
+            argv = [PY, "-B", HERE / "arms.py", "untrained", arm, u / "PLAN.json", plan.noise_tree,
+                    LN / draw_v7.SPEC, u / "U", d["seed"], f"seal_log={d['record']['commit']}",
+                    f"seal_branch={d['record']['branch']}", f"overlay={plan.overlay}"]
+            rc, cpu, to = V6.run_child(argv, plan.nz, u / "U.log", plan.limits["U"])
+            digest, rawt = u / "U" / "trace.digest.json", u / "U" / "trace.raw"      # v6: U's raw trace is kept
+            res_path.write_text(V6.dumps(dict(arm=arm, seed=d["seed"], machine=d["machine"], pair=d["pair"],
+                                              record_commit=d["record"]["commit"], exit=rc, timed_out=to, cpu_s=cpu,
+                                              record=(u / "U" / "untrained_record.json").exists(),
+                                              raw_retained_sha256=V6.sha(rawt) if rawt.is_file() else None,
+                                              trace_digest_sha256=V6.sha(digest) if digest.is_file() else None)))
+        status["runs"][arm] = json.loads(res_path.read_text())
+        for f in sorted(u.rglob("*")):
+            if f.is_file() and not f.is_symlink() and not any(x in ATTEMPT_SKIP for x in f.relative_to(root).parts) \
+                    and f.name != "trace.raw":
+                files[str(f.relative_to(root))] = f
+    (root / "U_STATUS.json").write_text(V6.dumps(status))
+    pub = publisher or (LocalPublisher(root) if mode == "test" and plan.raw["mode"] == "test" else GitPublisher(plan, root))
+    pub.publish("U", {"U_STATUS.json": root / "U_STATUS.json"} | files)
+    return status
+
+
 def cmd_run(mode, plan_path, root):
     plan = Plan(json.loads(Path(plan_path).read_text()), mode)
     root = Path(root).resolve()
@@ -728,7 +865,7 @@ def cmd_run(mode, plan_path, root):
 
 if __name__ == "__main__":
     cmd, *a = sys.argv[1:] or ["help"]
-    fn = dict(steps=cmd_steps, run=cmd_run).get(cmd)
-    if fn is None or len(a) != 3:
+    fn = dict(steps=cmd_steps, run=cmd_run, u=cmd_u).get(cmd)
+    if fn is None or len(a) != (4 if cmd == "u" else 3):
         sys.exit(__doc__)
     sys.exit(fn(*a))

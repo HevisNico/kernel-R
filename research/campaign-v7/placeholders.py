@@ -15,7 +15,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PATH = HERE / "PLACEHOLDERS.json"
 EPS_PARTS = ("P-1a_probe", "P-1b_interp", "P-1c_write", "P-1d_reset", "P-1e_noise")
-PLAN_KEYS = dict(tau_min="tau_min_P2", single_port="single_port_P25", eta_k3="eta_k3_P26", time_limits_s="time_limits_s",
+PLAN_KEYS = dict(tau_min="tau_min_P2", single_port="single_port_P25", eta_k3="eta_k3_P26", d4_bound="d4_bound_P11",
+                 time_limits_s="time_limits_s",
                  disk_guard_gb="disk_guard_gb", cores="cores", threads="threads_D13")
 
 

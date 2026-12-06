@@ -2,13 +2,19 @@
 
   arms.py calib  SPEC SEED OUTDIR overlay=FILE tau_min=1/64 single_port=0|1
                                                                  the calibration session and the sealed plan
-  arms.py stage_d ARM PLAN.json SPEC OUT SEED eta_k3=STEPS [stage_d6 flags]
+  arms.py stage_d ARM PLAN.json SPEC OUT SEED eta_k3=STEPS [d4=BOUND] [stage_d6 flags]
                                                                  stage D of ARM's network (the trim session's writes,
                                                                  then stage_d6 unchanged, its K3 budget with the
-                                                                 trim write's noise term eta_k3, eta.py): the arm's seal
+                                                                 trim write's noise term eta_k3, eta.py), with D4 =
+                                                                 BOUND (P-11, C.7) in place of v6's assumed 0.005 when
+                                                                 given (D4_BOUND.json records which): the arm's seal;
+                                                                 with solo=1, the D4 audit (v6 A.9) into D4/
   arms.py stagen  ARM PLAN.json NOISE_TREE SPEC OUT SEED ROUND [controls4 flags]
                                                                  one network run of ARM (N0, N1-N3): the trim session's
                                                                  writes, then controls4 stagen unchanged
+  arms.py untrained ARM PLAN.json NOISE_TREE SPEC OUT SEED [controls4 flags]
+                                                                 control U of ARM (v6 A.10): the trim session's writes,
+                                                                 then controls4 untrained unchanged
 
 THE CALIBRATION (one per seed, shared by the two arms, D-7): the stage-D deck of the instance (its mismatch seed), with
 the injected noise model at noise seed 10 S + 4 (noise2.noise_seed(S, CALIB_ROUND)), from a preset; controller.calibrate
@@ -154,9 +160,10 @@ def cmd_stage_d(arm, plan_path, spec_path, out, seed, *flags):
     import stage_d6
     plan = load_plan(plan_path)
     eta_k3 = [x.split("=", 1)[1] for x in flags if x.startswith("eta_k3=")]
-    flags = [x for x in flags if not x.startswith("eta_k3=")]
-    if len(eta_k3) != 1:
-        raise SystemExit("refused: stage_d needs exactly one eta_k3=")
+    d4 = [x.split("=", 1)[1] for x in flags if x.startswith("d4=")]
+    flags = [x for x in flags if not x.startswith(("eta_k3=", "d4="))]
+    if len(eta_k3) != 1 or len(d4) > 1:
+        raise SystemExit("refused: stage_d needs exactly one eta_k3= and at most one d4=")
     if arm not in T.ARMS:
         raise SystemExit(f"refused: arm {arm!r}")
     base = stage_d.StageDNetwork
@@ -166,15 +173,23 @@ def cmd_stage_d(arm, plan_path, spec_path, out, seed, *flags):
             super().__init__(s, cfg, out_, seed_)
             trim_session(self, arm, plan, out_)
     stage_d.StageDNetwork = TrimmedNetwork
+    import fit
+    v6_d4 = fit.CAL.get("d4_stage")
+    if d4:                                                  # C.7: seal with P-11 in place of v6's assumed 0.005
+        fit.CAL["d4_stage"] = str(Fraction(d4[0]))
     try:
         cells = eta.trimmed_cells(plan) if arm == "selftrim" else []
         with eta.k3(eta_k3[0], cells) as audit:
             ok = stage_d6.main(["run", spec_path, out, seed, *flags])
         write(Path(out) / "ETA_K3.json", dict(eta_k3_steps=eta_k3[0], arm=arm, trimmed_cells=cells,
                                               rule="K3 term = ceil(sum_q eta_steps * D_mV[q] * sens[q])", cells=audit))
+        write(Path(out) / "D4_BOUND.json", dict(d4_stage=str(fit.CAL.get("d4_stage")), v6_d4_stage=str(v6_d4),
+                                                source="P-11 (plan d4_bound)" if d4 else "v6 calibration.json",
+                                                solo_scans="solo=1" in flags))
         return 0 if ok else 1
     finally:
         stage_d.StageDNetwork = base
+        fit.CAL["d4_stage"] = v6_d4
 
 
 def cmd_stagen(arm, plan_path, noise_tree, spec_path, out, seed, rnd, *flags):
@@ -203,13 +218,41 @@ def cmd_stagen(arm, plan_path, noise_tree, spec_path, out, seed, rnd, *flags):
         noise3.Net3 = base
 
 
+def cmd_untrained(arm, plan_path, noise_tree, spec_path, out, seed, *flags):
+    """Control U (B.1, v6 A.10) on ARM's network: the sealed commands replayed at the preset (A.7: every network run
+    starts with them; the sham arm's with every trim write gate closed), then controls4 untrained unchanged (the test
+    slots only, no lesson, every R cell gated): OUT/untrained_record.json."""
+    nz = Path(noise_tree).resolve() / "research" / "layered-networks"
+    spec_path, out, plan_path = (str(Path(x).resolve()) for x in (spec_path, out, plan_path))
+    plan = load_plan(plan_path)
+    if arm not in T.ARMS:
+        raise SystemExit(f"refused: arm {arm!r}")
+    os.chdir(nz)
+    sys.path.insert(0, str(nz))
+    import instrument
+    if Path(instrument.__file__).resolve().parent != nz:
+        raise SystemExit(f"refused: instrument from {instrument.__file__}, not the noise tree")
+    import controls4
+    base = instrument.CalNetwork
+
+    class TrimmedCal(base):
+        def __init__(self, s, cfg, out_, seed_):
+            super().__init__(s, cfg, out_, seed_)
+            trim_session(self, arm, plan, out_)
+    instrument.CalNetwork = TrimmedCal
+    try:
+        return controls4.main(["untrained", spec_path, out, seed, *flags])
+    finally:
+        instrument.CalNetwork = base
+
+
 def sha_file(p):
     return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
 
 if __name__ == "__main__":
     cmd, *a = sys.argv[1:] or ["help"]
-    fn = dict(calib=cmd_calib, stage_d=cmd_stage_d, stagen=cmd_stagen).get(cmd)
+    fn = dict(calib=cmd_calib, stage_d=cmd_stage_d, stagen=cmd_stagen, untrained=cmd_untrained).get(cmd)
     if fn is None:
         sys.exit(__doc__)
     sys.exit(fn(*a) or 0)

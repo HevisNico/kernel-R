@@ -20,7 +20,7 @@ def plan(**kw):
     p = dict(mode="test", machine="K01", seeds=[11111, 22222], draw_sha256="0" * 64, overlay="config_inverter_c5.json",
              testError_rule="one-port", kit_tree="/kit", noise_tree="/noise", kit_commit="k", noise_commit="n",
              threads=1, cores=4, disk_guard_gb=0, time_limits_s=dict(LIMITS), remote="/remote.git", base="0" * 40,
-             tau_min="1/64", single_port=False, eta_k3=0)
+             tau_min="1/64", single_port=False, eta_k3=0, d4_bound=None, d4_audit=[])
     p.update(kw)
     return p
 
@@ -51,7 +51,7 @@ def run(tmp, p, fake, publisher=None):
     for s in pl.seeds:
         pr = R.Pair(m, s)
         for st in pr.steps_chain() + [pr.step_round(a, n, dict(commit="c", branch="b")) for n in (0, 1, 2, 3)
-                                      for a in R.ARMS]:
+                                      for a in R.ARMS] + [pr.step_d4(a) for a in R.ARMS]:
             fake.outputs[(pr.dir.name, st[0])] = st[2]
     saved = R.V6.run_child
     R.V6.run_child = fake
@@ -112,6 +112,22 @@ class Plans(unittest.TestCase):
         self.assertIn("tau_min=1/32", argv)
         self.assertIn("single_port=1", argv)
 
+    def test_d4_bound_and_audit(self):
+        def d_argv(pl):
+            pr = R.Pair(R.Machine(R.Plan(pl, "test"), Path(tempfile.mkdtemp()), dict(LAYERED_ENV_SHA256="e")), 11111)
+            return pr, [str(x) for x in dict((s[0], s) for s in pr.steps_chain())["D_selftrim"][1]]
+        _, argv = d_argv(plan())
+        self.assertFalse(any(a.startswith("d4=") for a in argv))           # test mode, no P-11: v6's 0.005
+        pr, argv = d_argv(plan(d4_bound="0.006", d4_audit=[11111]))
+        self.assertIn("d4=3/500", argv)
+        name, a4, outs, kind, *_ = pr.step_d4("sham")
+        self.assertEqual((name, kind, outs), ("D4_sham", "D4", ["sham/D4/record.json", "sham/D4/prediction.json"]))
+        self.assertIn("solo=1", [str(x) for x in a4])
+        self.assertIn("d4=3/500", [str(x) for x in a4])
+        for bad in (dict(d4_audit=[99999]), dict(d4_bound="-1"), dict(d4_bound="x")):
+            with self.assertRaises(SystemExit):
+                R.Plan(plan(**bad), "test")
+
     def test_placeholders_listed(self):
         miss = R.placeholders_missing()
         for k in ("epsilon_P1.P-1_total", "epsilon_P1.P-1a_probe", "epsilon_P1.P-1f_rule", "d4_bound_P11",
@@ -156,6 +172,18 @@ class Runs(unittest.TestCase):
             for k in ("record", "N0", "N1", "N2", "N3", "result"):
                 self.assertTrue((Path(t) / "PUBLISHED" / k).is_dir(), k)
             self.assertTrue((Path(t) / "PUBLISHED" / "record" / "XOR3_11111" / "calib" / "PLAN.json").is_file())
+
+    def test_d4_audit_runs_alongside_n0_and_is_published(self):
+        with tempfile.TemporaryDirectory() as t:
+            fake = FakeChildren()
+            pl = plan(seeds=[11111, 22222], d4_audit=[22222])
+            res = run(t, pl, fake)
+            self.assertEqual(res["job_errors"], [])
+            self.assertEqual(sorted(c for c in fake.calls if c.startswith("D4")), ["D4_selftrim", "D4_sham"])
+            pub = Path(t) / "PUBLISHED" / "D4" / "XOR3_22222"
+            self.assertTrue((pub / "status" / "D4.json").is_file())
+            self.assertTrue((pub / "sham" / "D4" / "record.json").is_file())
+            self.assertFalse((Path(t) / "PUBLISHED" / "D4" / "XOR3_11111").exists())
 
     def test_failed_arm_skips_only_that_arm(self):
         with tempfile.TemporaryDirectory() as t:
@@ -754,6 +782,68 @@ class GitE2E(unittest.TestCase):
             hits, n = local_hits(t, base)
             self.assertGreater(n, 20)
             self.assertEqual(hits, [])
+
+
+class ControlU(unittest.TestCase):
+    """B.1, v6 A.10: U per arm on the first recorded-eligible seed in draw order, once every record commit is public."""
+
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory()
+        self.root = Path(self.t.name)
+        self.plan_path = self.root / "PLAN.json"
+        self.plan_path.write_text(json.dumps(plan(seeds=[11111], machine="K01")))
+        self.draw = self.root / "DRAW.json"
+        self.draw.write_text(json.dumps(dict(seeds=[22222, 11111, 33333], machines=dict(K01=[11111], K02=[22222, 33333]))))
+        pj = b'{"sha256": "x"}'
+        import hashlib
+        self.psha = hashlib.sha256(pj).hexdigest()
+
+        def rec(rows):
+            return dict(seeds=[dict(seed=s, pair=f"XOR3_{s}", sealed_commands={"calib/PLAN.json": self.psha},
+                                    arms={a: dict(status="done" if ok[a] is not None else "failed", eligible=ok[a])
+                                          for a in R.ARMS}) for s, ok in rows])
+        self.recs = dict(K01=rec([(11111, dict(selftrim=True, sham=True))]),
+                         K02=rec([(22222, dict(selftrim=True, sham=False)), (33333, dict(selftrim=False, sham=False))]))
+        self.public = lambda remote, branch, k: ("c" * 40 if k == "K01" else "d" * 40, self.recs[k], ["0" * 40],
+                                                 lambda rel: pj)
+
+    def tearDown(self):
+        self.t.cleanup()
+
+    def test_designations(self):
+        des = R.u_designations(R.Plan(json.loads(self.plan_path.read_text()), "test"), json.loads(self.draw.read_text()),
+                               self.public)
+        self.assertEqual((des["selftrim"]["seed"], des["selftrim"]["machine"]), (22222, "K02"))   # first in draw order
+        self.assertEqual((des["sham"]["seed"], des["sham"]["machine"]), (11111, "K01"))           # 22222 ineligible
+        missing = lambda remote, branch, k: None if k == "K02" else self.public(remote, branch, k)
+        with self.assertRaises(SystemExit) as e:
+            R.u_designations(R.Plan(json.loads(self.plan_path.read_text()), "test"), json.loads(self.draw.read_text()),
+                             missing)
+        self.assertIn("K02", str(e.exception))
+
+    def test_cmd_u_runs_and_publishes(self):
+        calls = []
+
+        def child(argv, cwd, log, timeout):
+            calls.append([str(a) for a in argv])
+            out = Path(argv[8])
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "untrained_record.json").write_text("{}\n")
+            return 0, 0.0, False
+        saved = R.V6.run_child
+        R.V6.run_child = child
+        try:
+            st = R.cmd_u("test", self.plan_path, self.root / "out", self.draw, public=self.public,
+                         publisher=R.LocalPublisher(self.root / "out"))
+        finally:
+            R.V6.run_child = saved
+        self.assertEqual(sorted(st["runs"]), ["selftrim", "sham"])
+        self.assertEqual(sorted(c[4] for c in calls), ["selftrim", "sham"])
+        self.assertTrue(all("untrained" in c and any(a.startswith("seal_log=") for a in c) for c in calls))
+        pub = self.root / "out" / "PUBLISHED" / "U"
+        self.assertTrue((pub / "U_STATUS.json").is_file())
+        self.assertTrue((pub / "U_selftrim_22222" / "U" / "untrained_record.json").is_file())
+        self.assertNotIn("files", json.loads((pub / "U_STATUS.json").read_text())["designations"]["sham"])
 
 
 if __name__ == "__main__":

@@ -228,7 +228,7 @@ class NeutralOutroot(Fixture):
         self.assertNotIn("kit.files", PF.failing(its))
 
     def test_driver_campaign_mode_refuses_before_anything_runs(self):
-        p = self.plan()
+        p = self.plan(d4_bound="0.006")                          # campaign mode needs P-11
         (self.t / "PLAN.json").write_text(json.dumps(p))
         called = []
         saved = (R.V6.set_env, R.V6.build_kernel, R.V6.run_child, PF.env_checks, PF.pdk_commit, R.placeholders_missing)

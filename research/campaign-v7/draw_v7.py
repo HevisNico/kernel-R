@@ -87,6 +87,14 @@ def draw_core(randomness, rnd, label, ex, n):
     return out, k
 
 
+D4_EVERY = 6                                                # C.7, v6 A.9: the 6th, 12th, ... seed in draw order
+
+
+def d4_audit(seeds):
+    """The D4 audit's seeds: the 6th, 12th, ... of SEEDS in draw order (v6 draw_v6.d4_audit's rule, one group)."""
+    return [s for i, s in enumerate(seeds, 1) if i % D4_EVERY == 0]
+
+
 def split(seeds, n_machines):
     if not isinstance(n_machines, int) or n_machines < 1:
         raise SystemExit("refused: the number of machines is not set (P-19, n_machines_P19 in PLACEHOLDERS.json)")
@@ -133,7 +141,7 @@ def draw(mode, rnd_doc, push_time, excluded_bytes, n_machines=None, verify=beaco
                 beacon=dict(chain_hash=beacon_chain.CHAIN_HASH, round=rnd, randomness=rand,
                             signature=rnd_doc["signature"], announce_push_time=push_time,
                             announce_delay_s=ANNOUNCE_DELAY_S),
-                seeds=seeds, candidates_tried=tried, machines=split(seeds, n_machines),
+                seeds=seeds, candidates_tried=tried, machines=split(seeds, n_machines), d4_audit=d4_audit(seeds),
                 excluded_sha256=hashlib.sha256(excluded_bytes).hexdigest(), excluded_count=len(ex),
                 noise_seeds="10 S + 1..3 (N1-N3), 10 S + 4 (calibration)")
 

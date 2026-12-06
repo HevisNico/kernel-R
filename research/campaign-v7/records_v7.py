@@ -225,3 +225,22 @@ def barrier(remote, branch, record_push, rec, pair_dirs, results_log):
     if bad:
         return False, f"stage D files on disk differ from the record commit: {bad[:5]}"
     return True, None
+
+
+def public_record(remote, branch, machine):
+    """(commit, RECORD.json as a dict, parents, files) of MACHINE's record branch, or None when not public; FILES(rel)
+    reads one file of the record commit (bytes)."""
+    tip = RV.remote_tip(remote, branch)
+    if tip is None:
+        return None
+    w = tempfile.mkdtemp()
+    RV.git("init", "-q", "--bare", cwd=w)
+    RV.git("fetch", "-q", "--depth", "2", str(remote), f"refs/heads/{branch}:refs/heads/r", cwd=w)
+    rec = json.loads(RV.git("show", f"refs/heads/r:{record_dir(machine)}/{RECORD}", cwd=w).stdout)
+    parents = RV.git("rev-list", "--parents", "-n", "1", "refs/heads/r", cwd=w).stdout.split()[1:]
+
+    def files(rel):
+        import subprocess
+        return subprocess.run(["git", "show", f"refs/heads/r:{record_dir(machine)}/{rel}"], cwd=w, check=True,
+                              capture_output=True).stdout
+    return tip, rec, parents, files
