@@ -44,6 +44,10 @@ def draw_path(mode):
     return DRAWS / f"DRAW_{mode.upper()}.json"
 
 
+DRAND_SOURCE = "drand quicknet"                              # the campaign's only source (and P-12's first)
+COMMIT_SOURCE = "freeze commit (v6 rule)"                    # P-12's second source: the rehearsal only
+
+
 def sizes_labels():
     """{mode: (size, label)}: the campaign's (N = 60, the label P-38) and the rehearsal's (P-12: size and label), read
     from PLACEHOLDERS.json; a null is refused by draw()."""
@@ -71,7 +75,7 @@ def draw_from_commit(mode, commit, excluded_bytes, n_machines=None):
         out.append(s)
     if n_machines is None:
         n_machines = n_machines_placeholder()
-    return dict(format=FORMAT, mode=mode, label=label, group=GROUP, spec=SPEC, size=n, source="freeze commit (v6 rule)",
+    return dict(format=FORMAT, mode=mode, label=label, group=GROUP, spec=SPEC, size=n, source=COMMIT_SOURCE,
                 seed_commit=commit, seeds=out, candidates_tried=k, machines=split(out, n_machines), d4_audit=d4_audit(out),
                 excluded_sha256=hashlib.sha256(excluded_bytes).hexdigest(), excluded_count=len(ex),
                 noise_seeds="10 S + 1..3 (N1-N3), 10 S + 4 (calibration)")

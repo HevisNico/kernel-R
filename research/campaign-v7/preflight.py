@@ -105,21 +105,27 @@ def outroot_item(root, mode):
                 got="the fixed path" if fixed else "another path", policy="fixed" if fixed else "test-override")
 
 
-COMPLETION_PATH = "research/campaign-v7/PLACEHOLDERS.json"    # the only file the completion commit may change
+COMPLETION_PATH = "research/campaign-v7/PLACEHOLDERS.json"    # the post-freeze values
+DRAWS_DIR = "research/campaign-v7/draws/"                       # the draw, committed after the announce
+
+
+def completion_path(name):
+    return name == COMPLETION_PATH or (name.startswith(DRAWS_DIR) and "/" not in name[len(DRAWS_DIR):])
 
 
 def freeze_ok(repo, freeze, head):
-    """(ok, why): HEAD is the freeze commit, or a commit whose diff from it touches only PLACEHOLDERS.json (the
-    completion commit, which also fills freeze_commit itself; C.8)."""
+    """(ok, why): HEAD is the freeze commit, or a commit whose diff from it is empty or touches only
+    PLACEHOLDERS.json and draws/* (the completion commit, which fills the post-freeze values, freeze_commit itself
+    included, and the draw committed after the announce, before the machines run; C.8)."""
     if head == freeze:
         return True, None
     names = _git(repo, "diff", "--name-only", freeze, head) if head else None
     if names is None:
         return False, f"the freeze commit {freeze} or {head} is not in this repository"
-    changed = names.splitlines()
-    if changed == [COMPLETION_PATH]:
+    other = [n for n in names.splitlines() if not completion_path(n)]
+    if not other:
         return True, None
-    return False, f"{head} differs from the freeze commit in {changed[:5]}, not only {COMPLETION_PATH}"
+    return False, f"{head} differs from the freeze commit in {other[:5]}, not only {COMPLETION_PATH} and {DRAWS_DIR}*"
 
 
 def code_item(mode, freeze=None, code=None):

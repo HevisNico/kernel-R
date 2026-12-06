@@ -211,6 +211,60 @@ class Text(unittest.TestCase):
             self.assertEqual(A.texts(c, None, done, pin), ({}, {}, pin))                # frozen commit not pinned
 
 
+class Freeze3(unittest.TestCase):
+    """The third cross-check: draw source, exclusion pin, one code HEAD, record modes."""
+
+    class Src:
+        def __init__(self, machine, mode="campaign", head="a" * 40):
+            self.machine, self.mode, self.head = machine, mode, head
+
+        def record(self):
+            return {} if self.mode is None else dict(mode=self.mode)
+
+        def preflight_bytes(self):
+            return None if self.head is None else json.dumps(dict(items={"code.freeze": dict(got=self.head)})).encode()
+
+    def test_draw_source(self):
+        import beacon_chain
+        ph = dict(freeze_commit="f" * 40, rehearsal_P12=dict(source=D.COMMIT_SOURCE))
+        beacon = dict(beacon=dict(chain_hash=beacon_chain.CHAIN_HASH))
+        commit = dict(seed_commit="f" * 40)
+        self.assertEqual(K.draw_source_problems(beacon, "campaign", ph), [])
+        self.assertIn("commit-hash", K.draw_source_problems(commit, "campaign", ph)[0])     # campaign: drand only
+        self.assertTrue(K.draw_source_problems(dict(beacon=dict(chain_hash="x")), "campaign", ph))
+        self.assertEqual(K.draw_source_problems(commit, "test", ph), [])                    # rehearsal, freeze, P-12
+        self.assertIn("not the freeze commit", K.draw_source_problems(dict(seed_commit="e" * 40), "test", ph)[0])
+        ph2 = dict(ph, rehearsal_P12=dict(source=D.DRAND_SOURCE))
+        self.assertIn("P-12 names", K.draw_source_problems(commit, "test", ph2)[0])
+        self.assertEqual(K.draw_source_problems(beacon, "test", ph2), [])
+        self.assertIn("P-12 names", K.draw_source_problems(beacon, "test", ph)[0])
+
+    def test_exclusion_pin(self):
+        b = b'{"seeds": [1]}'
+        self.assertIsNone(K.exclusion_check(b, {})[0])
+        self.assertEqual(K.exclusion_check(b, dict(exclusion_sha256_P21=K.sha_bytes(b))), (True, []))
+        self.assertFalse(K.exclusion_check(b + b" ", dict(exclusion_sha256_P21=K.sha_bytes(b)))[0])
+        self.assertFalse(K.exclusion_check(None, dict(exclusion_sha256_P21=K.sha_bytes(b)))[0])
+
+    def test_one_code_head_and_its_placeholders(self):
+        ph = dict(x=1)
+        at = lambda head: dict(x=1) if head == "a" * 40 else None
+        self.assertEqual(K.code_check([self.Src("K01"), self.Src("K02")], ph, at), (True, []))
+        self.assertIn("different code HEADs", K.code_check([self.Src("K01"), self.Src("K02", head="b" * 40)], ph, at)[1][0])
+        self.assertIn("no recorded code HEAD", K.code_check([self.Src("K01", head=None)], ph, at)[1][0])
+        self.assertIn("not the one at the code HEAD", K.code_check([self.Src("K01")], dict(x=2), at)[1][0])
+        self.assertIn("not readable", K.code_check([self.Src("K01", head="c" * 40)], ph, at)[1][0])
+
+    def test_record_modes(self):
+        self.assertEqual(K.modes_check([self.Src("K01"), self.Src("K02")], None), (True, []))
+        self.assertFalse(K.modes_check([self.Src("K01"), self.Src("K02", mode="test")], None)[0])   # mixed
+        self.assertFalse(K.modes_check([self.Src("K01", mode=None)], None)[0])                      # missing
+        self.assertFalse(K.modes_check([self.Src("K01")], "test")[0])                               # not the given
+        self.assertEqual(A.record_mode([self.Src("K01"), self.Src("K02", mode="test")]), "campaign")
+        self.assertEqual(A.record_mode([self.Src("K01", mode=None)]), "campaign")
+        self.assertEqual(A.record_mode([self.Src("K01", mode="test")]), "test")
+
+
 class Records(unittest.TestCase):
     def rec(self, seeds=(11111,), base="b"):
         return dict(machine="K01", base=base, mode="campaign", preflight_sha256=None,

@@ -10,15 +10,17 @@ The sources (draft Appendix E.5), each read from this tree (main) or fixed below
 - TUNING, every instance used to shape or test the self-trim rule: the margin-trim-sim pilot XOR3_42193; the 19
   margin-trim-sim step-2 instances; XOR3_32449, ANDOR3_99597, XOR3_36892, XOR3_34461; the timing-family test
   instances XOR3_60616, XOR3_29811, XOR3_33202; with the noise seeds the self-trim study used (421934..421938);
-- FEASIBILITY: every instance of the feasibility study and any instance listed later (BLOCKING PLACEHOLDER P-22: None
-  until given, an empty tuple once it is known to be empty);
+- FEASIBILITY: every instance of the feasibility study and any instance listed later (BLOCKING, P-22: PLACEHOLDERS.json
+  feasibility_P22, null until given, an empty list once it is known to be empty);
 - LAYERS_5_7: the five- and seven-layer design seeds 56047, 84439, 91132;
-- V7_DEV: every v7 rehearsal and development seed, under any freeze (BLOCKING PLACEHOLDER: None until filled, before
-  the announce commit);
+- V7_DEV: every v7 rehearsal and development seed, under any freeze (BLOCKING: PLACEHOLDERS.json v7_dev_seeds, null
+  until filled, before the announce commit; the rehearsal seeds follow from the freeze commit by P-12);
 - OTHER_TRACKS: the seeds of other tracks, as listed at draw time (E.5, P-34 closed): today (56047,), the crypto
   exploration's single mismatch seed, already on the design-seed line above.
-`build final` refuses while a blocking placeholder (FEASIBILITY, V7_DEV) is None; `build test` builds a draft list
-without them.
+Both blocking sources are post-freeze values, so they live in PLACEHOLDERS.json (the only file, with draws/, that the
+completion commit may change) and not in this code. `build final` refuses while one is null; `build test` builds a
+draft list without them. The built final list is pinned by exclusion_sha256_P21 (the sha256 of its canonical bytes),
+which the analysis checks.
 Every source seed is added with 10 S + 0..4; the explicit noise seeds are added as they are. The check: the file is
 draw_v7's format, its seeds are sorted distinct non-negative integers, and they are exactly the union above.
 """
@@ -43,19 +45,27 @@ TUNING = dict(pilot=(42193,),
               self_trim=(32449, 99597, 36892, 34461),
               timing_family=(60616, 29811, 33202),
               noise_seeds=(421934, 421935, 421936, 421937, 421938))
-FEASIBILITY = None                                          # BLOCKING PLACEHOLDER P-22: a tuple of seeds
 LAYERS_5_7 = (56047, 84439, 91132)
-V7_DEV = None                                               # BLOCKING PLACEHOLDER: every v7 rehearsal and development seed
 OTHER_TRACKS = (56047,)                                     # E.5: other tracks' seeds at draw time (also in LAYERS_5_7)
-PLACEHOLDERS = ("FEASIBILITY", "V7_DEV")
+PLACEHOLDERS = dict(FEASIBILITY="feasibility_P22", V7_DEV="v7_dev_seeds")   # the blocking sources, in PLACEHOLDERS.json
+
+
+def blocking(given=None):
+    """{FEASIBILITY, V7_DEV: a tuple of seeds, or None while null}: from PLACEHOLDERS.json unless GIVEN (tests)."""
+    if given is None:
+        import placeholders
+        given = {n: placeholders.get(k) for n, k in PLACEHOLDERS.items()}
+    return {n: None if given.get(n) is None else tuple(given[n]) for n in PLACEHOLDERS}
 
 
 def with_noise(seeds):
     return {x for s in seeds for x in (s, *(10 * s + j for j in NOISE_J))}
 
 
-def sources(final=True):
-    missing = [n for n in PLACEHOLDERS if globals()[n] is None]
+def sources(final=True, given=None):
+    b = blocking(given)
+    FEASIBILITY, V7_DEV = b["FEASIBILITY"], b["V7_DEV"]
+    missing = [n for n in PLACEHOLDERS if b[n] is None]
     if final and missing:
         raise SystemExit(f"refused: the sources {missing} are not given yet (build test for a draft list)")
     v6 = json.loads(V6_LIST.read_text())
@@ -71,16 +81,16 @@ def sources(final=True):
     return seeds, out
 
 
-def build(final=True):
-    seeds, src = sources(final)
+def build(final=True, given=None):
+    seeds, src = sources(final, given)
     return dict(format=draw_v7.EXCLUDED_FORMAT, final=final, noise_j=list(NOISE_J), sources=src, count=len(seeds),
                 seeds=sorted(seeds))
 
 
-def check(b):
+def check(b, given=None):
     x = json.loads(b)
     ex = draw_v7.load_excluded(b)
-    want, _ = sources(final=bool(x.get("final")))
+    want, _ = sources(final=bool(x.get("final")), given=given)
     if ex != want:
         return False, f"{len(ex - want)} integers not from the sources, {len(want - ex)} missing"
     return True, None

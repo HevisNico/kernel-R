@@ -122,23 +122,18 @@ class Draw(unittest.TestCase):
 
 class Excluded(unittest.TestCase):
     def test_final_refuses_while_placeholders(self):
-        self.assertEqual(X.PLACEHOLDERS, ("FEASIBILITY", "V7_DEV"))
-        self.assertFalse(hasattr(X, "CRYPTO"))
+        self.assertEqual(X.PLACEHOLDERS, dict(FEASIBILITY="feasibility_P22", V7_DEV="v7_dev_seeds"))
+        self.assertFalse(hasattr(X, "CRYPTO") or hasattr(X, "FEASIBILITY") or hasattr(X, "V7_DEV"))  # not in the code
+        self.assertEqual(X.blocking(), dict(FEASIBILITY=None, V7_DEV=None))   # PLACEHOLDERS.json: null until filled
         for name in X.PLACEHOLDERS:
-            saved = {n: getattr(X, n) for n in X.PLACEHOLDERS}
-            try:
-                for n in X.PLACEHOLDERS:
-                    setattr(X, n, ())
-                setattr(X, name, None)                               # one blocking source unset
-                with self.assertRaises(SystemExit) as e:
-                    X.build(final=True)
-                self.assertIn(name, str(e.exception))
-                for n in X.PLACEHOLDERS:
-                    setattr(X, n, ())
-                self.assertEqual(X.build(final=True)["sources"]["missing"], [])   # all given (even empty): builds
-            finally:
-                for n, v in saved.items():
-                    setattr(X, n, v)
+            given = {**dict(FEASIBILITY=[], V7_DEV=[]), name: None}              # one blocking source unset
+            with self.assertRaises(SystemExit) as e:
+                X.build(final=True, given=given)
+            self.assertIn(name, str(e.exception))
+        doc = X.build(final=True, given=dict(FEASIBILITY=[], V7_DEV=[12345]))  # all given (even empty): builds
+        self.assertEqual(doc["sources"]["missing"], [])
+        self.assertTrue({12345, 123450, 123454} <= set(doc["seeds"]))
+        self.assertEqual(X.check(D.canon(doc), given=dict(FEASIBILITY=[], V7_DEV=[12345])), (True, None))
 
     def test_other_tracks(self):
         self.assertEqual(X.OTHER_TRACKS, (56047,))

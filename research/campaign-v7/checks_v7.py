@@ -21,6 +21,9 @@ THE GLOBAL CHECKS (C.10):
   record commit is the one the driver passed (its sha256), with the freeze commit and the tree pins it checked and, in
   campaign mode, the fixed OUTROOT (C.8);
 - limits: the plan's time limits are PLACEHOLDERS.json's;
+- record modes: every record has a mode and all are the same (mixed or missing modes fail, never read as test);
+- code: every machine ran the same code HEAD, and the analysis's PLACEHOLDERS.json is the one at that HEAD;
+- exclusion list: the built final list (excluded_v7) is P-21's (exclusion_sha256_P21);
 - order: every network run (N0-N3, the D4 audit) of a seed started after its machine's record commit (the barrier);
 - seals: every seal verifies (seal.verify) and regenerates to the byte from its stage D record (v6's regeneration:
   stage_d6 predict, with v7's eta_K3 and D4 bound, then stage_d7 augment), with the Lean kernel build pinned by P-39
@@ -293,15 +296,39 @@ def one_record(src):
     return bad
 
 
-def draw_check(srcs, draw_bytes, excluded_bytes, mode, verify=None):
+def draw_source_problems(draw, mode, ph):
+    """The draw's source against the rule: the campaign is drawn from the drand quicknet beacon alone (its pinned
+    chain hash); the commit-hash source is valid only for the rehearsal, from the freeze commit, and only when P-12
+    names it (rehearsal_P12.source); a rehearsal from the beacon needs P-12 to name the beacon."""
+    import beacon_chain
+    import draw_v7
+    p12 = (ph.get("rehearsal_P12") or {}).get("source")
+    if draw.get("seed_commit"):
+        if mode == "campaign":
+            return ["the campaign draw is not from the drand quicknet beacon (a commit-hash source)"]
+        bad = []
+        if draw["seed_commit"] != ph.get("freeze_commit"):
+            bad.append(f"the rehearsal's seed commit {draw['seed_commit'][:12]} is not the freeze commit")
+        if p12 != draw_v7.COMMIT_SOURCE:
+            bad.append(f"P-12 names the source {p12!r}, not the commit-hash source")
+        return bad
+    if (draw.get("beacon") or {}).get("chain_hash") != beacon_chain.CHAIN_HASH:
+        return ["the draw is not from the drand quicknet beacon (chain hash)"]
+    if mode != "campaign" and p12 != draw_v7.DRAND_SOURCE:
+        return [f"P-12 names the source {p12!r}, not the drand quicknet beacon"]
+    return []
+
+
+def draw_check(srcs, draw_bytes, excluded_bytes, mode, verify=None, ph=None):
     """(ok or None when not given, [problems]): the draw recomputed and matched against every record. The label and
     the size are the pinned ones (draw_v7.sizes_labels: P-38 and N = 60, or P-12 for the rehearsal), never the draw
-    file's own; a rehearsal drawn from the freeze commit (P-12's second source) is recomputed by draw_from_commit."""
+    file's own; the source follows draw_source_problems; a rehearsal drawn from the freeze commit (P-12's second
+    source) is recomputed by draw_from_commit."""
     import draw_v7
     if draw_bytes is None:
         return None, ["no draw given"]
     draw = json.loads(draw_bytes)
-    bad = []
+    bad = draw_source_problems(draw, mode, ph or {})
     size, label = draw_v7.sizes_labels().get("campaign" if mode == "campaign" else "rehearsal", (None, None))
     if (draw.get("size"), draw.get("label")) != (size, label):
         bad.append(f"the draw's size and label {draw.get('size')}, {draw.get('label')} are not the pinned {size}, {label}")
@@ -389,6 +416,53 @@ def pins_check(srcs, ph, mode, repo=None):
     return not bad, bad
 
 
+def exclusion_check(excluded_bytes, ph):
+    """P-21: the built exclusion list (excluded_v7 build final) is the pinned one (exclusion_sha256_P21)."""
+    pin = ph.get("exclusion_sha256_P21")
+    if not pin:
+        return None, ["not checked: the exclusion list's sha256 (P-21) is not pinned"]
+    if excluded_bytes is None:
+        return False, ["no final exclusion list could be built"]
+    if sha_bytes(excluded_bytes) != pin:
+        return False, [f"the built exclusion list is not P-21's ({sha_bytes(excluded_bytes)[:12]}, pinned {pin[:12]})"]
+    return True, []
+
+
+def code_check(srcs, ph, ph_at):
+    """Every machine ran the same code HEAD (its preflight's code.freeze), and the analysis's PLACEHOLDERS.json
+    values are those at that HEAD (PH_AT(head): its values, or None when unreadable)."""
+    heads = {}
+    for src in srcs:
+        pf = src.preflight_bytes()
+        heads[src.machine] = (json.loads(pf).get("items", {}).get("code.freeze") or {}).get("got") if pf else None
+    got = set(heads.values())
+    if not heads:
+        return None, ["no records"]
+    if None in got:
+        return False, [f"no recorded code HEAD on {sorted(k for k, v in heads.items() if v is None)}"]
+    if len(got) != 1:
+        return False, [f"the machines ran different code HEADs: {heads}"]
+    head = got.pop()
+    there = ph_at(head) if ph_at else None
+    if there is None:
+        return False, [f"PLACEHOLDERS.json is not readable at the code HEAD {head}"]
+    if there != ph:
+        return False, [f"the analysis's PLACEHOLDERS.json is not the one at the code HEAD {head}"]
+    return True, []
+
+
+def modes_check(srcs, mode):
+    """Every record has a mode, all the same (and the analysis's MODE when one is given): mixed or missing modes
+    fail, they are never read as test."""
+    modes = {s.machine: (s.record() or {}).get("mode") for s in srcs}
+    if not modes:
+        return None, ["no records"]
+    got = set(modes.values())
+    if None in got or len(got) != 1 or (mode and got != {mode}):
+        return False, [f"the record modes are mixed or missing: {modes}" + (f" (analysis mode {mode})" if mode else "")]
+    return True, []
+
+
 def limits_check(srcs, ph):
     want = ph.get("time_limits_s_P37")
     import placeholders as PH
@@ -470,13 +544,20 @@ def regen_state(kernel_build, pin):
 
 
 def global_checks(srcs, ph, mode, draw_bytes=None, excluded_bytes=None, text=None, verify=None, regen=None,
-                  repo=None):
-    """[dict(check, ok, problems)]: ok True, False, or None (not checked, said why). TEXT: (frozen, completed, pins)."""
+                  repo=None, ph_at=None, given_mode=None):
+    """[dict(check, ok, problems)]: ok True, False, or None (not checked, said why). TEXT: (frozen, completed, pin);
+    PH_AT(head): PLACEHOLDERS.json's values at a commit (code_check); GIVEN_MODE: the mode the analysis was given."""
     rows = [dict(check="one record", ok=None, problems=[])]
     one = [p for s in srcs for p in one_record(s)]
     rows[0].update(ok=not one, problems=one)
-    ok, bad = draw_check(srcs, draw_bytes, excluded_bytes, mode, verify)
+    ok, bad = modes_check(srcs, given_mode)
+    rows.append(dict(check="record modes", ok=ok, problems=bad))
+    ok, bad = code_check(srcs, ph, ph_at)
+    rows.append(dict(check="code", ok=ok, problems=bad))
+    ok, bad = draw_check(srcs, draw_bytes, excluded_bytes, mode, verify, ph)
     rows.append(dict(check="draw", ok=ok, problems=bad))
+    ok, bad = exclusion_check(excluded_bytes, ph)
+    rows.append(dict(check="exclusion list", ok=ok, problems=bad))
     ok, bad = pins_check(srcs, ph, mode, repo)
     rows.append(dict(check="pins", ok=ok, problems=bad))
     ok, bad = limits_check(srcs, ph)

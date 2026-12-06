@@ -255,6 +255,18 @@ class FreezeCommit(unittest.TestCase):
             git("commit", "-q", "-am", "completion", cwd=c)
             it = PF.code_item("campaign", freeze, c)
             self.assertTrue(it["ok"], it)                                                     # the completion commit
+            (c / "research/campaign-v7/draws").mkdir()
+            (c / "research/campaign-v7/draws/DRAW_CAMPAIGN.json").write_text("{}")
+            git("add", "-A", cwd=c)
+            git("commit", "-q", "-m", "draw", cwd=c)
+            self.assertTrue(PF.code_item("campaign", freeze, c)["ok"])                       # plus draws/*: allowed
+            top = PF.head_clean(c)[0]
+            git("checkout", "-q", freeze, cwd=c)
+            git("commit", "-q", "--allow-empty", "-m", "empty", cwd=c)
+            self.assertEqual(PF.freeze_ok(c, freeze, PF.head_clean(c)[0]), (True, None))      # an empty diff: equal
+            git("checkout", "-q", top, cwd=c)
+            self.assertFalse(PF.completion_path("research/campaign-v7/draws/sub/x.json"))
+            self.assertFalse(PF.completion_path("research/campaign-v7/OPEN_ITEMS.md"))
             (c / "research/campaign-v7/analysis_v7.py").write_text("x = 2\n")
             it = PF.code_item("campaign", freeze, c)
             self.assertFalse(it["ok"])                                                        # a dirty tree

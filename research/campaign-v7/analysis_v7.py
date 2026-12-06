@@ -642,14 +642,35 @@ def inputs_from_placeholders(ph):
     return eps, used, p14                            # tau: the tau_min actually used, max(measured P-2, k_min = 1/64)
 
 
+def record_mode(srcs, given=None):
+    """The analysis mode: the one given, else the records' common mode, else campaign (mixed or missing modes are
+    the failed 'record modes' check, and never read as test)."""
+    modes = {(s.record() or {}).get("mode") for s in srcs}
+    return given or (modes.pop() if len(modes) == 1 and None not in modes else "campaign")
+
+
+def placeholders_at(repo, remote=None):
+    """PH_AT for checks_v7.code_check: PLACEHOLDERS.json's values at a commit, from REPO or REMOTE."""
+    import preflight
+
+    def at(head):
+        t = read_at(repo, head, preflight.COMPLETION_PATH, remote)
+        try:
+            return json.loads(t)["values"] if t else None
+        except (ValueError, KeyError):
+            return None
+    return at
+
+
 def analyse(seeds, roots, spec, draw_bytes=None, excluded_bytes=None, text=None, regen=None, ph=None, verify=None,
-            mode=None, regate=d4_regate, regen_row=None):
+            mode=None, regate=d4_regate, regen_row=None, ph_at=None):
     """The analysis over ROOTS (OUTROOTs or published trees, checks_v7.sources) for every seed of SEEDS."""
     import placeholders as PH
     ph = ph if ph is not None else PH.values()
     srcs = checks_v7.sources(roots)
-    modes = {(s.record() or {}).get("mode") for s in srcs} - {None}
-    mode = mode or (modes.pop() if len(modes) == 1 else "test")
+    given_mode = mode
+    mode = record_mode(srcs, mode)
+    ph_at = ph_at or placeholders_at(HERE.parent.parent)
     facts, pairs, statuses, costs, where = {}, {}, {}, {}, {}
     for src in srcs:
         rc = src.record_commit()
@@ -683,7 +704,8 @@ def analyse(seeds, roots, spec, draw_bytes=None, excluded_bytes=None, text=None,
     res = analyse_facts(facts, eps_steps=eps, tau_steps=tau, nominal_words=pinned_nominal(ph), p14=p14)
     if regen_row is None:
         regen_row = dict(ok=True, problems=[]) if regen is not None else None
-    rows = checks_v7.global_checks(srcs, ph, mode, draw_bytes, excluded_bytes, text, verify, regen_row)
+    rows = checks_v7.global_checks(srcs, ph, mode, draw_bytes, excluded_bytes, text, verify, regen_row,
+                                   ph_at=ph_at, given_mode=given_mode)
     lowered = checks_v7.lowers_claim(rows, mode)
     if lowered and res["primary"]["claim"] == "established":
         res["primary"]["claim"] = "not established"
@@ -801,8 +823,8 @@ def run_cli(seeds, roots, out, kw, remote=None):
     import placeholders as PH
     ph = PH.values()
     repo = HERE.parent.parent
-    modes = {(s.record() or {}).get("mode") for s in checks_v7.sources(roots)} - {None}
-    draw, excluded = default_inputs(kw.get("mode") or (modes.pop() if len(modes) == 1 else "test"), kw)
+    mode = record_mode(checks_v7.sources(roots), kw.get("mode"))
+    draw, excluded = default_inputs(mode, kw)
     if seeds is None:
         seeds = json.loads(draw)["seeds"] if draw else sorted({s for src in checks_v7.sources(roots)
                                                                 for s in ((src.record() or {}).get("plan") or {}).get("seeds", [])})
@@ -815,7 +837,7 @@ def run_cli(seeds, roots, out, kw, remote=None):
     regen = regenerator(kw["kernel_build"], plans) if run else None
     text = texts(repo, ph.get("frozen_text_commit"), kw.get("text_commit"), ph.get("frozen_text_sha256"), remote)
     res = analyse([int(s) for s in seeds], roots, str(LN / "specs" / "xor3.json"), draw, excluded, text, regen, ph,
-                  regen_row=regen_row)
+                  mode=kw.get("mode"), regen_row=regen_row, ph_at=placeholders_at(repo, remote))
     Path(out).write_text(json.dumps(res, indent=1, sort_keys=True, default=str) + "\n")
     print(json.dumps(res["primary"], indent=1, sort_keys=True))
     return 0
