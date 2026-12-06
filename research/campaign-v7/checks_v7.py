@@ -26,8 +26,11 @@ THE GLOBAL CHECKS (C.10):
   stage_d6 predict, with v7's eta_K3 and D4 bound, then stage_d7 augment), with the Lean kernel build pinned by P-39
   (kernel_build_sha); "ok" means regenerated AND the build matched its pin;
 - text: the completed text (read at the commit given to the analysis, text_commit=) differs from the frozen text (read
-  at PLACEHOLDERS.json frozen_text_commit, on the plan branch, each file's SHA-256 pinned in frozen_text_sha256) only
-  inside the placeholders <P-n...>, the decision switches [OPEN D-n...] and the [SET ...] markers;
+  at PLACEHOLDERS.json frozen_text_commit, on the plan branch) only inside the spans ⟨P-n ...⟩, [OPEN D-n ...] and
+  [SET ...]. The frozen text is the six files of TEXT_FILES (not OPEN_ITEMS.md); frozen_text_sha256 pins it as the
+  sha256 of their manifest (text_manifest: one line "<sha256>  <file name>" per file, in TEXT_FILES order, the output
+  of `sha256sum` run on the six names in that order). Marker names written in backticks in prose (`⟨P-n⟩`) are
+  literal text; a [SET ...] span holds no other span; a stray marker in the frozen text fails the check;
 - reruns: every rerun matches C.8 (each attempt found "interrupted" at a resume), at most three per step, every
   attempt published (its moved folders and log), and each finished step with reruns audited (C.8's prefix audit).
 The seal, order and reruns checks are per arm (a problem fails that arm: C.1 condition 4); the others are global (a
@@ -52,7 +55,12 @@ RESULTS_DIR = "research/campaign-v7/results"
 STAGES = ("result", "N3", "N2", "N1", "N0", "D4", "stage_d")
 MAX_RERUNS = 3
 FINISHED = ("done", "failed", "timeout", "rerun audit failed")
-PLACEHOLDER = re.compile(r"⟨P-\d+[a-z]?(?:[^⟩]*)⟩|\[OPEN D-\d+[^\]]*\]|\[SET[^\]]*\]")
+PLACEHOLDER = re.compile(r"⟨P-\d+[a-z]?(?![0-9a-z])[^⟨⟩]*⟩|\[OPEN D-\d+(?!\d)[^\[\]]*\]|\[SET(?![A-Za-z])[^\[\]⟨⟩]*\]")
+CODE = re.compile(r"`[^`\n]*`")                               # an inline code span in prose: literal, never a marker
+STRAY = re.compile(r"⟨P-|\[OPEN|\[SET")                       # a marker opening that is not a whole span
+TEXT_DIR = "research/campaign-v7/"
+TEXT_FILES = tuple(TEXT_DIR + n for n in ("PREDICTION.md", "APPENDIX_A_CALIBRATION.md", "APPENDIX_B_NETWORK.md",
+                                          "APPENDIX_C_RULES.md", "APPENDIX_D_BUDGET.md", "APPENDIX_E_DRAW.md"))
 
 
 def sha_bytes(b):
@@ -394,26 +402,49 @@ def limits_check(srcs, ph):
     return not bad, bad
 
 
-def text_check(frozen, completed, pins):
-    """FROZEN, COMPLETED: {file: text}; PINS: {file: sha256} of the frozen text. (ok or None, [problems])."""
-    if not pins:
+def text_manifest(frozen):
+    """The frozen text's manifest (FROZEN: {path: text}, every file of TEXT_FILES) and its sha256, the value pinned in
+    frozen_text_sha256: one line "<sha256>  <file name>" per file, in TEXT_FILES order (what `sha256sum` prints)."""
+    m = "".join(f"{sha_bytes(frozen[n].encode())}  {n.rsplit('/', 1)[-1]}\n" for n in TEXT_FILES)
+    return m, sha_bytes(m.encode())
+
+
+def text_pattern(frozen):
+    """(regex, problems): the frozen text with every span (outside inline code) a lazy group, the rest literal."""
+    rx, bad, pos = [], [], 0
+    for m in re.finditer(CODE.pattern + "|" + PLACEHOLDER.pattern, frozen):
+        lit = frozen[pos:m.start()]
+        if STRAY.search(lit):
+            bad.append(f"a malformed marker near: {lit[STRAY.search(lit).start():][:40]!r}")
+        rx.append(re.escape(lit))
+        rx.append(re.escape(m.group()) if m.group().startswith("`") else "(.*?)")
+        pos = m.end()
+    lit = frozen[pos:]
+    if STRAY.search(lit):
+        bad.append(f"a malformed marker near: {lit[STRAY.search(lit).start():][:40]!r}")
+    rx.append(re.escape(lit))
+    return "".join(rx), bad
+
+
+def text_check(frozen, completed, pin):
+    """FROZEN, COMPLETED: {path: text} over TEXT_FILES; PIN: frozen_text_sha256 (text_manifest). (ok or None,
+    [problems])."""
+    if not pin:
         return None, ["not checked: the frozen text's sha256 is not pinned"]
+    missing = [n for n in TEXT_FILES if frozen.get(n) is None]
+    if missing:
+        return False, [f"the frozen text is incomplete: {missing}"]
+    if text_manifest(frozen)[1] != pin:
+        return False, ["the frozen text is not the pinned one (manifest sha256)"]
     bad = []
-    for name, want in sorted(pins.items()):
-        f, c = frozen.get(name), completed.get(name)
-        if f is None or sha_bytes(f.encode()) != want:
-            bad.append(f"{name}: the frozen text is not the pinned one")
-            continue
+    for name in TEXT_FILES:
+        rx, malformed = text_pattern(frozen[name])
+        bad += [f"{name}: {p}" for p in malformed]
+        c = completed.get(name)
         if c is None:
             bad.append(f"{name}: no completed text")
-            continue
-        parts = PLACEHOLDER.split(f)
-        rx = "".join(re.escape(p) + ("(.*?)" if i < len(parts) - 1 else "") for i, p in enumerate(parts))
-        if not re.fullmatch(rx, c, flags=re.S):
+        elif not re.fullmatch(rx, c, flags=re.S):
             bad.append(f"{name}: the completed text differs outside the placeholders and the decision switches")
-    extra = sorted(set(completed) - set(pins))
-    if extra:
-        bad.append(f"completed files without a frozen pin: {extra}")
     return not bad, bad
 
 

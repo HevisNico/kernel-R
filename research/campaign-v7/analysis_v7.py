@@ -753,13 +753,14 @@ def read_at(repo, commit, path, remote=None):
         return r.stdout if r.returncode == 0 else None
 
 
-def texts(repo, frozen_commit, text_commit, pins, remote=None):
-    """(frozen, completed, pins) for C.10's text check: each pinned file at the frozen text's commit (the plan branch
-    at the freeze, PLACEHOLDERS.json frozen_text_commit) and at TEXT_COMMIT (the final text, given to the analysis)."""
-    if not pins or not frozen_commit:
-        return ({}, {}, pins)
+def texts(repo, frozen_commit, text_commit, pin, remote=None):
+    """(frozen, completed, pin) for C.10's text check: each file of checks_v7.TEXT_FILES at the frozen text's commit
+    (the plan branch at the freeze, PLACEHOLDERS.json frozen_text_commit) and at TEXT_COMMIT (the final text, given to
+    the analysis); PIN is frozen_text_sha256, the manifest's sha256."""
+    if not pin or not frozen_commit:
+        return ({}, {}, pin)
     frozen, completed = {}, {}
-    for name in pins:
+    for name in checks_v7.TEXT_FILES:
         f = read_at(repo, frozen_commit, name, remote)
         if f is not None:
             frozen[name] = f
@@ -767,7 +768,7 @@ def texts(repo, frozen_commit, text_commit, pins, remote=None):
             c = read_at(repo, text_commit, name, remote)
             if c is not None:
                 completed[name] = c
-    return frozen, completed, pins
+    return frozen, completed, pin
 
 
 def default_inputs(mode, kw):

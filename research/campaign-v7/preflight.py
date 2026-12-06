@@ -134,13 +134,13 @@ def code_item(mode, freeze=None, code=None):
                 **({"why": why} if why else {}))
 
 
-def items(plan_raw, root, env=env_checks, want_pdk=None, mode="campaign", pins=None, freeze=None, code=None):
+def items(plan_raw, root, env=None, want_pdk=None, mode="campaign", pins=None, freeze=None, code=None):
     """{item: dict(ok, want, got, ...)}. MODE: the driver's mode (campaign or test). PINS: {kit, noise: {file:
     sha256}} and FREEZE: the freeze commit, both read from PLACEHOLDERS.json when not given."""
     import placeholders
     pins = placeholders.get("tree_pins") if pins is None else pins
     freeze = placeholders.get("freeze_commit") if freeze is None else freeze
-    out = {f"env.{k}": dict(ok=bool(v.get("ok")), want=v.get("want"), got=v.get("got")) for k, v in env().items()}
+    out = {f"env.{k}": dict(ok=bool(v.get("ok")), want=v.get("want"), got=v.get("got")) for k, v in (env or env_checks)().items()}
     out["outroot"] = outroot_item(root, mode)
     out["code.freeze"] = code_item(mode, freeze, code)
     want_pdk = want_pdk or pdk_commit()
@@ -178,7 +178,7 @@ def failing(its):
     return sorted(k for k, v in its.items() if not v["ok"])
 
 
-def run(plan_raw, root, env=env_checks, want_pdk=None, mode="campaign", pins=None, freeze=None, code=None):
+def run(plan_raw, root, env=None, want_pdk=None, mode="campaign", pins=None, freeze=None, code=None):
     """The blocking preflight of one driver start (MODE: the driver's). Returns the recorded (first passing)
     preflight; raises Refused."""
     root = Path(root)

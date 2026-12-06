@@ -6,6 +6,7 @@ D.2). No simulation.
 """
 from fractions import Fraction
 import hashlib
+import re
 import json
 from pathlib import Path
 import sys
@@ -97,18 +98,90 @@ class Order(unittest.TestCase):
 
 class Text(unittest.TestCase):
     FROZEN = "A value ⟨P-23⟩ and ⟨P-1a: eps⟩; switch [OPEN D-13]: two threads.\nStatus [SET not run].\nEnd.\n"
+    # an excerpt in the draft's own form: a [SET ...] title and status line, marker names in backticks, a span over
+    # two lines
+    EXCERPT = ("# Campaign v7: predictions [SET (DRAFT)]\n\n[SET **Status: draft, not frozen.**] Every value written "
+               "`⟨P-n⟩` is a placeholder;\nevery `[OPEN D-n]` is a decision, and a status reads `[SET …]`.\n"
+               "- **Fallback**: by a criterion fixed now ⟨P-27: criterion, e.g. η_K3 below a\n  stated fraction⟩, "
+               "under D-13 [OPEN D-13: two threads or one].\n")
+
+    @staticmethod
+    def texts(main, other=""):
+        return {n: (main if n.endswith("PREDICTION.md") else other + n) for n in K.TEXT_FILES}
+
+    @staticmethod
+    def filled(text):
+        """TEXT with every span's content replaced (inline code kept as is)."""
+        return re.sub(K.CODE.pattern + "|" + K.PLACEHOLDER.pattern,
+                      lambda m: m.group() if m.group().startswith("`") else "filled ⟨x⟩ [y]\n`z`", text)
 
     def test_only_inside_placeholders(self):
-        pins = {"PREDICTION.md": hashlib.sha256(self.FROZEN.encode()).hexdigest()}
+        fr = self.texts(self.FROZEN)
+        pin = K.text_manifest(fr)[1]
         good = "A value 0.98 ± 0.01 and 0.012 steps; switch adopted: two threads.\nStatus done (file X, commit Y).\nEnd.\n"
-        self.assertEqual(K.text_check({"PREDICTION.md": self.FROZEN}, {"PREDICTION.md": good}, pins), (True, []))
-        bad = good.replace("End.", "The end.")
-        ok, p = K.text_check({"PREDICTION.md": self.FROZEN}, {"PREDICTION.md": bad}, pins)
+        self.assertEqual(K.text_check(fr, self.texts(good), pin), (True, []))
+        ok, p = K.text_check(fr, self.texts(good.replace("End.", "The end.")), pin)
         self.assertFalse(ok)
         self.assertIn("differs outside the placeholders", p[0])
-        ok, p = K.text_check({"PREDICTION.md": self.FROZEN + " "}, {"PREDICTION.md": good}, pins)
-        self.assertFalse(ok)                                                             # not the pinned frozen text
+        ok, p = K.text_check(self.texts(self.FROZEN + " "), self.texts(good), pin)
+        self.assertEqual((ok, p), (False, ["the frozen text is not the pinned one (manifest sha256)"]))
+        ok, p = K.text_check({n: t for n, t in fr.items() if "APPENDIX_E" not in n}, self.texts(good), pin)
+        self.assertFalse(ok)                                                             # a file missing
         self.assertEqual(K.text_check({}, {}, None)[0], None)                             # not pinned: not checked
+
+    def test_manifest_is_sha256sum_of_the_six_files(self):
+        self.assertEqual([n.rsplit("/", 1)[-1] for n in K.TEXT_FILES],
+                         ["PREDICTION.md", "APPENDIX_A_CALIBRATION.md", "APPENDIX_B_NETWORK.md", "APPENDIX_C_RULES.md",
+                          "APPENDIX_D_BUDGET.md", "APPENDIX_E_DRAW.md"])                 # not OPEN_ITEMS.md
+        fr = self.texts("p", "x")
+        m, pin = K.text_manifest(fr)
+        self.assertEqual(m.splitlines()[0], hashlib.sha256(b"p").hexdigest() + "  PREDICTION.md")
+        self.assertEqual(pin, hashlib.sha256(m.encode()).hexdigest())
+        self.assertNotEqual(K.text_manifest(dict(fr, **{K.TEXT_FILES[1]: "y"}))[1], pin)
+
+    def test_backticked_names_are_literal_and_set_spans_are_spans(self):
+        fr = self.texts(self.EXCERPT)
+        pin = K.text_manifest(fr)[1]
+        self.assertEqual(K.text_pattern(self.EXCERPT)[1], [])
+        self.assertEqual(len(re.findall(r"\(\.\*\?\)", K.text_pattern(self.EXCERPT)[0])), 4)
+        done = (self.EXCERPT.replace("[SET (DRAFT)]", "").replace("[SET **Status: draft, not frozen.**]", "Frozen.")
+                .replace("⟨P-27: criterion, e.g. η_K3 below a\n  stated fraction⟩", "0.1 of the slack")
+                .replace("[OPEN D-13: two threads or one]", "two threads"))
+        self.assertEqual(K.text_check(fr, self.texts(done), pin), (True, []))
+        ok, _ = K.text_check(fr, self.texts(done.replace("`[OPEN D-n]`", "`[OPEN D-7]`")), pin)
+        self.assertFalse(ok)                                                             # a backticked name is literal
+        for bad in ("a [SET x ⟨P-2⟩ y] z", "a [SET x [SET y] z] w", "a ⟨P-2 open", "a [OPEN D-1 x [y] z]"):
+            self.assertTrue(K.text_pattern(bad)[1], bad)                                 # malformed: reported
+            ok, p = K.text_check(self.texts(bad), self.texts(bad), K.text_manifest(self.texts(bad))[1])
+            self.assertFalse(ok, bad)
+
+    def test_real_draft(self):
+        """The plan branch's committed draft (45267a2b, else the fetched research/campaign-v7-plan tip; skipped when
+        neither is in this clone): against itself with every span's content replaced it passes; one character changed
+        outside any span fails."""
+        import subprocess
+        root = Path(__file__).resolve().parents[3]
+        show = lambda c, n: subprocess.run(["git", "show", f"{c}:{n}"], cwd=root, capture_output=True, text=True)
+        for commit in ("45267a2b", "origin/research/campaign-v7-plan", "refs/remotes/origin/research/campaign-v7-plan"):
+            if show(commit, K.TEXT_FILES[0]).returncode == 0:
+                break
+        else:
+            self.skipTest("the plan branch's draft is not in this clone (git fetch origin research/campaign-v7-plan)")
+        fr = {n: show(commit, n).stdout for n in K.TEXT_FILES}
+        pin = K.text_manifest(fr)[1]
+        for n in K.TEXT_FILES:
+            self.assertEqual(K.text_pattern(fr[n])[1], [], n)
+        self.assertEqual(K.text_check(fr, fr, pin), (True, []))
+        done = {n: self.filled(t) for n, t in fr.items()}
+        self.assertNotEqual(done, fr)
+        self.assertEqual(K.text_check(fr, done, pin), (True, []))
+        for n in K.TEXT_FILES:                                                           # one character outside a span
+            t = done[n]
+            k = t.index("\n", len(t) // 2) - 1
+            while t[k] in "⟩]`":
+                k -= 1
+            ok, p = K.text_check(fr, dict(done, **{n: t[:k] + ("#" if t[k] != "#" else "%") + t[k + 1:]}), pin)
+            self.assertEqual((ok, len(p)), (False, 1), n)
 
     def test_frozen_and_completed_read_at_their_commits(self):
         import os
@@ -118,20 +191,24 @@ class Text(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             c = Path(t)
             g("init", "-q", ".", cwd=c)
-            name = "research/campaign-v7/PREDICTION.md"
             (c / "research/campaign-v7").mkdir(parents=True)
-            (c / name).write_text(self.FROZEN)
+            fr = self.texts(self.FROZEN)
+            for n, x in fr.items():
+                (c / n).write_text(x)
+            (c / "research/campaign-v7/OPEN_ITEMS.md").write_text("not part of the frozen text\n")
             g("add", "-A", cwd=c)
             g("commit", "-q", "-m", "frozen", cwd=c)
             frozen = g("rev-parse", "HEAD", cwd=c)
+            name = K.TEXT_FILES[0]
             (c / name).write_text(self.FROZEN.replace("⟨P-23⟩", "0.97").replace("[SET not run]", "done"))
+            (c / "research/campaign-v7/OPEN_ITEMS.md").write_text("closed\n")
             g("commit", "-q", "-am", "completed", cwd=c)
             done = g("rev-parse", "HEAD", cwd=c)
-            pins = {name: hashlib.sha256(self.FROZEN.encode()).hexdigest()}
-            self.assertEqual(K.text_check(*A.texts(c, frozen, done, pins)), (True, []))
-            ok, p = K.text_check(*A.texts(c, frozen, None, pins))
+            pin = K.text_manifest(fr)[1]
+            self.assertEqual(K.text_check(*A.texts(c, frozen, done, pin)), (True, []))
+            ok, p = K.text_check(*A.texts(c, frozen, None, pin))
             self.assertFalse(ok)                                                        # no completed text given
-            self.assertEqual(A.texts(c, None, done, pins), ({}, {}, pins))              # frozen commit not pinned
+            self.assertEqual(A.texts(c, None, done, pin), ({}, {}, pin))                # frozen commit not pinned
 
 
 class Records(unittest.TestCase):
