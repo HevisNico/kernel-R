@@ -12,7 +12,7 @@ bash research/order-necessity/Lean/check.sh
 
 The script follows `research/network-stability/check.sh`. It needs the pinned core package `proof/lean` (Lean
 v4.35.0, Mathlib `v4.35.0`, `lake exe cache get` already run). It compiles the unmodified learned-coincidence chain
-`Target → … → LayeredMonotoneTarget`, then `OrderNecessity`, `OrderBridge` and `OrderAudit` with
+`Target → … → LayeredMonotoneTarget`, then `OrderNecessity`, `OrderBridge`, …, `OrderLocation`, `OrderKey`, `OrderRigidity`, `OrderDamage`, `OrderOTM` and `OrderAudit` with
 `-DwarningAsError=true`. It fails if `sorryAx` appears in the audit. The script is not wired into CI yet; the
 workflow `.github/workflows/network-stability.yml` was left untouched.
 
@@ -28,6 +28,10 @@ workflow `.github/workflows/network-stability.yml` was left untouched.
 | `OrderTwoPort.lean` | Two-port Lemmas N and A for the campaign |
 | `OrderSufficiency.lean` | Sufficient conditions for a unique final (`../sufficiency/SUFFICIENCY.md`): Thm 1 network form, Thm 6, single-cell Thms 2, 3(a), 4, examples |
 | `OrderLocation.lean` | Lemma L (location): an unflagged cell has an order-independent final whatever happens upstream; C3a corollary; structural witnesses imply not flagged |
+| `OrderKey.lean` | Owner-amendable record: a 3-SAT gadget for every 3-CNF `φ`; two honest finals differing at one port; `X ↦ Y` in one read iff the read encodes a satisfying assignment; any other write leaves a permanent witness bit |
+| `OrderRigidity.lean` | Trace rigidity: a non-writing read on a bounded state fires iff `P_c ≠ ∅ ∧ θ_c ≤ |P_c|·cap`, so its trace does not depend on the state; probe collapse for fixed and adaptive probe sequences |
+| `OrderDamage.lean` | Damage-map law: on a bounded state any read fires `c` iff `c ∉ W(g, L)`, `P_c ≠ ∅` and `θ_c ≤ |P_c|·cap`, where `W` is the set of cells whose ports change; equal writer sets give equal traces; the number of distinct traces is at most the number of distinct writer sets |
+| `OrderOTM.lean` | A one-time memory made of learning: two keys in dual rail; the first non-empty read erases both by the learning rule; the exposed analog view along any read sequence depends on at most one key |
 | `OrderAudit.lean` | `#print axioms` for the main statements |
 | `check.sh` | Compile and audit |
 
@@ -249,3 +253,97 @@ assumed about other cells, so upstream cells may compete.
   so latency does not exist in this model.
 - Equality of `canFire` with the plan's "can be pulsed" in hardware. `canFire` ignores firing tests, so it is an
   over-approximation by construction.
+
+## Owner-amendable record (`OrderKey.lean`)
+
+Everything here is proved **for an arbitrary 3-CNF formula** `φ` (`CNF`: `m` clauses of exactly three literals over
+`nv` variables; a clause may repeat a literal). Nothing is instance-checked. The network `net φ` is built by a
+function of `φ` on the unchanged `Net` model, cap 1.
+
+**Gadget.** Lines: `lit i b` (literal `xᵢ` if `b`, `¬xᵢ` otherwise), `h`, `go`. Cells in topological order (index
+`Kind.idx`): target (ports `h`, `go`), relay (`go`), one clause witness per clause (its three literal lines and the
+relay output), then per variable a detector (`xᵢ`, `¬xᵢ`) followed by its contradiction witness (`h` and the
+detector output). Thresholds in write units: 2 on detectors, 1 elsewhere (the owner's "seuil 1/2" for the 0.5/1.5 of
+`slack.py`). Curriculum `curr φ = {A, B}`, `A = univ.erase go` (`h` and all literals), `B = univ`.
+
+**Explicit finals.** `st a b` puts `a` on the target's `go` port, `b` on the relay port, 0 on the clause-relay ports
+and on the contradiction witnesses' detector ports, and 1 everywhere else. `X = st 0 1` ("A first"),
+`Y = st 1 1` ("B first"). `afterX L` is the explicit response of `X` to any read `L`: the target's `go` port is set
+iff `go ∈ L ∧ h ∉ L`; the relay port of clause `j` iff `go ∈ L` and `L` misses clause `j`; the detector port of the
+contradiction witness `i` iff `xᵢ, ¬xᵢ ∈ L ∧ h ∉ L`.
+
+| Statement | Content |
+|---|---|
+| `X_reach`, `Y_reach`, `X_final`, `Y_final` | (1) `X` and `Y` are reachable finals of `curr φ` (`X = A;B`, `Y = B`) |
+| `X_ne_Y_iff` | (1) `X p ≠ Y p ↔ p = tGo`: they differ exactly at the target's `go` port |
+| `reach_iff`, `finals_iff` | the reachable states are `0`, `st 0 0`, `X`, `Y`; the reachable finals are exactly `X` and `Y` |
+| `stepX` | `step X L = afterX L` for every read `L` |
+| `stepX_eq_Y_iff` | `step X L = Y ↔ Opens φ L` (`go ∈ L`, `h ∉ L`, no complementary pair, every clause hit) |
+| `key_works` | (2) `φ.Sat a ⇒ step X (key a) = Y`, `key a = {go} ∪ {lit i (a i)}` |
+| `only_keys`, `only_keys_sat` | (3) `step X L = Y ⇒ Opens φ L`, hence some `a` with `φ.Sat a` agrees with every literal of `L` |
+| `tamper` | (4) `step X L ≠ X`, `≠ Y` ⇒ some clause-relay port `cRel j` or detector port `wD i` has `Y p < step X L p` |
+| `run_ne_of_lt`, `tamper_forever` | (4) by `step_ge`, `W p < g p` ⇒ `run g Ls ≠ W` for every list of reads; so after a failed read neither `Y` nor `X` is ever reached |
+| `lie_iff_sat` | (5) `(∃ L, step X L = Y) ↔ ∃ a, φ.Sat a` |
+| `recover_X_iff`, `reach_Y_after` | (5) `X` is reachable again after a read iff the read wrote nothing; `Y` is reachable after a read only if it wrote nothing or was a key |
+
+All lines (literals, `h`, `go`) are controllable, so "a read over the controllable lines" is any `Finset Line`.
+The simulation `slack.py` (cap 1, the same cells and thresholds) is the reference semantics; the Lean statements
+cover all formulas rather than the 400 sampled ones.
+
+## Trace rigidity (`OrderRigidity.lean`)
+
+`Bounded N g`: every gain is at most the cap. `Silent N g L`: `step g L = g` (the read writes nothing). No
+`CapSuffices` hypothesis (compare `Hidden.fires_final_eq`): the cap term stays in the statement. `trace N g L` is
+`fun c => fires g L c`. A `Strategy` maps the traces seen so far to the next lesson; `history N σ g m` is the list of
+the first `m` traces it sees on `g`, and `asked N σ g m` the lessons it asks.
+
+| Statement | Content |
+|---|---|
+| `Rigidity.fires_of_silentRead` | (T1) `Bounded g`, `Silent g L` ⇒ `fires g L c = decide (P.Nonempty ∧ θ_c ≤ P.card * cap)`, `P = pulsed g L c`. A silent pulsed cell that writes nothing has every pulsed port at the cap; a firing cell has sum ≤ `cap·|P|` |
+| `Rigidity.rigid`, `fires_rigid`, `pulsed_rigid` | (T1, corollary) two bounded states on which `L` writes nothing have the same `fires` and `pulsed` at every cell (DAG induction) |
+| `Rigidity.trace_eq`, `no_silent_probe_distinguishes` | the trace of a non-writing read is the same on any two bounded states |
+| `Rigidity.traces_eq` | (T2) for a list of lessons each writing nothing from `g` and from `h`: `Ls.map (trace g) = Ls.map (trace h)` |
+| `Rigidity.adaptive_eq` | if no lesson asked in the first `m` rounds writes (on `g` along its run, on `h` along its run), both runs see the same history and ask the same lessons |
+| `Rigidity.history_eq_map`, `adaptive_is_fixed` | the history is the trace sequence of the asked lessons; under `adaptive_eq`'s hypotheses the history on `h` is the fixed list `asked N σ g m` read on `h` |
+
+Reads here do not change the state (the hypotheses say they write nothing), so a probe that writes is outside the
+statement; such a probe changes the state, by `step_ge` permanently.
+
+## Damage-map law (`OrderDamage.lean`)
+
+Generalises T1 from non-writing reads to every read. `writers N g L` (the writer set `W(g, L)`) is the set of cells
+that are pulsed, silent (`fires g L c = false`) and have a pulsed port with gain below the cap. All statements take
+`Bounded N g` (and `Bounded N h`) only; there is no `Silent` hypothesis.
+
+| Statement | Content |
+|---|---|
+| `Damage.mem_writers_iff_changes` | `c ∈ W(g, L) ↔ ∃ p, owner p = c ∧ step g L p ≠ g p`: the writers are exactly the cells whose ports change |
+| `Damage.writers_eq_empty_iff` | `W(g, L) = ∅ ↔ Silent N g L` |
+| `Damage.fires_damage` | (damage-map law) `fires g L c = decide (c ∉ W ∧ P.Nonempty ∧ θ_c ≤ P.card * cap)`, `P = pulsed g L c`. A writer is silent; a non-writer either fires (`θ ≤ sum ≤ cap·|P|`) or is silent with every pulsed port at the cap (`sum = cap·|P| < θ`) |
+| `Damage.rigid_of_writers_eq`, `trace_eq_of_writers_eq` | two bounded states with `W(g, L) = W(h, L)` have the same `fires` and `pulsed` at every cell (DAG induction), hence the same trace |
+| `Damage.trace_factors` | `∃ F, ∀ g, Bounded g → trace N g L = F (W(g, L))` |
+| `Damage.card_traces_le` | for a `Finset` `S` of bounded states: `(S.image (trace · L)).card ≤ (S.image (W(·, L))).card` |
+| `Damage.fires_of_silentRead'` | T1 (`Rigidity.fires_of_silentRead`) recovered as the case `W = ∅` |
+
+## One-time memory (`OrderOTM.lean`)
+
+For every key length `m` and cap `C ≥ 1`, `net m C` holds two keys `k₀, k₁ : Fin m → Bool`, read through lines
+`false` and `true`. Cells: `E` fires on any non-empty read; `B` (gains at the cap, `θ = C + 1`) fires iff both lines
+are presented; each key bit has two key cells `K b i r` in dual rail, fed by `E` (`θ = 1`, rail `r` preset to `1` iff
+`kᵦ(i) = r`); a gate `G b i` (ports from `K b i true`, line `b` and `B`, all at the cap, `θ = C + 1`); and the exposed
+output `O b i` (ports from `G b i` and `B`, at the cap, `θ = 1`). Capped ports are never written, so the gates and
+outputs record nothing of what they see.
+
+| Statement | Content |
+|---|---|
+| `OrderOTM.step_st` | one read changes only key cells: a key cell pulsed by a non-empty read and at `0` writes one dose |
+| `OrderOTM.step_init` | from any fresh token, any non-empty read gives the same state `erased`: both keys are erased by the learning rule |
+| `OrderOTM.erased_step`, `step_empty` | `erased` never changes again; the empty read changes nothing |
+| `OrderOTM.balanced` | on that read, rail `r` of bit `(b, i)` writes iff `kᵦ(i) ≠ r`: exactly one write per bit, whatever the keys |
+| `OrderOTM.honest` | reading line `b` from a fresh token, `O b i` fires iff `kᵦ(i)` |
+| `OrderOTM.obs_st` | the exposed view `obs` (pulsed set of each output and its gain sum, hence its analog margin) is a function of the gate and `B` firings |
+| `OrderOTM.obs_single`, `obs_both` | on a fresh token, reading line `b` shows only key `b`; reading both lines shows neither |
+| `OrderOTM.one_time` | for every list of reads, the views from two fresh tokens are equal whenever their keys agree on the key named by the first non-empty read (`revealed`); if that read presents both lines, or none is non-empty, the views do not depend on the keys |
+
+Scope: this is the atomic model. Internal margins during the first read (the standard tamper-proof assumption), the
+timed model (two reads within one output pulse), and the analog imprint of a write are outside the statement.
