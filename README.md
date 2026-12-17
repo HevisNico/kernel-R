@@ -5,6 +5,11 @@
 
 **Current release** [v1.2.1](https://github.com/HevisNico/kernel-R/releases/tag/v1.2.1) · **Zenodo archive (all versions)** [10.5281/zenodo.23884521](https://doi.org/10.5281/zenodo.23884521)
 
+Our companion project [**Kernel-R-Unforgeable-Learning**](https://github.com/HevisNico/Kernel-R-Unforgeable-Learning)
+studies what a network's final weights reveal about its training history.
+Its papers and Lean 4 proofs connect this question to pseudorandomness
+and computational complexity.
+
 **Learning that ends by itself, with a machine-checked proof, in a state
 computed before the run.**
 
