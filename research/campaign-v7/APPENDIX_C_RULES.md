@@ -151,8 +151,10 @@ from the rehearsal⟩, with v6 A.9's audit rule, adapted to two arms:
 
 ## C.7a Limits
 
-Per step kind, the time limit is `10 × ceil(2 × expected / 10)` seconds, with "expected" the largest wall time of the
-kind measured in the rehearsal (v6 A.14). The values ⟨P-37⟩ live in the code's `PLACEHOLDERS.json`, keyed by the
+Per step kind, the time limit is `max(10 × ceil(2 × expected / 10), 600)` seconds, with "expected" the largest wall
+time of the kind measured in the rehearsal (v6 A.14). The 600 s floor was added after the rehearsal and before the OSF
+timestamp: deck, V5 and seal measured 0.1 s, a timeout is never rerun (C.8) and fails the arm, and the rehearsal ran
+these kinds under limits of 600 s (deck, seal) and 1800 s (V5) without incident. The values ⟨P-37⟩ live in the code's `PLACEHOLDERS.json`, keyed by the
 driver's step kinds: deck, inverters, calibration, stage D, V5, seal, N0–N3, D4, U. There is no separate
 `LIMITS.json`.
 

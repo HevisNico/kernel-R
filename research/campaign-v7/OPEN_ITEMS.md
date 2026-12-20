@@ -105,3 +105,10 @@ k = 1/4; A.2–A.3), P-6 to P-10 (the network is v6's; no new deck, schedule, pa
     letters are training letters; cell bits and outputs come from the test slots, the output being the top cell's bit.
 11. **A.6 made strict** (decided by the owner). Any A.6 condition on any group
     fails the self-trim arm (`trim not applicable`), even with a seal and conforming runs; C.1 gains condition 5.
+
+## Post-rehearsal amendments of the frozen text
+
+1. **C.7a, 600 s floor on the time limits** (owner's decision, after the rehearsal and before the OSF timestamp). The
+   formula becomes max(10 × ceil(2 × expected / 10), 600) s, because deck, V5 and seal measured 0.1 s and a timeout
+   is never rerun (C.8). This changes the frozen text outside the spans, so frozen_text_commit and frozen_text_sha256
+   move to this amendment's commit.
