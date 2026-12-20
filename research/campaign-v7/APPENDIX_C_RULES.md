@@ -1,4 +1,4 @@
-# Appendix C. The rules that fix a count or a verdict [SET (completed text)]
+# Appendix C. The rules that fix a count or a verdict [SET (DRAFT)]
 
 Part of the campaign-v7 draft preregistration (`PREDICTION.md`). Where a rule says "as in v6", it is the rule of
 `research/layered-networks/campaign-v6/PREDICTION.md`, Appendix A, with the number given.
@@ -106,7 +106,7 @@ each arm and level:
 1. **Nominal writes**: each cell's training word predicted from the nominal model, ignoring mismatch and trim. The
    nominal model is the v6 XOR3 deck's mismatch-free instance: one stage D on that zero-mismatch instance runs in the
    rehearsal on the frozen code, and its fitted lean_cell table (nominal dose, threshold and initial state per cell
-   and group) is written to a pinned file named in the completed text ⟨P-36: research/campaign-v7/draws/NOMINAL_STAGE_D.json, SHA-256 d1af6544e1dd6c633439e322d854f241442db4d46bf2c7e5c7e8204a0e609f68; one stage D (the frozen sham-arm stage D, untrimmed) of seed 75839's deck with the PDK's nominal corner instead of its mismatch section, everything else as in the rehearsal's stage D; nominal K0 cells: c1_0 and c1_1 dose 7900, trainError 314; c2_0 dose 27981, trainError 510; c3_0 dose 8048, trainError 148; maxWrites 3; nominal words ssFF for all 5 groups; eligible at K0, room at K3, kernel agreeing; its harness is published with the records⟩. Each cell's predicted
+   and group) is written to a pinned file named in the completed text ⟨P-36: file and SHA-256⟩. Each cell's predicted
    word is computed from that table with the same lean_cell machinery as the seals.
 2. **Always F**: every letter F, every cell bit 1.
 3. **Untrimmed seal as a predictor of the trimmed arm**: the sham arm's seal, scored on the self-trim arm's runs.
@@ -136,8 +136,8 @@ As in v6 A.12–A.14, adapted:
 
 ## C.7 D4
 
-v6 sealed with an assumed bound D4 = 0.005 and found 0.005847 on one XOR3 audit. v7 seals with ⟨P-11: D4 = 0.0075,
-decided by the owner: it covers all 12 observed XOR3 audit maxima (v6's 10 instances, largest 0.005847; the rehearsal's self-trim 0.00409 and sham 0.0028) with 28 % headroom over the largest; a larger bound costs room at K0 and K3⟩, with v6 A.9's audit rule, adapted to two arms:
+v6 sealed with an assumed bound D4 = 0.005 and found 0.005847 on one XOR3 audit. v7 seals with ⟨P-11: the D4 bound,
+from the rehearsal⟩, with v6 A.9's audit rule, adapted to two arms:
 - the audit runs on **both arms** of the 6th, 12th, … seed in draw order (each arm has its own stage D and seal),
   after the record commit, alongside N0, and is published as "D4";
 - **D4\*** is the maximum over all audited arms (both arms, all audited seeds). An exceedance of the sealed bound
@@ -152,9 +152,9 @@ decided by the owner: it covers all 12 observed XOR3 audit maxima (v6's 10 insta
 ## C.7a Limits
 
 Per step kind, the time limit is `max(10 × ceil(2 × expected / 10), 600)` seconds, with "expected" the largest wall
-time of the kind measured in the rehearsal (v6 A.14). The 600 s floor was added after the rehearsal and before the OSF
-timestamp: deck, V5 and seal measured 0.1 s, a timeout is never rerun (C.8) and fails the arm, and the rehearsal ran
-these kinds under limits of 600 s (deck, seal) and 1800 s (V5) without incident. The values ⟨P-37: in seconds, by the formula above: deck 600, inverters 740, calibration 25 670, stage D 8 040, V5 600, seal 600, N0–N3 8 710, D4 13 280, U 930; from the measured maxima deck 0.1, inverters 366.7, calibration 12 833.1 (the single-port calibration of seed 75839, since the campaign runs with single-port crossings on; the rehearsal's maximum without them was 9 364.5), stage D 4 015.6, V5 0.1, seal 0.1, N 4 353.8, D4 6 636.9, U 465.0; deck, V5 and seal are recorded at 0.1 s resolution, so their limits are the 600 s floor; the rehearsal ran under the plan's generous test limits (deck 600, inverters 7 200, calibration 21 600, stage D 21 600, V5 1 800, seal 600, N 21 600, D4 21 600, U 21 600), so the campaign values above were not themselves exercised, and the C.10 limits check did not run because P-37 was null. Inside `run`, steps are capped at plan.cores = 4 by v6's Budget, and the rehearsal maxima were measured at that same load (peak 4 of 4); the single-port calibration was measured alone and is expected about 6 % slower under load, far below its limit. `u` is outside the budget: it is started on a machine only after that machine's `run` has written DONE; started earlier, U and the running steps slow by about 25 %, still within 2×. Machines must have 4 physical cores of hardware comparable to the rehearsal's; no limit protects against slower hardware.⟩ live in the code's `PLACEHOLDERS.json`, keyed by the
+time of the kind measured in the rehearsal (v6 A.14). The 600 s floor was added after the rehearsal and before the announce
+commit: deck, V5 and seal measured 0.1 s, a timeout is never rerun (C.8) and fails the arm, and the rehearsal ran
+these kinds under limits of 600 s (deck, seal) and 1800 s (V5) without incident. The values ⟨P-37⟩ live in the code's `PLACEHOLDERS.json`, keyed by the
 driver's step kinds: deck, inverters, calibration, stage D, V5, seal, N0–N3, D4, U. There is no separate
 `LIMITS.json`.
 
@@ -207,10 +207,11 @@ driver's step kinds: deck, inverters, calibration, stage D, V5, seal, N0–N3, D
   reclaimed, which caused both platform interruptions in the end-to-end test.
 - **A difference in the rehearsal that requires a code change**: a new freeze and a new rehearsal. The old freeze
   stays public with the reason; every seed simulated under it joins the exclusion list.
-- **The round passes before the OSF timestamp, or the announce rule is broken**: the draw is void; a new announce
-  commit is pushed after the timestamp.
-- **A wrong rule found after the timestamp**: corrected by an amendment, timestamped and pushed alone before what it
-  concerns; nothing in the frozen text changes.
+- **The announce rule is broken** (E.1: a push time that differs from the draw's announce_push_time, a force push or
+  a deletion of the announce branch, or another push to it): the draw is void; a new announce commit is pushed on a
+  new single-use branch.
+- **A wrong rule found after the announce**: corrected by an amendment, pushed alone before what it concerns; nothing
+  in the frozen text changes.
 - **Never extended, never replaced**: no seed is added or substituted.
 
 ## C.9 Rehearsal
@@ -220,18 +221,18 @@ driver's step kinds: deck, inverters, calibration, stage D, V5, seal, N0–N3, D
   and `research/campaign-v7/draws/` (the published draw, `DRAW_<MODE>.json`, committed after the announce); every
   machine runs at the same such commit. Any other change means a new freeze and a
   new rehearsal (C.8).
-- **Seeds**: ⟨P-12: 3 seeds, draw label REH7, source the freeze commit's hash with the v6 rule;
-  the seeds, 75839, 84241 and 75691, are named in the completion commit (`draws/DRAW_REHEARSAL.json`), not in the freeze commit⟩. The freeze-commit-hash source is for the
+- **Seeds**: ⟨P-12: number, draw label and source named in the freeze commit: a drand round fixed by the
+  announce-commit rule, or the freeze commit's hash with the v6 rule⟩. The freeze-commit-hash source is for the
   rehearsal only; in campaign mode the draw source must be drand quicknet (E.2). The draw check pins the label and the
   size; all of them, with 10 S + 0..4, join the campaign's exclusion list.
 - **It runs** the nominal (zero-mismatch) stage D of C.5 and pins its lean_cell table (P-36).
 - **It measures**: ε and its components, τ_min, the trim write's noise term in the K3 budget (D.4), the
   measurability of single-port crossings in both cells (A.3), the share of cells whose stop exceeds maxWrites at the
-  centred target (⟨P-29: 0 of 15 read groups⟩), the self-trim arm's per-seed success rate with its uncertainty (⟨P-23: 3 of 3; Clopper–Pearson 95 % one-sided lower bound 0.37⟩,
+  centred target (⟨P-29⟩), the self-trim arm's per-seed success rate with its uncertainty (⟨P-23⟩,
   `PREDICTION.md` §5a), the costs and the limits, and, if D-13 is adopted, that two 2-thread runs side by side give
   byte-identical records to the 4-thread runs. It runs the
   zero-noise identity (v6 A.11) on the new deck.
-- **Criteria** ⟨P-13: none beyond the two stated here were fixed. Observed in the rehearsal: no interruption, no rerun, no job error; every step done; seal regeneration reproduced; control S held in both arms; control U held (self-trim on 75839, sham on 84241, the designated seeds); self-trim held on 3 of 3 seeds, sham on 0 of 3 (not eligible on 75839 and 75691, no room at K3 on 84241); McNemar p = 1/8; D4* = 0.004086. Known deviations: the draw check failed by design (a 3-seed draw with d4_audit set to 75691 to measure P-11), so the rehearsal's claim was "not established"; the rehearsal published to a local bare repository, not to GitHub; four further U runs and the ε and τ_min follow-up measurements used uncommitted harnesses; limits and the text check were not exercised; seal regeneration ran before P-39 was pinned⟩: a difference on a sealed arm that traces to the code means a new freeze; too few sealed seeds
+- **Criteria** ⟨P-13⟩: a difference on a sealed arm that traces to the code means a new freeze; too few sealed seeds
   is "not conclusive".
 
 ## C.10 The analysis
@@ -249,7 +250,7 @@ As in v6 §6 and A.12: one analysis, frozen with the code, run after the last st
   global check;
 - **reruns**: every rerun matches the definition of C.8, at most three per step, every attempt is published, and
   each completed step with reruns passed the prefix audit;
-- **seal regeneration** needs the pinned Lean kernel build ⟨P-39: kernel_build_sha 95a1b57831fc52831dd2aa7d1a061a5fcb5c7cd98d843ddef987b2cf306b375a, the rehearsal's kernel build, with which seal regeneration reproduced⟩. In campaign mode, a check that cannot be
+- **seal regeneration** needs the pinned Lean kernel build ⟨P-39: its pin⟩. In campaign mode, a check that cannot be
   run lowers the claim to "not established", as in v6.
 A failed check can only lower a verdict; an observed difference stays a failure. The analysis is rerunnable from a
 fresh clone (E.4).

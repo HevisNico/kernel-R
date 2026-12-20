@@ -1,6 +1,6 @@
-# Campaign v7: terminal-only self-trim on the v6 XOR3 networks, predictions [SET (completed text)]
+# Campaign v7: terminal-only self-trim on the v6 XOR3 networks, predictions [SET (DRAFT)]
 
-**Status: [SET completed after the rehearsal; frozen text at the freeze; OSF timestamp not yet done].** Nothing here is in force until the freeze (section 9). Every value
+**Status: [SET draft, not frozen, not timestamped].** Nothing here is in force until the freeze (section 9). Every value
 written `⟨P-n⟩` is a placeholder; every `[OPEN D-n]` is a decision not yet taken; every `[SET …]` is a switch or
 table cell completed from the rehearsal (C.10). Placeholders and decisions are listed in
 `OPEN_ITEMS.md`. The appendices are `APPENDIX_A_CALIBRATION.md` (the controller and its procedure),
@@ -104,10 +104,10 @@ v7 runs no other network: there is no five-layer annex (D-14, decided: no).
 - **The trim write under noise.** The sealed trim write, replayed in each noisy round, sees that round's noise. The
   sealed K3 budget includes this write error as an explicit term, measured in the rehearsal; as a fallback, the
   rehearsal shows it negligible by a criterion fixed in advance. Which applies is decided from the rehearsal, before
-  the OSF timestamp (D.4).
+  the announce commit (D.4).
 - **Compute budget**: about 4 h per XOR3 arm; about 500 machine-hours for the campaign, about 1 day on 20 machines,
-  to be confirmed in the rehearsal ⟨P-3: corrected by the rehearsal, the figures above are too low: about 5.1 CPU-h per arm (stage D, N0, N1–N3), about 3.5 CPU-h of calibration per seed with single-port probes, about 3.6 CPU-h per audited seed for D4 (both arms); in all about 860 CPU-h for 60 seeds and 10 D4 audits (about 800 without single-port probes), about 13–14 h of wall time on 20 machines with 3 seeds each and 4 cores⟩. Running two 2-thread runs side by side on a 4-thread machine is
-  [OPEN D-13 closed: not adopted; it was not tested in the rehearsal, and runs use one configuration (threads 1)], adopted only if the rehearsal shows it byte-identical to the 4-thread runs.
+  to be confirmed in the rehearsal ⟨P-3⟩. Running two 2-thread runs side by side on a 4-thread machine is
+  [OPEN D-13], adopted only if the rehearsal shows it byte-identical to the 4-thread runs.
 
 ## 5. Outcomes, fixed in advance
 
@@ -162,8 +162,8 @@ in the training words, the cell bits and the arrival dates (C.5).
   after the runs.
 - **The criterion is all or nothing.** Let p be the probability that one network, in the self-trim arm, holds N0
   **and all three noisy rounds N1–N3**. If networks succeed independently, P(60 / 60) = p^60: p = 0.99 gives 55 %,
-  p = 0.98 gives 30 %, p = 0.95 gives 5 %. p, estimated in the rehearsal, is ⟨P-23: 3 of 3 self-trim networks held N0 and N1–N3 in the rehearsal; Clopper–Pearson 95 %: two-sided [0.29, 1], one-sided lower bound 0.37⟩ (printed with its uncertainty),
-  giving P(60 / 60) ≈ ⟨P-23: an uninformative bound with three seeds — 1 at the point estimate, and at the one-sided lower bound 0.37⟩^60.
+  p = 0.98 gives 30 %, p = 0.95 gives 5 %. p, estimated in the rehearsal, is ⟨P-23⟩ (printed with its uncertainty),
+  giving P(60 / 60) ≈ ⟨P-23⟩^60.
 - **Per read group.** The v6 XOR3 network has 4 trainable cells (c1_0 both, c1_1 both, c2_0 either, c3_0 copy), that
   is 5 read groups (the either cell has two). With independent failures at rate q per read group, p ≈ (1 − q)^5
   before any network effect: p = 0.98 needs q ≈ 0.40 %, p = 0.99 needs q ≈ 0.20 % per read group.
@@ -182,7 +182,7 @@ in the training words, the cell bits and the arrival dates (C.5).
     self-trim arm.
 - **maxWrites.** There is no maxWrites variant: a cell whose centred target (step − τ_min)/2 leaves its stop above
   maxWrites fails the self-trim arm. In v6, 3 of 69 XOR3 blocks had a stop above maxWrites untrimmed, and 1 of 69
-  after the centred trim in the model. The rehearsal's estimate is ⟨P-29: 0 of 15 read groups have a stop above maxWrites, untrimmed (s*) or at the centred target (s* + u), against the sham record's maxWrites⟩.
+  after the centred trim in the model. The rehearsal's estimate is ⟨P-29⟩.
 - **The criterion stays 60 / 60** whatever the rehearsal estimate.
 
 ## 6. Integrity, each measure with the guarantee it gives
@@ -190,7 +190,7 @@ in the training words, the cell bits and the arrival dates (C.5).
 | Measure | Guarantee |
 |---|---|
 | Seeds from a public drand quicknet round fixed by the announce-commit rule, after the dated plan (E.2) | **unpredictable draw**: nobody could know the seeds when the plan was written |
-| The completed plan timestamped by a third party (OSF) before the announce commit (E.1) | **dated plan**: the text existed, unchanged, before the draw |
+| The completed plan dated by the announce commit's GitHub-recorded push time, on a single-use branch (E.1) | **dated plan**: the text existed, unchanged, before the draw |
 | The frozen analysis rerunnable from a fresh clone, and an invitation to an outside person to rerun it (E.4) | **independent rerun**: the verdicts follow from published data and frozen code |
 | Exclusion list by construction (E.5): every seed used before, and every instance used to shape or test the self-trim rule | **fresh instances**: no seed seen during development can be drawn |
 
@@ -209,15 +209,15 @@ The status column is updated in the completed text (C.10).
 
 | Prerequisite | Status |
 |---|---|
-| v6's XOR3 deck and rules | [SET **frozen in v6**; reused unchanged; deck identical on all rehearsal seeds] |
-| The terminal-only controller code | [SET **frozen** at the freeze commit 0872fded (feasibility study: research/self-trim-sim at ac82647f)] |
-| The code still to write (OPEN_ITEMS) | [SET **written and frozen** at 0872fded; completion commits 6c77ba88 and 0d23837c change values only] |
+| v6's XOR3 deck and rules | [SET **frozen in v6**; reused unchanged] |
+| The terminal-only controller code | [SET **validated in the feasibility study** (branch to be named) — to be frozen] |
+| The code still to write (OPEN_ITEMS) | [SET **not written**: replay of sealed commands, sham arm, two-arm analysis, controller-boundary check, public-beacon draw] |
 | The timing-family test (XOR3_60616, XOR3_29811, XOR3_33202) | [SET **done in development** (§5a); N1–N3 not run] |
-| ε and τ_min measured under the injected noise, with sources (Appendix D) | [SET **measured in the rehearsal** (Appendix D)] — ⟨P-1: ε = 0.16325 steps, sum of the component maxima⟩, ⟨P-2: τ_min = 1/64⟩ |
-| Compute budget | [SET **measured in the rehearsal**: about 860 CPU-h; about 13–14 h on 20 machines] — ⟨P-3: see §4⟩ |
-| The freeze of the code | [SET **done**: freeze commit 0872fded] |
-| The rehearsal, on the frozen code (C.9) | [SET **run** on the frozen code: 3 seeds; self-trim held 3 of 3, sham 0 of 3 (C.9)] |
-| The completed text and its OSF timestamp | [SET **completed text**: this version; **OSF timestamp not yet done** (owner action)] |
+| ε and τ_min measured under the injected noise, with sources (Appendix D) | [SET **not measured**] — ⟨P-1⟩, ⟨P-2⟩ |
+| Compute budget | [SET **estimated** about 500 machine-hours, about 1 day on 20 machines] — ⟨P-3⟩ |
+| The freeze of the code | [SET **not done**] |
+| The rehearsal, on the frozen code (C.9) | [SET **not run**] |
+| The completed text and its dating by the announce commit (E.1) | [SET **not done** (owner action)] |
 
 ## 9. Order
 
@@ -230,8 +230,8 @@ As in v6:
    **A difference in the rehearsal that requires any other code change means a new freeze and a new rehearsal**; the
    old freeze stays public with the reason, and its seeds join the exclusion list.
 4. **The completed text**: the placeholders filled with the measured values only (C.10 checks that nothing else
-   changed), with the limits (C.7a) and the campaign's exclusion list; **timestamped on OSF**.
-5. **The announce commit** is pushed; the drand round is the first at least 600 s after its push (E.2); the draw is
+   changed), with the limits (C.7a) and the campaign's exclusion list.
+5. **The announce commit** is pushed; it dates the completed text (E.1); the drand round is the first at least 600 s after its push (E.2); the draw is
    computed and published in the next commit, at `research/campaign-v7/draws/DRAW_<MODE>.json`.
 6. Per seed and arm: calibration, trim (or sham), stage D, the seal commit, then the network runs (N0, then N1–N3).
 7. The one analysis, then the report.

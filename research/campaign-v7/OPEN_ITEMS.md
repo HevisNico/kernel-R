@@ -79,9 +79,8 @@ k = 1/4; A.2–A.3), P-6 to P-10 (the network is v6's; no new deck, schedule, pa
 
 ## Owner actions
 
-- **The OSF timestamp** of the completed text, before the announce commit (E.1). It is an external publication made
-  by the owner; registering may require an account name, while the files carry only the registration identifier and
-  time.
+- **The announce commit** (E.1): one push creating `evidence/campaign-v7-announce`, never force-pushed, deleted or
+  pushed again. No OSF registration (amendment 2).
 - The approval, in the owner's own words, of the exact commit to push.
 
 ## Review notes
@@ -110,7 +109,13 @@ k = 1/4; A.2–A.3), P-6 to P-10 (the network is v6's; no new deck, schedule, pa
 
 ## Post-rehearsal amendments of the frozen text
 
-1. **C.7a, 600 s floor on the time limits** (owner's decision, after the rehearsal and before the OSF timestamp). The
+1. **C.7a, 600 s floor on the time limits** (owner's decision, after the rehearsal and before the announce commit). The
    formula becomes max(10 × ceil(2 × expected / 10), 600) s, because deck, V5 and seal measured 0.1 s and a timeout
    is never rerun (C.8). This changes the frozen text outside the spans, so frozen_text_commit and frozen_text_sha256
    move to this amendment's commit.
+2. **E.1, dating by the announce commit instead of OSF** (owner's decision, after the rehearsal and before the
+   announce, as in v6). The completed text is dated by the GitHub-recorded push time of the single-use announce
+   commit on `evidence/campaign-v7-announce`; a manual audit of GitHub's activity log for that ref checks it against
+   `DRAW_CAMPAIGN.json`'s announce_push_time. Every OSF mention outside the spans (§4, §6, §8, §9, A.3, C.7a, C.8, D.4,
+   E.1, E.2) is rewritten. No code reads OSF, P-15, P-16 or the announce file, so there is no code change and no new
+   code freeze; frozen_text_commit and frozen_text_sha256 move to this amendment's commit.
