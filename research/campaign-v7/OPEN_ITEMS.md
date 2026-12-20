@@ -12,14 +12,14 @@ freeze.
 | D-3 | A.5 | **Decided**: target (step − τ_min)/2. |
 | D-4 | A.5, §5a | **Decided**: no maxWrites variant; no algorithm constant beyond terminal measurements, gate type and declared schedule. |
 | D-5 | C.8 | **Decided**: up to three automatic, mandatory deterministic reruns per step of a mechanically defined platform interruption, each checked by the prefix audit. |
-| D-6 | A.3 | **Decided as a rule**: single-port crossings for both cells iff the rehearsal shows them measurable (P-25). |
+| D-6 | A.3 | **Decided: adopted.** The rehearsal showed single-port crossings measurable (P-25); single_port = true. |
 | D-7 | C.6, E.2 | **Decided**: the calibration session, once per seed and shared by both arms, under noise seed 10 S + 4; exclusion test j = 0 to 4. |
 | D-8 | D.1 | **Decided**: per read group of each cell, summarised per gate type and per layer. |
 | D-9 | D.2 | **Decided**: the one-unit rounding condition for both cells. |
 | D-10 | E.2 | **Decided**: the announce-commit rule. |
 | D-11 | §1, §4 | **Decided**: N = 60 paired seeds. |
 | D-12 | §4, C.1 | **Decided**: each arm N0 + N1–N3, as in v6. |
-| D-13 | §4, C.9 | **OPEN, decided by the rehearsal check**: 2×2-thread scheduling, only if byte-identical. |
+| D-13 | §4, C.9 | **Decided: not adopted.** Not tested in the rehearsal; threads = 1. |
 | D-14 | §3, B.3 | **Decided by the owner: no.** There is no five-layer annex in v7. |
 
 ## Code still to write
@@ -41,35 +41,37 @@ Each is frozen with the rest before the rehearsal (§9).
    audit (C.8), and the calibration noise seed
    (C.6).
 
-## Values to fill (about 20)
+## Values (filled from the rehearsal's values memo)
+
+All filled in the six frozen files, inside their spans, except P-15.
 
 | Id | Where | Value |
 |---|---|---|
-| P-1 (a–f) | D.1, §8 | **calibration error ε**: probe (a), interpolation (b), write (c) and noise (e) components, and the combination rule (f); P-1d retired, ε_reset is the constant 0 |
-| P-2 | A.5, D.1, §8 | **minimum dose τ_min**: a controller parameter; default 1/64 (T = 63/128) in the rehearsal; in the campaign max(measured, k_min = 1/64), both values printed |
-| P-3 | §4, §8 | compute budget: about 4 h per XOR3 arm, about 500 machine-hours, about 1 day on 20 machines; confirm in rehearsal |
-| P-11 | C.7 | sealed D4 bound |
-| P-12 | C.9 | rehearsal seeds: number, draw label and source (drand round, or the freeze commit's hash) |
-| P-13 | C.9 | rehearsal criteria *(text only, not a code value)* |
-| P-14 | D.2 | unit conversion: score_per_step ("dose", one step = the group's nominal dose D, or a number) and ln_per_score |
-| P-15 | E.1 | OSF registration identifier and time *(text only, not a code value)* |
-| P-16 | E.2 | announce branch and file name *(text only, not a code value)* |
-| P-19 | E.2 | split of seeds and arms over machines |
-| P-20 | E.4 | the rerun command *(text only, not a code value)* |
-| P-21 | E.5 | SHA-256 of the canonical exclusion list built by the frozen code |
-| P-22 | E.5 | feasibility-study instances and later additions |
-| P-23 | §5a | p, the probability that a network holds N0 and N1–N3 in the self-trim arm, from the rehearsal, with its uncertainty *(text only, not a code value)* |
-| P-24 | A | the feasibility study's branch *(text only, not a code value)* |
-| P-25 | A.3 | measurability criterion for single-port crossings |
-| P-26 | D.1, D.4 | η_K3, the replayed trim write's error under one round's noise |
-| P-27 | D.4 | negligibility criterion for η_K3 (fallback) *(text only, not a code value)* |
-| P-28 | B.1 | v6 XOR3 deck SHA-256 (4 trainable cells: c1_0 both, c1_1 both, c2_0 either, c3_0 copy; 5 read groups) |
-| P-29 | §5a, C.9 | share of cells with a stop above maxWrites at the centred target, from the rehearsal *(text only, not a code value)* |
-| P-35 | §5a, §8 | **filled** with the development result on XOR3_60616, XOR3_29811 and XOR3_33202 (not a test; N1–N3 not run) |
-| P-36 | C.5, C.9 | pinned lean_cell table of the nominal (zero-mismatch) stage D: file name and SHA-256 |
-| P-37 | C.7a | time limits per step kind (deck, inverters, calibration, stage D, V5, seal, N0–N3, D4, U), in the code's `PLACEHOLDERS.json` |
-| P-38 | E.2 | the campaign draw label ("NET7"), confirmed at the freeze |
-| P-39 | C.10, E.4 | pin of the Lean kernel build used for seal regeneration |
+| P-1 (a, b, c, e, f) | D.1, §8 | ε = 0.16325 steps, the sum of the maxima (owner's decision): probe 0.00155, interpolation 0.0177 (a model bound), write 0.025, noise 0.119; reset 0 |
+| P-2 | A.5, D.1, §8 | τ_min = 1/64 (measured 1/64); the copy cell realises 0.0073 step at k = 1/64 |
+| P-3 | §4, §8 | about 860 CPU-h for 60 seeds and 10 D4 audits; about 13–14 h on 20 machines (the draft's 500 machine-hours was too low) |
+| P-11 | C.7 | D4 = 0.0075 (owner's decision) |
+| P-12 | C.9 | 3 seeds (75839, 84241, 75691), label REH7, freeze-commit hash; named in the completion commit |
+| P-13 | C.9 | text: observed rehearsal results and known deviations |
+| P-14 | D.2 | score_per_step "dose"; ln_per_score 1.149e-5 (rough) |
+| P-15 | E.1 | **open**: OSF identifier and time (owner action) |
+| P-16 | E.2 | branch research/campaign-v7-completion, file draws/ANNOUNCE_NET7.txt |
+| P-19 | E.2 | 20 machines, 3 seeds each; D4 sample 10 seeds on K02 … K20 |
+| P-20 | E.4 | the analysis command |
+| P-21 | E.5 | aca39b38…, 17 721 integers |
+| P-22 | E.5 | feasibility instances and their noise seeds; v7 development seeds |
+| P-23 | §5a, C.9 | 3 of 3; one-sided 95 % lower bound 0.37 |
+| P-24 | A | research/self-trim-sim at ac82647f |
+| P-25 | A.3 | bracket strictly inside [0.1, 8.0] and half-width ≤ 0.002 step; met by all 8 single-port crossings |
+| P-26 | D.1, D.4 | η_K3 0.048 step max (0.129 mV) |
+| P-27 | D.4 | not used (first option taken) |
+| P-28 | B.1 | deck SHA-256 28b8df45…301c9e; both 2, either 1, copy 1 |
+| P-29 | §5a, C.9 | 0 of 15 read groups |
+| P-35 | §5a, §8 | development result (filled earlier) |
+| P-36 | C.5 | `draws/NOMINAL_STAGE_D.json`, d1af6544… |
+| P-37 | C.7a | by the amended C.7a formula (600 s floor): deck 600, inverters 740, calibration 25 670, stage D 8 040, V5 600, seal 600, N 8 710, D4 13 280, U 930 s |
+| P-38 | E.2 | NET7 |
+| P-39 | C.10 | kernel build 95a1b578… |
 
 Retired: P-4 and P-5 (frozen constants of the algorithm: probe range [0.1, 8.0] with 14 reads; dose points k = 1 and
 k = 1/4; A.2–A.3), P-6 to P-10 (the network is v6's; no new deck, schedule, patterns or windows), P-17, P-18, P-30 to P-33

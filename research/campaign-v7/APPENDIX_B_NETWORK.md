@@ -1,4 +1,4 @@
-# Appendix B. The network: v6's XOR3, unchanged [SET (DRAFT)]
+# Appendix B. The network: v6's XOR3, unchanged [SET (completed text)]
 
 Part of the campaign-v7 draft preregistration (`PREDICTION.md`). "v6" is
 `research/layered-networks/campaign-v6/PREDICTION.md`, cited by section.
@@ -9,7 +9,7 @@ Part of the campaign-v7 draft preregistration (`PREDICTION.md`). "v6" is
   page", §2), at 27 °C, typical corner, the family design point.
 - **The deck, the schedule and the test patterns** of v6's XOR3 group, as frozen in v6 (v6 §7, A.15), with the
   self-trim's shared calibration session and the replayed trim plan added before training (Appendix A) and nothing else changed. The deck's
-  SHA-256 and the cell count by gate type are ⟨P-28⟩.
+  SHA-256 and the cell count by gate type are ⟨P-28: deck SHA-256 28b8df4502b93e7a73ebd3ba6553f1d60e8fb46669029e0a2db58359a7301c9e, identical on all 3 rehearsal seeds; cells by gate type: both 2, either 1, copy 1, that is 5 read groups⟩.
 - **Stage D, the gates and the seal** (v6 §2): every R cell measured alone, fitted and gated at K0 and K3 with the
   Lean kernel as the last word; the inverters gated in the network deck; the K3-budget refusal.
 - **Eligibility** (v6 A.2): the kernel's K0 eligibility, the 1 580 ns margin rule on both cells of layer 1, and bound
