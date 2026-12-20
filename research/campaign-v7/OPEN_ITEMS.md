@@ -43,7 +43,7 @@ Each is frozen with the rest before the rehearsal (§9).
 
 ## Values (filled from the rehearsal's values memo)
 
-All filled in the six frozen files, inside their spans, except P-15.
+All filled in the six frozen files, inside their spans.
 
 | Id | Where | Value |
 |---|---|---|
@@ -54,8 +54,8 @@ All filled in the six frozen files, inside their spans, except P-15.
 | P-12 | C.9 | 3 seeds (75839, 84241, 75691), label REH7, freeze-commit hash; named in the completion commit |
 | P-13 | C.9 | text: observed rehearsal results and known deviations |
 | P-14 | D.2 | score_per_step "dose"; ln_per_score 1.149e-5 (rough) |
-| P-15 | E.1 | **open**: OSF identifier and time (owner action) |
-| P-16 | E.2 | branch research/campaign-v7-completion, file draws/ANNOUNCE_NET7.txt |
+| P-15 | E.1 | not used: dated by the announce commit's GitHub push time (E.1) |
+| P-16 | E.2 | branch evidence/campaign-v7-announce, created by the announce commit; file draws/ANNOUNCE_NET7.txt |
 | P-19 | E.2 | 20 machines, 3 seeds each; D4 sample 10 seeds on K02 … K20 |
 | P-20 | E.4 | the analysis command |
 | P-21 | E.5 | aca39b38…, 17 721 integers |

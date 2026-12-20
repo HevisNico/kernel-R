@@ -1,8 +1,8 @@
-# Appendix A. The controller and the calibration procedure [SET (DRAFT)]
+# Appendix A. The controller and the calibration procedure [SET (completed text)]
 
 Part of the campaign-v7 draft preregistration (`PREDICTION.md`). Placeholders `⟨P-n⟩` and decisions `[OPEN D-n]` are
 listed in `OPEN_ITEMS.md`. The procedure is the one validated terminal-only in the feasibility study (branch to be
-named ⟨P-24⟩); constants not yet frozen are placeholders.
+named ⟨P-24: research/self-trim-sim at ac82647f6d2ebe934e1a95b0f8cc0ce21202d9af⟩); constants not yet frozen are placeholders.
 
 ## A.1 The boundary
 
@@ -69,9 +69,9 @@ construction (D.1). Both arms start from that same preset. Per read group:
 
 **Both cells.** The group crossing (both ports driven together) is always measured. **Single-port crossings** are
 added, for the silent-clause check, **if and only if the rehearsal shows them measurable** by the criterion
-⟨P-25: measurability criterion⟩. The frozen code holds both modes behind one switch; the switch's value is written in
+⟨P-25: a single-port crossing is measurable when its bisection bracket lies strictly inside [0.1, 8.0] (silent at X_lo, fires at X_hi) and its half-width is at most 0.002 step; in the rehearsal's single-port calibration of seed 75839 all 8 single-port crossings of the both cells met it (half-width 0.00140–0.00142 step, brackets 0.89–1.26), at a cost of about +1 h per seed (+38 %); with the same noise seed, single-port probing shifts the noise stream, so the commanded fractions differ from a calibration without it by noise-level amounts (up to 0.018 in k, within ε_noise), and the campaign runs with the switch on throughout⟩. The frozen code holds both modes behind one switch; the switch's value is written in
 the completed text **before the announce commit** (section 9, step 4), from the rehearsal on the frozen code, and does
-not change after it. Switch value: [SET single-port crossings in both cells: on or off, from the rehearsal].
+not change after it. Switch value: [SET single-port crossings in both cells: on (D-6 adopted)].
 
 ## A.4 Trim plan and trim write
 
