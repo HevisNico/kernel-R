@@ -1,0 +1,397 @@
+{
+ "env_sha256": "e33f6803207261149c328bdf51673862c3b79dc1e9bf208bb2c4ca1dd9fa5be5",
+ "group": "XOR3",
+ "mode": "campaign",
+ "reruns": {},
+ "seed": 39456,
+ "steps": {
+  "D_selftrim": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/campaign-v7/arms.py",
+    "stage_d",
+    "selftrim",
+    "$OUTROOT/XOR3_39456/calib/PLAN.json",
+    "$REPO/research/layered-networks/specs/xor3.json",
+    "$OUTROOT/XOR3_39456/selftrim/D",
+    "39456",
+    "eta_k3=0.048",
+    "d4=3/400",
+    "overlay=config_inverter_c5.json",
+    "rule=one-port",
+    "inverters=$OUTROOT/XOR3_39456/inv/inverter_gate.json"
+   ],
+   "cores": 1,
+   "cpu_s": 3659.9,
+   "ended": "2026-12-27T12:26:48.939925Z",
+   "outputs": {
+    "selftrim/D/ETA_K3.json": "d238d7c49564f66dc105e48bb5f4edea2f396eec6256c77c6b7b69595321ab3f",
+    "selftrim/D/TRIM_ACTIONS.json": "dce4ca3aac0efd3e01bb280ecf1d4244bd43b8baa0736a89a1604753d997641e",
+    "selftrim/D/prediction.json": "d730d924bff2dc29f3bb80aba9845241670b923eb9a4e7e7cfbd1cc1d26b3707",
+    "selftrim/D/record.json": "8273bafa5acab5df3a680d629ff5a347245efa7f26fc83c903cb3564486caff6"
+   },
+   "started": "2026-12-27T11:25:30.472472Z",
+   "status": "done",
+   "wall_s": 3678.5
+  },
+  "D_sham": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/campaign-v7/arms.py",
+    "stage_d",
+    "sham",
+    "$OUTROOT/XOR3_39456/calib/PLAN.json",
+    "$REPO/research/layered-networks/specs/xor3.json",
+    "$OUTROOT/XOR3_39456/sham/D",
+    "39456",
+    "eta_k3=0.048",
+    "d4=3/400",
+    "overlay=config_inverter_c5.json",
+    "rule=one-port",
+    "inverters=$OUTROOT/XOR3_39456/inv/inverter_gate.json"
+   ],
+   "cores": 1,
+   "cpu_s": 3829.3,
+   "ended": "2026-12-27T12:42:13.598732Z",
+   "outputs": {
+    "sham/D/ETA_K3.json": "2162a0ef44588b0ef0ca5d0e4d5ed8cd2b1a90307acc92b7230e9d461b7f1e59",
+    "sham/D/TRIM_ACTIONS.json": "1b9ab4e25b125c2bb9828176914d90f572d1c57a9a83f6de6079ea8193d468b6",
+    "sham/D/prediction.json": "79661b744fdf79a117606d7a5883959dd13da69a9bc52f52d22bc22b9302a692",
+    "sham/D/record.json": "c2ed6f2188069b7115895302c84a9adfa76f0b5953a4697bcd2edb7169ebbe57"
+   },
+   "started": "2026-12-27T11:38:09.647612Z",
+   "status": "done",
+   "wall_s": 3844.0
+  },
+  "N0_selftrim": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/campaign-v7/arms.py",
+    "stagen",
+    "selftrim",
+    "$OUTROOT/XOR3_39456/calib/PLAN.json",
+    "$NOISE_TREE",
+    "$REPO/research/layered-networks/specs/xor3.json",
+    "$OUTROOT/XOR3_39456/selftrim/N0",
+    "39456",
+    "0",
+    "seal_log=e457550b5546e72fbc72af6a3ccd4096f9e24fc9",
+    "seal_branch=evidence/campaign-v7-records-K19",
+    "overlay=config_inverter_c5.json"
+   ],
+   "cores": 1,
+   "cpu_s": 2696.3,
+   "ended": "2026-12-27T14:06:44.380415Z",
+   "outputs": {
+    "selftrim/N0/TRIM_ACTIONS.json": "dce4ca3aac0efd3e01bb280ecf1d4244bd43b8baa0736a89a1604753d997641e",
+    "selftrim/N0/noisy_record.json": "aff37435d507af729cff68d8fcb27c6c4ace5d8b5489ba98e1541c9216dea0e6",
+    "selftrim/N0/trace.digest.json": "162931028adc9537d9a6bdeb532d62b442742987341ee293e96b1da32c1223d2"
+   },
+   "started": "2026-12-27T13:21:33.656769Z",
+   "status": "done",
+   "wall_s": 2710.7
+  },
+  "N0_sham": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/campaign-v7/arms.py",
+    "stagen",
+    "sham",
+    "$OUTROOT/XOR3_39456/calib/PLAN.json",
+    "$NOISE_TREE",
+    "$REPO/research/layered-networks/specs/xor3.json",
+    "$OUTROOT/XOR3_39456/sham/N0",
+    "39456",
+    "0",
+    "seal_log=e457550b5546e72fbc72af6a3ccd4096f9e24fc9",
+    "seal_branch=evidence/campaign-v7-records-K19",
+    "overlay=config_inverter_c5.json"
+   ],
+   "cores": 1,
+   "cpu_s": 2765.2,
+   "ended": "2026-12-27T14:07:52.641385Z",
+   "outputs": {
+    "sham/N0/TRIM_ACTIONS.json": "1b9ab4e25b125c2bb9828176914d90f572d1c57a9a83f6de6079ea8193d468b6",
+    "sham/N0/noisy_record.json": "05f73275de16f56050e5e0f3c01bef0d9cf4e1f925d1f6aba14799e791387bf4",
+    "sham/N0/trace.digest.json": "c1d5193b546b614211ed40ba02d9345727ad8a1a63c4a3b4bd67814cadbec097"
+   },
+   "started": "2026-12-27T13:21:33.657465Z",
+   "status": "done",
+   "wall_s": 2779.0
+  },
+  "N1_selftrim": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/campaign-v7/arms.py",
+    "stagen",
+    "selftrim",
+    "$OUTROOT/XOR3_39456/calib/PLAN.json",
+    "$NOISE_TREE",
+    "$REPO/research/layered-networks/specs/xor3.json",
+    "$OUTROOT/XOR3_39456/selftrim/N1",
+    "39456",
+    "1",
+    "seal_log=e457550b5546e72fbc72af6a3ccd4096f9e24fc9",
+    "seal_branch=evidence/campaign-v7-records-K19",
+    "overlay=config_inverter_c5.json"
+   ],
+   "cores": 1,
+   "cpu_s": 3521.6,
+   "ended": "2026-12-27T15:52:40.333730Z",
+   "outputs": {
+    "selftrim/N1/TRIM_ACTIONS.json": "dce4ca3aac0efd3e01bb280ecf1d4244bd43b8baa0736a89a1604753d997641e",
+    "selftrim/N1/noisy_record.json": "bf00a61fbbd4d823ab2d0ef69bb6c87c0cbb5682ff9ac0be6dd50fab32adcdb4",
+    "selftrim/N1/trace.digest.json": "a5b8ac632f5ef7f627b214913b3e916fd3e010bf0e3723b422981bf4c24ec7bf"
+   },
+   "started": "2026-12-27T14:53:40.429210Z",
+   "status": "done",
+   "wall_s": 3539.9
+  },
+  "N1_sham": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/campaign-v7/arms.py",
+    "stagen",
+    "sham",
+    "$OUTROOT/XOR3_39456/calib/PLAN.json",
+    "$NOISE_TREE",
+    "$REPO/research/layered-networks/specs/xor3.json",
+    "$OUTROOT/XOR3_39456/sham/N1",
+    "39456",
+    "1",
+    "seal_log=e457550b5546e72fbc72af6a3ccd4096f9e24fc9",
+    "seal_branch=evidence/campaign-v7-records-K19",
+    "overlay=config_inverter_c5.json"
+   ],
+   "cores": 1,
+   "cpu_s": 3847.9,
+   "ended": "2026-12-27T15:58:06.984427Z",
+   "outputs": {
+    "sham/N1/TRIM_ACTIONS.json": "1b9ab4e25b125c2bb9828176914d90f572d1c57a9a83f6de6079ea8193d468b6",
+    "sham/N1/noisy_record.json": "81b8bdb35a237fcd9d9c1bf3f59a33cc427e4eb90b1885903ed172b2becc9ca7",
+    "sham/N1/trace.digest.json": "014762b26c07b8fe011ca6c0cce6a539e8afb6a863eb59043e937f8f07d169dc"
+   },
+   "started": "2026-12-27T14:53:40.428968Z",
+   "status": "done",
+   "wall_s": 3866.6
+  },
+  "N2_selftrim": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/campaign-v7/arms.py",
+    "stagen",
+    "selftrim",
+    "$OUTROOT/XOR3_39456/calib/PLAN.json",
+    "$NOISE_TREE",
+    "$REPO/research/layered-networks/specs/xor3.json",
+    "$OUTROOT/XOR3_39456/selftrim/N2",
+    "39456",
+    "2",
+    "seal_log=e457550b5546e72fbc72af6a3ccd4096f9e24fc9",
+    "seal_branch=evidence/campaign-v7-records-K19",
+    "overlay=config_inverter_c5.json"
+   ],
+   "cores": 1,
+   "cpu_s": 3171.9,
+   "ended": "2026-12-27T17:44:45.402261Z",
+   "outputs": {
+    "selftrim/N2/TRIM_ACTIONS.json": "dce4ca3aac0efd3e01bb280ecf1d4244bd43b8baa0736a89a1604753d997641e",
+    "selftrim/N2/noisy_record.json": "9e1368940f8c519048e8e88e1a7dd2b1755cbe0eb0630f6489bd3821e65fd92f",
+    "selftrim/N2/trace.digest.json": "52adc649be83aca702d27d51084af50a1bd36684b72e9683e7b514010cb2ce2a"
+   },
+   "started": "2026-12-27T16:51:40.901239Z",
+   "status": "done",
+   "wall_s": 3184.5
+  },
+  "N2_sham": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/campaign-v7/arms.py",
+    "stagen",
+    "sham",
+    "$OUTROOT/XOR3_39456/calib/PLAN.json",
+    "$NOISE_TREE",
+    "$REPO/research/layered-networks/specs/xor3.json",
+    "$OUTROOT/XOR3_39456/sham/N2",
+    "39456",
+    "2",
+    "seal_log=e457550b5546e72fbc72af6a3ccd4096f9e24fc9",
+    "seal_branch=evidence/campaign-v7-records-K19",
+    "overlay=config_inverter_c5.json"
+   ],
+   "cores": 1,
+   "cpu_s": 3533.9,
+   "ended": "2026-12-27T17:50:51.402156Z",
+   "outputs": {
+    "sham/N2/TRIM_ACTIONS.json": "1b9ab4e25b125c2bb9828176914d90f572d1c57a9a83f6de6079ea8193d468b6",
+    "sham/N2/noisy_record.json": "469d7fb89cd7f1e5bf9a23cc2565a601399f8beb82f4fc1e6e674159b6f5e658",
+    "sham/N2/trace.digest.json": "dd93210ff0ac596c72d651a9ab33e33fab2ae279b61311c7d9630efb4adcd82e"
+   },
+   "started": "2026-12-27T16:51:40.901706Z",
+   "status": "done",
+   "wall_s": 3550.5
+  },
+  "calib": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/campaign-v7/arms.py",
+    "calib",
+    "$REPO/research/layered-networks/specs/xor3.json",
+    "39456",
+    "$OUTROOT/XOR3_39456/calib",
+    "overlay=config_inverter_c5.json",
+    "tau_min=1/64",
+    "single_port=1"
+   ],
+   "cores": 1,
+   "cpu_s": 10961.8,
+   "ended": "2026-12-27T11:25:30.471339Z",
+   "outputs": {
+    "calib/CALIB.json": "3c05d3a00ebd9928d6d6edf97f5d2c4d8bcd530ea0409fffe09c9615804c9b98",
+    "calib/CALIB_ACTIONS.json": "7abb39b436fc70086558a614efc37bf3552a80f93eb2327fdcdf1f4151bdc61e",
+    "calib/CELLS.json": "734248321a594aa9c4a87522aa85694d765eaeec8f98a874a37a447bff19548f",
+    "calib/PLAN.json": "ac3afb3c06c98e25f4be75d0a7f6992c5dba94728437c84e025ad0fff8a05516"
+   },
+   "started": "2026-12-27T08:22:41.513969Z",
+   "status": "done",
+   "wall_s": 10969.0
+  },
+  "deck": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/layered-networks/stage_d6.py",
+    "deck",
+    "$REPO/research/layered-networks/specs/xor3.json",
+    "$OUTROOT/XOR3_39456/deck.spice",
+    "overlay=config_inverter_c5.json"
+   ],
+   "cores": 1,
+   "cpu_s": 0.1,
+   "ended": "2026-12-27T08:16:19.334393Z",
+   "outputs": {
+    "deck.spice": "28b8df4502b93e7a73ebd3ba6553f1d60e8fb46669029e0a2db58359a7301c9e"
+   },
+   "started": "2026-12-27T08:16:19.190820Z",
+   "status": "done",
+   "wall_s": 0.1
+  },
+  "inverters": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/layered-networks/indeck_noise4.py",
+    "$KIT_TREE/research/circuit/inverter/instances",
+    "$NOISE_TREE/research/layered-networks/noise4_budget.json",
+    "$OUTROOT/XOR3_39456/inv",
+    "--deck",
+    "$OUTROOT/XOR3_39456/deck.spice",
+    "--seed",
+    "39456"
+   ],
+   "cores": 2,
+   "cpu_s": 654.0,
+   "ended": "2026-12-27T08:22:00.756702Z",
+   "outputs": {
+    "inv/K3_BUDGET.json": "be7d5f6896ac3d13ff1e98a6afac5b1fc0ba648d7ff29aa1b863f399ae3d0d79",
+    "inv/SHA256SUMS": "f815b5dd1d879cbe03f0bb3622f5a4016e8bd9663d49cf2ab6fcfc01c96e5798",
+    "inv/inverter_gate.json": "45966a467be33984867172857f29d2bd5a09c125ea58fcf8e4740021a6e94233"
+   },
+   "started": "2026-12-27T08:16:19.335016Z",
+   "status": "done",
+   "wall_s": 341.4
+  },
+  "seal_selftrim": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/layered-networks/stage_d6.py",
+    "seal",
+    "$OUTROOT/XOR3_39456/selftrim/seal",
+    "$OUTROOT/XOR3_39456/selftrim/V5"
+   ],
+   "cores": 1,
+   "cpu_s": 0.1,
+   "ended": "2026-12-27T12:26:49.285153Z",
+   "outputs": {
+    "selftrim/seal/MANIFEST.json": "5e961127ab95f2ff58ce9bf70013e85fa07f35ec8355e97cb2b0d1f5311f35d8",
+    "selftrim/seal/SHA256SUMS": "4453c7a715be6de862c1917f4deb1e649abf664b25dd7887d26d395165fb44d0"
+   },
+   "started": "2026-12-27T12:26:49.187291Z",
+   "status": "done",
+   "wall_s": 0.1
+  },
+  "seal_sham": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/layered-networks/stage_d6.py",
+    "seal",
+    "$OUTROOT/XOR3_39456/sham/seal",
+    "$OUTROOT/XOR3_39456/sham/V5"
+   ],
+   "cores": 1,
+   "cpu_s": 0.1,
+   "ended": "2026-12-27T12:42:13.789429Z",
+   "outputs": {
+    "sham/seal/MANIFEST.json": "e8c2384627dc5147d8db07f0ab0050ec320b08ab861e65f019a0529eeef1cecb",
+    "sham/seal/SHA256SUMS": "ced56655cebe32d4c3c0d60cf557a29458b8bc0c13778c78c7834d18bf0b09ce"
+   },
+   "started": "2026-12-27T12:42:13.688592Z",
+   "status": "done",
+   "wall_s": 0.1
+  },
+  "v5_selftrim": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/layered-networks/stage_d7.py",
+    "augment",
+    "$REPO/research/layered-networks/specs/xor3.json",
+    "$OUTROOT/XOR3_39456/selftrim/D",
+    "$OUTROOT/XOR3_39456/selftrim/V5",
+    "inverters=$OUTROOT/XOR3_39456/inv/inverter_gate.json"
+   ],
+   "cores": 1,
+   "cpu_s": 0.1,
+   "ended": "2026-12-27T12:26:49.126332Z",
+   "outputs": {
+    "selftrim/V5/prediction.json": "de3de4cbb311605ac5bac87d3ee6eac3c5c3261ff826b0a9dc47c6c16d9a296a"
+   },
+   "started": "2026-12-27T12:26:49.064461Z",
+   "status": "done",
+   "wall_s": 0.1
+  },
+  "v5_sham": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/layered-networks/stage_d7.py",
+    "augment",
+    "$REPO/research/layered-networks/specs/xor3.json",
+    "$OUTROOT/XOR3_39456/sham/D",
+    "$OUTROOT/XOR3_39456/sham/V5",
+    "inverters=$OUTROOT/XOR3_39456/inv/inverter_gate.json"
+   ],
+   "cores": 1,
+   "cpu_s": 0.1,
+   "ended": "2026-12-27T12:42:13.687722Z",
+   "outputs": {
+    "sham/V5/prediction.json": "081a2287ca9772beb9718168d4cb81fb86a76e168ab123a361e945e9c01cad83"
+   },
+   "started": "2026-12-27T12:42:13.599918Z",
+   "status": "done",
+   "wall_s": 0.1
+  }
+ },
+ "tag": "XOR3"
+}
