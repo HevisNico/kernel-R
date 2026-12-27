@@ -1,0 +1,51 @@
+{
+ "env_sha256": "63cf91ea65e2e7f3536517afd90f9a41f40162468df71b2d6e1656c2a7c81395",
+ "group": "XOR3",
+ "mode": "campaign",
+ "reruns": {},
+ "seed": 41982,
+ "steps": {
+  "deck": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/layered-networks/stage_d6.py",
+    "deck",
+    "$REPO/research/layered-networks/specs/xor3.json",
+    "$OUTROOT/XOR3_41982/deck.spice",
+    "overlay=config_inverter_c5.json"
+   ],
+   "cores": 1,
+   "cpu_s": 0.2,
+   "ended": "2026-12-27T08:08:22.503719Z",
+   "outputs": {
+    "deck.spice": "28b8df4502b93e7a73ebd3ba6553f1d60e8fb46669029e0a2db58359a7301c9e"
+   },
+   "started": "2026-12-27T08:08:22.270866Z",
+   "status": "done",
+   "wall_s": 0.2
+  },
+  "inverters": {
+   "argv": [
+    "$PY",
+    "-B",
+    "$REPO/research/layered-networks/indeck_noise4.py",
+    "$KIT_TREE/research/circuit/inverter/instances",
+    "$NOISE_TREE/research/layered-networks/noise4_budget.json",
+    "$OUTROOT/XOR3_41982/inv",
+    "--deck",
+    "$OUTROOT/XOR3_41982/deck.spice",
+    "--seed",
+    "41982"
+   ],
+   "cores": 2,
+   "cpu_s": 0.0,
+   "ended": "2026-12-27T08:20:42.518816Z",
+   "started": "2026-12-27T08:08:22.508996Z",
+   "status": "timeout",
+   "wall_s": 740.0,
+   "why": "more than 740 s"
+  }
+ },
+ "tag": "XOR3"
+}
