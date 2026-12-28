@@ -37,10 +37,14 @@ behaviour is proved in Lean 4 and tested in transistor-level simulation
 network learns, and later what it computes, was predicted from measurements
 of each cell alone, before the network was run. There is no chip.
 
-**Latest: campaign v6.** 168 new simulated networks learning `not x`,
-`(x0 and x1) or x2` and `x0 xor x1`, with negation made inside the network
-by its own inverter cells: **established for all three functions, without
-noise and under noise; nothing refuted** ([below](#campaign-v6-negation-and-depth)).
+**Latest: campaign v7.** 60 new XOR3 networks, each run twice on the same
+mismatch and noise: once after every cell trimmed its own margin from its
+terminal responses, once untrimmed. **The claim, that the trimmed network
+holds on all 60, is not established: 53 of 60**; untrimmed, 5 of 60, as
+announced in advance ([below](#campaign-v7-self-trim)). Before it,
+campaign v6: 168 new networks learning `not x`, `(x0 and x1) or x2` and
+`x0 xor x1`, established for all three functions, without noise and under
+noise; nothing refuted ([below](#campaign-v6-negation-and-depth)).
 
 ## Words used here
 
@@ -72,12 +76,53 @@ noise and under noise; nothing refuted** ([below](#campaign-v6-negation-and-dept
 | Networks learn monotone functions | guarded model, any depth; premises decided by proved checkers | `(A and B) or (C and D)` (campaign 6); five functions (family) | larger networks |
 | Every Boolean function, with inverter cells | guarded model, as an existence statement whose premises are shown satisfiable on NOT, AND-OR and XOR; a bridge from each measured inverter's gate | `not x`, `(x0 and x1) or x2`, `x0 xor x1`, up to three layers, nothing refuted (campaign v6) | more inputs and layers |
 | Under noise | a bounded error per read, into which the noise allowance is put | injected noise model, constants fixed in advance (campaigns 2, 3, 6, family, v6) | transistor noise ([study committed](research/network-noise-study/COMMITMENT.md)) |
-| Margin of a cell restored by a trim of its initial gain | window, counting, trimmed cells and cascades; native kernel window ([margin trim](research/margin-trim/README.md)) | ideal trim, 19 of 19 instances given room, 26 of 26 v6-differing rounds agree (development, not preregistered) ([report](research/margin-trim-sim/step2/REPORT.md)) | a trim circuit; a preregistered test |
+| Margin of a cell restored by a trim of its initial gain | window, counting, trimmed cells and cascades; native kernel window ([margin trim](research/margin-trim/README.md)) | ideal trim, 19 of 19 instances given room (development) ([report](research/margin-trim-sim/step2/REPORT.md)); a trim computed from terminal responses, preregistered: 53 of 60 XOR3 networks held without and under noise, the claim of 60 of 60 not established (campaign v7) | a trim circuit; a controller on the chip |
 | A physical cell | | one cell laid out in SKY130 with open tools | a network layout; a chip |
 
 The theorems hold under premises. The simulations do not prove those
 premises in general: each run checks them on its own records. The proved
 bridge from the analog cell model covers the rings only.
+
+## Campaign v7: self-trim
+
+Campaign v6 held under noise on only 6 of its 69 XOR3 instances: most cells
+had no room. Campaign v7 adds one thing to v6's XOR3 network, unchanged: before
+training, an external controller trims every learning cell. It probes the cell
+through its inputs, reads only whether it fires, and commands one sub-threshold
+write through the cell's own write path, centred on the window that the margin
+theorem allows. The commands are sealed and replayed at the start of every run.
+
+60 new seeds were drawn from a public drand round fixed by a dated announce
+commit. Each seed ran in two arms on the same mismatch and the same noise:
+**self-trim**, and **sham** (the same commands, every trim gate closed: v6's
+network, untrimmed). The preregistered claim was all or nothing: the
+self-trimmed network holds, without noise and in three noisy rounds, on every
+one of the 60.
+
+| | sham holds | sham fails |
+|---|---|---|
+| **self-trim holds** | 5 | **48** |
+| **self-trim fails** | 0 | 7 |
+
+- **Not established: 53 of 60.** Five failures are of the shared chain, in
+  both arms: three timeouts on one slow machine before calibration, one
+  simulator failure, one timeout on another slow machine. Two are the trim's
+  own: on one seed the trimmed cell needs one write more than its maximum (a
+  risk named in advance); on another the controller refused a trim that would
+  have crossed the threshold, as its rule requires.
+- **Every sealed self-trim run held its seal**: on the 54 seeds with a seal,
+  216 of 216 runs, without and under noise, matched every predicted letter,
+  cell bit and output. The three wrong outputs found against a seal are all
+  in the sham arm.
+- **The comparison**: 48 seeds hold trimmed and not untrimmed, 0 the reverse
+  (exact one-sided McNemar, p = 2⁻⁴⁸). The untrimmed arm held on 5 of 60, the
+  number announced before the draw. This mostly shows that the trim gives the
+  cells room, as the preregistration says.
+- **Checks**: every global check passed, every seal regenerated with the
+  pinned Lean build, the controls held, and the analysis gave the same result
+  file, byte for byte, from two fresh clones of the published branches.
+
+[Report](https://github.com/HevisNico/kernel-R/blob/98e6939bf040c8f6c7d3730476871fbeb0511b81/research/campaign-v7/REPORT.md) · [preregistration](https://github.com/HevisNico/kernel-R/blob/896bc60c4b7ff4d3aa256df9d13d9a6ae02cd3ee/research/campaign-v7/PREDICTION.md) · [results](https://github.com/HevisNico/kernel-R/blob/09091ecba17ab531f62996706c828b661f37efb6/research/campaign-v7/analysis/RESULTS.json)
 
 ## Campaign v6: negation and depth
 
@@ -264,6 +309,13 @@ out in SKY130 with open tools ([conclusion](research/sky130-layout/CONCLUSION.md
   one. A platform restart stopped three machines once; nothing was rerun,
   so 4 XOR3 instances are "not completed" without noise and 2 NOT1 under
   noise; every threshold was still met.
+- **Campaign v7.** The controller is external: the cell does not compute its
+  own trim, and calibration needs test access to every cell (an ideal
+  router). Two machines ran about twice as slow as the others; the limits
+  fixed in advance counted their four timeouts as failures. One condition
+  of the proof budget, the native form, was not met on any read group of the
+  two-port cells, in either arm, with a unit conversion the preregistration
+  calls rough; it is reported, not a gate, and no verdict depends on it.
 - **Small numbers and the draw.** Under noise, campaign v6's verdicts rest
   on 41 NOT1, 7 ANDOR3 and 6 XOR3 instances, against a threshold of 5 fixed
   in advance; campaigns 6 and family require at least 2 instances to
