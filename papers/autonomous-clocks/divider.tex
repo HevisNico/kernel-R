@@ -1,0 +1,327 @@
+\newcommand{\rtitle}{Which pulse can change the future?}
+\newcommand{\rsubject}{Alternating firings and a memory of one omitted pulse}
+\input{layout}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\newcommand{\pf}{\key{Proof.}}
+\newcommand{\note}[1]{\par{\small\itshape\color{slate}#1}\par}
+\begin{document}
+\thispagestyle{first}
+\pdfbookmark[1]{\rtitle}{opening}
+{\color{sea}\caps{Kernel R \enspace / \enspace Pulse networks}}\hfill
+{\color{slate}\small\sffamily Companion note for independent review}\par\vspace{11pt}
+{\raggedright\bfseries\color{navy}\fontsize{26}{30}\selectfont
+\rtitle\par}
+\vspace{6pt}{\large\itshape A two-cell clock and a third cell that remembers\par}
+\vspace{9pt}{\color{linec}\hrule height .9pt}\vspace{7pt}
+{\color{navy}\textbf{Kernel R}}\hfill{\color{slate}1 January 2027}\par
+\vspace{8pt}
+Remove a pulse that would have caused a firing. Give the cell
+exactly its old input from then on. It fires on the other half of
+the train indefinitely. Remove the neighbouring pulse instead.
+The dates shift a little and the old choice survives.
+
+In both experiments the gain and recovery rate have already
+reached their caps. The variable that distinguishes the two
+histories is the phase of recovery relative to the arriving pulses.
+
+\begin{center}
+\begin{tikzpicture}[x=.68cm,y=.76cm,font=\sffamily\small]
+\foreach \x in {0,...,12}{
+\node[slate] at (\x,3.55){\scriptsize\the\numexpr36+\x\relax};
+\draw[slate!23](\x,-.21)--(\x,3.16);}
+\foreach \y/\name in {3/Input,2/FIRE,1/Omit 40,0/Omit 41}{
+\node[navy,anchor=east] at (-.52,\y){\name};
+\draw[linec](-.25,\y)--(12.32,\y);}
+\foreach \x in {0,...,12}{\fill[slate](\x,3)circle(2pt);}
+\foreach \x in {0,2,...,12}{\fill[teal](\x,2)circle(3pt);\fill[teal](\x,0)circle(3pt);}
+\foreach \x in {0,2,5,7,9,11}{\fill[teal](\x,1)circle(3pt);}
+\foreach \x/\y in {4/1,5/0}{\draw[rust,thick](\x-.13,\y-.12)--(\x+.13,\y+.12)
+(\x-.13,\y+.12)--(\x+.13,\y-.12);}
+\end{tikzpicture}
+\end{center}
+\note{Columns label arriving pulses, starting at zero. Dots in the
+lower three rows indicate which pulse triggers FIRE. Crosses mark
+the sole intervention. Latencies within columns are omitted.}
+
+\key{Theorem.}A nominal R cell initially at rest receiving only
+middle-port pulses, with every gap in $[1.27,1.29]$, eventually
+fires on exactly every second pulse. The gaps may vary arbitrarily.
+The circuit needs no parity input. A second nominal cell with a
+fixed list of delayed outputs supplies such a train from one launch.
+
+\boxline{The wiring supplies a cadence. The receiving cell selects
+a phase. Even when all further learning has stopped, a single
+missing pulse can reverse that choice. This phase memory requires
+continued stimulation. A third cell can keep a different trace
+even after a pause, as shown on pages~5--6.}
+
+\pg{Where the train comes from}
+Use the nominal model in \emph{Who starts the next tick?},
+pages 2--3. The two cells start READY at rest with $b=0.08$ and
+gains $(0.3,1.2,0.3)$. Set $a=\ln4$, $Q=\ln(5/2)$ and
+\[
+ h(t)=\frac{a}{a-1/2}(e^{-t/2}-e^{-at}),\qquad 0\le t\le1 .
+\]
+This increasing function is the admitted response per unit gain.
+The threshold above rest is $0.9$. A cell still closed at arrival
+that reopens at age $z<1$ receives only $g e^{-az}h(t-z)$ up to
+expiry at age 1. After expiry the excess decays at rate $1/2$.
+
+\sect{Two cells and one launch}
+Let $T=1.28$, $P=11T=14.08$ and let $1.8h(\tau_0)=0.9$.
+Launch the source once on its three ports. Every source FIRE
+returns to those same ports at delay $P-\tau_0=13.413426749\ldots$
+and sends eleven copies to the receiver's middle port with delays
+\[
+                    1+jT,\qquad j=0,\ldots,10 .
+\]
+These are eleven permanent connections. The source reopens after
+$1+Q/0.08<12.454$ units, before its return. Its sensors leave
+its parameters unchanged. By induction the source fires every $P$,
+and successive arrivals at the receiver are exactly $T$ apart.
+
+Eleven is an odd choice on purpose. In the settled pattern the
+receiver fires six times in one group and five times in the next.
+It makes eleven firings in two source periods. The division by two
+is relative to the arriving train. Uniform spacing is convenient for
+the example. Any eleven gaps in the stated band that sum to $P$
+can be produced by changing just the eleven delays.
+
+\sect{What continues while the receiver is closed?}
+The raw sensor always returns to rest at age $1.25$, before the
+next arrival. A full MARK under protection at ages $0.02$ to
+$0.04$ raises $b$ by $0.1$ up to $1.1$. A full ERROR while open
+at ages $1.10$ to $1.25$ multiplies gain by $e^{0.6}$ up to 4.
+Both variables are monotone. Even at the cap, protection lasts
+at least $R=1+Q/1.1=1.832991574\ldots$ after FIRE.
+
+\note{Each port holds at most one pulse. The model's per-cell work
+bound evaluates to less than 241. Starting at energy 50 keeps the
+energy gate open. Fan-out and delay lines are supplied by the router.}
+
+\pg{Why alternation begins from rest}
+\pf Write $L=1.27$ and $H=1.29$. The first pulse, numbered 0,
+stays silent since $1.2h(1)<0.9$. Its ERROR raises gain to
+$g_1=1.2e^{0.6}$. For a first gap $d$ the next firing latency $u$ solves
+\[
+  1.2h(1)e^{-(d-1+u)/2}+g_1 h(u)=0.9 .
+\]
+Substitution at $d=L,H$ brackets $u$ between $0.13$ and $0.14$.
+The charge increases through this bracket. MARK is already past.
+
+\sect{Two silent inputs change the gain}
+Let $d_1,d_2,d_3$ be the gaps from pulse 1 to pulse 4, and
+$S=d_1+d_2+d_3$. The next three MARKs all occur in SLOW.
+To check this, integrate first as though closure lasted through
+all three. For $M=\ln(5/4)/0.02$ the mean age of a MARK dose is
+$\mu=0.02+1/M-0.02/(e^{0.02M}-1)$. The reopening lag at pulse 4 is
+\[
+ z_4=\frac{Q-0.08(S-1-u)-0.1(d_2+2d_3-3\mu)}{0.38}.
+\]
+The bounds give $0.839<z_4<0.871$. Also $1+u<L$, validating the
+three complete doses. No earlier pulse can still be active.
+Even at gain 4 the tail of pulse 4 stays below threshold.
+Its full ERROR raises the gain to $1.2e^{1.2}>3.98$.
+
+\sect{A finite transient}
+There must be infinitely many firings. Otherwise recovery finishes
+and an entire later pulse at this gain fires from rest or above it.
+After each FIRE the next pulse's MARK lies wholly under protection
+since $H+0.04<R$. Hence $b$ reaches $1.1$ after finitely many
+firings. Consider a FIRE after that point, at any latency in $[0,1]$.
+
+The next pulse has lag at least $z_0=R-H>0.5429$. It stays silent,
+since even its largest possible response
+$4e^{-az_0}h(1-z_0)<0.782$. If closed at the following pulse the
+lag is at most $R+1-2L<0.293$. Since
+$3.98e^{-0.293a}h(0.69-0.293)>1$, that pulse fires by age $0.69$.
+An already open cell fires at least as early. This proves eventual
+alternation, independently of any intermediate choices at expiry.\proofend
+
+\pg{Why the phase survives}
+Since $R+0.69<2L$, all further firing pulses arrive after reopening.
+The skipped pulse leaves at most $0.782 e^{-(L-1)/2}<0.684$
+above rest. At age $0.04$ the next excitation is still below
+$0.684e^{-0.02}+4h(0.04)<0.9$, and $3.98h(0.25)>0.9$.
+All following latencies lie in $I=[0.04,0.25]$.
+Now the skipped pulse has lag at most $R+0.25-L<1.10$.
+Its full ERROR brings the gain to 4 if necessary.
+
+\sect{A contraction within each phase}
+After a firing of latency $u\in I$, write $d,e$ for the next two
+gaps. Let $z=R+u-d$ and let $r$ be the residual above rest at the
+second arrival. The next firing latency $v$ is given by
+\[
+ r=4e^{-az}h(1-z)e^{-(e-1)/2},\qquad r e^{-v/2}+4h(v)=0.9 .
+\]
+The derivative of the residual with respect to $u$ is
+$-4a\exp(-e/2-(a-1/2)z)$. Since $h'$ decreases on $I$,
+implicit differentiation gives
+\[
+ 0\le \frac{\partial v}{\partial u}
+ \le \frac{4a\exp(-L/2-(a-1/2)z_0)}{4h'(0.25)-0.684/2}<0.601 .
+\]
+Thus two histories on the same phase with the same future gaps
+lose their latency difference geometrically. With $d=e=1.28$ the
+unique fixed latency is $0.075306792\ldots$ and the firing interval
+tends to $2.56$. The alternating choice is exact before convergence.
+
+\sect{Removing one arrival}
+Once alternation and both caps hold, delete one delivery. If it was the skipped
+pulse, the next pulse arrives to a recovered cell and fires from
+rest. If it was a firing pulse, the following pulse finds a recovered
+cell with at most the residual bound above. It fires as well.
+Both latencies belong to $I$. In the first case the same indices
+keep firing. In the second the choice reverses permanently under
+the common future train. Neither intervention changes either cap.
+
+\boxline{The two phases remain distinguishable in future FIRE events.
+Within either phase, the fine timing of a disturbance fades. A
+long interruption that lets the entire state relax can erase the
+phase distinction.}
+
+\pg{Can another cell keep the difference?}
+Pulse 41 would have caused no FIRE. Its tail would still have
+contributed charge. Without that charge the response to pulse 42
+is late. By pulse 44 some of the delay has already been lost.
+A third cell can detect the \emph{shortened gap} between those
+two responses. It receives no copy of pulse 41.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\sffamily\small]
+\foreach \x/\name/\sub in {0/Source/one launch,5/Receiver/alternating,10/Relay/a lasting dose}{
+\node[draw=teal,rounded corners=3pt,fill=mist,minimum width=2.7cm,minimum height=1.27cm] at (\x,0){};
+\node[navy] at (\x,.19){\bfseries\name};
+\node[slate] at (\x,-.21){\footnotesize\sub};}
+\draw[teal,->,thick](1.35,0)--(3.65,0)node[midway,above]{\scriptsize 11 delays};
+\draw[teal,->,thick](6.35,0)--(8.65,0)node[midway,above]{\scriptsize delay 1};
+\draw[navy,->](-.55,.65)to[out=130,in=50](.55,.65);
+\end{tikzpicture}
+\end{center}
+Add one wire from every receiver FIRE to the middle port of a
+third nominal cell, the relay. Use the same spacing $T=1.28$.
+Compare the intact circuit with the two single omissions.
+Only the wire into the receiver is interrupted. In all three runs
+the relay has reached $g=4$ and $b=0.68$ by source slot 26.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Omission & Receiver fires after 41 & Relay $b$ after 49 & Second probe\\\midrule
+None & 42, 44, 46, 48 & 0.68 & Silent\\
+40 & 43, 45, 47, 49 & 0.68 & Silent\\
+41 & 42, 44, 46, 48 & 0.78 & FIRE\\\bottomrule
+\end{tabular}
+\end{center}
+\note{The four displayed indices are the first four strictly after
+41. The last column is a separate intervention after recovery.}
+
+\key{Where the dose enters.}With 41 absent the receiver latencies
+at 42 and 44 are approximately $0.194794$ and $0.116408$.
+Their difference shortens the relay input gap to $2.481614$.
+The relay reopens between $0.05668$ and $0.05670$ after arrival
+at 44. The whole MARK lands under protection and raises $b$ by
+$0.1$. With 40 absent, the positive lags at 43, 45 and 47 all lie
+below $0.02$. Reopening precedes MARK. No dose is written.
+
+\boxline{One omission reverses the receiver's phase. The other
+leaves its phase intact and changes the relay's recovery rate.
+The two cells preserve different facts about the same interruption.}
+
+\pg{How to read the trace after a pause}
+\sect{Why the difference lasts}
+The independent enclosure in \texttt{trace.py} checks the three
+histories through slot 60. The receiver's last firing latency in
+each case lies in $J=[0.0752,0.0754]$. The return map on page~4
+is increasing and sends both ends of $J$ inside $J$. Subsequent
+relay gaps are therefore at least $2.56-0.0002=2.5598$.
+
+At the last relay firing the input was fully admitted, with
+latency $\lambda$ solving $4h(\lambda)=0.9$. Even for the slower
+recovery, $\lambda+1+Q/0.68<2.5598$. Each future input on this
+uniform train thus arrives at rest. Induction keeps the two
+recovery rates distinct indefinitely. This also holds during
+silence, since no pulse can then change either rate.
+
+\sect{A second experiment}
+Cut the incoming train after slot 60. Wait for the relay to return
+to rest. Send two identical pulses to its middle port separated
+by $d=1.90$. The first makes it fire at $\lambda$ in both states.
+The second arrives in SLOW. In the full MARK regime it sees lag
+\[
+  z_b(d)=\frac{Q-b(d-1-\lambda)+0.1\mu}{b+0.1}.
+\]
+It fires if $4e^{-az_b}h(1-z_b)>0.9$ and stays silent under the
+reverse strict inequality. Solving once for the critical lag
+$z_*=0.487184872\ldots$ gives the critical spacing
+\[
+ d_*(b)=1+\lambda+\frac{Q+0.1\mu-(b+0.1)z_*}{b}.
+\]
+The bounds are $1.82367<d_*(0.78)<1.82369$ and
+$1.98780<d_*(0.68)<1.98782$. Every spacing from $1.83$ to
+$1.98$ separates the states. The test itself writes another
+MARK. Readout changes the cell.
+
+\sect{What was checked}
+The interval calculation brackets each threshold and checks the
+order of reopening, MARK and ERROR. It uses outward neighbours
+with 70-digit decimal arithmetic. It refuses overlaps that would
+leave a switch undecided. The result concerns the nominal circuit
+and these interventions. The alternating theorem has a wider
+gap band. We have no such band for writing the third cell.
+
+
+\pg{What the second cell contributes}
+The receiver has no clock input labelled even or odd. It sees raw
+pulses at one port. Its own recovery determines which of those pulses
+can trigger another event. To expose the effect of this recovery,
+hold the source fixed and disable selected actuations in the receiver.
+
+\begin{center}\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+Protected MARK & Open ERROR & Observed gap in input slots\\\midrule
+Enabled & Enabled & 2\\
+Disabled & Enabled & 10\\
+Enabled & Disabled & 3\\
+Disabled & Disabled & 11\\\bottomrule
+\end{tabular}
+\end{center}
+\note{At spacing 1.28 the controls report the last twenty gaps of
+440 inputs each. Only the intact system has the preceding proof.
+The controls change actuation gates in the experiment.}
+
+\sect{How to check the claim}
+\texttt{divider.py} integrates the MARK dose up to reopening or
+saturation, applies ERROR only while READY and brackets each
+threshold crossing. It does not choose a firing parity. In the
+nominal run the first firings are at inputs $1,5,7,10,12,14,16,18$.
+Gain reaches its cap on input 9 and recovery on input 17.
+The script tests both omissions shown on page~1, three unequal
+periodic patterns and 128 further sampled trains. The inequalities
+cover the entire stated gap band. The numerical evaluations
+use floating point and are open to independent interval checking.
+
+\sect{Scope and prior work}
+Mode locking in excitable systems is well established. See
+S.~Coombes, M.~R.~Owen and G.~D.~Smith,
+\href{https://doi.org/10.1103/PhysRevE.64.041914}{\emph{Mode locking
+in a periodically forced integrate-and-fire-or-burst neuron model}}
+(2001). Our question concerns a particular
+\href{https://github.com/HevisNico/kernel-R/blob/21686dd5de822d8fa59301336fbcf14292d32349/model/CELL.md}{Kernel R cell},
+including its acquisition transient, the variable-gap guarantee
+and the distinction between two single omissions.
+
+The wiring, nominal parameters, continuous time and initial launch
+are specified. The two-cell circuit does not construct its own
+delays. The phase is a persistent binary distinction under drive.
+It gives no absolute count and does not by itself implement the
+travelling network in the main paper.
+
+\boxline{\small\textbf{Research roles and AI use.} Nicolas Breuillaud
+coordinates Kernel R. He proposed asking whether a cell could form
+a clock without a supplied counting rule. ChatGPT (OpenAI)
+developed the model and proofs, wrote the paper and code, and
+ran the checks. Independent review is welcome.}
+\end{document}

@@ -12,6 +12,8 @@ Filk, [Proper time and Minkowski structure on causal graphs](https://arxiv.org/a
 
 Here a meeting physically initiates another search in the proposed pulse network. Independent marks then give an exact probability of no meeting along a prescribed route. We ask how that probability controls readings on routes with turns. The proof uses a supplied grid and a specified mark law. No claim of priority is made.
 
+The [two-cell clock](divider.pdf) is related to mode locking in excitable systems. See Coombes, Owen and Smith, [Mode locking in a periodically forced integrate-and-fire-or-burst neuron model](https://doi.org/10.1103/PhysRevE.64.041914) (2001). The contribution proposed for review is the analysis from nominal birth in this specific model, the guarantee for varying gaps and the contrast between two neighbouring omissions. The [third cell](divider.pdf#page=5) converts a transient timing difference into a persistent change in recovery.
+
 ## Questions for review
 
 1. Does the first-return calculation continue to hold for the chosen gain and sensor dynamics throughout the stated timing window? Which inequality fails first outside it?
@@ -19,5 +21,6 @@ Here a meeting physically initiates another search in the proposed pulse network
 3. The [companion](fronts.pdf#page=3) bounds the messages needed for a deterministic comparison restricted to exits. What changes if the detector can also read a trace at another site?
 4. Does the scale condition on page 9 control the error on each piece of the path? Page 10 gives a test for any proposed weakening.
 5. Which features of the rate survive correlations in the marks or a turn rule that selects its next step from the observations?
+6. Can a different transient evade the proof of alternation with all gaps in the stated band? Does the relay retain the same contrast under perturbations of the nominal circuit?
 
-The fifth question is open here. The proofs condition on routes chosen independently of the marks.
+The fifth question and the robustness of the third cell are open here. The travelling-clock proofs condition on routes chosen independently of the marks.

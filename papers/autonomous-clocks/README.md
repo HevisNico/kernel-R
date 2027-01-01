@@ -4,11 +4,27 @@
 
 [Companion, 3 pages](fronts.pdf) · [LaTeX](fronts.tex) · **Does a tick have to leave a count?**
 
+[Companion, 7 pages](divider.pdf) · [LaTeX](divider.tex) · **Which pulse can change the future?**
+
 A pulse comes back before the cell has reopened. The main unit cannot hear it yet. The sensors can. Their response brings the reopening forward far enough for the end of that very pulse to get through.
 
 Now let a signal travel. When it meets a wave, the firing that records the meeting sends out the next pair of signals. After the launch, nobody has to read a count, test an interval or call a restart routine.
 
-The [companion](fronts.pdf) removes the extra banks. The same 36-hop example uses 8,425 cells and preserves all four tick dates. On an all-marked map, one to ten ticks can give the same final relay, date and arriving pulses. Page 3 gives the exact message size for comparing two counts at a common exit.
+The [single-layer construction](fronts.pdf) removes the extra banks. The same 36-hop example uses 8,425 cells and preserves all four tick dates. On an all-marked map, one to ten ticks can give the same final relay, date and arriving pulses. Page 3 gives the exact message size for comparing two counts at a common exit.
+
+## What would a missing pulse change?
+
+The [second companion](divider.pdf) starts with two nominal cells. After one launch, the source supplies eleven delayed deliveries per cycle. The receiver settles into firing on alternate arrivals. The proof allows every input gap to vary in the range [1.27, 1.29]. The wires supply the train. No pulse is labelled even or odd.
+
+[Pages 5–6](divider.pdf#page=5) add a third cell with just one input wire from the receiver. It never sees the omitted pulse directly.
+
+| Intervention at the receiver | Next four firing indices strictly after 41 | Relay recovery rate before the probe | Second probe pulse |
+| --- | --- | --- | --- |
+| None | 42, 44, 46, 48 | 0.68 | Silent |
+| Omit 40 | 43, 45, 47, 49 | 0.68 | Silent |
+| Omit 41 | 42, 44, 46, 48 | 0.78 | FIRE |
+
+Omitting 41 preserves the phase and changes the timing within it. One shortened gap writes a lasting dose in the relay. The table uses the nominal train at spacing 1.28. The two-pulse probe is a separate diagnostic after the train stops. It changes the state it reads.
 
 ## Read the experiment first
 
@@ -25,7 +41,7 @@ From this directory, use Python 3.10+ with assertions enabled. Keep the scripts 
 
 ```sh
 set -e
-for name in oscillator wires reunion fronts renewal paths
+for name in oscillator wires reunion fronts divider trace renewal paths
 do
     python3 -I -B "$name.py" > "actual-$name.txt"
     diff -u "$name.txt" "actual-$name.txt"
@@ -38,18 +54,20 @@ done
 | [wires.py](wires.py) | Frozen fan-out, one launch, first firings and an independent route check | [Output](wires.txt) |
 | [reunion.py](reunion.py) | Two channels and passive comparison at a common exit | [Output](reunion.txt) |
 | [fronts.py](fronts.py) | One layer, fixed wiring, symbolic cases and shared exits | [Output](fronts.txt) |
+| [divider.py](divider.py) | Acquisition, alternating phase, interventions and variable gaps | [Output](divider.txt) |
+| [trace.py](trace.py) | Independent decimal interval check of the three runs, continuation and probe thresholds | [Output](trace.txt) |
 | [renewal.py](renewal.py) | Waiting-time series and out-and-back sampling | [Output](renewal.txt) |
 | [paths.py](paths.py) | Conditional sampling on prescribed paths | [Output](paths.txt) |
 
 The last two scripts sample the probability law directly. They skip the pulse circuit.
 
-### Rebuild the paper
+### Rebuild the papers
 
 Use pdfLaTeX with the packages in [layout.tex](layout.tex) and TikZ. The figures are in the source. PDF timestamps can differ.
 
 ```sh
 set -e
-for name in paper fronts
+for name in paper fronts divider
 do
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"
