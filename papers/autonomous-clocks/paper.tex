@@ -1,0 +1,550 @@
+\input{layout}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\newcommand{\codeurl}{https://github.com/HevisNico/kernel-R/blob/21686dd5de822d8fa59301336fbcf14292d32349}
+\newcommand{\pf}{\key{Proof.}}
+\newcommand{\note}[1]{\par{\small\itshape\color{slate}#1}\par}
+\newcommand{\entry}[2]{\par\noindent\hangindent=1.65em\hangafter=1\makebox[1.65em][l]{\color{sea}\sffamily\bfseries #1}#2\par}
+\newcommand{\Prb}{\mathbb P}
+\newcommand{\eps}{\varepsilon}
+\begin{document}
+\thispagestyle{first}
+\pdfbookmark[1]{Who starts the next tick?}{opening}
+{\color{sea}\caps{Kernel R \enspace / \enspace Pulse networks}}\hfill
+{\color{slate}\small\sffamily Research note for independent review}\par\vspace{11pt}
+{\raggedright\bfseries\color{navy}\fontsize{28}{32}\selectfont
+Who starts the next tick?\par}
+\vspace{6pt}{\large\itshape A feedback cell and a travelling signal\par}
+\vspace{9pt}{\color{linec}\hrule height .9pt}\vspace{7pt}
+{\color{navy}\textbf{Kernel R}}\hfill{\color{slate}1 January 2027}\par
+\vspace{8pt}
+Suppose we remove the reader that used to count joins between two
+events. Can one firing make the next reading happen? We give two
+constructions using the nominal equations of a Kernel R cell.
+
+\key{One cell.}A pulse returns while the main unit is closed.
+Its sensors are still active. The returning pulse shortens the
+closure enough to admit its own tail. One launch then sustains
+periodic firing. Disabling that adjustment stops the loop.
+
+\key{A moving clock.}One launch sends a marker through a network
+of fresh cells. A meeting with a wave produces a tick. The very
+same firing starts the next cycle. No cell receives a distance,
+a velocity, an elapsed time or a target number of joins.
+
+\begin{center}
+\begin{tikzpicture}[x=.55cm,y=1cm,font=\sffamily\small]
+\foreach \y/\name in {1.15/A,0/B}{
+\node[navy,anchor=east] at (-.65,\y){\bfseries\name};
+\draw[slate!55](0,\y)--(20,\y);
+\foreach \x in {0,20}{\fill[navy](\x,\y)circle(2.4pt);}
+\foreach \x in {5,12,18}{\draw[teal,line width=2.2pt](\x,\y)--++(0,.37);}
+}
+\draw[rust,line width=2.2pt](7,1.15)--++(0,.37);
+\foreach \x in {0,5,7,12,18,20}{\node[slate] at (\x,-.32){\x};}
+\node[teal,anchor=west] at (20.55,1.27){4 ticks};
+\node[teal,anchor=west] at (20.55,.12){3 ticks};
+\end{tikzpicture}
+\end{center}
+\note{Sequential-bank control. Both channels start and meet together.
+The horizontal axis gives hops. The extra firing at hop 7 sends channel A
+into a new bank. An end contact distinguishes the two bank addresses.}
+
+\key{Limit.}The probability of waiting for a tick depends on a product
+of two integer increments. Under a scale separation we prove that
+calibrated ticks approach the proper time of a macroscopic path,
+including a path with a turn. Two paths converging uniformly to
+the same line can nevertheless give incompatible readings.
+
+\boxline{The two clocks solve different problems. One sustains activity in
+one cell. The other produces a statistical time along a route and consumes
+fresh cells. The model supplies physical time. We supply the wiring.}
+
+\pg{Can a pulse arrive too early and still be heard?}
+Use the nominal model [1,2], with main and auxiliary charges at rest,
+all modes READY, energy 50 and recovery rate $b_0=0.08$.
+One launch delivers a canonical pulse simultaneously to all three
+ports. Every FIRE sends the same three deliveries back at a fixed
+delay $D$. There is no further source.
+
+Write $a=\ln4$, $Q=\ln(5/2)$ and $G=0.3+1.2+0.3=1.8$. On a
+unit pulse, the READY response above rest per unit gain is
+\[
+ h(t)=\frac{a}{a-1/2}\big(e^{-t/2}-e^{-at}\big),\quad 0\le t\le1 .
+\]
+It increases throughout that interval. The first FIRE solves
+$Gh(t)=0.9$, giving $\tau_0=0.666573251$ to nine decimals.
+FAST lasts one unit. SLOW must then accumulate an integral of
+$b$ equal to $Q$ before the main charge returns to rest.
+
+\sect{The return at $D=12.30$}
+With fixed $b_0$ the main unit would reopen $1+Q/b_0-D=0.153634\ldots$
+after arrival. The three auxiliary sensors still see the pulse.
+Each enters MARK at age $0.02$ and leaves at $0.04$. Under
+protection each adds $0.1$ to $b$. With $L=\ln(5/4)/0.02$,
+the centre of mass of one MARK dose is
+\[
+ \mu=0.02+1/L-0.02/(e^{0.02L}-1).
+\]
+Integrating the new rate through reopening gives the lag
+\[
+ z=\frac{Q-b_0(D-1)+0.30\mu}{b_0+0.30}
+   =0.055734875\ldots
+\]
+This exceeds $0.04$, as required for the full doses. The pulse
+has not restarted. Its remaining response at age $t$ is
+$G e^{-az}h(t-z)$, which reaches $0.9$ at age $0.899382886$.
+
+\key{Proposition 1.}The second FIRE occurs. All subsequent
+inter-fire gaps equal $D+\tau_0$. With the MARK adjustment
+disabled the second FIRE never occurs.
+
+\pf With $b=0.38$ the next reopening precedes the next arrival.
+The entire pulse is available again. MARK finishes before FIRE
+and ERROR, from age $1.10$ to $1.25$, lies inside FAST on every
+successful read. Gains and recovery now stay fixed. With recovery
+held at $0.08$, the tail at expiry falls short of threshold.
+The current then vanishes.\proofend
+
+\pg{A threshold set by the returning signal}
+\sect{A local start condition}
+For a first return during SLOW with $D>1.5$ and all MARK doses
+complete before reopening, define
+$z_*$ by $G e^{-az_*}h(1-z_*)=0.9$. The left side decreases
+strictly with $z_*$. Thus within this regime the critical wire
+delay is
+\[
+        D_*=1+\frac{Q+0.30\mu-0.38z_*}{0.08}
+                 =12.228652515\ldots .
+\]
+Here $z_*=0.070755398\ldots$ lies past MARK. The strict sides
+of the threshold suffice. We leave equality at expiry open.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Preparation & Delay & First return & Subsequent period\\\midrule
+Nominal & 12.20 & Silent & ---\\
+Nominal & 12.30 & FIRE & 12.966573251\\
+MARK adjustment off & 12.30 & Silent & ---\\
+Already at $b=0.38$ & 12.20 & FIRE & 12.866573251\\\bottomrule
+\end{tabular}
+\end{center}
+At $12.20$ the difference between starting and continuing is
+stored in the recovery variable itself. There is no flag saying
+that an oscillation was previously present.
+
+\sect{How special is the chosen delay?}
+The script \texttt{oscillator.py} checks conservative inequalities
+for $12.29\le D\le12.32$. The nominal thresholds stay fixed.
+Allow relative changes up to ten percent in sensor gain and
+the three auxiliary rates, offsets up to $10^{-5}$ in initial
+charges, recovery and log gains, and nonbinding gain caps.
+
+Sensor crossings occur between $0.017$ and $0.023$, with MARK
+over by $0.046$. The mean dose centre lies between $0.025$ and
+$0.034$. Substitution into the lag formula bounds reopening between
+$0.0475$ and $0.0616$. Even the surviving tail fires by age $0.95$.
+ERROR remains protected. The work bound in [1] stays below 265,
+which keeps the energy gate open. All 512 sampled parameter sets
+passed ten firings. The nominal run was checked through 1,000 firings.
+
+\boxline{One launch here is one batch on three ports. A separate
+prepared example uses a single pulse on a single port at gain 2,
+$b_0=0.18$ and $D=5.94$. Silence at rest cannot start either loop.}
+
+\pg{A travelling signal that starts its next cycle}
+The second construction uses fresh cells on a directed square
+grid. Two outgoing directions are called east and north. Each
+site has a fixed turn and a fixed mark. For the random model marks occur with probability
+$p$, independently at each site. Turns are independent of marks.
+They can be chosen in advance or sampled once when the network is built.
+
+\sect{What travels on a wire?}
+There are three possible messages. Each uses its own wire. A blank
+is an actual pulse. A wave says that a mark has been reached.
+A marker is the travelling signal. Each site receives one message
+from the west and one from the south. At most one carries the marker.
+
+\begin{center}\small
+\begin{tabular}{@{}p{.28\linewidth}p{.60\linewidth}@{}}
+\toprule
+Local situation & Fixed outgoing connections\\\midrule
+No marker & Send a wave both ways if the site is marked or a wave
+arrived. Otherwise send two blanks.\\[3pt]
+Marker, no wave or mark & Send the marker along the local turn and
+a blank the other way.\\[3pt]
+Marker meets a wave or mark & Send two waves in this bank. The same
+FIRE launches two new boundaries in a fresh bank, with one marker.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A launch starts two blank boundary rays at its own position.
+One carries the marker, selected by the local turn. A boundary
+site forwards blanks along the boundary and into the interior,
+with the marker, if present, on its chosen output. Marks act
+only in the interior. Old banks continue without a marker.
+
+\sect{Who resets the clock?}
+The contact that converts an incoming marker has fixed wires to
+two boundary relays. Its FIRE is the tick. Without those wires
+the first tick is the last. Inside the patch this FIRE starts a fresh
+bank with the same marks and turns. A contact at the final hop is
+recorded even though the patch ends there.
+
+\key{No tick address.}Each site is wired to start the bank of
+its own column, regardless of the incoming bank. A meeting must
+be strictly inside both boundaries. Thus its column lies strictly
+east of the previous meeting. The bank is necessarily unused.
+The column is a label on a fixed wire. No gate computes an address.
+
+\boxline{The wiring determines what starts another cycle. It does
+not specify how many events must occur before that meeting. A variant
+with sequential banks is retained as a control on page~6.}
+
+\pg{From a local rule to a list of pulse deliveries}
+\sect{A coincidence gate using only the middle port}
+For a fresh nominal cell the first middle-port pulse stays below
+threshold since $0.1+1.2h(1)<0.77$. The subsequent ERROR phase
+adds $0.6$ to log gain. A second pulse after a gap $g\ge8$ starts
+with residual charge $r_g=1.2h(1)e^{-(g-1)/2}$ and gain $1.2e^{0.6}$.
+Its FIRE latency solves
+\[
+         r_g e^{-\tau/2}+1.2\exp(0.6)h(\tau)=0.9.
+\]
+It lies between $0.25$ and $0.46$. MARK precedes FIRE and ERROR
+is covered by FAST. Every gate sees at most two deliveries.
+
+\begin{center}
+\begin{tikzpicture}[x=1.1cm,y=.73cm,font=\sffamily\small]
+\foreach \x/\lab in {0/Blank,1/Wave,2/Marker}{
+\node[navy] at (\x,3.15){\lab};
+\node[navy,anchor=east] at (-.62,2-\x){\lab};}
+\draw[rust,thick,-{Latex}] (-.54,0)--(2.35,0);
+\draw[teal,thick,-{Latex}] (1,2.77)--(1,-.55);
+\foreach \x in {0,1,2}{\foreach \y in {0,1,2}{
+\ifnum\x=2\ifnum\y=0\else\fill[slate](\x,\y)circle(2.5pt);\fi
+\else\fill[slate](\x,\y)circle(2.5pt);\fi}}
+\fill[teal](1,0)circle(4pt);
+\draw[teal!80] (1.1,-.07)--(2.8,-.52)--(3.2,-.52);
+\node[anchor=west,navy] at (3.2,-.52){One FIRE};
+\node[anchor=west,teal] at (3.2,2.14){Wave from the south};
+\node[anchor=west,rust] at (3.2,1.28){Marker from the west};
+\node[anchor=west,slate] at (3.2,.43){Two markers cannot meet};
+\end{tikzpicture}
+\end{center}
+\note{A row and a column select one of eight cells. The same middle port
+receives both pulses at their intersection. Single hits remain silent.}
+
+Give the row delivery delay 1 and the column delay 10. Simultaneous
+parent firings give gap 9. A boundary relay receives both deliveries
+from one parent. Induction therefore gives the same hop duration
+$D_h=10+\tau(9)=10.443221046\ldots$ on all paths. The launch uses
+a single three-port batch. The circuit has no external metronome.
+
+For a finite patch, early and late inputs can move slightly. Implicit
+differentiation gives $0\le\tau'(g)<0.01$ for $g\ge8$ since
+$r_g<0.0203$ and $1.2\exp(0.6)h'(0.46)>1.14$.
+With error at most $0.005$ per wire, the maximum timing error obeys
+$E_j\le1.02(E_{j-1}+0.005)$, starting at zero. Through hop 36 this
+is below $0.266$. The gaps stay above eight, closing the induction.
+
+\boxline{The simulation receives only a fixed list of destinations and
+delays for each source. A marked site changes the routing of its
+winning cell. No new cell equation is introduced.}
+
+\pg{What the pulse experiment actually tested}
+\sect{Four ticks after one launch}
+For 36 hops, \texttt{wires.py} compiles 109,657 cells, including unused
+candidates, with 615,611 wired deliveries. Only 6,654 nonroot cells
+receive a pulse. There are 1,500 firings including the launch.
+
+\begin{center}
+\begin{tikzpicture}[x=.35cm,y=.9cm,font=\sffamily\small]
+\draw[slate!55](0,0)--(36,0);
+\foreach \x/\lab in {0/0,8/8,16/16,22/22,32/32,36/36}{
+\draw[slate!60](\x,.05)--(\x,-.08);\node[slate] at (\x,-.43){\lab};}
+\foreach \x in {8,16,22,32}{\draw[teal,line width=2pt](\x,0)--++(0,.68);}
+\fill[navy](0,0)circle(3pt);
+\node[teal] at (16,.97){Autonomous contacts};
+\end{tikzpicture}
+\end{center}
+\note{Each stroke starts the bank assigned to the local column. The run
+ends at hop 36. No further input follows the launch.}
+
+The same ticks occur with wire jitter or with sequential banks.
+Removing all marks or allowing only one direction prevents a second
+launch. A separate interval audit recovered 151 ticks in 72 more
+runs without supplying a single pulse.
+
+\key{Does the final address give the count?}Mark $(1,1),(2,2),(3,3)$.
+Route \texttt{ENENENEN} ticks at hops 2, 4 and 6. Route
+\texttt{EENNENEN} ticks at 3 and 6. Both end at the same marker
+address in column bank 3. Other cells can retain different records.
+
+\sect{Two clocks with one launch and one reunion}
+For this control alone, contacts start the next bank in sequence.
+This stores the count. One FIRE seeds two channels with separate
+cells, shared marks and prescribed turns in \texttt{reunion.py}.
+Each travels ten east and ten north steps. A alternates. B takes
+nine east steps and one north step on the way out, and the reverse
+composition on the way back. Both arrive at the same site, at
+the same nominal date.
+
+A shared port registers both signals. The hop law fixes their
+simultaneity at emission. The signals also
+select a row and a column of a passive bank comparator. Only one
+intersection fires. It physically identifies the two exits, even
+if the last step was itself a tick. The contacts have no outputs.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+Routes & Channel one & Channel two & Winning contact\\\midrule
+A and A & 4 & 4 & Same $(4,4)$\\
+A and B & 4 & 3 & Different $(4,3)$\\
+B and A & 3 & 4 & Different $(3,4)$\\\bottomrule
+\end{tabular}
+\end{center}
+These 38,403-cell runs verify the mechanism on one map.
+The ratio $3/4$ describes one random outcome.
+
+\pg{The probability that nothing has happened}
+Condition on the entire route, chosen independently of marks.
+From the last launch write $u,v$ for the numbers of east and
+north steps. Write $N$ for the waiting time in hops to the next
+tick. These symbols belong to the analysis.
+
+\key{Theorem 2.}After $n=u+v$ steps the exact survival law is
+\[
+             \boxed{\Prb(N>n\mid\text{route})=(1-p)^{uv}.}
+\]
+\pf In the bank started at the origin, the wave state at an
+interior site is the union of the two incoming wave states and
+the local mark. It is present exactly when there is a mark in
+$\{1,\ldots,u\}\times\{1,\ldots,v\}$. This follows by induction
+from the two blank boundaries. The rectangle grows along the
+route. Contact has not occurred precisely when that entire
+rectangle is empty. Its $uv$ marks are independent.\proofend
+
+The next bank investigates only sites strictly beyond the last
+contact in both directions. Its marks are fresh conditional on
+the observed route and ticks. Earlier banks may still act there.
+Their outputs cannot reach the new marker, and their untagged
+activity is never used to choose a turn.
+
+\sect{An interval from a failure to meet}
+Assign a hop scale $\eps>0$ for the analysis, with
+$\Delta t=\eps(u+v)$ and $\Delta x=\eps(u-v)$. Set
+$\rho=-\log(1-p)$ and $\kappa=\sqrt{\rho}/(2\eps)$. Then
+\[
+  -\log\Prb(N>n\mid\text{route})
+   =\rho uv
+   =\kappa^2\big((\Delta t)^2-(\Delta x)^2\big).
+\]
+The product appeared because of the number of possible sources of
+an incoming wave. The exponential comes from the probability of
+their joint absence. Neither expression is evaluated by the circuit.
+The probability is over independently prepared maps. The pulse
+evolution on one fixed map is deterministic.
+
+\boxline{The endpoints fix the probability of no tick, even on a
+bent route. They do not fix how many ticks will occur. Each actual
+meeting changes the origin of the next search.}
+
+\pg{A speed test with no programmed rate}
+Choose each turn independently, east with probability $q$ and
+north otherwise. Assume $0<q<1$. The large-scale slope is
+$\beta=2q-1$. The hop duration is common, so the ratio of
+long-run frequencies to that at $q=1/2$ is
+$R_p(q)=\E_{1/2}N/\E_q N$ by renewal. We take the long-run limit
+before reducing $p$.
+
+\key{Theorem 3.}As $p\downarrow0$,
+\[
+  \E_q N\sim\frac{\sqrt{\pi}}{2\sqrt{\rho q(1-q)}},
+  \qquad
+  \boxed{R_p(q)\longrightarrow 2\sqrt{q(1-q)}
+                       =\sqrt{1-\beta^2}.}
+\]
+\pf Put $n=\lfloor s/\sqrt\rho\rfloor$. The east fraction tends to
+$q$, so Theorem~2 gives limiting survival
+$\exp(-q(1-q)s^2)$ for $\sqrt\rho N$.
+Both direction counts exceed half their means except with
+probability at most $2\exp(-n\min(q,1-q)/8)$ by a binomial
+tail bound. Otherwise survival is bounded by
+$\exp(-\rho n^2q(1-q)/4)$. These bounds give integrable tails for
+the first two scaled moments. Integration proves the claim.\proofend
+
+The limiting ratio of the standard deviation of a waiting time to
+its mean is $\sqrt{4/\pi-1}\simeq0.523$. Individual ticks remain
+irregular. For numerical evaluation sum over all endpoint pairs
+and use the negative binomial generating function to obtain
+\[
+   \E_q N=\sum_{v\ge0}\frac{(1-q)^v}
+                  {[1-q(1-p)^v]^{v+1}}.
+\]
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Mark density & $|\beta|=0.6$ & $0.8$ & $0.9$ & No spread at $0.8$\\\midrule
+$10^{-1}$ & .74725 & .49344 & .29160 & .62791\\
+$10^{-2}$ & .78740 & .57455 & .39944 & .93483\\
+$10^{-4}$ & .79886 & .59772 & .43267 & .99929\\
+$10^{-6}$ & .79989 & .59977 & .43557 & .99999\\
+Limit & .80000 & .60000 & .43589 & 1\\\bottomrule
+\end{tabular}
+\end{center}
+\note{Rates from the series, not large pulse simulations. If marks
+cannot spread, the marker must first leave the axes, then try local
+sites. Its mean wait is $1/[q(1-q)]-1+(1-p)/p$. The effect disappears
+in the dilute limit.}
+
+\pg{Proper time along a path with turns}
+Let $x:[0,T]\to\mathbb R$ be continuous and piecewise $C^1$ with finitely many
+pieces and $|x'|\le B<1$. Approximate it by a fixed staircase of
+hops $(\eps,\pm\eps)$ independent of the marks, taking $T$ to
+be a grid date. Let $\ell$ be the maximum position error at grid
+dates. Write $K$ for the number of ticks after the initial launch.
+
+\key{Theorem 4.}Suppose $\kappa\to\infty$ and
+$\kappa(\ell+\eps)\to0$. Then, in probability,
+\[
+     \boxed{\frac{\sqrt\pi}{2\kappa}\,K
+             \ \longrightarrow\ \int_0^T\sqrt{1-x'(t)^2}\,dt .}
+\]
+No restart is made at a change in direction. The assumptions allow
+rounding the east count to within one step. They require a small hop
+relative to one tick and many ticks over the journey.
+
+\pf For two grid dates let $d$ be the square root of the difference
+of squares for the staircase, and $c$ the corresponding chord for
+$x$. Take independent $Y_i$ with $\Prb(Y_i>y)=e^{-y^2}$ for
+$y\ge0$. By Theorem~2 the successive tick dates have the law of
+the first grid crossings $\kappa d\ge Y_i$ since the previous date.
+This is a coupling for the proof.
+
+Put $b=\sqrt{1-B^2}$. Over a time span $s>0$,
+$c\ge bs$ and $|d^2-c^2|\le4s\ell$, so $|d-c|\le4\ell/b$.
+With one endpoint fixed the chord $c$ changes at rate at most
+$2/b$. Using the crossing and the preceding grid date gives
+$|c_i-Y_i/\kappa|\le(4\ell+2\eps)/b$ on every completed segment.
+
+Since $\sum_{i\le K}Y_i\le\kappa T$, the strong law gives
+$K=O(\kappa)$ under this coupling. The largest $Y_i/\kappa$
+among the first $O(\kappa)$ samples tends to zero by the tail
+bound. Thus all segment durations vanish, including the unfinished
+one by the same no-crossing bound. For $T>0$, $K\to\infty$.
+
+The total chord error is $O(\kappa(\ell+\eps))=o(1)$.
+On each smooth piece the sum of chords converges to the displayed
+integral by uniform continuity of the derivative. Segments crossing
+one of finitely many corners have vanishing total duration.
+Apply the strong law again with $\E Y_i=\sqrt\pi/2$.\proofend
+
+\note{The limit describes the smooth path resolved by the clock.
+Every microscopic hop separately has zero Lorentzian length.}
+
+\pg{Two ways of staying still}
+Let $n=2m^4$, $\eps=1/n$ and $p=1/m^2$.
+Compare two routes on $[0,1]$ that both tend uniformly to $x=0$.
+Both use exactly $m^4$ steps of each kind.
+
+\begin{center}
+\begin{tikzpicture}[x=.46cm,y=.43cm,font=\sffamily\small]
+\draw[slate!50] (0,0)--(24,0);
+\draw[slate!50] (0,-6)--(24,-6);
+\foreach \i in {0,2,...,22}{\draw[teal,line width=.85pt](\i,0)--++(1,1)--++(1,-1);}
+\foreach \i in {0,8,16}{\draw[rust,line width=1.1pt](\i,-6)--++(4,4)--++(4,-4);}
+\node[navy,anchor=west] at (24.5,.4){A};
+\node[navy,anchor=west] at (24.5,-4){B};
+\end{tikzpicture}
+\end{center}
+\note{Schematic. A changes direction every hop. B travels in longer
+blocks. The two excursions shrink in the rescaled coordinates.}
+
+\key{Route A.}Alternate east and north. The error is at most $\eps$.
+Theorem~4 gives calibrated time converging to one.
+
+\key{Route B.}Repeat $m^2$ east steps followed by $m^2$ north steps.
+The position error is only $1/(2m^2)$, but each straight block admits
+at most one tick. After that tick the newly launched marker cannot
+leave its axis until a turn. Consequently
+\[
+      K\le2m^2,\qquad
+      \frac{\sqrt\pi}{2\kappa}K=O(1/m)\longrightarrow0.
+\]
+Thus a uniform limit of positions alone cannot determine this clock.
+
+\sect{A curved route and a reunion}
+For a comparison, also round the paths $x=0.8\min(t,1-t)$
+and $x=0.8t(1-t)$ by flooring the required east count.
+All four routes start and end at the same events.
+\begin{center}\small
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+Hops & Alternating & One turn & Smooth & Blocks\\\midrule
+512 & .926 & .509 & .785 & .422\\
+8,192 & .963 & .558 & .842 & .219\\
+131,072 & .982 & .580 & .862 & .110\\
+Limit & 1 & .600 & .880 & 0\\\bottomrule
+\end{tabular}
+\end{center}
+\note{Mean calibrated times from 40 samples per entry using the exact
+survival law. The smooth limit is $(0.6+\arcsin(0.8)/0.8)/2$.
+These are compressed simulations. The full pulse tests are on page~6.}
+
+\pg{What is in the cells and what is in the wires?}
+\sect{Two different meanings of autonomy}
+In the feedback example one cell reuses its own recovery state.
+In the travelling example the firing that ends one cycle physically
+initiates the next. The operating circuit never calculates a rectangle,
+an interval length or an optimum. Its static connections implement
+the meeting rule and the handoff. The column version can generate
+a rhythm without recording the total in the occupied bank address.
+The sequential version gives a counter that can be compared at reunion.
+
+This distinction has a cost. A finite circuit eventually exhausts its
+supply of prepared cells. The present compiler reserves a number of
+cells of order $n^3$ for $n$ hops. In the column version, the number
+of potential wires into an axis relay can also grow with $n$.
+The limiting statements
+concern a family of circuits. Whether a bounded, reusable network
+can implement this travelling process is open.
+
+\sect{What is still assumed}
+The grid supplies two directions, a preferred hop schedule and the
+possibility of a finite signal cone. The wiring carries independent
+marks and a prescribed or statistically biased route. The model
+supplies time, energy and local differential equations. The derived
+statistic has a Lorentzian form in one space dimension. We have
+no demonstration that the other excitations obey the same symmetry,
+or that observers in relative motion measure the same limiting speed.
+
+\sect{Sources and scope}
+{\small\setlength{\parskip}{3pt}
+\entry{1}{Kernel R, \href{\codeurl/model/CELL.md}{The physical kernel R},
+revision \texttt{21686dd5de82}. See READY, FAST, SLOW, sensor
+phases, actuation gates and pulse tails.}
+\entry{2}{Kernel R, \href{\codeurl/proof/lean/KernelR/Hybrid.lean}{Hybrid.lean},
+lines 44--58 and 189--207. A FIRE can issue a fixed list of delayed
+deliveries. We propose new routers. The proofs here are mathematical
+arguments with numerical checks. No new Lean certification or
+transistor-level simulation is claimed.}
+\entry{3}{T. Filk, \arx{gr-qc/0102088}{Proper time and Minkowski structure
+on causal graphs}. Earlier work on clocks from interval volume.}
+\entry{4}{G. Brightwell, J. Henson and S. Surya,
+\arx{0706.0375}{A 2D model of Causal Set Quantum Gravity}.
+For the link between two orders, causal diamonds and random points.}
+\entry{5}{MIT OpenCourseWare,
+\href{https://ocw.mit.edu/courses/sts-042-einstein-oppenheimer-feynman-physics-in-the-20th-century-fall-2020/mitsts_042j_f20_lecnote_emc2.pdf}{Lecture Notes on $E=mc^2$}, p.~4.
+The comparison with special relativity uses the usual proper-time
+integral in units with limiting speed one.}
+}
+\boxline{\small\textbf{Research roles and AI use.} Nicolas Breuillaud
+coordinates Kernel R. He proposed asking whether its cells could
+produce and renew their own clock. ChatGPT (OpenAI) developed the
+models and proofs, wrote the code and text, and ran the checks.
+Independent review is welcome. No claim of priority is made.}
+\end{document}

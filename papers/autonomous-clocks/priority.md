@@ -1,0 +1,23 @@
+# Prior work and questions for review
+
+[Paper](paper.pdf) · [Reading guide](README.md) · 1 January 2027
+
+## What came before
+
+The [Kernel R cell](../../model/CELL.md) supplies a main unit, sensors, protected recovery and pulse tails. [Hybrid.lean](../../proof/lean/KernelR/Hybrid.lean#L44-L58) supplies a way to send a list of delayed deliveries. The particular networks and mathematical arguments in this directory are proposals for review.
+
+Delayed feedback in excitable systems has a substantial literature. See Schöll, Hiller, Hövel and Dahlem, [Time-delayed feedback in neurosystems](https://doi.org/10.1098/rsta.2008.0258) (2009). The narrow question here is whether the leading part of a returning R pulse can change recovery enough to admit its own tail. Pages 2–3 give a start condition for that mechanism.
+
+Filk, [Proper time and Minkowski structure on causal graphs](https://arxiv.org/abs/gr-qc/0102088), studies clocks based on interval volume. Brightwell, Henson and Surya, [A 2D model of Causal Set Quantum Gravity](https://arxiv.org/abs/0706.0375), discuss pairs of orders, random points and causal diamonds. An interval area proportional to a product of two coordinate differences is familiar in this setting.
+
+Here a meeting physically initiates another search in the proposed pulse network. Independent marks then give an exact probability of no meeting along a prescribed route. We ask how that probability controls readings on routes with turns. The proof uses a supplied grid and a specified mark law. No claim of priority is made.
+
+## Questions for review
+
+1. Does the first-return calculation continue to hold for the chosen gain and sensor dynamics throughout the stated timing window? Which inequality fails first outside it?
+2. Can a competing delivery reach a candidate that the first-firing reduction treats as silent? Check the complete fan-out, including duplicated boundary pulses.
+3. Which facts can a passive contact learn at reunion if the route has no explicit count register?
+4. Does the scale condition on page 9 control the error on each piece of the path? Page 10 gives a test for any proposed weakening.
+5. Which features of the rate survive correlations in the marks or a turn rule that selects its next step from the observations?
+
+The fifth question is open here. The proofs condition on routes chosen independently of the marks.

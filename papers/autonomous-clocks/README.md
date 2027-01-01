@@ -1,0 +1,50 @@
+# Who starts the next tick?
+
+**Kernel R** · 1 January 2027 · [Paper, 11 pages](paper.pdf) · [LaTeX](paper.tex) · [Prior work and questions for review](priority.md) · [Reproduce](#reproduce)
+
+A pulse comes back before the cell has reopened. The main unit cannot hear it yet. The sensors can. Their response brings the reopening forward far enough for the end of that very pulse to get through.
+
+Now let a signal travel. When it meets a wave, the firing that records the meeting sends out the next pair of signals. After the launch, nobody has to read a count, test an interval or call a restart routine.
+
+## Read the experiment first
+
+- [Pages 2–3](paper.pdf#page=2) give the return condition. At delay 12.30, disabling MARK leaves just the launch. At 12.20, the same loop can run once prepared and fail to start from rest.
+- [Pages 4–6](paper.pdf#page=4) follow the moving signal. On a fixed map, two paths reach the very same exit cell after three and two ticks. A separate instrument keeps the count and compares two paths on reunion.
+- [Pages 7–10](paper.pdf#page=7) derive the probability of silence and the calibrated limit. Two sequences of routes can approach the same straight line and give different readings. The scale of their excursions matters.
+- [Page 11](paper.pdf#page=11) lists the assumptions and sources.
+
+The [cell equations](../../model/CELL.md) supply continuous time and recovery. The [router interface](../../proof/lean/KernelR/Hybrid.lean#L44-L58) allows delayed deliveries. The designs here supply the wiring. The feedback cell is reusable. The moving circuit consumes fresh cells on a finite directed grid. The limit theorem concerns a calibrated statistic of this second design. The checks use analytic reductions of the cell equations. There is no new Lean proof or transistor simulation.
+
+## Reproduce
+
+From this directory, use Python 3.10+ with assertions enabled. Keep the scripts together. The reference runs used CPython 3.12.16 and the standard library. Last digits or seeded samples may vary across versions.
+
+```sh
+set -e
+for name in oscillator wires reunion renewal paths
+do
+    python3 -I -B "$name.py" > "actual-$name.txt"
+    diff -u "$name.txt" "actual-$name.txt"
+done
+```
+
+| Check | What to inspect | Reference |
+| --- | --- | --- |
+| [oscillator.py](oscillator.py) | Protected MARK doses, tail, threshold and parameter draws | [Output](oscillator.txt) |
+| [wires.py](wires.py) | Frozen fan-out, one launch, first firings and an independent route check | [Output](wires.txt) |
+| [reunion.py](reunion.py) | Two channels and passive comparison at a common exit | [Output](reunion.txt) |
+| [renewal.py](renewal.py) | Waiting-time series and out-and-back sampling | [Output](renewal.txt) |
+| [paths.py](paths.py) | Conditional sampling on prescribed paths | [Output](paths.txt) |
+
+The last two scripts sample the probability law directly. They skip the pulse circuit.
+
+### Rebuild the paper
+
+Use pdfLaTeX with the packages in [layout.tex](layout.tex) and TikZ. The figures are in the source. PDF timestamps can differ.
+
+```sh
+pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode paper.tex
+pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode paper.tex
+```
+
+**Research roles and AI use.** Nicolas Breuillaud coordinates Kernel R. He proposed asking whether its cells could produce and renew their own clock. ChatGPT (OpenAI) developed the models and proofs, wrote the paper and code, ran the checks and reviewed related work. Independent review is welcome.
