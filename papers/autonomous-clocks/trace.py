@@ -100,6 +100,48 @@ class Cell:
         self.open = self.last = self.fire = None
         self.left = Box(0)
 
+    def _mark(self, t):
+        """Reopening after a MARK starting strictly under protection."""
+        b = self.b
+        lag = self.open-t
+        assert lag > ".02"
+        if lag < ".04":
+            # The entire received part is in SLOW and below saturation.
+            assert self.fire+1 < t+D(".02") and b < 1
+            def integrated(u):
+                return b*(u+D(".02")-lag)+(u+((-M*u).exp()-1)/M)/2
+            lo, hi = D(0), D(".02")
+            for _ in range(150):
+                mid = (lo+hi)/2
+                y = integrated(Box(mid))
+                if y < 0:
+                    lo = mid
+                elif y > 0:
+                    hi = mid
+                else:
+                    break
+            assert hi-lo < D("1e-14")
+            assert integrated(Box(lo)) < 0 < integrated(Box(hi))
+            u = Box(lo, hi)
+            self.open = t+D(".02")+u
+            self.b = b+(1-(-M*u).exp())/2
+            return
+        assert lag > ".04"
+        if b > 1:
+            c, new = D("1.1")-b, D("1.1")
+        else:
+            assert b < 1
+            c, new = D(".1"), b+D(".1")
+        width = -(1-2*box(c)).ln()/M
+        mu = Box(".02")+1/M-width/((M*width).exp()-1)
+        if self.fire+1 < t+D(".02"):
+            self.open = (self.open*b+(t+mu)*c)/new
+        else:
+            assert self.fire+1 > t+D(".04")
+            self.open = self.fire+1+Q/new
+        assert self.open-t > ".04"
+        self.b = new
+
     def read(self, t):
         """One middle-port pulse. All times local to the same experiment."""
         if self.last is not None:
@@ -112,20 +154,8 @@ class Cell:
             z = Box(0)
         else:
             assert self.open > t and x < "1e-35"
-            if self.open-t < ".02" or b == D("1.1"):
-                pass
-            else:
-                assert self.open-t > ".04"
-                c = min(D(".1"), D("1.1")-b)
-                width = -(1-2*Box(c)).ln()/M
-                mu = Box(".02")+1/M-width/((M*width).exp()-1)
-                if self.fire+1 < t+D(".02"):
-                    self.open = (self.open*b+(t+mu)*c)/(b+c)
-                else:
-                    assert self.fire+1 > t+D(".04")
-                    self.open = self.fire+1+Q/(b+c)
-                assert self.open-t > ".04"
-                self.b = b+c
+            if b != D("1.1") and not self.open-t < ".02":
+                self._mark(t)
             z = self.open-t
         self.lag = z
         if z > 1:
@@ -150,11 +180,16 @@ class Cell:
         assert end < ".9"
         self.left = end
         if z < "1.10":
-            gain = g*Box(".6").exp()
-            assert gain < 4 or gain > 4
-            self.g = gain if gain < 4 else Box(4)
+            dose = Box(".6")
+        elif z > "1.25":
+            return None
         else:
-            assert z > "1.25"
+            # Reopen strictly inside ERROR. Integrate its READY suffix.
+            assert z > "1.10" and z < "1.25"
+            dose = D(".8")*((-A*(z-D("1.10"))/D(".15")).exp()-D(".25"))
+        gain = g*dose.exp()
+        assert gain < 4 or gain > 4
+        self.g = gain if gain < 4 else Box(4)
         return None
 
 
@@ -236,15 +271,20 @@ def readout():
         print(f"Critical diagnostic gap for b={b} lies in ({l},{r})")
 
 
-def main():
+def configure():
+    """Initialize model constants under the caller's decimal precision."""
     global A, Q, M
+    A = Box(4).ln()
+    Q = Box("2.5").ln()
+    M = Box("1.25").ln()/D(".02")
+
+
+def main():
     if not __debug__:
         raise RuntimeError("Enable assertions.")
     with localcontext() as ctx:
         ctx.prec = 70
-        A = Box(4).ln()
-        Q = Box("2.5").ln()
-        M = Box("1.25").ln()/D(".02")
+        configure()
         for omitted in (None, 40, 41):
             trial(omitted)
         continuation()

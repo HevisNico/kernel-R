@@ -1,0 +1,430 @@
+\newcommand{\rtitle}{What sets the pace?}
+\newcommand{\rsubject}{Duration ratios from immediate interactions of Kernel R cells}
+\input{layout}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\newcommand{\pf}{\key{Proof.}}
+\newcommand{\note}[1]{\par{\small\itshape\color{slate}#1}\par}
+\begin{document}
+\thispagestyle{first}
+\pdfbookmark[1]{\rtitle}{opening}
+{\color{sea}\caps{Kernel R \enspace / \enspace Pulse networks}}\hfill
+{\color{slate}\small\sffamily Companion note for independent review}\par\vspace{11pt}
+{\raggedright\bfseries\color{navy}\fontsize{26}{30}\selectfont
+\rtitle\par}
+\vspace{6pt}{\large\itshape Duration ratios in a network with instantaneous wires\par}
+\vspace{9pt}{\color{linec}\hrule height .9pt}\vspace{7pt}
+{\color{navy}\textbf{Kernel R}}\hfill{\color{slate}1 January 2027}\par
+\vspace{8pt}
+\newcommand{\base}{https://github.com/HevisNico/kernel-R/blob/21686dd5de822d8fa59301336fbcf14292d32349}
+
+Two rings now have the same types of cells in the same order, with the
+same connections. Each carries one circulating pulse. One takes
+$13.998038$ units to go round. The other takes $13.496170$.
+The only difference in their preparation was a wire that has since
+been removed. Its signal never caused a separate firing.
+
+\begin{center}
+\begin{tikzpicture}[x=.79cm,y=.8cm,>=Latex,font=\sffamily\small]
+\foreach \y/\name in {2.65/Before,0/During, -2.35/After}{
+\node[navy,anchor=east] at (-.7,\y){\name};
+\foreach \x in {0,2,4,6}{
+\draw[navy,->] (\x+.36,\y)--(\x+1.6,\y);}
+\foreach \x/\lab in {0/0,2/1,4/2,6/3}{
+\node[circle,draw=teal,fill=mist,text=navy,minimum size=5.8mm,inner sep=0pt] at (\x,\y){\lab};}
+\node[slate] at (8.3,\y){$\cdots$};
+\draw[navy,->](8.3,\y-.27)--(8.3,\y-.78)--(0,\y-.78)--(0,\y-.36);
+}
+\draw[rust,->,very thick](6,.37) .. controls (5.6,1.43) and (2.4,1.43) .. (2,.37);
+\node[rust,fill=white,inner sep=1pt] at (4,1.12){echo};
+\node[circle,fill=teal,text=white,minimum size=5.8mm,inner sep=0pt] at (2,-2.35){1};
+\node[navy,anchor=west] at (9,2.65){$P_0$};
+\node[navy,anchor=west] at (9,0){Cell 1 learns};
+\node[navy,anchor=west] at (9,-2.35){$0.964147\,P_0$};
+\end{tikzpicture}
+\end{center}
+\note{Each step around the ring supplies all three ports at once. The echo
+uses one port. Every delivery is due at the instant of the sending
+cell's FIRE. The omitted part of each drawing completes a ring of
+21 cells.}
+
+A second experiment connects a receiver to every third cell of the
+plain ring. It eventually fires eight times per nine arrivals. A
+further cell copies those unequal intervals. All of these events
+follow a single launch. We derive the nine from the time needed
+for the receiver to recover.
+
+\boxline{The equations supply a time scale. The wiring specifies
+who can excite whom. Neither a propagation time on an edge nor a
+target ratio is supplied. The cut is a test of what the interactions
+have already changed.}
+
+\pg{A ring with no transmission time}
+Start every cell at nominal rest, READY on all units, energy 50,
+gains $(0.3,1.2,0.3)$ and recovery rate $b=0.08$. Give cell 0
+one simultaneous batch on its three ports. Every firing sends a
+batch to the next cell, including the last to the first.
+There is no other source. Use the
+\href{\base/model/CELL.md}{R equations} and
+\href{\base/proof/lean/KernelR/Hybrid.lean}{causal router}
+with each delivery date equal to its firing date.
+
+\sect{The first duration}
+A unit pulse has current $ae^{-at}$ at age $0\le t<1$, with $a=\ln4$.
+Its response per unit gain above the main rest charge is
+\[
+ h(t)=\frac{a}{a-1/2}(e^{-t/2}-e^{-at}),\qquad 0\le t\le1 .
+\]
+This function increases on the whole interval. A fresh triplet
+fires at the unique $\tau$ satisfying
+\[
+                1.8 h(\tau)=0.9,\qquad \tau=0.666573250\ldots
+\]
+After FIRE the cell stays in FAST for one unit. SLOW then needs
+an integral $Q=\ln(5/2)$ of the recovery rate.
+At fixed $b$ the total protected duration is $R(b)=1+Q/b$.
+
+\key{Proposition 1.}The simple ring sustains a single wave from
+this launch exactly for $n\ge20$. Its period is $n\tau$.
+
+\pf The first return reaches the root $(n-1)\tau$ after its
+FIRE. Since $19\tau>R(0.08)$, for $n\ge20$ every relay is back at
+rest. MARK at pulse ages $0.02$ to $0.04$ precedes FIRE. ERROR
+at ages $1.10$ to $1.25$ lies under protection. The gains and
+recovery rate stay fixed, proving the claim by induction.
+
+For $1\le D=(n-1)\tau\le18\tau$ even three instantaneous full
+MARK increments at arrival could only raise $b$ to $0.38$.
+Reopening is at least $z=(Q-0.08(18\tau-1))/0.38$ late.
+The largest remaining excitation $1.8e^{-az}h(1-z)$ falls short
+of $0.9$. Earlier returns during FAST expire before recovery,
+or encounter an occupied input slot. No second wave starts.\proofend
+
+\note{This minimum concerns a simple ring with a single travelling
+batch. It gives no minimum for a graph with extra connections or
+prepared cells. The model's per-cell work bound is below 241.}
+
+\pg{How a silent echo changes a lap}
+Take $n=21$. Add one immediate connection from cell 3 to the
+middle port of cell 1. Whenever 1 fires, its two successors give
+it an echo exactly $d=2\tau$ later. This time is measured from the
+FIRE of 1, so it remains fixed even when 1 changes its own latency.
+The main batch returns $20\tau$ after that same FIRE.
+
+\sect{Why the echo remains silent}
+The shortest protection is $R=R(1.1)=1.832991574\ldots$.
+The echo thus arrives at least $R-d=0.499845\ldots$ before reopening.
+For lag $z$ in $[0,1)$ the response at expiry is
+$g e^{-az}h(1-z)$, decreasing in $z$. Even at gain 4 its maximum
+here is below $0.873$. For $z\ge1$ it is zero. This also verifies
+that the extra wire cannot launch another wave.
+
+\sect{Why the echo still matters}
+Each echo supplies a full protected MARK until $b$ saturates.
+Write $c=\min(0.1,1.1-b)$ for the increase. With
+$M=\ln(5/4)/0.02$ its active width and mean age are
+\[
+ w=-\ln(1-2c)/M,\qquad
+ \mu=0.02+1/M-w/(e^{Mw}-1).
+\]
+Set $c\mu=0$ at the cap. The echo arrives during SLOW.
+Integrating the rate from the end of FAST gives
+\[
+ z=\frac{Q-b(d-1)+c\mu}{b+c}.
+\]
+ERROR reaches the gain only after reopening. Its increment to
+log gain, before clipping the gain at 4, is
+\[
+ \Delta=\max\{0,\ 0.8[\exp(-a\max(0,z-1.10)/0.15)-0.25]\}.
+\]
+The fifth echo has $z\simeq1.309213$ and no exposed ERROR.
+The sixth has $z\simeq1.067689$, exposing all of it.
+The next lap is faster. On every subsequent echo $z$ decreases
+or stays fixed, so the gain reaches its cap as well.
+
+\boxline{The first five returns modify recovery. Only then can a
+return modify gain. A signal too weak to make a second FIRE
+changes the latency of the next successful input.}
+
+\pg{Remove the wire and compare the two rings}
+Let $g$ denote the echo port's gain as the echo lands and $G$
+the total gain after the updates. Its residual above rest at the
+next main batch is
+\[
+ x=g e^{-az}h(1-z)\exp(-(18\tau-1)/2)
+\]
+for $z<1$, and zero otherwise. The batch fires at latency $u$,
+where
+\[
+          x e^{-u/2}+G h(u)=0.9,\qquad P=20\tau+u.
+\]
+Throughout the experiment $0.12<u<0.668$ and $0\le x<0.004$.
+The other relays recover before each batch since
+$20\tau+0.12-\tau>R(0.08)$. At cell 1 the sensor cycles finish
+before the echo, since $u+2\tau>1.25$. Its next main batch
+arrives after its echo sensor has also recovered. This closes
+the timing argument.
+
+\key{Proposition 2.}After saturation the pulse period is exactly
+constant. If we now remove the echo wire, each subsequent lap
+with no preceding echo has $x=0$ and the new gains persist.
+
+\pf With $b=1.1$ and $g=4$, both $z=R-2\tau$ and the time
+from echo to main batch are fixed. Hence $x$ and $u$ are fixed.
+Upon removal, the main batch alone never writes MARK or ERROR,
+by the same protected windows as before. No reset of state
+accompanies the cut.\proofend
+
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+History & Final $G$ & Period & Ratio to plain ring\\\midrule
+Plain & 1.8 & 13.998038268 & 1.000000000\\
+Middle echo retained & 4.6 & 13.495459981 & 0.964096520\\
+Middle echo removed & 4.6 & 13.496170315 & 0.964147265\\
+Side echo retained & 5.5 & 13.464739694 & 0.961901906\\
+Side echo removed & 5.5 & 13.465306845 & 0.961942423\\\bottomrule
+\end{tabular}
+\end{center}
+\note{The side experiment changes only the destination port.
+Training a weaker port leaves a larger sum of unchanged gains.
+The cut runs remove the extra wire once $b$ and its gain are capped.}
+
+\boxline{All three final rings without the extra wire have identical
+connectivity. A duration ratio survives because the cells have
+different acquired states. The table compares separate histories.}
+
+\pg{Why does a receiver choose eight out of nine?}
+Return to the plain ring. Each of cells $0,3,6,\ldots,18$ also
+feeds the same middle port of a fresh receiver. Its input gap
+is $T=3\tau\simeq1.999719753$ by propagation. The same gap
+holds on every ring of $3k$ cells with $k\ge7$. The wiring chooses
+the stride three. It gives the receiver no indication of laps.
+
+\key{Theorem 3.}From nominal rest, the receiver eventually fires
+eight times per nine arrivals. Its mean interval is $9T/8$.
+Individual intervals are unequal. The result is independent of $k$.
+
+\begin{center}
+\begin{tikzpicture}[x=1.25cm,y=2.15cm,font=\sffamily\small]
+\draw[slate!45](-.25,0)--(9.3,0);
+\foreach \x/\y in {0/.19479,1/.23239,2/.28368,3/.35554,4/.46065,5/.62654,6/.93837,8/.14507,9/.19479}{
+\draw[teal,line width=1.5pt](\x,0)--(\x,\y);
+\fill[teal](\x,\y)circle(2.6pt);}
+\foreach \x in {0,...,9}{\node[slate] at (\x,-.23){\x};}
+\draw[rust,thick](6.92,-.04)--(7.08,.04)(6.92,.04)--(7.08,-.04);
+\node[rust] at (7,.36){Silent};
+\node[teal,anchor=west] at (-.2,.96){Latency after each arrival};
+\draw[slate,dashed](-.15,.19479)--(9.23,.19479);
+\end{tikzpicture}
+\end{center}
+\note{The first full response is called 0 here. Arrival 7 fails,
+arrival 8 fires early and arrival 9 repeats the state at 0.
+The dashed line is the full response latency.}
+
+\pf At the caps write $\lambda=h^{-1}(0.9/4)=0.194794320\ldots$.
+A whole pulse from rest fires at $\lambda$. An arrival after a
+firing of latency $u$ sees lag $z=\max(0,R+u-T)$. For positive
+lag the next firing, if any, has latency
+\[
+ u'=z+\phi(z),\qquad \phi(z)=h^{-1}(0.9 e^{az}/4).
+\]
+There is a unique critical lag $z_*\in(0.48718,0.48719)$
+given by $4e^{-az_*}h(1-z_*)=0.9$. A larger lag gives silence.
+We use strict inequalities throughout.
+
+From $u_0=\lambda$ the first six lags allow firing. The sixth
+is about $0.459815$ and the seventh is $0.771640$, too late.
+The failed pulse still leaves charge. The next page shows why
+this gives a full return to the initial condition.
+
+\pg{The reset happens inside the cell}
+After a miss at lag $z$ the next arrival finds a recovered cell
+with residual $r=4e^{-az}h(1-z)e^{-(T-1)/2}$.
+Its latency $v$ solves $r e^{-v/2}+4h(v)=0.9$. Here
+$v=0.145066\ldots<T-R$. Therefore the following pulse arrives
+after full recovery and starts from rest. Recovery after FIRE erases the
+previous residual. Its latency is exactly $\lambda$.
+This establishes repetition by returning to the same effective
+state. The energy reserve remains in the range where it has no
+effect on the switching law.
+
+\sect{Entry from nominal rest}
+Number receiver arrivals from zero. The first is silent. Its
+exposed ERROR multiplies the middle gain by $e^{0.6}$. The
+interval calculation in \texttt{direct.py} checks every crossing
+and exposure up to the following entry conditions.
+\begin{center}\small
+\begin{tabular}{@{}rl@{}}
+\toprule
+Arrival & Event\\\midrule
+9 & Reopening inside ERROR gives a partial gain update.\\
+11 & The gain reaches 4.\\
+18 & The rate reaches 1.1. The input fails to fire.\\
+19 & The next FIRE has latency $0.107731\ldots<T-R$.\\
+20 & The first full response of the repeating block occurs.\\
+27 & The seventh lag exceeds $z_*$.\\
+29 & Full response repeats.\\\bottomrule
+\end{tabular}
+\end{center}
+Hence nine arrivals consume $9T$ and give eight output intervals
+from one full response to the next. No address or event number
+is used in switching.\proofend
+
+\sect{A range of input gaps}
+Once the block begins at the caps, let each subsequent gap vary
+arbitrarily in $[1.999,2.003]$. The lag map increases with
+preceding latency and decreases with gap. The shortest gaps
+give a sixth lag below $0.475$, the longest give a seventh lag above
+$0.637$. After the miss, $z<0.834$, so
+$r\ge4e^{-0.834a}h(0.166)e^{-0.514}$.
+This gives $v<0.166<1.999-R$. The same pattern recurs.
+
+\note{For varying gaps the statement concerns counts. The constant
+mean interval formula uses a constant gap. This band applies to the
+established block. Acquisition from rest was checked at nominal settings.}
+
+\pg{Why a second cell can copy the whole rhythm}
+Put $C=R+\lambda\simeq2.027785895$. This one duration has
+two roles. It sets a lower bound on output spacing and a sufficient
+spacing for the next cell to copy every event.
+
+\key{Proposition 4.}Consider one active port of gain at most 4,
+with nominal pulses at least $1.25$ apart. Consecutive firings
+are at least $C$ apart. A cell at both caps with one ready port
+of gain 4 and its main charge at rest copies any such output
+with gaps strictly above $C$, adding the same $\lambda$ to
+each firing date.
+
+\pf Protection lasts at least $R$. At reopening the main unit
+starts from rest. During the next $\lambda<0.25$ units at most
+one pulse can contribute, since pulse supports have a gap of at
+least $0.25$. A surviving tail has smaller amplitude than a new
+pulse. Even a full pulse of gain 4 needs $\lambda$ units.
+Conversely the copying cell reopens in $R$ after each firing.
+Its next input therefore reaches it at rest and triggers the
+same latency. Every sensor has time to recover.\proofend
+
+\sect{A follower that also starts from rest}
+Connect the receiver directly to a third stage, another nominal
+cell on its middle port. The eight distinct intervals of the
+repeating block, rounded for display, are
+\[
+\begin{array}{rrrr}
+2.037318&2.051006&2.071585&2.104822\\
+2.165618&2.311544&3.206138&2.049448 .
+\end{array}
+\]
+The shortest exceeds $C$. The follower reaches both caps by
+receiver input 30. At input 34 it fires from a fully admitted
+pulse. The interval check verifies this finite history.
+The proposition then applies forever. Additional prepared
+followers can copy the block at any depth.
+
+\sect{What happens with the echo?}
+For the rings on page~4 the first of each group of seven gaps
+is now $2\tau+u$ and the other six are $T$. After acquisition
+the receiver misses the second arrival in each group. Its third
+response opportunity gives latency below $T-R$. The fourth
+starts from rest. The interval check finds this same reset
+in three successive settled laps, for both ports with and
+without the cut. Since the seven gaps repeat exactly and the
+receiver is at both caps, the same six responses per seven
+arrivals persist by induction.
+
+\pg{A family of ratios on the same graph}
+How long can the pattern get? Keep the graph of 21 cells and
+one receiver. To vary a single parameter, give \emph{every}
+cell the same two initial side gains $s$ and leave the middle
+gain at 1.2. The nominal example uses $s=0.3$. There are still
+no transmission delays. The gap obeys
+\[
+       (1.2+2s)h(T/3)=0.9 .
+\]
+At $s_c=(0.9/h(C/3)-1.2)/2\simeq0.295043334$ it equals $C$.
+The following family changes the initial gains outside the
+nominal birth example. It does not require tuning a wire.
+
+\key{Theorem 5.}For every sufficiently large integer $m$ there
+is a nonempty open interval of $s>s_c$ giving exactly $m+1$
+firings per $m+2$ arrivals after a finite transient.
+
+\pf Put $\delta=C-T>0$. From a full response at the caps the
+first lag is $z_1=\delta$ and subsequent lags satisfy
+\[
+ z_{j+1}=z_j+\delta+\phi(z_j)-\lambda
+                 \qquad (z_j<z_*).
+\]
+Since $\phi$ is strictly increasing with $\phi(0)=\lambda$,
+the lags grow by at least $\delta$. The first index $m$ with
+$z_m>z_*$ is finite away from threshold equalities.
+At the miss $z_m<1+R-T<0.834$ for $T\ge1.999$.
+The reset estimate on page~6 holds all the way up to $C<2.028$.
+There are $m$ initial successes, one miss and one early success.
+
+To see that no large integer is skipped, extend $\phi$ continuously
+above $z_*$ by its endpoint value for this argument only. For each
+$j$, $z_j(\delta)$ is continuous, strictly increasing from zero and
+at least $j\delta$. Its unique threshold $\delta_j$ therefore
+satisfies $\delta_j\le z_*/j$. At this threshold the next iterate
+is strictly larger. Thus $\delta_j<\delta_{j-1}$, and the interval
+$(\delta_m,\delta_{m-1})$ has first miss $m$.
+
+At $s=s_c$ the interval calculation gives both caps by arrival 18,
+a miss at 19, an early response at 20 and a full response at 21.
+All these finite decisions are strict and persist near $s_c$.
+Finally $\delta$ increases continuously and strictly with $s$.
+This realizes the intervals from the stated initial conditions.\proofend
+
+\pg{Which durations have emerged?}
+A cell's local laws already involve time. They fix the ratios
+between leak, pulse shape, recovery and sensor rates. Multiplying
+all durations by the same positive factor, with inverse scaling of
+all rates and currents, preserves each threshold event in rescaled
+time. Absolute seconds cannot be recovered from such an experiment.
+
+The three measurable distinctions here have different origins.
+
+\begin{itemize}
+\item Propagation through the same kind of cell gives a first
+latency. The graph supplies the number of relays between contacts.
+\item Different histories on the same final graph give different
+lap durations. A surviving gain change determines their ratio.
+\item The receiver's incomplete recovery sets the length of a
+pattern. A follower can use its unequal intervals without computing
+a numerical ratio.
+\end{itemize}
+
+\sect{How to reproduce the tests}
+Run \texttt{python3 -I -B direct.py} beside \texttt{trace.py}.
+The graph stores destinations and ports only. The driver advances
+by local first crossings. The interval checks use 70-digit decimal
+arithmetic and outward neighbours. They cover the exercised
+orders of MARK, ERROR, caps, pulse expiry and reopening, including
+partial exposure. Exact ties outside those cases are left open.
+The argument uses nominal parameters except for the explicit
+family on page~8. No new Lean certification or hardware
+measurement is claimed.
+
+\sect{Prior work and scope}
+{\small
+The dependence of a ring period on stage latency is familiar.
+See \href{https://www.sciencedirect.com/science/article/pii/016792609290002G}{\emph{An analytical investigation on the propagation delay in ring
+oscillators}}. For period adding in driven spiking models see
+\href{https://doi.org/10.1137/13094637X}{\emph{Border Collision
+Bifurcations of Stroboscopic Maps in Periodically Driven Spiking
+Models}}. Our questions concern the particular acquisition path,
+the silent return and the two uses of $C$ under the
+\href{\base/model/CELL.md}{Kernel R equations}, revision
+\texttt{21686dd5de82}. The new router uses the interface of
+\href{\base/proof/lean/KernelR/Hybrid.lean}{Hybrid.lean}, lines
+44--58 and 191--207. The moving grid of the main paper still
+has its original assumptions.}
+
+\boxline{\small\textbf{Research roles and AI use.} Nicolas Breuillaud
+coordinates Kernel R. He proposed asking whether duration ratios
+could arise from cell interactions alone, with no wire delays.
+ChatGPT (OpenAI) developed the constructions and proofs, wrote
+the paper and code, ran the checks and reviewed related work.
+Independent review is welcome.}
+\end{document}

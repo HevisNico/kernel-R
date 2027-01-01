@@ -6,11 +6,23 @@
 
 [Companion, 7 pages](divider.pdf) · [LaTeX](divider.tex) · **Which pulse can change the future?**
 
+[Companion, 9 pages](direct.pdf) · [LaTeX](direct.tex) · **What sets the pace?**
+
 A pulse comes back before the cell has reopened. The main unit cannot hear it yet. The sensors can. Their response brings the reopening forward far enough for the end of that very pulse to get through.
 
 Now let a signal travel. When it meets a wave, the firing that records the meeting sends out the next pair of signals. After the launch, nobody has to read a count, test an interval or call a restart routine.
 
 The [single-layer construction](fronts.pdf) removes the extra banks. The same 36-hop example uses 8,425 cells and preserves all four tick dates. On an all-marked map, one to ten ticks can give the same final relay, date and arriving pulses. Page 3 gives the exact message size for comparing two counts at a common exit.
+
+## What if every wire delivers immediately?
+
+[What sets the pace?](direct.pdf) removes transmission delays from a new ring experiment. A single batch launches the wave. The graph supplies destinations and ports. Elapsed time comes from the cell equations.
+
+- [Pages 2–4](direct.pdf#page=2) compare rings with the same final wiring. A silent echo trains one cell. Even after the echo wire is removed, a lap takes 13.496170 units instead of 13.998038 in the middle-port experiment.
+- [Pages 5–7](direct.pdf#page=5) explain why a receiver attached to every third cell gives eight firings per nine arrivals. Its **mean** interval is 9/8 of the input gap. A follower copies the unequal intervals. With the trained ring of 21 cells, the receiver settles to six firings per seven arrivals.
+- [Page 8](direct.pdf#page=8) derives a family of longer patterns on the same graph by varying the common initial side gain. The preceding experiments use nominal birth gains.
+
+These constructions assume continuous local dynamics, a power supply, the graph and one launch. The earlier moving grid still uses its specified delays.
 
 ## What would a missing pulse change?
 
@@ -41,7 +53,7 @@ From this directory, use Python 3.10+ with assertions enabled. Keep the scripts 
 
 ```sh
 set -e
-for name in oscillator wires reunion fronts divider trace renewal paths
+for name in oscillator wires reunion fronts divider trace direct renewal paths
 do
     python3 -I -B "$name.py" > "actual-$name.txt"
     diff -u "$name.txt" "actual-$name.txt"
@@ -56,6 +68,7 @@ done
 | [fronts.py](fronts.py) | One layer, fixed wiring, symbolic cases and shared exits | [Output](fronts.txt) |
 | [divider.py](divider.py) | Acquisition, alternating phase, interventions and variable gaps | [Output](divider.txt) |
 | [trace.py](trace.py) | Independent decimal interval check of the three runs, continuation and probe thresholds | [Output](trace.txt) |
+| [direct.py](direct.py) | Immediate routing, echo removal, firing ratios and transfer to a follower | [Output](direct.txt) |
 | [renewal.py](renewal.py) | Waiting-time series and out-and-back sampling | [Output](renewal.txt) |
 | [paths.py](paths.py) | Conditional sampling on prescribed paths | [Output](paths.txt) |
 
@@ -67,7 +80,7 @@ Use pdfLaTeX with the packages in [layout.tex](layout.tex) and TikZ. The figures
 
 ```sh
 set -e
-for name in paper fronts divider
+for name in paper fronts divider direct
 do
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"

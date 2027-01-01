@@ -14,6 +14,8 @@ Here a meeting physically initiates another search in the proposed pulse network
 
 The [two-cell clock](divider.pdf) is related to mode locking in excitable systems. See Coombes, Owen and Smith, [Mode locking in a periodically forced integrate-and-fire-or-burst neuron model](https://doi.org/10.1103/PhysRevE.64.041914) (2001). The contribution proposed for review is the analysis from nominal birth in this specific model, the guarantee for varying gaps and the contrast between two neighbouring omissions. The [third cell](divider.pdf#page=5) converts a transient timing difference into a persistent change in recovery.
 
+[What sets the pace?](direct.pdf) builds on two familiar ideas. The relation between stage latency and oscillation period is studied in [An analytical investigation on the propagation delay in ring oscillators](https://www.sciencedirect.com/science/article/pii/016792609290002G). Period adding in driven spiking models is studied in [Border Collision Bifurcations of Stroboscopic Maps in Periodically Driven Spiking Models](https://doi.org/10.1137/13094637X). Here an R pulse returns through other cells, every wire is immediate, and the period change can survive removal of the extra connection. The receiver proof follows the acquisition transient and identifies a spacing that also lets another cell copy the pattern.
+
 ## Questions for review
 
 1. Does the first-return calculation continue to hold for the chosen gain and sensor dynamics throughout the stated timing window? Which inequality fails first outside it?
@@ -22,5 +24,6 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 4. Does the scale condition on page 9 control the error on each piece of the path? Page 10 gives a test for any proposed weakening.
 5. Which features of the rate survive correlations in the marks or a turn rule that selects its next step from the observations?
 6. Can a different transient evade the proof of alternation with all gaps in the stated band? Does the relay retain the same contrast under perturbations of the nominal circuit?
+7. Can changing only the launch site on one fixed graph select different lasting periods from nominal rest? How large a fabrication range preserves the nine-arrival pattern from birth?
 
 The fifth question and the robustness of the third cell are open here. The travelling-clock proofs condition on routes chosen independently of the marks.
