@@ -2,9 +2,13 @@
 
 **Kernel R** · 1 January 2027 · [Paper, 11 pages](paper.pdf) · [LaTeX](paper.tex) · [Prior work and questions for review](priority.md) · [Reproduce](#reproduce)
 
+[Companion, 3 pages](fronts.pdf) · [LaTeX](fronts.tex) · **Does a tick have to leave a count?**
+
 A pulse comes back before the cell has reopened. The main unit cannot hear it yet. The sensors can. Their response brings the reopening forward far enough for the end of that very pulse to get through.
 
 Now let a signal travel. When it meets a wave, the firing that records the meeting sends out the next pair of signals. After the launch, nobody has to read a count, test an interval or call a restart routine.
+
+The [companion](fronts.pdf) removes the extra banks. The same 36-hop example uses 8,425 cells and preserves all four tick dates. On an all-marked map, one to ten ticks can give the same final relay, date and arriving pulses. Page 3 gives the exact message size for comparing two counts at a common exit.
 
 ## Read the experiment first
 
@@ -21,7 +25,7 @@ From this directory, use Python 3.10+ with assertions enabled. Keep the scripts 
 
 ```sh
 set -e
-for name in oscillator wires reunion renewal paths
+for name in oscillator wires reunion fronts renewal paths
 do
     python3 -I -B "$name.py" > "actual-$name.txt"
     diff -u "$name.txt" "actual-$name.txt"
@@ -33,6 +37,7 @@ done
 | [oscillator.py](oscillator.py) | Protected MARK doses, tail, threshold and parameter draws | [Output](oscillator.txt) |
 | [wires.py](wires.py) | Frozen fan-out, one launch, first firings and an independent route check | [Output](wires.txt) |
 | [reunion.py](reunion.py) | Two channels and passive comparison at a common exit | [Output](reunion.txt) |
+| [fronts.py](fronts.py) | One layer, fixed wiring, symbolic cases and shared exits | [Output](fronts.txt) |
 | [renewal.py](renewal.py) | Waiting-time series and out-and-back sampling | [Output](renewal.txt) |
 | [paths.py](paths.py) | Conditional sampling on prescribed paths | [Output](paths.txt) |
 
@@ -43,8 +48,12 @@ The last two scripts sample the probability law directly. They skip the pulse ci
 Use pdfLaTeX with the packages in [layout.tex](layout.tex) and TikZ. The figures are in the source. PDF timestamps can differ.
 
 ```sh
-pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode paper.tex
-pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode paper.tex
+set -e
+for name in paper fronts
+do
+    pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"
+    pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"
+done
 ```
 
 **Research roles and AI use.** Nicolas Breuillaud coordinates Kernel R. He proposed asking whether its cells could produce and renew their own clock. ChatGPT (OpenAI) developed the models and proofs, wrote the paper and code, ran the checks and reviewed related work. Independent review is welcome.

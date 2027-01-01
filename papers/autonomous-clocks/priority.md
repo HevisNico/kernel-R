@@ -16,7 +16,7 @@ Here a meeting physically initiates another search in the proposed pulse network
 
 1. Does the first-return calculation continue to hold for the chosen gain and sensor dynamics throughout the stated timing window? Which inequality fails first outside it?
 2. Can a competing delivery reach a candidate that the first-firing reduction treats as silent? Check the complete fan-out, including duplicated boundary pulses.
-3. Which facts can a passive contact learn at reunion if the route has no explicit count register?
+3. The [companion](fronts.pdf#page=3) bounds the messages needed for a deterministic comparison restricted to exits. What changes if the detector can also read a trace at another site?
 4. Does the scale condition on page 9 control the error on each piece of the path? Page 10 gives a test for any proposed weakening.
 5. Which features of the rate survive correlations in the marks or a turn rule that selects its next step from the observations?
 
