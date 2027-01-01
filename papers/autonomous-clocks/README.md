@@ -8,11 +8,24 @@
 
 [Companion, 9 pages](direct.pdf) · [LaTeX](direct.tex) · **What sets the pace?**
 
+[Companion, 11 pages](ranging.pdf) · [LaTeX](ranging.tex) · **How far is a reply?**
+
 A pulse comes back before the cell has reopened. The main unit cannot hear it yet. The sensors can. Their response brings the reopening forward far enough for the end of that very pulse to get through.
 
 Now let a signal travel. When it meets a wave, the firing that records the meeting sends out the next pair of signals. After the launch, nobody has to read a count, test an interval or call a restart routine.
 
 The [single-layer construction](fronts.pdf) removes the extra banks. The same 36-hop example uses 8,425 cells and preserves all four tick dates. On an all-marked map, one to ten ticks can give the same final relay, date and arriving pulses. Page 3 gives the exact message size for comparing two counts at a common exit.
+
+## How far is a reply?
+
+[How far is a reply?](ranging.pdf) uses three traversals. The first opens the exchange, the second writes at A and the third writes at B. The stations share no clock origin. Each reply expires while the receiving cell is closed. How much its gain changes depends on when it reopens.
+
+- [Pages 2–5](ranging.pdf#page=2) give the recording window, its inverse and four physical outputs. Four routes have the same number of relay firings and different durations.
+- [Page 6](ranging.pdf#page=6) changes the past of A’s instrument. A and B now disagree even though the actual return times are equal. [Page 7](ranging.pdf#page=7) compares journeys with no upper range setting, provided unequal arrivals have a minimum separation.
+- [Pages 8–9](ranging.pdf#page=8) give two networks with identical round trips on all six pairs. In one network the two directions around the boundary agree. In the other they differ by 0.228810. No change of clock origins removes the difference. Six pair means and three triangle differences recover the twelve directed times up to those origins.
+- [Page 10](ranging.pdf#page=10) bounds the discrete outputs for independent variations in the cells. Exact reconstruction uses the nominal analog gains and calibration after the run.
+
+Every wire delivers immediately. Each traversal uses a fresh set of cells. After subtracting the turnaround, half the round trip is a distance in units of propagation time when directed costs obey the triangle inequality. These tests assume a graph and continuous local dynamics.
 
 ## What if every wire delivers immediately?
 
@@ -53,7 +66,7 @@ From this directory, use Python 3.10+ with assertions enabled. Keep the scripts 
 
 ```sh
 set -e
-for name in oscillator wires reunion fronts divider trace direct renewal paths
+for name in oscillator wires reunion fronts divider trace direct ranging range_bounds renewal paths
 do
     python3 -I -B "$name.py" > "actual-$name.txt"
     diff -u "$name.txt" "actual-$name.txt"
@@ -69,6 +82,8 @@ done
 | [divider.py](divider.py) | Acquisition, alternating phase, interventions and variable gaps | [Output](divider.txt) |
 | [trace.py](trace.py) | Independent decimal interval check of the three runs, continuation and probe thresholds | [Output](trace.txt) |
 | [direct.py](direct.py) | Immediate routing, echo removal, firing ratios and transfer to a follower | [Output](direct.txt) |
+| [ranging.py](ranging.py) | Reciprocal records, histories, 144 comparisons, loop tests and reconstruction | [Output](ranging.txt) |
+| [range_bounds.py](range_bounds.py) | Independent interval bounds on gains and flag patterns | [Output](range_bounds.txt) |
 | [renewal.py](renewal.py) | Waiting-time series and out-and-back sampling | [Output](renewal.txt) |
 | [paths.py](paths.py) | Conditional sampling on prescribed paths | [Output](paths.txt) |
 
@@ -80,7 +95,7 @@ Use pdfLaTeX with the packages in [layout.tex](layout.tex) and TikZ. The figures
 
 ```sh
 set -e
-for name in paper fronts divider direct
+for name in paper fronts divider direct ranging
 do
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"

@@ -16,6 +16,8 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 
 [What sets the pace?](direct.pdf) builds on two familiar ideas. The relation between stage latency and oscillation period is studied in [An analytical investigation on the propagation delay in ring oscillators](https://www.sciencedirect.com/science/article/pii/016792609290002G). Period adding in driven spiking models is studied in [Border Collision Bifurcations of Stroboscopic Maps in Periodically Driven Spiking Models](https://doi.org/10.1137/13094637X). Here an R pulse returns through other cells, every wire is immediate, and the period change can survive removal of the extra connection. The receiver proof follows the acquisition transient and identifies a spacing that also lets another cell copy the pattern.
 
+[How far is a reply?](ranging.pdf) uses the familiar convention of half the round-trip travel time after subtracting the local turnaround. See Perlick, [On the radar method in general-relativistic spacetimes](https://arxiv.org/abs/0708.0170), and Minguzzi, [Synchronization of clocks in relativity theory and computer science](https://arxiv.org/abs/1009.3005). The reconstruction on a spanning tree uses elementary potential differences. The specific question is how a closed R cell can store a duration and how other cells can read enough of it to distinguish two networks that agree on all pairs. Page 6 shows why the past of the measuring cell matters.
+
 ## Questions for review
 
 1. Does the first-return calculation continue to hold for the chosen gain and sensor dynamics throughout the stated timing window? Which inequality fails first outside it?
@@ -25,5 +27,7 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 5. Which features of the rate survive correlations in the marks or a turn rule that selects its next step from the observations?
 6. Can a different transient evade the proof of alternation with all gaps in the stated band? Does the relay retain the same contrast under perturbations of the nominal circuit?
 7. Can changing only the launch site on one fixed graph select different lasting periods from nominal rest? How large a fabrication range preserves the nine-arrival pattern from birth?
+8. Can both stations renew their records and use the same physical links again without outside rearming? How does repeated contact affect the measured difference around a loop?
+9. If local rates also differ, which combinations of returns and loops can distinguish a change of rate from a change of route?
 
 The fifth question and the robustness of the third cell are open here. The travelling-clock proofs condition on routes chosen independently of the marks.
