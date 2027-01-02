@@ -1,0 +1,561 @@
+\newcommand{\rtitle}{Was it the clock or the journey?}
+\newcommand{\rsubject}{Learning to distinguish a change of period from a change of travel time}
+\input{layout}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\newcommand{\pf}{\key{Proof.}}
+\newcommand{\note}[1]{\par{\small\itshape\color{slate}#1}\par}
+\newcommand{\base}{https://github.com/HevisNico/kernel-R/blob/21686dd5de822d8fa59301336fbcf14292d32349}
+\newcommand{\datehere}{2 January 2027}
+\renewcommand{\ft}{\fancyfoot[L]{\color{slate}\sffamily\footnotesize Kernel R \enspace / \enspace \datehere}
+\fancyfoot[R]{\color{navy}\sffamily\footnotesize\bfseries\thepage}}
+\ft
+\begin{document}
+\thispagestyle{first}
+\pdfbookmark[1]{\rtitle}{opening}
+{\color{sea}\caps{Kernel R \enspace / \enspace Pulse networks}}\hfill
+{\color{slate}\small\sffamily Companion note for independent review}\par\vspace{11pt}
+{\raggedright\bfseries\color{navy}\fontsize{25}{30}\selectfont
+\rtitle\par}
+\vspace{6pt}{\large\itshape What a third arrival can tell a cell\par}
+\vspace{9pt}{\color{linec}\hrule height .9pt}\vspace{7pt}
+{\color{navy}\textbf{Kernel R}}\hfill{\color{slate}\datehere}\par
+\vspace{8pt}
+The second pulse arrives early. In one experiment a clock cell
+has learned to fire sooner. In another the clock is unchanged.
+A relay has learned between the two journeys.
+
+The first two arrivals coincide exactly. Even a receiver with
+unlimited precision must give the same answer so far.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\sffamily\small]
+\foreach \x/\lab in {0/First,3.55/Second,8.2/Third}
+\node[navy] at (\x,.65){\lab};
+\foreach \y/\name/\col/\last/\value in {0/Clock/teal/7.55/27.678492,-1.25/Relay/rust/8.85/27.837285}{
+\node[anchor=east,navy] at (-.5,\y){\name};
+\draw[linec,thick](-.3,\y)--(9.4,\y);
+\foreach \x in {0,3.55,\last}{
+\draw[\col,line width=1.6pt](\x,\y-.08)--(\x,\y+.32);}
+\node[\col,below] at (\last,\y-.08){\value};}
+\foreach \x/\val in {0/0,3.55/13.839246}{
+\draw[slate!45,dashed](\x,-.1)--(\x,-.92);
+\node[slate,below] at (\x,-1.33){\val};}
+\draw[navy,<->](7.55,.42)--(8.85,.42);
+\end{tikzpicture}
+\end{center}
+\note{Elapsed times from the first arrival. The separation on
+the right is enlarged. Neither train carries a date.}
+
+At the third arrival the histories separate. We give a circuit
+that keeps the answer on a single side port. We also give a
+bound on how long this ambiguity can last when a journey can
+change by a limited amount.
+
+We then let two stations keep running. Each clock sends a pulse
+round the same circuit on every lap. The cells that read the
+returns learn as well. After a finite transient, two local
+records distinguish all four choices of clock and route history
+in that experiment.
+
+\boxline{The same silent learning rule acts inside the clock,
+along the route and in the receiver. Its location can be
+undecidable from one interval. Repetition can reveal it.}
+
+\pg{One cell, two ways to shorten an interval}
+All experiments start from the nominal
+\href{\base/model/CELL.md}{R cell} at rest, READY throughout,
+with energy 50. Its three gains are $(0.3,1.2,0.3)$.
+Call the ports left, middle and right. Every wire delivers at
+the firing instant. A triplet excites all three ports at once.
+
+\sect{Admission}
+Write $a=\ln4$, $Q=\ln(5/2)$ and $H=h(1)$. A pulse supplies
+current $ae^{-at}$ for $0\le t<1$. With admission open, initial
+excess charge $x$ and combined gain $G$, the excess at age $t$ is
+\[
+ x e^{-t/2}+G h(t),\qquad h(t)=
+ \frac{a}{a-1/2}(e^{-t/2}-e^{-at}).
+\]
+Denote its first crossing of $0.9$ by $U(G,x)$ when it exists,
+and write $U(G)=U(G,0)$. A nominal triplet fires at
+$\tau=U(1.8)\simeq0.666573251$.
+After FIRE the main unit stays protected for $R(b)=1+Q/b$
+at constant recovery rate $b$, initially $0.08$. It reopens at rest.
+
+\sect{A contact can change the next response}
+The sensors receive even a protected pulse. MARK at ages
+$0.02$ to $0.04$ raises $b$ by $0.1$ per fully protected dose,
+up to $1.1$. ERROR at ages $1.10$ to $1.25$ adds $0.6$ to
+the log gain of an exposed port if fully open, with gain cap 4.
+A successful triplet from rest in our circuits fires after MARK
+and blocks ERROR. An isolated side pulse from nominal rest is
+silent and multiplies that gain by $e^{0.6}$.
+
+\key{Lemma 1.}After that dose and a clearing FIRE, a recovered
+triplet at this cell has latency
+\[
+    u=U(1.5+0.3e^{0.6})\simeq0.507781231,\qquad
+    \delta=\tau-u\simeq0.158792020.
+\]
+\pf The clearing FIRE removes the old excess. The two other
+gains are unchanged. Subsequent isolated triplets have protected
+ERROR, so the latency repeats.\proofend
+
+\note{The first triplet after a silent contact may still see a
+residual. We calculate it separately. The examples below use
+nominal parameters. The separation margins are local to the
+stated regimes.}
+
+\pg{Two different causes, exactly the same arrivals}
+A tap on a ring of 21 cells sends a triplet to the same relay on
+every lap. The receiver sees only the relay output and a
+one-time copy of its first pulse. Let $P=21\tau$.
+
+\key{Proposition 2.}One can give the receiver identical first
+and second arrivals from the same launch date with periods
+$P-\delta$ and $P$. The third arrivals differ by $\delta$.
+
+\pf Before the ring runs, connect two blocks in series. Each is
+three ordinary relays followed by a terminal. The last terminal
+is the ring tap. Exactly one terminal also gets a left pulse at
+the input of its block. Its first latency at the main batch is
+\[
+       u_*=U(1.5+0.3e^{0.6},\,0.3H e^{-(3\tau-1)/2}).
+\]
+In either order the tap first fires at $7\tau+u_*$ after launch
+FIRE. A copy of the tap with the same initial inputs and no
+feedback reproduces just this event. A fresh ordinary relay on
+the copy supplies the receiver's start signal.
+
+\sect{Change the clock}
+Put the weak contact in block two. Twenty ordinary relays bring
+the tap its next input. Its period is $P-\delta$. The link fires
+at $\tau$ on every pass. All ordinary cells recover since
+$P-\delta-\tau>R(0.08)$.
+
+\sect{Change the link}
+Put the weak contact in block one. The tap now has period $P$.
+From its one-time copy send a triplet through 16 ordinary relays
+and a terminal. Give this terminal a middle contact from relay 13.
+Its latency at the triplet is
+\[
+  w=U(0.6+1.2e^{0.6},\,1.2H e^{-(3\tau-1)/2})
+     \simeq0.157476371 .
+\]
+Send its output to the left port of the link. This arrives
+$d=15\tau+w$ after the first link FIRE. Page~4 verifies that it
+expires and writes exactly one dose. The link's latencies are
+$\tau,u,u,\ldots$ with no surviving tail. Thus the intervals
+are $P-\delta,P,\ldots$ against $P-\delta,P-\delta,\ldots$
+in the clock case.\proofend
+
+\note{The copy is an explicit start channel. The two identical
+start signals give the receiver no indication of which contact
+was selected. The hidden preparatory branches are outside its inputs.}
+
+\pg{Keeping the answer to the third pulse}
+For a single contact $D$ after a nominal FIRE during slow
+recovery, put $M=\ln(5/4)/0.02$ and
+$\mu=0.02+1/M-0.02/(e^{0.02M}-1)$. A complete MARK has
+mean age $\mu$. Integrating the recovery rate gives the lag
+between contact and reopening
+\[
+            z(D)=\frac{Q-0.08(D-1)+0.1\mu}{0.18}.
+\]
+At $d$ on page~3 it is $1.037598$. The current has expired.
+All of ERROR is exposed. For $z>1$ the exposed log dose is
+\[
+ F(z)=0.8\max\{0,\exp[-a\max(0,z-1.10)/0.15]-0.25\}.
+\]
+
+\sect{The receiver}
+From the start copy run 27 ordinary relays and the special
+terminal of page~3, with its earlier middle contact from relay 24.
+Its triplet arms a writer W. Set the first arrival to zero.
+W fires at $s=28\tau+w$ and sends a middle pulse to a new cell L.
+
+Feed the incoming train to two fresh cells in series, each
+through the middle port. Each misses its first input. The first
+FIRE of the second cell therefore comes from arrival three.
+Call its date $r$. Deliver it immediately to W's middle port
+and to a branch of three ordinary relays ending on the same port.
+The lag lies in $(1,1.30)$. The first contact stores $g=1.2e^{F(z(r-s))}$. At age $3\tau$ after this contact the sensor and main unit have both
+recovered. The second fires W exactly when $gH>0.9$.
+
+\begin{center}\small
+\begin{tabular}{@{}llrrcc@{}}
+\toprule
+Faster clock & Shorter link & $r-s$ & $g$ & W fires again & L left gain\\\midrule
+No & No  & 10.076912 & 2.186543 & Yes & 0.300000\\
+No & Yes & 9.918120 & 1.679015 & Yes & 0.300000\\
+Yes & No & 9.759271 & 1.298729 & No & 0.546636\\
+Yes & Yes & 9.600479 & 1.200000 & No & 0.546636\\\bottomrule
+\end{tabular}
+\end{center}
+A second W firing makes L fire. Send a single left pulse to L
+from the start copy through 50 relays. Its ERROR is protected if
+L fired and fully open otherwise. The side dose ends before the fourth arrival. All later inputs
+to L use the middle port. Its left gain keeps the decision.
+
+\note{After a silent middle pulse the next latency at gap $t$ is $V(t)=U(1.2e^{0.6},1.2H e^{-(t-1)/2})$.
+With arrivals $0,B_1,B_2$, put $l_1=B_1+V(B_1)$ and
+$l_2=B_2+U(1.2e^{0.6})$. Then $r=l_2+V(l_2-l_1)$.
+The tests check the residuals and the protection of L.}
+
+\pg{How long can the ambiguity last?}
+Let a periodic source have period $P$ in a common analytical
+unit. Its $k$th signal takes time $d_k$ to arrive. Assume
+ordered delivery, with no losses or duplications. The receiver
+observes $B_k=t_0+kP+d_k$. Thus
+\[
+        \overline B_N=\frac{B_N-B_0}{N}
+                 =P+\frac{d_N-d_0}{N}.
+\]
+Only the endpoints of the delay sequence enter the error.
+
+\key{Proposition 3.}Suppose $-W\le d_N-d_0\le V$ with
+$W,V\ge0$. Two candidate periods a distance $\delta$ apart
+can always be separated from $N$ received gaps if
+\[
+                       N\delta>W+V .
+\]
+This bound is sharp for positive, otherwise unrestricted path
+times subject to those displacement bounds.
+
+\pf The allowed interval for the period is
+$[\overline B_N-V/N,\overline B_N+W/N]$. At or below the
+bound choose a common positive mean $m$ in the intersection of
+the two possible arrival-mean intervals. For each candidate
+choose $d_k=d_0+k(m-P)$ for $0\le k\le N$, with a common
+sufficiently large $d_0$. These costs meet the bounds, stay
+positive and give the very same arrivals, including every
+intermediate one.\proofend
+
+\sect{Why three arrivals here}
+For a permanent shortening of at most $\delta$ with no
+lengthening, $W=\delta$ and $V=0$. One gap may tie.
+Two must separate the candidates. Pages~3--4 exhibit the tie
+inside Kernel R and a physical decision for the four specified
+histories. The general upper bound assumes access to exact
+arrival intervals. The two-cell cascade alone never computes
+their mean.
+
+\sect{When repetition fails}
+Bounded travel times imply $\overline B_N\to P$. More generally
+it suffices that $d_N-d_0=o(N)$. With no control on drift, a
+shorter period and a linearly growing journey can give the same
+entire train as a longer period and a fixed journey. That last
+example belongs to the observation model. It makes no claim
+about a particular finite R network.
+
+\boxline{The number three comes from a comparison between the
+possible change in one journey and the separation of two clock
+periods. It has no universal status.}
+
+\pg{Let both stations keep running}
+The second experiment continually reuses its clock, its outward
+and return relays, and its readers. A tap at cell 0 on a ring of
+21 sends a triplet down a line of 18 cells. Cell 9 is at the far
+station. It forwards immediately. The last cell is back at the
+sender. Every traversal uses the same cells.
+
+\begin{center}
+\begin{tikzpicture}[>=Latex,font=\sffamily\small,x=1cm,y=1cm]
+\foreach \x/\lab/\name in {0/0/k,5/15/i,8.5/18/j}{
+\node[draw=navy,fill=mist,text=navy,minimum size=7.5mm,circle] (\name) at (\x,0){\lab};}
+\draw[teal,->,thick](k)--node[above]{15 steps}(i);
+\draw[teal,->,thick](i)--node[above]{3 steps}(j);
+\draw[teal,->,thick](j.north)--++(0,.62)-|node[pos=.25,above]{3 steps}(k.north);
+\node[draw=navy,fill=mist,text=navy,rounded corners=2pt] (b) at (4.25,-1.65){Far station};
+\node[draw=rust,text=rust,circle,minimum size=7.5mm] (r) at (8.5,-1.65){R};
+\draw[navy,->,thick](k.south) |-node[pos=.65,below]{9 steps}(b);
+\draw[navy,->,thick](b)--node[below]{9 steps}(r);
+\node[navy,anchor=west] at (9.1,0){Clock};
+\node[rust,anchor=west] at (9.1,-1.65){Return};
+\end{tikzpicture}
+\end{center}
+\note{A step uses the response time of a cell. R is the
+eighteenth relay of the path. Only cell 0 and R can receive
+preparatory contacts. The other station has a separate circuit
+of the same form for journeys in the other direction.}
+
+\sect{Four launch sites on one fixed graph}
+Each site starts a chain of 18 relays. Its end excites cell 0.
+The chosen site determines whether the launch, relay 6 and
+relay 12 also contact cell 0, R, both or neither. At a selected
+cell the first two contacts excite both side ports, the last
+only the middle. Each is silent. The steady triplet gain and
+latency at such a cell become
+\[
+ G=0.6e^{1.2}+1.2e^{0.6},\qquad f=U(G)\simeq0.184729289 .
+\]
+Indeed the successive new peak contributions are
+$0.6H,0.6e^{0.6}H,1.2H$. Adding the preceding decaying tail
+at each arrival still gives less than $0.9$. Each complete
+ERROR therefore contributes a full dose.
+
+Put $\epsilon=\tau-f$. For launch bits $c,l\in\{0,1\}$
+marking preparation of clock and line respectively, the period
+and settled return time are
+\[
+             P_c=21\tau-c\epsilon,\qquad
+             D_l=18\tau-l\epsilon .
+\]
+The first return can be earlier by less than $0.001$ from the
+last preparatory tail. Every clearing FIRE removes the old excess.
+Since $P_c-\tau>R(0.08)$, all later batches enter recovered cells.
+
+\pg{What the return tells the clock}
+A reader is a fresh nominal R cell with two sources connected to
+its middle port. The first sends at the clock tap. The other
+sends at R. On a settled lap the input gaps alternate between
+$D_l$ and $P_c-D_l$. A word gives the responses to tap and
+return, in that order. A one is a FIRE.
+
+\begin{center}\small
+\begin{tabular}{@{}ccrrrrc@{}}
+\toprule
+$c$&$l$& $P_c$ & $D_l$ & $P_c-D_l$ & $D_l/P_c$ & Word\\\midrule
+0&0&13.998038&11.998319&1.999720&0.857143&11\\
+0&1&13.998038&11.516475&2.481564&0.822721&11\\
+1&0&13.516194&11.998319&1.517876&0.887699&01\\
+1&1&13.516194&11.516475&1.999720&0.852050&11\\\bottomrule
+\end{tabular}
+\end{center}
+Notice the first and last rows. The difference is identical,
+although the fraction of a lap is different. The reader does
+not divide. Even perfect knowledge of this difference would
+lose a common additive change.
+
+\sect{Two more comparisons using existing taps}
+Feed a clock reader from ring cells 0 and 18. Feed a path
+reader from ring cell 15 and the returning cell R. The short
+gaps in these two comparisons are respectively
+\[
+           P_c-18\tau=3\tau-c\epsilon,\qquad
+           D_l-15\tau=3\tau-l\epsilon .
+\]
+Both now ask the same question about a different part of
+the circuit. These particular internal references are supplied
+by the wiring.
+
+\begin{center}\small
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Clock prepared & Line prepared & Joint & Clock & Path\\\midrule
+No & No & 11 & 11 & 11\\
+No & Yes & 11 & 11 & 10\\
+Yes & No & 01 & 01 & 11\\
+Yes & Yes & 11 & 01 & 10\\\bottomrule
+\end{tabular}
+\end{center}
+The clock reader meets its short gap across a lap boundary.
+The path reader meets it within the lap. This reverses the
+position of the missing firing.
+
+\boxline{The first reader can change its answer when only the
+clock changes. The two additional readers distinguish all four
+histories, even when the changes cancel in the first comparison.}
+
+\pg{Why these words persist}
+\key{Theorem 4.}From nominal rest, all twelve words on page~7
+hold on every lap from index 12 onward, numbering the first
+lap zero. Two additional nominal cells retain separate physical
+records of the clock and path choices.
+
+\pf The finite entry calculation is given in \texttt{pace.py}.
+For each arrival it encloses the charge, MARK dose, reopening,
+first crossing and any exposed ERROR. At lap 12 the readers
+have gain 4 and $b=1.1$, except the joint reader in row two
+with $b=0.78$. Its short gap $4\tau-f$ already exceeds
+$R(0.78)+0.195$. Both responses there are fully open forever.
+
+For all other readers, take the input following the long gap.
+That gap exceeds 11.5. Even after a miss the residual is below
+$0.9e^{-5.25}<0.00473$. Thus the latency $v$ lies in
+$(0.193,0.195)$ by the crossing equation. This firing clears
+the residual. If the short gap is $s$, the next reopening lag
+is $z=R(1.1)+v-s$. The excess at pulse expiry on the open
+trajectory is
+\[
+                 4 e^{-az}h(1-z).
+\]
+For $s=3\tau$ the lag lies in $(0.026,0.029)$ and the excess
+exceeds $0.9$. For $s=2\tau+f$ the lag lies in $(0.507,0.511)$
+and the excess falls short. The caps cannot change. This proves
+the continuing response by induction.
+
+\sect{A record that needs no counter}
+Each reader drives a witness on its middle port. For the clock
+and path readers the recovery rates after processing lap 12 are
+\begin{center}\small
+\begin{tabular}{@{}crr@{}}
+\toprule
+Launch & Clock witness & Path witness\\\midrule
+00&0.68&0.78\\
+01&0.68&0.08\\
+10&0.08&0.78\\
+11&0.08&0.18\\\bottomrule
+\end{tabular}
+\end{center}
+High values cannot decrease. In the low cases the witness
+fires with gain above 2.18. Its inputs are now separated by
+at least $P_c-0.002>R(0.08)+1$. Each arrives fully open,
+so $b$ stays low. Hence the bands $b\le0.18$ and $b\ge0.68$
+remain disjoint. The cells never test a numerical band.\proofend
+
+\pg{Can another station recognize the unit?}
+The outward nine relays in the running experiment are ordinary.
+At B they deliver A's sequence translated by exactly $9\tau$.
+From that point an extra line of 18 ordinary cells and a middle
+port receiving both ends reproduce A's clock reader at B. Its
+witness also reproduces A's band, irrespective of B's period.
+All extra cells recover between inputs on the line. The proof
+is translation of the entire input history, including acquisition.
+
+Run the mirror experiment on separate lanes. Each station can
+now carry three local records giving its own clock class, the
+other clock class and its own return class. The simulation tests
+the sixteen joint choices on one graph. B starts five ordinary
+steps later in the test. No decision uses this difference.
+
+\sect{Two values for the same journey}
+Prepare only A's clock. Leave the two paths ordinary. Both
+directions of both experiments take nine relay latencies each.
+In local laps the round trips are
+\[
+      x_A=\frac{18\tau}{20\tau+f}\simeq0.887699,\qquad
+      x_B=\frac{18\tau}{21\tau}\simeq0.857143 .
+\]
+The two records are consistent since $x_AP_A=x_BP_B$.
+Changing the unit alone changes the numerical range. The
+witnesses select classes. Using the formulas to assign these
+numbers is a separate calibrated calculation.
+
+\sect{A comparison independent of station offsets}
+More generally let a stable repeated signal take times $p,q,p$
+on three successive traversals A to B, B to A, A to B.
+Allow unequal fixed turnaround times $u_A,u_B$. The time
+between A's two sends equals the time between B's two receipts,
+\[
+                     S=p+u_B+q+u_A.
+\]
+If local periods $P_A,P_B$ are constant and each station can
+resolve this interval in its own units, then
+\[
+           \frac{S/P_A}{S/P_B}=\frac{P_B}{P_A}.
+\]
+The common interval eliminates the journey without assigning
+a date to the far end. If the third traversal takes $p'$,
+B's span becomes $S+p'-p$. The same obstruction as on page~3
+returns.
+
+\note{This identity concerns ideal interval data. The finite
+circuit above uses two possible periods, known relay responses
+and a pair of dedicated lines. It does not measure arbitrary
+real ratios by arithmetic inside the cells.}
+
+\pg{Checking a whole network}
+Suppose every edge of a connected graph gives two positive
+readings $y_{ij}$ and $y_{ji}$ of one shared interval, each in
+local laps. The interval may differ from edge to edge. Write
+$\rho_{ij}=y_{ij}/y_{ji}$.
+
+\key{Proposition 5.}There are positive periods $P_i$ and shared
+spans $S_{ij}=S_{ji}$ with $y_{ij}=S_{ij}/P_i$ exactly when
+\[
+                    \prod_{(i,j)\in L}\rho_{ij}=1
+\]
+on every loop $L$. When they exist, the periods and spans are
+unique up to a common factor.
+
+\pf The ratios must be $P_j/P_i$, so products telescope.
+Fix a root period and multiply the ratios along a path from
+that root. The loop condition makes this definition independent
+of the path. Set $S_{ij}=P_i y_{ij}$. This also proves
+uniqueness. It suffices to check one loop for each edge outside
+a spanning tree.\proofend
+
+\sect{What a successful check leaves open}
+Suppose the readings at station $i$ are all multiplied by a
+positive factor $h_i$. Every loop product is unchanged.
+The altered observations fit periods $P_i/h_i$ exactly.
+Agreement around loops establishes consistency. It cannot
+certify the individual origins of the readings.
+
+\sect{Two independent questions}
+The earlier paper \emph{How far is a reply?} compares sums
+of directed times around a loop and its reverse. Its four-site
+example has identical pair distances and a loop difference
+of $0.228810$ in one network. Equip all sites with identical
+periods and use stable traversals. Every rate ratio is one
+even in that network.
+
+Conversely, take symmetric unit links on a triangle. Its
+directional difference vanishes. If one endpoint reports an
+interval twice as large on only one edge while all other
+readings agree, the product around the triangle is two in one
+orientation. No set of constant station periods can explain
+those reports as measurements of shared spans.
+
+\boxline{One check asks whether stations can agree on units.
+The other asks whether changing clock origins can make the two
+directions of every link agree. Each can succeed while the
+other fails.}
+
+\pg{Checks and limits}
+\sect{Two calculations of the decisions}
+Run \texttt{pace.py} and \texttt{pace\_graph.py} with assertions
+enabled, using Python 3.10 or later. Both need only the standard
+library and the neighbouring source files.
+
+The first uses \texttt{trace.py} for decimal intervals with
+70-digit arithmetic and outward neighbours. It follows the
+activation inequalities, including the first residual, and
+checks the bounds for continuing the finite prefixes.
+The second constructs the wiring and queues deliveries at
+FIRE dates with the floating-point cell solver from
+\texttt{ranging.py}. The passive readers and witnesses are
+replayed from those arrivals with \texttt{divider.py}. The
+observation bounds stop the checks only. The physical circuits
+have no such cutoffs.
+
+\sect{Scope}
+These examples supply a power source, continuous R dynamics,
+a graph, a choice of launch site and specified side contacts.
+The carrier and return in the running experiment have separate
+lanes for the two stations. The third-arrival experiment has
+a one-time copy of the first pulse. All measurement cells are
+part of the construction. The clock rates and path times belong
+to a finite family set by those histories. The common local
+response law supplies a reference scale.
+
+No conclusion is drawn here about arbitrary manufacturing
+variation, loss, motion, an embedding in space or a universal
+propagation speed. The tests concern the nominal mathematical
+model. They provide no new Lean proof or hardware evidence.
+
+\sect{Prior work}
+{\small
+The \href{\base/model/CELL.md}{cell laws} and
+\href{\base/proof/lean/KernelR/Hybrid.lean}{router interface}
+use Kernel R revision \texttt{21686dd5de82}. The companions
+\emph{What sets the pace?} and \emph{How far is a reply?}
+supply the ring and recording methods. For the separation of
+clock rates, offsets and link times see N.~M. Freris,
+S.~R. Graham and P.~R. Kumar,
+\href{https://ieeexplore.ieee.org/document/5605654}{\emph{Fundamental
+Limits on Synchronizing Clocks Over Networks}}.
+For differences of one-way delays see
+\href{https://datatracker.ietf.org/doc/html/rfc3393}{RFC 3393}.
+The averaging identity and the loop test are elementary.
+The specific results here concern their limits and physical
+decisions in the R model.}
+
+\boxline{\small\textbf{Research roles and AI use.} Nicolas Breuillaud
+coordinates Kernel R. He proposed deriving clocks and distances
+from cell interactions. ChatGPT (OpenAI) developed the circuits
+and arguments, wrote the paper and code, ran the checks and
+reviewed related work. Independent review is welcome.}
+\end{document}

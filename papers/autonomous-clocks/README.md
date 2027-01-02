@@ -10,11 +10,24 @@
 
 [Companion, 11 pages](ranging.pdf) · [LaTeX](ranging.tex) · **How far is a reply?**
 
+[Companion, 11 pages](pace.pdf) · [LaTeX](pace.tex) · **Was it the clock or the journey?** · 2 January 2027
+
 A pulse comes back before the cell has reopened. The main unit cannot hear it yet. The sensors can. Their response brings the reopening forward far enough for the end of that very pulse to get through.
 
 Now let a signal travel. When it meets a wave, the firing that records the meeting sends out the next pair of signals. After the launch, nobody has to read a count, test an interval or call a restart routine.
 
 The [single-layer construction](fronts.pdf) removes the extra banks. The same 36-hop example uses 8,425 cells and preserves all four tick dates. On an all-marked map, one to ten ticks can give the same final relay, date and arriving pulses. Page 3 gives the exact message size for comparing two counts at a common exit.
+
+## Was it the clock or the journey?
+
+In [the new experiment](pace.pdf), the first two pulses reach a receiver at exactly the same dates in two different histories. A clock cell has learned to fire earlier in one case. A relay learns between journeys in the other. The third arrival separates the histories. A side port keeps the answer as the clock continues to run.
+
+- [Pages 2–4](pace.pdf#page=2) give the two circuits and the receiver. It also receives a one-time copy of the first pulse. No transmission delay is supplied.
+- [Page 5](pace.pdf#page=5) gives a sharp bound for exact arrival intervals when the net change of travel time is bounded. An unbounded drift can conceal a period change forever in the observation model.
+- [Pages 6–8](pace.pdf#page=6) reuse the same outward and return cells on every lap. One launch site selects silent contacts on the clock, the route, both or neither. Two witness cells retain separate records of these choices. Equal changes of period and return time cancel in one comparison.
+- [Pages 9–10](pace.pdf#page=9) give two stations with different learned periods and a check for consistent relative units around a loop. The check for equal travel times in opposite directions is independent.
+
+The firing patterns and retained states arise in the cells. Assigning continuous numerical ratios to the states uses the known nominal response law. The two stations use separate lanes for their respective round trips.
 
 ## How far is a reply?
 
@@ -66,7 +79,7 @@ From this directory, use Python 3.10+ with assertions enabled. Keep the scripts 
 
 ```sh
 set -e
-for name in oscillator wires reunion fronts divider trace direct ranging range_bounds renewal paths
+for name in oscillator wires reunion fronts divider trace direct ranging range_bounds pace pace_graph renewal paths
 do
     python3 -I -B "$name.py" > "actual-$name.txt"
     diff -u "$name.txt" "actual-$name.txt"
@@ -84,6 +97,8 @@ done
 | [direct.py](direct.py) | Immediate routing, echo removal, firing ratios and transfer to a follower | [Output](direct.txt) |
 | [ranging.py](ranging.py) | Reciprocal records, histories, 144 comparisons, loop tests and reconstruction | [Output](ranging.txt) |
 | [range_bounds.py](range_bounds.py) | Independent interval bounds on gains and flag patterns | [Output](range_bounds.txt) |
+| [pace.py](pace.py) | Interval bounds for matched arrivals, third-pulse decision and continuing witness bands | [Output](pace.txt) |
+| [pace_graph.py](pace_graph.py) | Event replay from a single launch, sixteen station pairs and four third-pulse cases | [Output](pace_graph.txt) |
 | [renewal.py](renewal.py) | Waiting-time series and out-and-back sampling | [Output](renewal.txt) |
 | [paths.py](paths.py) | Conditional sampling on prescribed paths | [Output](paths.txt) |
 
@@ -95,7 +110,7 @@ Use pdfLaTeX with the packages in [layout.tex](layout.tex) and TikZ. The figures
 
 ```sh
 set -e
-for name in paper fronts divider direct ranging
+for name in paper fronts divider direct ranging pace
 do
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"

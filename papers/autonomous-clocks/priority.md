@@ -18,6 +18,8 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 
 [How far is a reply?](ranging.pdf) uses the familiar convention of half the round-trip travel time after subtracting the local turnaround. See Perlick, [On the radar method in general-relativistic spacetimes](https://arxiv.org/abs/0708.0170), and Minguzzi, [Synchronization of clocks in relativity theory and computer science](https://arxiv.org/abs/1009.3005). The reconstruction on a spanning tree uses elementary potential differences. The specific question is how a closed R cell can store a duration and how other cells can read enough of it to distinguish two networks that agree on all pairs. Page 6 shows why the past of the measuring cell matters.
 
+[Was it the clock or the journey?](pace.pdf) relates a change of transmission time to the difference between successive received intervals and the source period. For context see [RFC 3393](https://datatracker.ietf.org/doc/html/rfc3393) on differences of one-way delays and Freris, Graham and Kumar, [Fundamental Limits on Synchronizing Clocks Over Networks](https://ieeexplore.ieee.org/document/5605654) on rates, offsets and link times. The special question here is whether the same R learning rule can produce an exact ambiguity, distinguish the histories on a third pulse and retain the result while the source runs. Pages 6–9 address a separate repeated experiment on physical lanes that can be used again.
+
 ## Questions for review
 
 1. Does the first-return calculation continue to hold for the chosen gain and sensor dynamics throughout the stated timing window? Which inequality fails first outside it?
@@ -29,5 +31,8 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 7. Can changing only the launch site on one fixed graph select different lasting periods from nominal rest? How large a fabrication range preserves the nine-arrival pattern from birth?
 8. Can both stations renew their records and use the same physical links again without outside rearming? How does repeated contact affect the measured difference around a loop?
 9. If local rates also differ, which combinations of returns and loops can distinguish a change of rate from a change of route?
+10. Can the two stations use one shared lane in each direction without a prior schedule or a collision detector? Can they recover continuous ratios when all local reference branches are also plastic?
+
+[The latest companion](pace.pdf) answers question 7 on launch selection and parts of questions 8–9 for nominal cells and a finite set of histories. Repeated journeys on separate lanes do not yet handle simultaneous traffic on the same cells.
 
 The fifth question and the robustness of the third cell are open here. The travelling-clock proofs condition on routes chosen independently of the marks.
