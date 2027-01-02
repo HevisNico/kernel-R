@@ -14,11 +14,22 @@
 
 [Companion, 12 pages](invariant.pdf) · [LaTeX](invariant.tex) · **What can a changing clock still tell us?** · 2 January 2027
 
+[Companion, 13 pages](speed.pdf) · [LaTeX](speed.tex) · **How fast can one cell change another?** · 2 January 2027
+
 A pulse comes back before the cell has reopened. The main unit cannot hear it yet. The sensors can. Their response brings the reopening forward far enough for the end of that very pulse to get through.
 
 Now let a signal travel. When it meets a wave, the firing that records the meeting sends out the next pair of signals. After the launch, nobody has to read a count, test an interval or call a restart routine.
 
 The [single-layer construction](fronts.pdf) removes the extra banks. The same 36-hop example uses 8,425 cells and preserves all four tick dates. On an all-marked map, one to ten ticks can give the same final relay, date and arriving pulses. Page 3 gives the exact message size for comparing two counts at a common exit.
+
+## How fast can one cell change another?
+
+Remove the test pulse. Every relay stays silent. Put it back. How soon can the last relay fire?
+
+- [Pages 2–5](speed.pdf#page=2) give the sharp charging time from rest, 0.057087736815 per relay. Add recovery to get a minimum gap of 1.890079311246 between consecutive firings of one cell. Along a causal path, time also bounds the sum of the charge differences at first differing firings.
+- [Pages 6–9](speed.pdf#page=6) construct a line of any finite length that answers before any positive deadline after the test. The preparatory pulses come from ordinary cells and immediate wires. In the 1,024-relay example the common background would leave the cells about 4.34 × 10⁻⁶⁷ below threshold at expiry. The test makes them all fire in under 10⁻⁶ model units. Preparation time is excluded.
+- [Pages 10–11](speed.pdf#page=10) compare the two rates on a ring and give the replay results. One graph starts 129,901 cells from nominal rest and trains 12 successive relays to attain the charging bound.
+- [Page 12](speed.pdf#page=12) asks for reliable transmission under independent variations of the first firing threshold. If every relay must stay silent without the test and the destination must fire with it, a fixed tolerance imposes a positive time per relay. The proof uses fixed background inputs. It leaves open circuits that fire internally without the test.
 
 ## What can a changing clock still tell us?
 
@@ -91,7 +102,7 @@ From this directory, use Python 3.10+ with assertions enabled. Keep the scripts 
 
 ```sh
 set -e
-for name in oscillator wires reunion fronts divider trace direct ranging range_bounds pace pace_graph invariant invariant_graph renewal paths
+for name in oscillator wires reunion fronts divider trace direct ranging range_bounds pace pace_graph invariant invariant_graph speed speed_graph renewal paths
 do
     python3 -I -B "$name.py" > "actual-$name.txt"
     diff -u "$name.txt" "actual-$name.txt"
@@ -113,6 +124,8 @@ done
 | [pace_graph.py](pace_graph.py) | Event replay from a single launch, sixteen station pairs and four third-pulse cases | [Output](pace_graph.txt) |
 | [invariant.py](invariant.py) | Echo induction, order and saturation bounds, examples of relative tick indices | [Output](invariant.txt) |
 | [invariant_graph.py](invariant_graph.py) | 96 matched histories, 192 launches and 48 separate reversal tests | [Output](invariant_graph.txt) |
+| [speed.py](speed.py) | Charging bounds, timing circuits and threshold margins through 1,024 relays | [Output](speed.txt) |
+| [speed_graph.py](speed_graph.py) | Trained line and prepared cascades with and without the test | [Output](speed_graph.txt) |
 | [renewal.py](renewal.py) | Waiting-time series and out-and-back sampling | [Output](renewal.txt) |
 | [paths.py](paths.py) | Conditional sampling on prescribed paths | [Output](paths.txt) |
 
@@ -124,7 +137,7 @@ Use pdfLaTeX with the packages in [layout.tex](layout.tex) and TikZ. The figures
 
 ```sh
 set -e
-for name in paper fronts divider direct ranging pace invariant
+for name in paper fronts divider direct ranging pace invariant speed
 do
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"

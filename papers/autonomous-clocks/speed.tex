@@ -1,0 +1,626 @@
+\newcommand{\rtitle}{How fast can one cell change another?}
+\newcommand{\rsubject}{Charging, causal influence and the cost of preparing a fast pulse front}
+\input{layout}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\newcommand{\pf}{\key{Proof.}}
+\newcommand{\note}[1]{\par{\small\itshape\color{slate}#1}\par}
+\newcommand{\base}{https://github.com/HevisNico/kernel-R/blob/21686dd5de822d8fa59301336fbcf14292d32349}
+\newcommand{\datehere}{2 January 2027}
+\renewcommand{\ft}{\fancyfoot[L]{\color{slate}\sffamily\footnotesize Kernel R \enspace / \enspace \datehere}
+\fancyfoot[R]{\color{navy}\sffamily\footnotesize\bfseries\thepage}}
+\ft
+\begin{document}
+\thispagestyle{first}
+\pdfbookmark[1]{\rtitle}{opening}
+{\color{sea}\caps{Kernel R \enspace / \enspace Pulse networks}}\hfill
+{\color{slate}\small\sffamily Companion note for independent review}\par\vspace{11pt}
+{\raggedright\bfseries\color{navy}\fontsize{23}{28}\selectfont
+\rtitle\par}
+\vspace{6pt}{\large\itshape The difference between charging a cell and deciding its next firing\par}
+\vspace{9pt}{\color{linec}\hrule height .9pt}\vspace{7pt}
+{\color{navy}\textbf{Kernel R}}\hfill{\color{slate}\datehere}\par
+\vspace{8pt}
+A pulse enters a line of cells. Remove it and the entire line
+stays silent. How soon can the last cell fire?
+
+From rest, even a cell at all three gain caps needs at least
+$0.0570877368$ units to fire. A line can attain this time per
+relay. Yet for every finite number of relays and every positive
+deadline there is a preparation that lets the pulse decide the
+whole line before that deadline.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\sffamily\small]
+\foreach \p/\label/\start in {0/Recovered/0,7/Prepared/.86}{
+\begin{scope}[xshift=\p cm]
+\node[navy] at (2.43,3.3){\label};
+\draw[linec](0,0)--(0,2.78)--(5,2.78);
+\draw[slate,->](0,0)--(5.3,0);
+\draw[rust,dashed](0,2.5)--(5.1,2.5);
+\foreach \j in {1,...,5}{
+\pgfmathsetmacro{\xx}{.88*\j}
+\pgfmathsetmacro{\yy}{2.5*\start}
+\fill[mist] (\xx-.28,0) rectangle (\xx+.28,\yy);
+\draw[teal,line width=2pt](\xx,\yy)--(\xx,2.5);
+\fill[teal](\xx,2.5)circle(1.7pt);}
+\node[slate] at (2.48,-.33){Relay};
+\end{scope}}
+\end{tikzpicture}
+\end{center}
+\note{Each bar starts at rest. The pale part represents charge
+already present when an input can first differ. The dark segment
+is the remaining gap to threshold. Schematic, with the prepared
+gap greatly enlarged.}
+
+In the fast example every relay emits a full pulse and retains
+a different gain according to whether the test input was present.
+The cost lies in the precision of the common preparation.
+We compute its exponential rate for this family. A fixed tolerance
+on the first firing threshold restores a speed limit for lines
+required to remain silent without the test.
+
+\boxline{The cell laws limit how fast charge can accumulate.
+They leave open how little charge remains to be supplied when
+a new cause reaches a cell.}
+
+\pg{What is timed?}
+Use the \href{\base/model/CELL.md}{nominal R laws}. Each firing
+sends a fixed finite list of contacts. Every wire delivers at the
+firing instant. A raw input occupies one port for one unit.
+There is one slot per port. A delivery to an occupied slot
+cannot be added to the existing current. We consider admissible
+executions that progress through the observation horizon.
+
+\sect{Two runs}
+Keep the network downstream of the test input and all its
+preparation the same. In ON the first cell receives one extra
+contact or batch at time zero. In OFF it does not. A cell has
+reported a difference when its FIRE history first differs
+between runs. In the line experiments the test relays stay silent
+in OFF. A shift in a firing date also counts in the general
+bound on page~4.
+
+We measure elapsed time from the test, in the units of the cell
+equations. Distance counts receiving cells on a directed path
+from that input. A path through $N$ relays counts $N$ threshold
+responses, including the last one. The motivating question is
+whether this distance alone forces a minimum elapsed time.
+
+\sect{What a port supplies}
+Write $a=\ln4$ and $Q=\ln(5/2)$. In READY the excess charge
+$x=q-0.1$ obeys
+\[
+  x'=-x/2+\sum_{j=1}^3 g_j p_j,\qquad
+  p(t)=ae^{-at}\ \ (0\le t<1),\qquad 0<g_j\le4 .
+\]
+A pulse is zero outside its support. The response per unit
+gain while fully admitted is
+\[
+     h(t)=\frac{a}{a-1/2}\big(e^{-t/2}-e^{-at}\big),
+       \qquad 0\le t\le1,\qquad H=h(1).
+\]
+FIRE occurs at $x=0.9$. Protection follows, first for one unit
+in FAST and then until the integral of the recovery rate $b$
+reaches $Q$. At reopening $x=0$. Since $b\le1.1$, protection
+lasts at least $R_*=1+Q/1.1$.
+
+\note{Initial gains are $(0.3,1.2,0.3)$, $b=0.08$ and energy 50
+in the nominal launches. The analytical bounds allow acquired
+states under these caps. A triplet excites all ports at once.}
+
+\pg{The fastest possible charge from rest}
+Define $\ell(d)$ on $0\le d\le0.9$ by $12h(\ell(d))=d$ on
+the increasing branch, and set $u_*=\ell(0.9)$.
+
+\key{Lemma 1.}Over a READY interval of length $t\le0.1$ the
+contribution of all three ports to the final excess is at most
+$12h(t)$, including any pulse tails already in progress.
+
+\pf A single new pulse on a free port contributes at most
+$h(t)$ per unit gain since $h$ increases here. An old pulse
+that lasts throughout is weaker than a fresh one. Suppose
+instead it expires at time $y\le t$ from the start. Its initial
+age was $1-y$. Even ignoring leak, its contribution is at most
+$ay e^{-0.9a}$. The one possible replacement contributes at
+most $h(t-y)$. Throughout the first tenth of a unit,
+\[
+       h'(s)=ae^{-as}-h(s)/2
+        \ \ge\ ae^{-0.1a}-h(0.1)/2\ >\ ae^{-0.9a}.
+\]
+Thus $h(t)-h(t-y)>ay e^{-0.9a}$ for $y>0$.
+Multiplication by the caps and addition over ports prove the
+claim, even if the gains change during admission.\proofend
+
+\key{Theorem 2.}From main rest, the earliest possible firing
+has latency
+\[
+                  u_*=0.0570877368148\ldots .
+\]
+Every pair of successive firings of one cell satisfies
+\[
+           F_{k+1}-F_k\ \ge\ R_*+u_*
+                           \simeq 1.890079311246 .
+\]
+
+\pf A shorter interval than $u_*<0.1$ cannot supply $0.9$ by
+the lemma. A triplet at the three caps attains the bound from
+rest. Reopening returns the main unit to rest, even if a pulse
+is still active. Apply the lemma again after protection.\proofend
+
+\boxline{This adds a charging term to the existing
+\href{\base/docs/RESET_RATE_SATURATION.md}{recovery bound}.
+The resulting ceiling is about $0.5290783$ firings per unit
+for one cell in the long run. No assertion of an autonomous
+oscillator attaining that cadence is needed.}
+
+\pg{A bound for a moving difference}
+At a cell's first differing firing let $d$ be the gap between
+threshold and the other run's main charge at that same instant.
+The charge is continuous at the firing. It is at least 0.1 in
+both runs, so $0\le d\le0.9$.
+
+\key{Theorem 3.}There is a causal path from the test input
+to a differing firing, with first-difference contrasts
+$d_1,\ldots,d_m$, such that the elapsed time satisfies
+\[
+         T\ \ge\ \sum_{j=1}^m \ell(d_j)
+             \ \ge\ \frac{1}{12a}\sum_{j=1}^m d_j .
+\]
+Here the final event is the first differing firing at the
+specified destination. We assume deterministic local evolution
+and unambiguous threshold decisions, as in the constructed
+runs. Unrelated simultaneous events may be processed together.
+
+\pf Start at the destination. Follow the earliest differing input
+at each cell back to the sending cell. Fixed routing makes this
+a differing FIRE or the original test. With the same prior
+trajectory a new raw contact cannot instantaneously raise the
+charge to threshold. We take regular crossings whose occurrence
+at an instant is fixed by the preceding history. Thus the
+backward steps go to earlier dates. The single-cell firing bound
+and finiteness of the network ensure termination.
+
+Let $t$ be the time from the first differing input to the first
+differing FIRE at a cell. Its history up to that input was
+common. If initially READY with excess $x$ and no intervening
+common FIRE, the firing branch
+has excess at most $x e^{-t/2}+12h(t)$ for $t\le0.1$.
+The other has excess at least $x e^{-t/2}$. Any common FIRE in
+between resets the argument at reopening. If initially protected,
+the firing branch has to reopen first and gains at most $12h(t)$
+from rest. Thus $d\le12h(t)$ for short steps. Longer ones
+already exceed $\ell(d)$. Sum and use $h(t)\le at$.\proofend
+
+\sect{Two consequences}
+If every cell starts its affected interval at rest or under
+protection, a destination $N$ relays away needs at least $Nu_*$.
+If every first distinction on the path has contrast at least
+$\eta$, it needs at least $N\ell(\eta)$. A large final pulse
+alone supplies no such lower bound on intermediate contrasts.
+
+\pg{Can ordinary cells attain the bound?}
+Yes. A nominal triplet from rest takes $\tau\simeq0.666573251$,
+where $1.8h(\tau)=0.9$. We can train a whole line to answer in
+$u_*$ per step. Training never changes the wiring.
+
+\sect{One training round}
+Send a main triplet through the line. At each cell a separate
+branch supplies a single contact $D\in[1.32,1.35]$ after its
+triplet arrival. This branch is chosen before launch. Leave
+more than 20 units between successive main arrivals at any
+one cell.
+
+At each main arrival the old excess is below $0.001$ by decay.
+The latency $v$ satisfies $0.04<v<0.667$ since
+$0.001+12h(0.04)<0.9<1.8h(0.667)$.
+The sensors recover before the extra contact. Its reopening
+lag is at least $R_*+0.04-1.35>0.52$. At expiry the surviving
+tail can supply at most
+\[
+                     4e^{-0.52a}h(0.48)<0.83 .
+\]
+It cannot fire. The bound uses the increasing response on the
+remaining support, with the original age of the pulse.
+
+\sect{Two changes caused by silence}
+Each protected MARK at ages $0.02$ to $0.04$ raises $b$ by
+$0.1$ up to $1.1$. Eleven rounds suffice. Once at this cap the
+lag $z=R_*+v-D$ is below $1.20$. The exposed part of ERROR
+at ages $1.10$ to $1.25$ adds, before clipping, at least
+\[
+ 0.8\big[\exp(-a\,0.10/0.15)-0.25\big]>0.117
+\]
+to the contacted log gain. A further 23 rounds on each port
+suffice since $0.3 e^{23(0.117)}>4$.
+A last main wave without extra contacts clears every residual.
+After recovery the next test wave takes exactly $Nu_*$.
+
+The source can space main waves by more than $20+N$ to give
+the local gaps above. Page~8 constructs all auxiliary timings
+using ordinary cells. Their dates can be chosen successively
+because the main firing precedes its own extra contact.
+
+\note{The 80 rounds are a sufficient construction. They are
+not a minimum. The training cost is outside the test interval.}
+
+\pg{A line that fires before any proposed deadline}
+\key{Theorem 4.}For every integer $N\ge1$ and every $T>0$,
+a finite immediate-wire experiment starting at nominal rest
+admits the following two outcomes. With one test pulse, all
+$N$ relays fire in order in less than $T$ after the test.
+With that contact omitted, none fires. Each relay also retains
+a different gain.
+
+\sect{Prepare both runs alike}
+At date $-B$ give every relay a right pulse. It stays silent
+since $0.3H<0.9$. With $B>1.25$ the right gain becomes
+$g=0.3e^{0.6}$. At date zero give every relay left and middle
+pulses together. This page uses the second preparation as
+origin. The test comes later, at $s_0=1-r$ with $0<r<0.02$.
+Each FIRE goes only to the next relay's right port.
+
+Until age 1 the background response above rest is
+\[
+  f_B(t)=0.3H e^{-(B-1+t)/2}+1.5h(t).
+\]
+Choose $B$ just above
+\[
+   B_*=-2\ln\!\left(\frac{0.9/H-1.5}{0.3}\right)
+              \simeq1.937475672294 .
+\]
+Then $f_B(1)=0.9-\varepsilon$ for a small positive
+$\varepsilon$. The response increases up to expiry. Indeed
+$f'_B(1)=1.5a/4-f_B(1)/2>0$, and $e^{t/2}f'_B(t)$ decreases.
+After expiry it decays. OFF is silent.
+
+\sect{Send the test only to relay one}
+If relay $j-1$ fired at $s_{j-1}$, the next excess until expiry
+or FIRE is
+\[
+              f_B(t)+g h(t-s_{j-1}),\qquad s_{j-1}\le t\le1 .
+\]
+Use the test date for $j=1$. At arrival the second term is
+zero. Even a small contribution can now decide a firing.
+Page~7 proves the strict deadline. Page~8 supplies the dates.
+
+\boxline{In OFF, ERROR on the middle port is fully exposed.
+In ON, every firing before expiry protects it. The eventual
+middle gains are $1.2e^{0.6}$ and $1.2$, respectively.
+A small timing margin can decide a lasting distinction.}
+
+\pg{How much precision buys one more relay?}
+Write $r_j=1-s_j$ for the remaining time at relay $j$ and
+$r_0=r$. Put
+\[
+     L=1.5a/4-0.45,\qquad G=ag,\qquad
+     \rho=\frac{G}{G+L}\simeq0.915592719619 .
+\]
+For $B_*<B<1.95$ we have $L\le f'_B(t)<0.09$ on $[0.98,1]$.
+Also $0.74v\le gh(v)\le Gv$ on $[0,0.02]$. These bounds follow
+from the derivative and concavity on the indicated intervals.
+
+\sect{A sufficient margin}
+Choose $0<r<\min(T,0.02)$ and
+$0<\varepsilon<0.009r(0.88)^N$. At the candidate date
+$1-0.88r_{j-1}$ the extra contribution is at least
+$0.74(0.12)r_{j-1}$. The deficit is at most
+$\varepsilon+0.09(0.88)r_{j-1}$. The former is larger by
+induction, since $0.74(0.12)-0.09(0.88)=0.0096$.
+Thus every relay fires strictly after its input and
+$r_j>0.88r_{j-1}$. All fire before expiry and the elapsed
+time from the test is below $r$. This proves Theorem 4 given
+the timing construction.\proofend
+
+\sect{A necessary margin and the exact rate}
+A crossing before expiry requires
+$\varepsilon+Lr_j\le G(r_{j-1}-r_j)$. Iteration yields
+\[
+                  \varepsilon<
+                 \frac{Lr\,\rho^N}{1-\rho^N}.
+\]
+For fixed $r$, let $E_N$ be the supremum of successful
+deficits in this family, requiring every relay to fire before
+expiry. Then
+\[
+                         \lim_{N\to\infty} E_N^{1/N}=\rho .
+\]
+The necessary bound gives the upper limit. For any
+$0<\alpha<\rho$, $G(1-\alpha)>L\alpha$. By continuity there
+are $r'\le r$, $c>0$ and a neighbourhood of $B_*$ where the
+sufficient-margin proof works with $\alpha$ and $c$ in place
+of $0.88$ and $0.009$, starting with $r'>0$. Starting earlier
+can only help since $h$ increases here. Hence
+$E_N\ge c r'\alpha^N$ for all large $N$. Let $\alpha$ tend
+to $\rho$.\proofend
+
+\pg{Generating the dates without a delay on any wire}
+The preparation above would be less informative if it needed
+an outside clock of unlimited precision. We give a finite
+construction for any finite list of target dates with strict
+tolerances, up to a common translation.
+
+\begin{center}
+\begin{tikzpicture}[x=1.48cm,y=.95cm,>=Latex,font=\sffamily\small]
+\foreach \x/\lab in {0/S,1/1,2/2,3/3,4/4,5/T}{
+\node[draw=navy,text=navy,circle,fill=mist,minimum size=6mm] (n\x) at (\x,0){\lab};}
+\foreach \x/\y in {0/1,1/2,2/3,3/4,4/5}{\draw[navy,->](n\x)--(n\y);}
+\draw[teal,->,thick](n0) to[bend left=27]node[above]{slow choice}(n5);
+\draw[rust,->,thick](n1) to[bend right=27]node[below]{fast choice}(n5);
+\end{tikzpicture}
+\end{center}
+\note{A block with $m=3$. Use just one curved wire, to the
+terminal's left port. Straight connections deliver triplets.
+S is the preceding FIRE. Each block consumes fresh cells.}
+
+\key{Lemma 5.}A block with $m+1$ ordinary relays and a
+terminal has two possible durations whose positive difference
+$\Delta_m$ tends to zero as $m$ increases.
+
+\pf For $m\ge2$ the side pulse precedes the final triplet by
+$k\tau$ with $k=m$ or $m+1$. It is silent and $2\tau>1.25$.
+The new total gain is $1.5+g$. The terminal latency $v_k$ solves
+\[
+  x_k e^{-v_k/2}+(1.5+g)h(v_k)=0.9,\qquad
+  x_k=0.3H e^{-(k\tau-1)/2}.
+\]
+These first crossings occur after MARK and before expiry.
+Less residual gives a later crossing. Since $x_k$ decreases to
+zero, $\Delta_m=v_{m+1}-v_m>0$ tends to zero.\proofend
+
+\sect{From one launch to many contacts}
+Subtract the earliest desired date. Give each output its own
+line of blocks. With the same block sizes on every line, each
+slow choice adds exactly $\Delta_m$ to a common baseline.
+For one sufficiently small step, integer multiples approximate
+every target. Pad all lines to the same length with fast choices.
+
+For greater economy take the floor of each remaining target
+in units of $\Delta_m$ for $m=2,3,\ldots$, padding with fast
+blocks at each size. The error falls below the last step. The
+root launches all lines once. No cell is given a real-valued
+delay or a counter.
+
+\pg{What the construction costs}
+For a bounded list of fixed size, achieving timing error below
+$\xi$ takes $O(1+\log^2(1/\xi))$ cells by the preceding recipe.
+To see this, write $v_k=V(x_k)$. At $x=0$ the crossing is
+transverse, and
+\[
+ V'(0)=\frac{-e^{-V(0)/2}}{(1.5+g)h'(V(0))}<0 .
+\]
+Consequently $\Delta_m$ is asymptotic to a positive constant
+times $e^{-m\tau/2}$. The ratio of consecutive step sizes stays
+bounded. After the first size, each line needs only a bounded
+number of slow choices at each new size. Summing the block
+lengths gives the stated cost.
+
+\sect{Three lanes for the cascade}
+One line sends the preparatory right pulses, the second the
+left and middle pulses and the third the test. In the numerical
+design put $r=T/2$ and $w=0.02r(0.88)^N$. The relative targets are
+\[
+              0,\qquad B_*+w,\qquad B_*+w+1-r .
+\]
+Stop when the step is below $w/10$. The checks reconstruct
+the resulting dates from integer choices, including the actual
+remaining time at the test. The strict bounds on page~7 hold.
+For general deadlines one can always reduce both $r$ and the
+timing tolerance.
+
+\begin{center}\small
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+Relays $N$ & Deadline $T$ & Cells per lane & OFF deficit\\\midrule
+8 & $0.02$ & 510 & $2.28\,10^{-6}$\\
+64 & $0.01$ & 709 & $8.24\,10^{-10}$\\
+256 & $10^{-4}$ & 2,890 & $1.80\,10^{-22}$\\
+1,024 & $10^{-6}$ & 28,290 & $4.34\,10^{-67}$\\\bottomrule
+\end{tabular}
+\end{center}
+\note{Deadlines start at the test contact. The last column is
+the calculated charge shortfall at background expiry for this
+particular wiring. It is not a measured fabrication tolerance.}
+
+The required number of cells is polynomial in $N$ at fixed
+deadline for this construction. The small timing differences
+depend on the model's exponentially decaying tails and exact
+common parameters. A short circuit description does not
+supply physical precision.
+
+\boxline{These networks pay in advance. The three lanes and the
+target cells operate for a long time before the test is made.}
+
+\pg{How far can a pulse travel in one recovery cycle?}
+A duration ratio puts the two positive bounds on the same
+scale. Use the lower bound on the gap between successive
+firings of one cell as a comparison interval. A wave through
+recovered cells can complete at most
+\[
+        \left\lfloor\frac{R_*+u_*}{u_*}\right\rfloor
+          =\lfloor33.1083244\ldots\rfloor=33
+\]
+relay responses in that time. A trained line attains 33.
+This is a ratio in the nominal model, independent of the unit
+used to label time. It does not assert that every clock supplies
+such a gap.
+
+\sect{A ring at maximum relay speed}
+Consider a simple ring with all gains at 4 and $b=1.1$, each
+cell initially recovered, and a single triplet launch.
+Each firing sends a triplet immediately to its successor.
+For $n=34$ the next ordinary input reaches a cell $33u_*$
+after its firing. This exceeds $R_*$. Its sensors are also
+ready since $34u_*>1.25$. Induction gives a continuing wave
+with period $34u_*\simeq1.940983052$.
+
+For $n\le33$ a continuing single wave at that same per-step
+speed would require a period below $R_*+u_*$ and contradict
+Theorem 2. Other activity remains possible.
+The ring starts in a supplied prepared state. Page~5 gives
+a preparation from nominal birth for a line.
+
+\sect{What else can be counted?}
+For a path whose first differences have contrasts $d_j$,
+define $D_{\rm c}=\sum_j d_j$. Page~4 gives
+\[
+                         D_{\rm c}\le 12aT .
+\]
+Thus at most $12aT/\eta$ steps on that path can carry contrast
+at least $\eta>0$. No assumption about the remaining steps
+is required. More sharply, each such step takes at least
+$\ell(\eta)$.
+
+\boxline{The number of relays traversed and the total threshold
+contrast carried along a path obey different bounds. The latter
+uses two histories. It is not a distance that a single station
+can read off its own clock.}
+
+\pg{Checking the two fronts}
+\sect{A line that attains the charging bound}
+The floating-point replay builds 129,901 cells, including the
+preparation graph. It uses blocks of size $m=3$ with
+$\Delta_3\simeq0.0211620834$. Parallel lines with zero through
+31 slow choices feed ordinary chains. Interleaving their
+contacts gives gaps no larger than $\Delta_3$ because
+$0<\tau-31\Delta_3<\Delta_3$.
+
+Before launch the design picks a tap near $1.335$ after each
+predicted main arrival. The calculation then discards its
+working states. The replay starts every cell at nominal rest
+and uses the wired destinations only. The 12 test relays
+reach all three gain caps and the recovery cap. The test wave
+takes $0.685052841780$ in total.
+
+\sect{A line prepared close to threshold}
+The second replay constructs the three timing lanes of page~9,
+propagates their pulses and solves the overlapping responses
+on page~6 in order.
+\begin{center}\small
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+Relays & First latency & Last latency & Total from test\\\midrule
+8 & $8.857\,10^{-4}$ & $4.572\,10^{-4}$ & $0.005201$\\
+64 & $4.318\,10^{-4}$ & $1.592\,10^{-6}$ & $0.004983$\\\bottomrule
+\end{tabular}
+\end{center}
+The two rows use different preparations and deadlines.
+Every relay fires in ON. Every relay stays silent in OFF.
+The longer examples on page~9 are checked by inequalities
+on the generated dates using 125-digit decimal intervals.
+The check never asks a floating-point event queue to distinguish
+a deficit of order $10^{-67}$.
+
+\sect{Reproduction}
+Run \texttt{python3 -I -B speed.py} and
+\texttt{python3 -I -B speed\_graph.py} in this directory.
+They use Python 3.10 or later and the standard library.
+The first uses \texttt{trace.py} for intervals. Newton steps
+propose brackets only. Strict endpoint comparisons check the
+crossings. The second uses the event solver of
+\texttt{invariant\_graph.py} and the wiring of \texttt{ranging.py}.
+Both require assertions enabled.
+
+\pg{How fast can the line answer reliably?}
+There is a way to ask for a speed limit without measuring
+two charges at the instant a relay fires.
+
+\sect{A test of the first firing}
+Give each relay an independent firing threshold in
+$[1-\eta,1+\eta]$, with $0<\eta<0.45$. Start the test with
+the same READY states below the lower threshold. Fix the
+background contacts in advance. A relay sends a canonical
+pulse at its first crossing and then takes no further part.
+This variation tests only the first firing. It needs no rule
+for resetting a cell with a different threshold.
+
+Require silence at \emph{every} relay in OFF and a firing at
+the destination by $T$ in ON for every allowed assignment.
+Let $N$ count the fewest relays from the test to the destination.
+All influence of the test must travel by these relays.
+
+\key{Proposition 6.}Under this test,
+\[
+            T\ \ge\ N\ell(2\eta)\ \ge\ \frac{N\eta}{6a}.
+\]
+
+\pf Compare OFF with every threshold low and ON with every
+threshold high. Before a relay's first different input its
+evolution is identical in both runs. The threshold enters
+only at a crossing, and the low run stays silent. At a high
+crossing the charge gap is at least $2\eta$. The short-interval
+estimate of page~4 applies unchanged. Following the first
+different inputs back to the test gives at least $N$ steps,
+each costing at least $\ell(2\eta)$.\proofend
+
+With $\eta=0.01$, a line of 1,024 relays needs more than
+$1.23249$ units. The same test does not follow from reliability
+of the final output alone. A circuit may fire internally in OFF.
+
+\sect{What survives in the fast example?}
+On page~6 all relays are silent until the test. The OFF peak
+is $1-\varepsilon$. Thus $\eta>\varepsilon$ fails the silence
+requirement. Conversely $\eta<\varepsilon$ preserves silence,
+and the proof on page~7 guarantees ON if
+\[
+             \varepsilon+\eta<0.009r(0.88)^N .
+\]
+Earlier crossings help since $h$ increases throughout the
+window. The interval check verifies both inequalities with
+$\eta=\varepsilon/2$ in every row on page~9. This allows
+independent relay thresholds. The timing lanes remain nominal.
+
+\pg{Where the bound applies}
+\sect{A local question}
+The OFF comparison removes the test contact at the entrance
+of the line. The advance preparation has no edge from that
+entrance to a later relay. All background contacts are the
+same in the two runs. Turning the last test connection on or
+off before launch realizes this comparison with two fixed
+wirings. Equivalently, two launch sites can excite identical
+preparation branches while only one excites the test branch.
+
+The fast elapsed time begins when the optional input reaches
+the first relay. It excludes the time to generate the common
+background. From the original launch there are short directed
+paths to every relay through the preparation circuit. No
+influence arrives before its cause. No infinite execution in
+finite time is involved.
+
+\sect{Scope}
+The main results concern nominal pulses, thresholds, leak, gain
+caps, recovery and energy supply under the one-slot rule.
+The per-cell work estimate in the
+\href{\base/model/CELL.md}{cell model} is below 500 at these
+parameters. All claims presume admissible contacts. Neither
+the existence of executions on arbitrary wiring nor robustness
+to manufacturing variation is proved here. The experiments
+give analytic and numerical checks, with no new Lean proof or
+hardware measurement.
+
+The model supplies continuous local time. No physical length
+is assigned to a wire. The results address rates in relay
+steps and charge contrast. They do not select a spatial metric.
+
+\sect{Prior work}
+{\small
+The cell laws, \href{\base/proof/lean/KernelR/Hybrid.lean}{router}
+and \href{\base/docs/RESET_RATE_SATURATION.md}{recovery result}
+are from Kernel R revision \texttt{21686dd5de82}. The companion
+\emph{What sets the pace?} gives the ordinary relay and echo
+mechanisms. For related questions on pulse propagation and
+background drive see
+\href{https://www.nature.com/articles/990101}{\emph{Stable
+propagation of synchronous spiking in cortical neural networks}}
+and \href{https://www.sciencedirect.com/science/article/abs/pii/S0925231200002174}{\emph{Dynamics
+of spatio-temporal patterns in associative networks of spiking
+neurons}}. Here we ask for worst-case bounds under the R laws
+and explicit finite constructions.}
+
+\boxline{\small\textbf{Research roles and AI use.} Nicolas Breuillaud
+coordinates Kernel R. He asked what remains invariant when
+the clock, the route and every reference depend on history.
+ChatGPT (OpenAI) developed the arguments and constructions,
+wrote the paper and code, ran the checks and reviewed related
+work. Independent review is welcome.}
+\end{document}
