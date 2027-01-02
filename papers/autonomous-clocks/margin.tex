@@ -1,0 +1,612 @@
+\newcommand{\rtitle}{Can the same circuit get closer?}
+\newcommand{\rsubject}{Vanishing firing margins, a local response to one omission and a bound for reliable first firings}
+\input{layout}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\newcommand{\pf}{\key{Proof.}}
+\newcommand{\note}[1]{\par{\small\itshape\color{slate}#1}\par}
+\newcommand{\base}{https://github.com/HevisNico/kernel-R/blob/c1a0db36da42c332c7ab3426afcc797e0ac6483b}
+\newcommand{\papers}{\base/papers/autonomous-clocks}
+\newcommand{\datehere}{2 January 2027}
+\renewcommand{\ft}{\fancyfoot[L]{\color{slate}\sffamily\footnotesize Kernel R \enspace / \enspace \datehere}
+\fancyfoot[R]{\color{navy}\sffamily\footnotesize\bfseries\thepage}}
+\ft
+\begin{document}
+\thispagestyle{first}
+\pdfbookmark[1]{\rtitle}{opening}
+{\color{sea}\caps{Kernel R \enspace / \enspace Pulse networks}}\hfill
+{\color{slate}\small\sffamily Companion note for independent review}\par\vspace{11pt}
+{\raggedright\bfseries\color{navy}\fontsize{23}{28}\selectfont
+\rtitle\par}
+\vspace{6pt}{\large\itshape A vanishing firing margin and the time it takes to read it\par}
+\vspace{9pt}{\color{linec}\hrule height .9pt}\vspace{7pt}
+{\color{navy}\textbf{Kernel R}}\hfill{\color{slate}\datehere}\par
+\vspace{8pt}
+Each time a particular cell fires, it sends a pulse to the first
+of four relays. On every lap it arrives a little closer to the
+instant when all four would have fired together.
+
+One graph of 81 cells does this indefinitely. It starts at nominal
+rest with one launch. The same wire supplies every test. There is
+no search through
+a record for a favourable encounter.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\sffamily\small]
+\node[anchor=east,teal] at (-.2,1.9){Deliver};
+\node[anchor=east,rust] at (-.2,.55){Omit};
+\foreach \y in {1.9,.55}{
+\draw[slate,->](0,\y)--(10.95,\y);}
+\draw[dashed,linec](0,.23)--(0,2.52);
+\draw[dashed,linec](9.8,.23)--(9.8,2.52);
+\foreach \x/\i in {3.15/1,5.60/2,7.44/3,8.75/4}{
+\draw[teal,line width=1.6pt](\x,1.9)--(\x,2.32);
+\node[teal] at (\x,2.61){\i};}
+\draw[rust,line width=1.6pt](9.8,.55)--(9.8,.97);
+\node[rust] at (9.8,1.24){All four};
+\node[navy] at (0,-.08){Test};
+\draw[<->,navy](0,1.45)--node[midway,fill=white]{Transit time}(8.75,1.45);
+\node[slate] at (5.6,-.08){Both intervals shrink on later laps};
+\draw[<->,navy](8.75,2.33)--(9.8,2.33);
+\node[anchor=west,navy] at (9.92,2.33){Advance};
+\end{tikzpicture}
+\end{center}
+\note{The marks show firings on one lap. The intervals have been
+separated for visibility. Without the contact the four relays
+still fire. The first difference is in their dates.}
+
+How could another cell notice such a small change? Omit the
+contact just once. Two rings that were running together begin to
+separate. Eventually the end of a returning pulse gets through
+and causes an extra firing. The next cell records it.
+
+At lap 50,000 the four responses take less than $10^{-40}$
+units from the test. More than three million firings have already
+taken place. For an omission on lap $n$, the waiting time for the extra
+firing grows in proportion to $n$ up to constant factors.
+
+\boxline{The circuit spends time preparing the small difference.
+It spends time again making the difference large enough to
+produce a separate pulse.}
+
+\pg{Three observations on the same pair of runs}
+Give the root one triplet at date zero. A triplet contacts all
+three ports at once. Thereafter every FIRE
+sends the same finite list of contacts immediately. The intact
+run defines the history. At firing $n$ of the gate in ring C,
+starting with $n=0$, copy the entire state, including active
+currents. In ON deliver the pulse to $A_1$. In OFF omit only that
+delivery. Keep every other wire active, including this wire on
+all later laps.
+
+\key{Theorem 1.}The graph on page~3 has the following properties.
+\begin{enumerate}[label=\textup{(\roman*)}]
+\item The first relay's charge shortfall at the test is positive
+and tends to zero. The same holds at each successive relay when
+the first changed input reaches it.
+\item In ON the four relays fire in order after the test, all
+strictly before the simultaneous OFF firings. The elapsed time to
+$A_4$ and the advance of $A_4$ both tend to zero.
+\item For every $n\ge11$, OFF eventually produces a lap on which the B hub fires twice
+before the next main return. In ON the corresponding
+echo stays silent. The first ordinary relay in B records the
+extra FIRE in its recovery rate.
+\end{enumerate}
+
+\sect{The local equations}
+Use the \href{\base/model/CELL.md}{nominal R laws}. All units
+start READY at rest with energy 50, gains $(0.3,1.2,0.3)$ and
+recovery rate $b=0.08$. Write $a=\ln4$, $Q=\ln(5/2)$.
+A port holds one pulse of current $ae^{-at}$ at ages $0\le t<1$.
+During admission, excess $x=q-0.1$ obeys $x'=-x/2+I$, where $I$
+is the sum of currents times gains. Define
+\[
+ h(t)=\frac{a}{a-1/2}(e^{-t/2}-e^{-at}),\quad H=h(1),\qquad
+ 1.8h(\tau)=0.9,\quad \tau\simeq0.666573251 .
+\]
+An ordinary relay receiving a triplet from rest fires at $\tau$.
+Protection lasts one unit followed by an integral $Q$ of $b$.
+At reopening $x=0$. Write $R_0=1+Q/0.08$ and $R=1+Q/1.1$.
+
+A wholly protected MARK at ages $0.02$ to $0.04$ raises $b$ by
+$0.1$. A fully exposed ERROR at ages $1.10$ to $1.25$ raises log
+gain by $0.6$. The caps are $1.1$ and gain 4. A sensor is back at
+rest by age $1.25$. The nominal work bound is below 241, keeping
+the energy gates open.
+
+\pg{Where every contact goes}
+\sect{The start}
+The root fires through a line of nine ordinary relays. Relay 9
+sends triplets to two terminals. Relay 2 also contacts the first
+terminal on the left. Relay 1 does the same for the second.
+The side pulse is silent. It precedes the triplet by $k\tau$,
+with $k=7,8$ respectively. The two terminal latencies $w_k$ solve
+\[
+ 0.3H e^{(1-k\tau-w_k)/2}+(1.5+0.3e^{0.6})h(w_k)=0.9 .
+\]
+They are about $0.486365$ and $0.492364$. The first terminal
+starts ring C. The second starts both A and B. To start a ring,
+send a triplet to its hub and a single middle pulse to each of
+its gates. A gate here is an ordinary R cell with the inputs below.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\sffamily\small]
+\foreach \x/\lab/\id in {0/Hub/h,1.6/1/f,3.2/2/t,5.2/{$A_1$}/a,7/{$A_2$}/b,8.8/{$A_3$}/c,10.6/{$A_4$}/d}
+\node[draw=navy,fill=mist,text=navy,circle,minimum size=8.5mm](\id) at (\x,0){\lab};
+\draw[navy,->](h)--(f);\draw[navy,->](f)--(t);
+\foreach \from/\to in {a/b,b/c,c/d}
+\draw[teal,->,thick](\from)--node[above]{\scriptsize R}(\to);
+\draw[teal,->,thick](5.2,1.7)node[above]{From C}--(a);
+\draw[navy](t.south)--(3.2,-1.05)--(10.6,-1.05);
+\foreach \x/\id in {5.2/a,7/b,8.8/c,10.6/d}
+\draw[navy,->](\x,-1.05)--(\id.south);
+\node[navy] at (6.9,-1.34){Left and middle together};
+\draw[navy,->](d.east)--(11.45,0)--(11.45,-2.05)--node[fill=white]{17 ordinary relays}(0,-2.05)--(h.south);
+\draw[rust,->](t.north)--(3.2,1.26)node[above]{To hub B};
+\draw[rust,->](0,1.26)node[above]{From B}--(h.north);
+\end{tikzpicture}
+\end{center}
+\note{Ring A. Green wires contact the right port. Red wires
+contact the middle port. The other wires carry triplets except
+for the common left and middle drive. Each arrow leaving a
+cell acts on every FIRE.}
+
+\sect{The three rings}
+Ring B has the same wiring with A and B exchanged. The first
+gates of A and B
+receive their right inputs from the sole gate of C. In C, relay 2
+echoes to its own hub and drives its single gate on left and
+middle. That gate also drives its own 17-relay return.
+Each ring's relay 2 fires $d=2\tau$ after its hub.
+
+There are $12+21+24+24=81$ cells. From the omitted contact,
+the only way out of each of $A_1,A_2,A_3$ is through the right
+port of its successor. The common drive reaches all four, but
+there is no path from the intervention to that drive bypassing
+$A_4$. The copy sent to B is always delivered.
+
+\pg{How much of a lead gets through?}
+The first middle pulse at a gate is silent since $1.2H<0.9$.
+Its full ERROR raises the middle gain. The common drive arrives
+$3\tau$ later. With $G=0.3+1.2e^{0.6}$, the unassisted response
+at age $t$ is
+\[
+ B_x(t)=xe^{-t/2}+Gh(t),\qquad
+ x=1.2H e^{(1-3\tau)/2}\ \text{on lap zero},\quad x=0\ \text{later}.
+\]
+Write $v_x$ for the first root $B_x(v_x)=0.9$. It is about
+$0.182169$ on the first lap and $v=0.367685469\ldots$ thereafter.
+The common drive would fire every gate in a bank together.
+
+\sect{One right contact}
+Let it arrive $s$ before that common firing date, $0<s\le0.02$.
+The firing advances by $r=\phi_x(s)$, where
+\[
+                 B_x(v_x-r)+0.3h(s-r)=0.9,\qquad 0<r<s .
+\]
+At arrival the charge is still short. At the original firing date
+it would be above threshold. Both contributions increase during
+this interval. An input at or after the common firing date gives
+zero advance. Take $\phi_x(s)=0$ for $s\le0$.
+
+For positive $s$ the derivative is
+\[
+ \phi_x'(s)=\frac{0.3h'(s-r)}
+ {B_x'(v_x-r)+0.3h'(s-r)} .
+\]
+Bounding the two derivatives on $[v_x-0.02,v_x]$ and $[0,0.02]$
+gives $0.12<\phi_x'<0.21$ and, after lap zero, $0.18<\phi_0'<0.21$.
+The common MARK precedes FIRE. The right MARK lies under
+protection, as do all three ERROR sections. A late right pulse
+within $0.02$ works the same way for learning. Only $b$ can change.
+
+\sect{Four right contacts}
+Write $r_0=s$, $r_j=\phi_x(r_{j-1})$ and $L_x(s)=r_4$. The
+transit time from the test is $s-L_x(s)$. In OFF the right
+contacts to gates 2 through 4 arrive at the common firing date.
+The common drive already gives a transverse crossing. These
+contacts change no firing date in that bank on this lap.
+
+\boxline{At gate $j$ the shortfall at arrival is $0.9-B_x(v_x-r_{j-1})$.
+At its ON firing the OFF shortfall is $0.3h(r_{j-1}-r_j)$.
+Both are positive. The OFF deficit falls to zero later on the same lap.}
+
+\pg{What returns to a hub?}
+The main triplet returns after $z=m_x-L_x(s)$ from the hub FIRE,
+where $m_x=19\tau+v_x$. For C use $L_x=0$. The echo comes after
+$p=d$ when the rings agree. Its age at reopening is denoted by
+$\ell$. If $\ell\ge1$ it leaves nothing. Otherwise the excess at
+its expiry is
+\[
+             E=g_m e^{-a\ell}h(1-\ell),
+\]
+where $g_m$ is the middle gain at that echo. The remaining
+duration to the main input is $z-p-1$.
+
+\sect{The first eleven echoes}
+These are the \href{\papers/direct.pdf}{two-step echoes} measured
+from the hub FIRE. Their lags depend only on $p$ and the recovery
+history. Each MARK is fully protected. With $c=\min(0.1,1.1-b)$,
+$M=\ln(1.25)/0.02$ and $w=-\ln(1-2c)/M$, integration in SLOW gives
+\[
+ \ell=\frac{Q-b(p-1)+c\mu}{b+c},\qquad
+ \mu=0.02+1/M-w/(e^{Mw}-1).
+\]
+Set $c\mu=0$ at the cap. The interval calculation gives
+\begin{center}\small
+\begin{tabular}{@{}rrrr@{}}\toprule
+Echo & Lag & Middle gain after ERROR & New $b$\\\midrule
+0&4.958899&1.200000&0.18\\
+4&1.309213&1.200000&0.58\\
+5&1.067689&2.186543&0.68\\
+7&0.749317&4.000000&0.88\\
+10&0.506299&4.000000&1.10\\\bottomrule
+\end{tabular}
+\end{center}
+The lags decrease. The first five expose no ERROR and all later
+ones expose it fully. At $p=d$, even gain 4 with the earliest
+reopening gives $E<0.873$. The echo stays silent.
+
+\sect{The next FIRE}
+The total flight $Z=z+u$ to the next hub FIRE solves
+\[
+            E e^{(1+p-z-u)/2}+J h(u)=0.9 ,
+\]
+Here $J$ is the updated middle gain plus $0.6$. The first term is below
+$0.0044$. Indeed the first echo expires under protection and later
+$z>13.032$, $p<1.347$ for the silent echoes used here.
+Thus $0.16<u\le\tau$. Implicit differentiation at fixed echo gives
+\[
+     Z_z=1+\frac{E e^{(1+p-Z)/2}}{2(Jae^{-au}-0.45)}
+              \in[1,1.005] .
+\]
+
+\pg{A smaller margin on every lap}
+Let $s_n$ be the common delay of the A and B hub firings behind
+the C hub on lap $n$. Symmetry keeps A and B together in the
+intact run. Each therefore receives its echo exactly $d$ after
+firing, as does C. Because the common drives and unaided gate
+latencies match, $s_n$ is precisely the lead of the test over
+the four unaided firing dates. The terminals give
+\[
+                 s_0=w_8-w_7\simeq0.005999574268.
+\]
+\key{Proof of Theorem 1(i)--(ii).}Use $Z_n$ for the flight on
+page~5 with the echo state of this lap. Subtract the C flight
+from the A flight. As long as $0<s_n<0.006$,
+\[
+  s_{n+1}=s_n-\big[Z_n(m_x,d)-Z_n(m_x-L_x(s_n),d)\big].
+\]
+The subtracted term lies between $L_x(s_n)$ and $1.005 L_x(s_n)$.
+It is positive and less than $1.005(0.21)^4s_n$. Thus the lead
+never vanishes or changes sign. After lap zero it satisfies
+\[
+                    0.998s_n<s_{n+1}<0.999s_n .
+\]
+The formulas on page~4 now give both claims.\proofend
+
+\sect{Why the cells can do it again}
+We check the induction also for the later comparison on page~8.
+For $|s|\le0.02$ all advances are below $0.00004$ at the fourth
+gate. The first hub flight exceeds $12.846+\tau$ since there
+is no first tail. Every subsequent main flight exceeds
+$13.032+0.16$. The gates receive their common drive after full
+recovery since even $13.192-0.368>R_0$. The ordinary relays
+on both sides of the bank recover since
+$13.192-0.00004-\tau>R_0$. The change from the first to the
+second unaided gate latency increases that spacing.
+
+Even at $p=1.32$, the hub middle contacts are separated by at
+least $0.16+1.32$ from main to echo, and by more than 11 from
+echo to main. All other repeated contacts on one port are also
+more than $1.25$ apart. The hub reopens before its next main
+input. These checks cover one slot per port and the sensors.
+No wire has to hold a pulse until its destination is free.
+
+\boxline{The lead of C over both rings shrinks on each lap. To read a
+single omission, the gap between A and B has to grow.}
+
+\pg{How long did the preparation take?}
+Let $T_n$ be the date of the test from launch. Before it there
+have been exactly $21+69n$ firings in the intact graph. The
+start consumes twelve. Each complete lap contributes 69. The
+three hubs and their first two relays have fired on the current
+lap. The reference gate is next.
+
+On lap zero $T_0=13\tau+w_7+v_{x_0}$, where $x_0$ is the
+first residual on page~4. After the first eleven echoes the
+reference flight is constant. Write $Z$ for the saturated map,
+$m=19\tau+v$, $L=L_0$, and $P=Z(m,d)$. Then
+\[
+ T_{11}\simeq157.158431,\qquad
+ T_n=T_{11}+(n-11)P\quad(n\ge11),\quad P\simeq13.196458 .
+\]
+\sect{The limiting cost}
+The right derivative at zero is
+\[
+ \beta=\phi_0'(0+)=\frac{0.3a}{Gh'(v)+0.3a}\simeq0.204224849 .
+\]
+Taking the difference quotient on page~6 yields
+\[
+ \lim_{n\to\infty}\frac{s_{n+1}}{s_n}
+       =1-Z_z(m,d)\beta^4=\rho\simeq0.998259743268 .
+\]
+The first deficit is asymptotic to $Gh'(v)s_n$, the elapsed
+time to $(1-\beta^4)s_n$ and the fourth advance to $\beta^4s_n$.
+Their logarithms divided by $n$ tend to $\ln\rho$. Thus each
+further decimal order costs about $\ln(10)/(-\ln\rho)\simeq1322$
+laps on average, or 17,445 model units, for this graph.
+
+\begin{center}\small
+\begin{tabular}{@{}rrrr@{}}\toprule
+Lap & Prior FIREs & First deficit & Time to $A_4$\\\midrule
+11 &780& $[9.54,9.69]10^{-3}$ & $[5.88,5.89]10^{-3}$\\
+1,000 &69,021& $[1.70,1.76]10^{-3}$ & $[1.05,1.08]10^{-3}$\\
+10,000 &690,021& $[2.65,2.74]10^{-10}$ & $[1.63,1.69]10^{-10}$\\
+50,000 &3,450,021& $[1.46,1.52]10^{-40}$ & $[9.03,9.32]10^{-41}$\\\bottomrule
+\end{tabular}
+\end{center}
+\note{Outward ranges. At the ON firing of $A_4$ on lap 50,000,
+the OFF charge of $A_4$ is still between $2.55\,10^{-43}$ and
+$2.64\,10^{-43}$ below threshold. It reaches threshold shortly
+afterwards.}
+
+\sect{A longer bank}
+Choose $N\ge4$ gates per test bank before launch. The graph
+now has $73+2N$ cells. Feed all $N$ as on page~3 and return
+from the last. The $N$ successive right contacts give
+$(0.18)^N<L'(s)<(0.21)^N$ for positive leads after lap zero.
+Thus the lead still contracts, and the upper bound used for
+separation on page~8 only improves. The limiting ratio becomes
+$1-Z_z(m,d)\beta^N$. By $-\ln(1-u)\sim u$ as $u\downarrow0$,
+the limiting laps per decimal order grow as
+$\ln(10)\,\beta^{-N}/Z_z(m,d)$ in this family.
+
+\pg{Why one missing contact separates the rings}
+Omit one delivery on any lap $n\ge11$. Write $x,y$ for the
+delays of A and B behind C on a subsequent lap, $D=x-y$.
+The first pair after the omission is $x=s_n$, $y=s_{n+1}$.
+Hence $D>0$. The echo reaching B is now later relative to its
+hub FIRE. More of it can enter after reopening.
+
+\sect{The silent part of the change}
+At saturation put
+\[
+ E(p)=4e^{-a(R-p)}h(1-R+p),\qquad
+ E(d+D_*)=0.9,\qquad 0.01266<D_*<0.01267 .
+\]
+This root is unique here since $E'=a+(a-1/2)E$. As long
+as the two echoes stay silent the next delays obey
+\[
+ \begin{aligned}
+ x'&=x+Z(m-L(x),d-D)-P,\\
+ y'&=y+Z(m-L(y),d+D)-P .
+ \end{aligned}
+\]
+Here $L(s)=0$ for $s\le0$. A test reaching a gate after it
+fires leaves the main date unchanged.
+
+\key{Lemma 2.}Until an echo fires, $1.0026D<D'<1.0052D$.
+
+\pf For $1.32\le p\le1.347$, $E(p)\le0.9$ and
+$13.032\le z\le13.033$, we have $0.16<u<0.165$. Page~5 gives
+$1<Z_z<1.001$ and
+\[
+ 0.0023<-Z_p=
+ \frac{a(1+E)e^{(1+p-Z)/2}}{4.6ae^{-au}-0.45}<0.0026 .
+\]
+In the difference of the updates, moving $p$ contributes
+between $0.0046D$ and $0.0052D$. Moving $z$ subtracts at most
+$1.001(0.21)^4D$ by the Lipschitz bound on $L$, including at
+zero. This gives both estimates.
+
+For closure, $x$ stays positive since replacing $d$ by $d-D$
+only lengthens its flight. Also $y\le0.006$ since $d+D$
+shortens its flight and $L\ge0$. At each silent step $D\le D_*$
+so $D'<1.0052(0.01267)<0.013$. Thus $-0.013<y\le x<0.019$,
+and $d\pm D$ remain in the stated range even on the first
+lap that produces an extra FIRE.\proofend
+
+\pg{Who reads the difference?}
+\key{Proof of Theorem 1(iii).}The positive separation cannot
+keep growing by the factor on page~8 and stay below $D_*$
+forever. Once $D>D_*$, the echo reaching B crosses threshold
+strictly before expiry. The lag is in $(0,1)$ and the tail
+response increases. At exact equality an extra FIRE would
+already suffice. If the contact at expiry gives no FIRE, the
+silent formula still holds and the next step is strictly beyond
+the boundary. The argument needs no tie preference.
+
+The B hub fires again within $1.347+1=2.347$ of its regular FIRE,
+long before the main triplet returns. Its first ordinary relay
+fired at age $\tau$. The extra FIRE comes after reopening, at age
+at least $R>1+\tau$. Its triplet reaches that relay in
+SLOW,
+after its sensors have recovered. Even granting all three MARK
+increments immediately, reopening is no earlier than
+$\tau+1+Q/0.38>2.347+1.25$. All three MARKs act in full.
+Its $b$ changes from $0.08$ to $0.38$. At the same stage in ON,
+B has sent no such triplet and the relay still has $b=0.08$.
+This proves the local distinction through the recording event.\proofend
+
+\sect{Time to obtain the extra FIRE}
+Let $k$ count laps from the omitted test to that echo, and
+$D_1=s_n-s_{n+1}$. Since $(0.18)^4s_n<D_1<1.001(0.21)^4s_n$,
+the cost of this reading grows with preparation. In fact
+\[
+ \frac{\ln(D_*/D_1)}{\ln(1.0052)}
+ \ \le\ k-1\ \le\ 1+\frac{\ln(D_*/D_1)}{\ln(1.0026)} .
+\]
+The lower bound uses the first possible crossing. The upper
+bound allows the previous echo to have stayed silent at equality.
+Consequently $k=\Theta(n)$ and the waiting time is $kP+O(1)$.
+A small latency at the fourth gate gives no small upper bound
+on the time to this separate pulse.
+
+\sect{Try to remove the effect}
+Send the A and B echoes back to their own hubs. Every intact
+date stays the same. After the omission both positive delays
+now follow the same contracting map on page~6. Their difference
+also contracts since $Z_z L'$ lies strictly between zero and one
+at the corresponding arguments. Neither echo ever fires.
+
+\boxline{The two wirings agree on every intact lap. They disagree
+on what becomes of the same missing contact.}
+
+\pg{What if the relay must stay silent?}
+The shortfall on page~4 is evaluated at a particular instant.
+In the \href{\papers/speed.pdf}{earlier fast line}, a stronger
+requirement held. Without the test, the charge never reached
+threshold. The present four gates fail that requirement.
+
+\sect{A necessary condition for a fast, quiet comparison}
+Consider a sequence of tests of one READY cell. In OFF it stays
+READY without firing for a fixed time after each test. In ON it
+fires with latency tending to zero. Then the initial excess
+$x$ must tend to $0.9$, by the bounded drive. Suppose also that
+no background pulse expires within a fixed open neighbourhood
+of the tests. Let $I$ be the instantaneous background drive
+just after the test in OFF, including simultaneous arrivals.
+
+\key{Proposition 3.}Under these hypotheses $I\to0.45$.
+
+\pf For any small fixed $w>0$ inside both windows, earlier
+drive at age $-s$ is at most $I e^{as}$ and future drive at $s$
+at least $I e^{-as}$ for $0<s<w$. Gains never decrease and no
+pulse ends. For all sufficiently late tests the preceding $w$
+also lies in READY if $w$ is small enough. A recent reopening
+would leave at most $12aw$ excess. Thus
+\[
+ x\le0.9e^{-w/2}+ I\!\int_0^w e^{(a-1/2)s}\,ds,
+ \qquad xe^{-w/2}+Ih(w)/a\le0.9 .
+\]
+Take lower and upper limits for $I$, then let $w$ decrease to
+zero. Both bounds approach $0.45$.\proofend
+
+\sect{An explicit positive bound}
+If background pulses with total gain at least $1.5$ persist
+through the next $0.05$ units, $I\ge1.5a/4$ from those pulses
+alone. Silence in OFF for that long gives
+\[
+ 0.9-x\ \ge\ 0.9-e^{0.025}\big(0.9-0.375h(0.05)\big)>0.00264 .
+\]
+It therefore takes more than $0.000158$ units to fire in ON
+even at slope $12a$. This bound only needs the forward window
+for those pulses. The four gates violate the silence hypothesis.
+The earlier fast line loses its drive at expiry.
+
+\boxline{For fast responses with a fixed window of OFF silence, either
+pulse ends come arbitrarily close to the test or the drive must
+approach the leak at threshold. Can one graph do this on its
+own?}
+
+\pg{A reliable output even when other cells fire}
+This page changes the experiment. Use the independent
+first-firing thresholds of
+\href{\papers/speed.pdf}{\emph{How fast can one cell change another?}},
+page~12. A relay emits at most once and then retires. Thresholds
+range over $[1-\eta,1+\eta]$, $0<\eta<0.45$. Initial READY
+states lie below the low threshold. Background contacts are
+fixed, and all test influence goes through these relays. Assume
+admissible deterministic executions for every assignment, with
+regular crossings. A threshold has no effect before its crossing.
+
+Require only the destination to stay silent in OFF and fire
+by $T$ in ON, for every assignment. Let $N$ count the fewest
+receiving relays from the test to the destination, including it.
+Define $j$ by
+\[
+   (0.9-\eta)e^{-j/2}+12h(j)=0.9+\eta,\qquad 0<j<0.1 .
+\]
+The left side increases through the target on this interval.
+
+\key{Theorem 4.}Even with internal activity in OFF, $T\ge Nj$.
+
+\pf We construct one common static assignment. Give each relay
+its shortest directed distance $k$ from the test. Start all
+thresholds low. In order of increasing $k$, inspect the two
+histories strictly before $t_k=(k-1)j$. Leave a relay at that
+distance low if it already fired. Otherwise set it high in both
+runs. Unreachable relays can stay low.
+
+Inductively all relays at distances at least $k$ have common
+histories strictly before $t_k$. For the first layer the
+assertion holds at zero.
+The choice therefore agrees across the two runs. Recompute from
+the start. Raising the threshold of any still
+unfired relay preserves both prefixes, even around a loop.
+A firing at the boundary itself need not be preserved.
+
+A spent relay can never send a difference. An unspent one has
+excess at most $0.9-\eta$ at $t_k$. During the next $s<j$ the
+one-slot charging bound of the earlier paper gives excess at
+most $(0.9-\eta)e^{-s/2}+12h(s)$. It cannot fire before $t_k+j$.
+Every input to a more distant relay comes from the fixed
+background or a relay at distance at least $k$. A first
+difference farther away would require a still earlier differing
+input. Following the senders back must reach layer $k$, which
+cannot yet send one. This proves the induction and the claim at
+the destination.\proofend
+
+For $\eta=0.01$ and 1,024 relays the bound exceeds $1.26644$.
+All thresholds in the final pair are fixed from the start.
+Retirement after one FIRE matters. Comparing all-low OFF
+against all-high ON can even reverse the order of the two
+responses at a relay, as the numerical check illustrates.
+
+\pg{Checks and scope}
+\sect{Two ways of following the same graph}
+Run \texttt{python3 -I -B margin.py} and
+\texttt{python3 -I -B margin\_graph.py} in this directory with
+Python 3.10 or later and assertions enabled.
+
+The first script uses the outward decimal intervals of
+\texttt{trace.py}. It checks the acquisition, derivatives, flight
+bounds and the numerical inequalities on pages~10--11.
+For page~7 it encloses $\phi_x(s)/s$ by derivative bounds on
+$[0,s]$, then reduces the interval for the next gate. The upper
+lead at the start of a block bounds all later leads in that
+block. Powers of the resulting ratio intervals cover up to 250
+laps at a time. This avoids subtracting two nearly equal dates.
+
+The second script constructs the wires. A gate can replace a
+pending firing by an earlier one. At the designated event the
+replay copies the state and queue before delivery. Only the
+chosen edge loses that one pulse. The following are floating-point
+replays through the extra firing and its MARKs.
+
+\begin{center}\small
+\begin{tabular}{@{}rrrrr@{}}\toprule
+Omit on lap & ON transit & Advance of $A_4$ & Laps to echo FIRE &
+Wait\\\midrule
+11 &0.00588282&$1.019\,10^{-5}$&2,104&27,765.98\\
+1,000 &0.00105567&$1.838\,10^{-6}$&2,518&33,229.32\\\bottomrule
+\end{tabular}
+\end{center}
+
+For the lap 1,000 omission with private echoes the gap shrinks from
+$1.838\,10^{-6}$ to $2.298\,10^{-8}$ over the same observation.
+The exact induction covers arbitrarily late tests. The replay
+does not attempt to resolve the last two rows on page~7.
+
+\sect{Scope and sources}
+{\small
+The \href{\base/model/CELL.md}{cell laws}, the
+\href{\papers/direct.pdf}{echo calculation} and the
+\href{\papers/speed.pdf}{short-interval charging bound} are from
+Kernel R revision \texttt{c1a0db36da42}. For the broader question
+of synchrony in pulse-coupled networks see the
+\href{https://arxiv.org/abs/0810.4472}{stability analysis by
+Timme and Wolf}.
+The graph assumes exact nominal dynamics and symmetry. It can
+issue a test and respond to its omission. No cell is shown to
+report a numerical precision or to choose the first lap meeting
+a prescribed tolerance. The OFF proof stops after the local
+record. There is no new Lean proof or hardware measurement.}
+
+\boxline{\small\textbf{Research roles and AI use.} Nicolas Breuillaud
+coordinates Kernel R. He asked how finely one finite circuit
+could prepare itself after a single launch. ChatGPT (OpenAI)
+developed the construction and proofs, wrote the paper and code
+and ran the checks. Independent review is welcome.}
+\end{document}

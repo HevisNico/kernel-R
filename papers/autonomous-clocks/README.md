@@ -16,11 +16,25 @@
 
 [Companion, 13 pages](speed.pdf) · [LaTeX](speed.tex) · **How fast can one cell change another?** · 2 January 2027
 
+[Companion, 12 pages](margin.pdf) · [LaTeX](margin.tex) · **Can the same circuit get closer?** · 2 January 2027
+
 A pulse comes back before the cell has reopened. The main unit cannot hear it yet. The sensors can. Their response brings the reopening forward far enough for the end of that very pulse to get through.
 
 Now let a signal travel. When it meets a wave, the firing that records the meeting sends out the next pair of signals. After the launch, nobody has to read a count, test an interval or call a restart routine.
 
 The [single-layer construction](fronts.pdf) removes the extra banks. The same 36-hop example uses 8,425 cells and preserves all four tick dates. On an all-marked map, one to ten ticks can give the same final relay, date and arriving pulses. Page 3 gives the exact message size for comparing two counts at a common exit.
+
+## Can the same circuit get closer?
+
+Each time the reference gate fires, it sends a pulse to the first of four relays. Omit just that delivery and they fire together a little later. Keep it and they fire in order. The charge still missing when the contact arrives tends to zero on successive laps of one 81-cell graph.
+
+- [Pages 2–6](margin.pdf#page=2) give the wiring and the proof from nominal rest. The circuit supplies every test after one launch. The intervention has no way around the four relays.
+- [Page 7](margin.pdf#page=7) counts the preparation. Before test 50,000 the network has fired 3,450,021 times. The transit then takes less than 10⁻⁴⁰ model units. A further decimal order costs about 1,322 laps on average in this graph. With any fixed number N ≥ 4 of gates per bank, the graph uses 73 + 2N cells. The limiting number of laps per decimal order grows exponentially in N for this wiring.
+- [Pages 8–9](margin.pdf#page=8) show how the cells read a single omission. Two rings separate until a returning pulse causes an extra firing. The next relay changes its recovery rate from 0.08 to 0.38. The waiting time for this record grows with the lap of the omission. Returning the echoes to their own rings preserves every intact date and removes the extra firing.
+- [Page 10](margin.pdf#page=10) asks what an interval of silence would require. The fast response here advances an existing firing. Whether one fixed graph can give arbitrarily fast responses while keeping a fixed interval of silence in OFF remains open.
+- [Page 11](margin.pdf#page=11) extends the independent threshold test of the preceding paper to circuits with internal activity in OFF. Each relay may fire at most once. With thresholds in [0.99, 1.01], a shortest path of 1,024 relays needs more than 1.26644 units even if only the destination must stay silent in OFF.
+
+The [interval check](margin.py) uses the return equations. The [event replay](margin_graph.py) builds the graph and copies the execution just before each selected contact. For an omission on lap 1,000 it takes 2,518 more laps to produce the extra firing. The cells issue the tests and retain a local distinction. They have no supplied lap counter or numerical precision target.
 
 ## How fast can one cell change another?
 
@@ -29,7 +43,7 @@ Remove the test pulse. Every relay stays silent. Put it back. How soon can the l
 - [Pages 2–5](speed.pdf#page=2) give the sharp charging time from rest, 0.057087736815 per relay. Add recovery to get a minimum gap of 1.890079311246 between consecutive firings of one cell. Along a causal path, time also bounds the sum of the charge differences at first differing firings.
 - [Pages 6–9](speed.pdf#page=6) construct a line of any finite length that answers before any positive deadline after the test. The preparatory pulses come from ordinary cells and immediate wires. In the 1,024-relay example the common background would leave the cells about 4.34 × 10⁻⁶⁷ below threshold at expiry. The test makes them all fire in under 10⁻⁶ model units. Preparation time is excluded.
 - [Pages 10–11](speed.pdf#page=10) compare the two rates on a ring and give the replay results. One graph starts 129,901 cells from nominal rest and trains 12 successive relays to attain the charging bound.
-- [Page 12](speed.pdf#page=12) asks for reliable transmission under independent variations of the first firing threshold. If every relay must stay silent without the test and the destination must fire with it, a fixed tolerance imposes a positive time per relay. The proof uses fixed background inputs. It leaves open circuits that fire internally without the test.
+- [Page 12](speed.pdf#page=12) asks for reliable transmission under independent variations of the first firing threshold. If every relay must stay silent without the test and the destination must fire with it, a fixed tolerance imposes a positive time per relay. The proof uses fixed background inputs. The [next proof](margin.pdf#page=11) allows other relays to fire without the test.
 
 ## What can a changing clock still tell us?
 
@@ -102,7 +116,7 @@ From this directory, use Python 3.10+ with assertions enabled. Keep the scripts 
 
 ```sh
 set -e
-for name in oscillator wires reunion fronts divider trace direct ranging range_bounds pace pace_graph invariant invariant_graph speed speed_graph renewal paths
+for name in oscillator wires reunion fronts divider trace direct ranging range_bounds pace pace_graph invariant invariant_graph speed speed_graph margin margin_graph renewal paths
 do
     python3 -I -B "$name.py" > "actual-$name.txt"
     diff -u "$name.txt" "actual-$name.txt"
@@ -126,6 +140,8 @@ done
 | [invariant_graph.py](invariant_graph.py) | 96 matched histories, 192 launches and 48 separate reversal tests | [Output](invariant_graph.txt) |
 | [speed.py](speed.py) | Charging bounds, timing circuits and threshold margins through 1,024 relays | [Output](speed.txt) |
 | [speed_graph.py](speed_graph.py) | Trained line and prepared cascades with and without the test | [Output](speed_graph.txt) |
+| [margin.py](margin.py) | One graph, shrinking margins through lap 50,000, echo separation and the first-firing bound | [Output](margin.txt) |
+| [margin_graph.py](margin_graph.py) | One omitted contact on lap 11 or 1,000 with crossed and private echoes | [Output](margin_graph.txt) |
 | [renewal.py](renewal.py) | Waiting-time series and out-and-back sampling | [Output](renewal.txt) |
 | [paths.py](paths.py) | Conditional sampling on prescribed paths | [Output](paths.txt) |
 
@@ -137,7 +153,7 @@ Use pdfLaTeX with the packages in [layout.tex](layout.tex) and TikZ. The figures
 
 ```sh
 set -e
-for name in paper fronts divider direct ranging pace invariant speed
+for name in paper fronts divider direct ranging pace invariant speed margin
 do
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"

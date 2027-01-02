@@ -24,6 +24,8 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 
 [How fast can one cell change another?](speed.pdf) adds a charging term to the [recovery bound](../../docs/RESET_RATE_SATURATION.md). For related work on propagation and background activity see [Stable propagation of synchronous spiking in cortical neural networks](https://www.nature.com/articles/990101) and [Dynamics of spatio-temporal patterns in associative networks of spiking neurons](https://www.sciencedirect.com/science/article/abs/pii/S0925231200002174). The comparison here holds the preparation fixed and removes a single test contact. The two runs differ at every relay and in the permanent gain of each. The exponential rate on page 7 concerns the specific family on page 6.
 
+[Can the same circuit get closer?](margin.pdf) uses two different changes of phase. Both test rings approach the reference, while a gap between the rings grows after one missed delivery. For the general stability question see Timme and Wolf on [synchrony in pulse-coupled networks](https://arxiv.org/abs/0810.4472). The specific issue here is whether the same nominal R graph can prepare a smaller margin on every lap and convert one lost contact into an extra firing.
+
 ## Questions for review
 
 1. Does the first-return calculation continue to hold for the chosen gain and sensor dynamics throughout the stated timing window? Which inequality fails first outside it?
@@ -38,9 +40,14 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 10. Can the two stations use one shared lane in each direction without a prior schedule or a collision detector? Can they recover continuous ratios when all local reference branches are also plastic?
 11. Can a finite adaptive network preserve a changing order through arbitrarily many reversals? Under what conditions can its firings expose an unbounded discrepancy in the tick correspondence without a supplied counter?
 12. Does a positive time per reliable step survive when only the destination has to stay silent without the test? Can other circuits tolerate larger threshold variations than the prepared line at the same deadline?
+13. Can a single finite graph approach threshold on successive internally generated tests, fire arbitrarily soon in ON and stay silent for a fixed positive interval in OFF? [Page 10](margin.pdf#page=10) restricts how the background can behave near such a test.
+14. Can the circuit choose the first test below a given margin by its own firings? Must a separate pulse reporting the omission take longer as the margin shrinks, or is that cost particular to these two rings?
+15. Does the reliable first-firing bound survive a reset that lets the same relay fire again with the same uncertain threshold? A precise rule for recovery under a changed threshold would be needed.
 
 [Was it the clock or the journey?](pace.pdf) answers question 7 on launch selection and parts of questions 8–9 for nominal cells and a finite set of histories. Repeated journeys on separate lanes do not yet handle simultaneous traffic on the same cells.
 
 [The hidden-clock example](invariant.pdf) gives a limit for question 10. Absolute internal intervals can remain hidden forever even with precise observations of two output trains. The correspondence result uses bounded travel times and complete, ordered delivery.
+
+[The common threshold assignment](margin.pdf#page=11) answers the first part of question 12 when relays retire after firing, the background is fixed and all threshold assignments are admissible. It leaves the optimal achievable tolerance open.
 
 The fifth question and the robustness of the third cell are open here. The travelling-clock proofs condition on routes chosen independently of the marks.
