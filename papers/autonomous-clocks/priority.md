@@ -26,6 +26,8 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 
 [Can the same circuit get closer?](margin.pdf) uses two different changes of phase. Both test rings approach the reference, while a gap between the rings grows after one missed delivery. For the general stability question see Timme and Wolf on [synchrony in pulse-coupled networks](https://arxiv.org/abs/0810.4472). The specific issue here is whether the same nominal R graph can prepare a smaller margin on every lap and convert one lost contact into an extra firing.
 
+[When is a cell close enough to act?](enough.pdf) combines the [protected pulse tail](direct.pdf#page=3) with the [approach to threshold](margin.pdf#page=6). The question is whether a reader can act on the time an actual relay takes to fire, without being sent a tolerance. Its response changes its own cutoff on the next lap. Removing one silent input reveals how long this dependence can last and when the future firing dates cease to distinguish the histories.
+
 ## Questions for review
 
 1. Does the first-return calculation continue to hold for the chosen gain and sensor dynamics throughout the stated timing window? Which inequality fails first outside it?
@@ -43,11 +45,14 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 13. Can a single finite graph approach threshold on successive internally generated tests, fire arbitrarily soon in ON and stay silent for a fixed positive interval in OFF? [Page 10](margin.pdf#page=10) restricts how the background can behave near such a test.
 14. Can the circuit choose the first test below a given margin by its own firings? Must a separate pulse reporting the omission take longer as the margin shrinks, or is that cost particular to these two rings?
 15. Does the reliable first-firing bound survive a reset that lets the same relay fire again with the same uncertain threshold? A precise rule for recovery under a changed threshold would be needed.
+16. Can the follower’s response change the next test on the same graph? Can such feedback preserve a useful timing distinction under small independent parameter changes?
 
 [Was it the clock or the journey?](pace.pdf) answers question 7 on launch selection and parts of questions 8–9 for nominal cells and a finite set of histories. Repeated journeys on separate lanes do not yet handle simultaneous traffic on the same cells.
 
 [The hidden-clock example](invariant.pdf) gives a limit for question 10. Absolute internal intervals can remain hidden forever even with precise observations of two output trains. The correspondence result uses bounded travel times and complete, ordered delivery.
 
 [The common threshold assignment](margin.pdf#page=11) answers the first part of question 12 when relays retire after firing, the background is fixed and all threshold assignments are admissible. It leaves the optimal achievable tolerance open.
+
+[The local cutoff](enough.pdf#page=7) answers a version of question 14 in which the first useful test depends on the state of the reader. A faster reply can fail on the very next lap. [The two interventions](enough.pdf#page=9) separate the actual response from the predicted one. Selection for an arbitrary prescribed margin and a general lower bound on reporting time remain open.
 
 The fifth question and the robustness of the third cell are open here. The travelling-clock proofs condition on routes chosen independently of the marks.

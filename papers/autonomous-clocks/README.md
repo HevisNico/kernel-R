@@ -18,11 +18,24 @@
 
 [Companion, 12 pages](margin.pdf) · [LaTeX](margin.tex) · **Can the same circuit get closer?** · 2 January 2027
 
+[Companion, 14 pages](enough.pdf) · [LaTeX](enough.tex) · **When is a cell close enough to act?** · 2 January 2027
+
 A pulse comes back before the cell has reopened. The main unit cannot hear it yet. The sensors can. Their response brings the reopening forward far enough for the end of that very pulse to get through.
 
 Now let a signal travel. When it meets a wave, the firing that records the meeting sends out the next pair of signals. After the launch, nobody has to read a count, test an interval or call a restart routine.
 
 The [single-layer construction](fronts.pdf) removes the extra banks. The same 36-hop example uses 8,425 cells and preserves all four tick dates. On an all-marked map, one to ten ticks can give the same final relay, date and arriving pulses. Page 3 gives the exact message size for comparing two counts at a common exit.
+
+## When is a cell close enough to act?
+
+On lap 593 a relay answers a test. Another cell fires twice. On lap 594 the relay answers sooner and the same cell fires only once. Remove one pulse that failed to produce a second firing on lap 592. The next two decisions reverse. The relay has exactly the same history in both runs.
+
+- [Pages 2–6](enough.pdf#page=2) give the 69 cells and their wires. One triplet at either start sets the experiment in motion. Three cells hear the same signals on every lap. Their earlier contacts determine whether and when they first fire twice.
+- [Pages 7–9](enough.pdf#page=7) derive the latest useful arrival from the reader’s state before the reply. A reader listening to the two clocks can still respond when the relay fails. A fourth reader hears the relay itself. Removing one contact delays its answer from 0.036779 to 0.045804 units and prevents the second firing.
+- [Pages 10–11](enough.pdf#page=10) follow the effect of a missed pulse. The next cell changes recovery on the first doublet and copies the third. The silent pulse on lap 592 changes 33 consecutive decisions at the reader and 29 at its follower. The firing dates coincide again from lap 627.
+- [Pages 12–13](enough.pdf#page=12) bound how long a repeatedly contacted cell can save its first firing and count the preparation. Moving the launch to the other site preserves every test date and advances the first doublet of the fourth reader by 154 laps.
+
+No numerical tolerance enters the graph. The useful interval depends on local recovery, wiring and previous inputs. The [interval calculation](enough.py) and [event replay](enough_graph.py) check both starts and the competing histories.
 
 ## Can the same circuit get closer?
 
@@ -116,7 +129,7 @@ From this directory, use Python 3.10+ with assertions enabled. Keep the scripts 
 
 ```sh
 set -e
-for name in oscillator wires reunion fronts divider trace direct ranging range_bounds pace pace_graph invariant invariant_graph speed speed_graph margin margin_graph renewal paths
+for name in oscillator wires reunion fronts divider trace direct ranging range_bounds pace pace_graph invariant invariant_graph speed speed_graph margin margin_graph enough enough_graph renewal paths
 do
     python3 -I -B "$name.py" > "actual-$name.txt"
     diff -u "$name.txt" "actual-$name.txt"
@@ -142,6 +155,8 @@ done
 | [speed_graph.py](speed_graph.py) | Trained line and prepared cascades with and without the test | [Output](speed_graph.txt) |
 | [margin.py](margin.py) | One graph, shrinking margins through lap 50,000, echo separation and the first-firing bound | [Output](margin.txt) |
 | [margin_graph.py](margin_graph.py) | One omitted contact on lap 11 or 1,000 with crossed and private echoes | [Output](margin_graph.txt) |
+| [enough.py](enough.py) | State-dependent cutoffs, first doublets, follower responses and return to common firing dates | [Output](enough.txt) |
+| [enough_graph.py](enough_graph.py) | Two launches, 801 laps each, delayed or silent relay and the removal of one silent contact | [Output](enough_graph.txt) |
 | [renewal.py](renewal.py) | Waiting-time series and out-and-back sampling | [Output](renewal.txt) |
 | [paths.py](paths.py) | Conditional sampling on prescribed paths | [Output](paths.txt) |
 
@@ -153,7 +168,7 @@ Use pdfLaTeX with the packages in [layout.tex](layout.tex) and TikZ. The figures
 
 ```sh
 set -e
-for name in paper fronts divider direct ranging pace invariant speed margin
+for name in paper fronts divider direct ranging pace invariant speed margin enough
 do
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"
