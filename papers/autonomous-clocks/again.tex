@@ -1,0 +1,698 @@
+\newcommand{\rtitle}{What brings the pair back?}
+\newcommand{\rsubject}{Recurring doublets and the effects of losing one of three returns}
+\input{layout}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\newcommand{\pf}{\key{Proof.}}
+\newcommand{\note}[1]{\par{\small\itshape\color{slate}#1}\par}
+\newcommand{\base}{https://github.com/HevisNico/kernel-R/blob/2e3a6448daf2818723f5dcba4d716777683c21f8}
+\newcommand{\papers}{\base/papers/autonomous-clocks}
+\newcommand{\datehere}{2 January 2027}
+\newcommand{\ep}{\varepsilon}
+\renewcommand{\ft}{\fancyfoot[L]{\color{slate}\sffamily\footnotesize Kernel R \enspace / \enspace \datehere}
+\fancyfoot[R]{\color{navy}\sffamily\footnotesize\bfseries\thepage}}
+\ft
+\begin{document}
+\thispagestyle{first}
+\pdfbookmark[1]{\rtitle}{opening}
+{\color{sea}\caps{Kernel R \enspace / \enspace Pulse networks}}\hfill
+{\color{slate}\small\sffamily Companion note for independent review}\par\vspace{11pt}
+{\raggedright\bfseries\color{navy}\fontsize{23}{28}\selectfont
+\rtitle\par}
+\vspace{6pt}{\large\itshape One wire can change the phase or the rate\par}
+\vspace{9pt}{\color{linec}\hrule height .9pt}\vspace{7pt}
+{\color{navy}\textbf{Kernel R}}\hfill{\color{slate}\datehere}\par
+\vspace{8pt}
+A cell fires twice, then once, then twice again. Each firing
+starts a trip through six other cells and comes back to the
+same port. Leave the loop alone and the pairs keep returning.
+
+Take away the first return of a pair. The pairs now fall on
+the other trials. Take away the second instead. After a short
+transition the cell makes one pair every three trials.
+
+\begin{center}
+\begin{tikzpicture}[x=.79cm,y=.91cm,font=\sffamily\small]
+\foreach \x in {0,...,11}{
+\node[slate] at (\x+.5,4.52){\the\numexpr46+\x\relax};
+\foreach \y in {.38,1.43,2.48,3.53}{
+\draw[linec](\x+.07,\y)--(\x+.93,\y);
+\draw[navy,line width=1.1pt](\x+.28,\y)--(\x+.28,\y+.46);}}
+\foreach \x in {0,2,...,10}{
+\draw[teal,line width=1.55pt](\x+.7,3.53)--(\x+.7,3.99);
+\draw[teal,line width=1.55pt](\x+1.7,2.48)--(\x+1.7,2.94);}
+\foreach \x in {0,3,6,9}{
+\draw[teal,line width=1.55pt](\x+.7,1.43)--(\x+.7,1.89);}
+\foreach \y/\name in {4.52/Trial,3.76/Intact,2.71/First lost,1.66/Second lost,.61/Wire cut}{
+\node[anchor=east,navy] at (-.14,\y){\name};}
+\end{tikzpicture}
+\end{center}
+\note{Firings per trial. Each green stroke is a second firing.
+The interventions begin on trial 38. The plot starts eight
+trials later. Stroke positions within a trial are schematic.}
+
+There is a third return, from the single firing between pairs.
+Losing that one preserves every count. The firing times move
+apart and approach each other again. They never quite agree
+on the first firing of a later pair.
+
+The source keeps delivering the same two pulses per trial
+in all four rows. The difference is in what the reader and
+the six cells on its return path do with them.
+
+\boxline{One triplet starts all 27 cells. The intact circuit
+interrupts and restores the doublets indefinitely. A single
+missed delivery can change their long-run frequency.}
+
+\pg{The claim and its scope}
+In the \href{\papers/feedback.pdf}{previous loop}, a late
+return increased a gain and could end the pairs for good.
+Here we change the wiring. A return can help one firing
+while leaving the reader closed to another pulse. After a
+single firing, charge from its own return survives until
+the next trial. The trial starts again with different charge.
+
+A trial begins when a pulse reaches the left port of the
+reader $D$. Number the trials from zero. Write $2$ for a
+doublet and $1$ for a single firing. Thus $(21)^\infty$
+means two firings on one trial and one on the next, repeated
+indefinitely. Each return is a pulse from the last relay to $D$.
+
+\key{Theorem 1.}The circuit on page~3 starts from nominal
+rest. The first pairs occur on trials $14,18,21$. From
+trial 24 the counts are $(21)^\infty$. Let $n$ be any even
+trial at least 38. On trials $n,n+1$ the intact circuit sends
+three returns, two and then one. Make one of the following
+changes in a copy. All other deliveries continue as before.
+
+\begin{center}\small
+\begin{tabular}{@{}lcc@{}}\toprule
+Delivery removed & Trials $n$ to $n+7$ & From $n+8$\\\midrule
+None & $21212121$ & $(21)^\infty$\\
+First of the pair & $12121212$ & $(12)^\infty$\\
+Second of the pair & $21221211$ & $(211)^\infty$\\
+Only return on $n+1$ & $21212121$ & $(21)^\infty$\\
+Every return from $n$ & $11111111$ & $(1)^\infty$\\\bottomrule
+\end{tabular}
+\end{center}
+
+In the first four cases every relay eventually reproduces the
+reader's counts on the same trials. The times within each
+repeated block converge. In the fourth case the first firing
+times on paired trials from $n+8$ stay distinct from their
+intact counterparts.
+
+\boxline{The intact experiment has one external event at
+launch. Deleting a delivery is a causal test in a separate
+run. The source has no incoming wire from the reader.}
+
+\pg{One launch and one return path}
+Use the \href{\base/model/CELL.md}{nominal R laws}. All units
+start READY at rest with energy 50, port gains $(0.3,1.2,0.3)$
+and recovery rate $b=0.08$. Every wire delivers immediately
+at each firing. A triplet drives all three ports at once.
+
+\sect{The source}
+Connect $5k$ cells in a directed ring, $k\ge4$. Each sends
+a triplet to its successor. At time zero deliver one triplet
+to cell 0. For $0\le i<k$, connect cell $5i$ to the left
+port L of $D$ and cell $5i+2$ to its middle port M.
+
+\begin{center}
+\begin{tikzpicture}[x=1.5cm,y=1cm,>=Latex,font=\sffamily\small,
+source/.style={draw=navy,circle,minimum size=8mm,text=navy},
+relay/.style={draw=teal,fill=mist,rounded corners=1pt,minimum width=9mm,minimum height=8mm}]
+\foreach \i in {0,...,4}{
+\node[source] (n\i) at (\i,2.5){\i};}
+\foreach \i/\j in {0/1,1/2,2/3,3/4}{
+\draw[navy,->](n\i)--(n\j);}
+\draw[navy,->](n4)--(5.15,2.5) node[right]{Next five};
+\draw[navy,->](-.95,2.5)--(n0);
+\node[relay,draw=navy,text=navy] (D) at (1,.84){$D$};
+\draw[navy,->](n0.south)--(0,.84)--node[above]{L}(D.west);
+\draw[navy,->](n2.south)--(2,1.52)--node[above]{M}(1,1.52)--(D.north);
+\foreach \i in {1,...,6}{
+\node[relay] (f\i) at (\i,-.79){$F_{\i}$};}
+\draw[teal,->](D)--(f1);
+\foreach \i/\j in {1/2,2/3,3/4,4/5,5/6}{
+\draw[teal,->](f\i)--(f\j);}
+\draw[rust,->,thick](f6.north)--(6,.84)--node[above]{Every return on R}(D.east);
+\end{tikzpicture}
+\end{center}
+\note{One of the repeated groups on the ring and the entire
+return path. All groups feed the same $D$. Unlabelled
+arrows carry triplets. The smallest version uses $k=4$.}
+
+\sect{The seven other cells}
+Send triplets along $D,F_1,\ldots,F_6$. The last relay sends
+one pulse to the right port of $D$. No gate selects the
+first, second or third return. No cell receives a trial index.
+
+The \href{\papers/direct.pdf}{ordinary ring} advances one
+cell in $\tau\simeq0.66657325$ units. The first L reaches
+$D$ at time $\tau$. Consequently, measured from that arrival,
+\[
+ L_n=nP,\qquad M_n=nP+d,\qquad P=5\tau,\qquad d=2\tau .
+\]
+Thus $P\simeq3.33286625$ and $d\simeq1.33314650$. The source
+repeats its input to $D$ on every trial, regardless of $k$.
+
+\pg{The local calculation}
+Write $x=q-0.1$ for the excess above rest. A unit pulse at age
+$t$ supplies $ae^{-at}$ on $[0,1)$, $a=\ln4$. On a READY
+interval starting with excess $x$ and active pulses of ages
+$t_i$, put $G=\sum_i g_i e^{-at_i}$. Until an input starts or
+ends, the excess after $v$ is
+\[
+ x e^{-v/2}+G h(v),\qquad
+ h(v)=\frac{a}{a-1/2}(e^{-v/2}-e^{-av}).
+\]
+Write $L(G,x)$ for the first time this expression reaches
+$0.9$, and $L(G)=L(G,0)$. For overlapping pulses we check
+which inputs are still active at the proposed crossing. The derivative
+times $e^{v/2}$ decreases for $G>0$. This also gives a test
+for silence when an interior maximum is possible.
+
+\sect{Recovery}
+Firing closes admission for one unit in FAST, then for an
+integral $Q=\ln(5/2)$ of $b$ in SLOW. At reopening $x=0$.
+With fixed $b$ the total closure is $1+Q/b$. At the cap it is
+\[
+                   R=1+Q/1.1\simeq1.83299157 .
+\]
+A protected MARK can raise $b$ and bring reopening forward.
+A pulse that is still active then contributes its remaining
+current with its original age.
+
+\sect{Why the source keeps its period}
+An ordinary triplet gives $\tau=L(1.8)$. Its sensor MARK
+at ages $0.02$ to $0.04$ ends before firing. Its ERROR at
+ages $1.10$ to $1.25$ lies inside protection. Every next
+triplet arrives at least $19\tau>1+Q/0.08$ after the cell's
+firing. Hence each relay in the ring repeats its first response.
+
+\sect{Why the return path can change speed}
+A full exposed ERROR multiplies a gain by $e^{0.6}$ up to 4.
+After one and two such exposures on a triplet, the total
+gains and latencies from rest are
+\[
+\begin{array}{ll}
+ J=1.8e^{0.6}\simeq3.279814,& s=L(J)\simeq0.250083,\\
+ K=1.8e^{1.2}\simeq5.976210,& u=L(K)\simeq0.121798 .
+\end{array}
+\]
+Even the largest port gain $1.2e^{1.2}$ is still below 4.
+
+\pg{How the untrained cells get there}
+A pulse arrives at time $t$ under protection. Suppose $j$
+ports receive it together and set $c=\min(0.1j,1.1-b)$.
+For $c>0$ the useful part of a complete protected MARK,
+including clipping, has width and mean age
+\[
+ M=\frac{\ln(1.25)}{0.02},\quad
+ l=\frac{-\ln(1-2c/j)}M,\quad
+ \mu=0.02+\frac1M-\frac{l}{e^{Ml}-1}.
+\]
+For a MARK in FAST use $b+c$ for all of SLOW. In SLOW the
+increase changes the projected opening $o$ to
+$(bo+c(t+\mu))/(b+c)$. These formulas integrate
+the actual rate up to the cap. A MARK starting after reopening
+makes no change while admission remains open.
+
+The part of ERROR remaining at pulse age $z$, in log gain,
+is
+\[
+ A(z)=0.8\max\{0,e^{-a\max(0,z-1.10)/0.15}-0.25\}.
+\]
+Admission from $o$ to firing $y$ therefore gives the port
+$A(o-t)-A(y-t)$, clipped at its gain cap.
+
+\sect{The finite calculation from rest}
+Between two reader firings, insert L, M and the returns in time
+order. Use the actual opening and the response on page~4.
+Pass each new firing down the six relays until it is lost or
+returns. Each relay hears just its immediate predecessor.
+Here are some first firings on the resulting trials.
+
+\begin{center}\small
+\begin{tabular}{@{}rrc@{}}\toprule
+Trial & Time from L & Full ERROR doses at $F_1$ to $F_6$\\\midrule
+1 &1.50703924&$0,0,0,0,0,0$\\
+14&0.08925171&$1,1,1,1,1,0$\\
+18&0.07963892&$1,1,1,2,1,1$\\
+21&0.08951744&$1,1,1,2,2,1$\\
+24&0.08465910&$1,1,1,2,2,2$\\
+38&0.10455010&$1,1,1,2,2,2$\\\bottomrule
+\end{tabular}
+\end{center}
+\note{Doses from preceding inputs. Times are rounded. The
+interval check also covers the intervening trials.}
+
+Trials 0 and 2 are silent. Through 37, apart from the doublets
+in Theorem~1, each other trial gives one firing. By trial 38
+all seven recovery rates are at the cap and $D$ has gains
+$(4,4,4)$. Its first firing lies in
+$[0.104550099,0.104550101]$ after L. Each relay receives its
+next triplet open and free of charge above rest.
+
+\pg{Why the same signal can work again}
+Take a paired trial after acquisition. Measure time from L.
+The first firing of $D$ starts a trip. The first three relays
+use $J$, the last three use $K$, and the return comes after
+\[
+                 e_2=3s+3u\simeq1.11564203 .
+\]
+It reaches a closed cell. So does M. The tails of both pulses
+are still active when $D$ reopens.
+
+\begin{center}
+\begin{tikzpicture}[x=1.63cm,y=1cm,font=\sffamily\small]
+\fill[mist](3.33287,-.25)rectangle(6.66573,3.47);
+\foreach \x/\name in {1.6664/Pair,4.9993/Single,7.53/Pair}{
+\node[navy] at (\x,3.8){\name};}
+\foreach \y/\lab in {3/L,2.1/M,1.2/Return,.2/{$D$}}{
+\draw[linec](0,\y)--(8.42,\y);
+\node[navy,anchor=east] at (-.08,\y+.15){\lab};}
+\foreach \t in {0,3.33287,6.66573}{
+\draw[navy,line width=1.4pt](\t,3)--(\t,3.32)--(\t+1,3.32);
+\draw[navy,line width=1.4pt](\t+1.33315,2.1)--(\t+1.33315,2.42)--({min(\t+2.33315,8.42)},2.42);}
+\foreach \t in {1.22019,3.31038,5.42405,7.88592}{
+\draw[rust,line width=1.4pt](\t,1.2)--(\t,1.52)--({min(\t+1,8.42)},1.52);}
+\foreach \t in {.10455,2.19473,4.3084,6.77028}{
+\draw[teal,line width=1.8pt](\t,.2)--(\t,.75);}
+\foreach \t in {1.93754,4.02773,6.14140}{
+\draw[slate,dashed](\t,.05)--(\t,3.47);}
+\end{tikzpicture}
+\end{center}
+\note{Limiting times. Bars show when pulses are active. Dashed
+lines mark reopening. The return from the second firing reaches
+$D$ just before the next L. The last trial is shown only in part.}
+
+\sect{Two subthreshold tails}
+For a pulse arriving $p$ after firing, $R-1<p<R$, write
+\[
+ C(p)=4e^{-a(R-p)},\qquad E(p)=C(p)h(1+p-R).
+\]
+Here $C(p)$ is the effective gain at reopening and $E(p)$
+the excess at expiry from that pulse alone. On trial 38
+the first return alone would give $0.445285$ and M alone
+$0.656865$. Neither reaches $0.9$. Together they cross
+while both are active.
+
+The return from this second firing helps the next L fire
+late in its pulse. M then expires before reopening. Only
+the return from that single firing leaves charge for the
+next L. The early response to that L gives the next pair.
+
+\boxline{After acquisition the intact loop repeats the
+interruption without further learning. What changes from
+one trial to the next is the timing of recovery and the
+charge left by the preceding inputs.}
+
+\pg{Two trials close the loop}
+Consider the first firing at $r$ on a paired trial. No old
+return is pending. Assume the settings on page~5 and that
+the six relays can take this trip from rest. We check the
+same conditions for the next pair. Put
+\[
+ I=[0.103,0.107],\qquad I_0=[0.104550099,0.104550101].
+\]
+
+\sect{From the pair to the single}
+For two pulses arriving at ages $e_2$ and $p>e_2$ put
+\[
+       B(p)=R+L\big(C(e_2)+C(p)\big).
+\]
+If $B(p)<1+e_2$, they produce a firing before either expires.
+The second firing in the pair is $v$ after L. The next
+trial has a firing $w$ after its own L. Thus
+\[
+        v=r+B(d-r),\qquad w=v-P+B(P-v).
+\]
+For $r\in I$ both applications have $R+s<B(p)<1+e_2$.
+The lower bound lets even the slower relays reopen before
+the next triplet. All six transmit both gaps unchanged.
+
+\sect{From the single to the pair}
+Here $0<d-w<R-1$. The M pulse is gone at reopening.
+The return leaves $E(e_2)<0.9$ and expires before the next L.
+The following first firing is
+\[
+        r'=L\big(4,E(e_2)e^{(1+e_2+w-P)/2}\big).
+\]
+The remaining gap $P+r'-w$ exceeds $R+s$ as well.
+Direct outward evaluation gives the enclosures below.
+
+\begin{center}\small
+\begin{tabular}{@{}lcc@{}}\toprule
+& Starting in $I$ & Starting in $I_0$\\\midrule
+$v$ &$[2.19279,2.19781]$&$[2.194734918,2.194734921]$\\
+$w$ &$[0.97308,0.97943]$&$[0.975539041,0.975539046]$\\
+$r'$ &$[0.10438,0.10466]$&$[0.10455010042,0.10455010057]$\\\bottomrule
+\end{tabular}
+\end{center}
+
+In both columns $r'$ lies strictly inside the starting interval.
+All three returns land on the trials that sent them. No
+gain changes. The first and second firings on each paired
+trial thus supply the initial conditions for the next block.
+This proves continuation from trial 38 and, with the finite
+calculation, the intact part of Theorem~1.\proofend
+
+\pg{Remove a return}
+Take any even $n\ge38$. Trial $n$ begins in $I_0$ by page~7.
+At each deletion keep the firing itself and the entire history
+up to it. Drop only the specified delivery to the right port of $D$.
+
+\sect{Remove every return from now on}
+After a first firing $r\in(0.04,0.195)$, M arrives at age
+$d-r<d$. Since $E'(p)=a+(a-1/2)E(p)>0$,
+\[
+                 E(d-r)<E(d)<0.873 .
+\]
+M cannot produce a second firing. Its residual at the next
+L is bounded by $E(d)e^{(1+d-P)/2}<0.53$. L then fires
+after $0.04$ and by $L(4)<0.195$. This closes the induction.
+Even the six relays still fire once per trial. Only their
+last delivery is cut.
+
+\sect{Remove the first return of the pair once}
+The same calculation rules out the second firing on trial
+$n$. Now the next first firing is
+\[
+ L\big(4,E(d-r)e^{(1+d-P)/2}\big)
+       \in[0.10370667,0.10370668]\subset I .
+\]
+The line has recovered and this time its return arrives.
+Page~7 starts again one trial later. Every future paired
+trial has changed parity. All six relays retain
+their previous gains.
+
+\sect{Remove the return from the single once}
+The pair and the single still occur. With the return from
+$w$ absent, the next L finds zero excess and fires after
+$L(4)\simeq0.19479432$. The timing change reaches the
+relays, so we apply the full local calculation again.
+
+The counts through $n+7$ remain $21212121$. The first firing
+on trial $n+8$ lies in $[0.10673316,0.10673317]$. The
+original gains remain and all relays accept that trip from
+rest. The time lies inside $I$ and outside $I_0$.
+
+\boxline{A single loss can reverse the phase forever. Loss
+of the very next single's return preserves the phase and
+changes only the timing. Page~12 shows why the latter
+difference fades without becoming exactly zero.}
+
+\pg{Remove the second return instead}
+The doublet on trial $n$ is complete. Its second return would
+have arrived about $0.02249$ before the next L. Remove it.
+On $n+1$ the reader fires just once in both copies. With
+the return it fires $0.975539$ after L, before M. Without
+it the firing moves to $1.434077$, after M.
+
+\begin{center}\small
+\begin{tabular}{@{}crrl@{}}\toprule
+Trial & First & Second & First relay $F_1$\\\midrule
+$n$   &0.104550&2.194735&Both copied\\
+$n+1$ &1.434077& &One copied\\
+$n+2$ &0.117479&2.189332&Both copied\\
+$n+3$ &0.927625&3.210828&Both copied\\
+$n+4$ &1.898495& &One copied\\
+$n+5$ &0.566459&2.604670&Only the first copied\\
+$n+6$ &1.527941& &One copied\\
+$n+7$ &0.182889& &One copied\\
+$n+8$ &0.072426&2.311058&Both copied\\\bottomrule
+\end{tabular}
+\end{center}
+\note{Reader times after L in the replay for $n=38$, rounded.
+The interval calculation covers all starting times in $I_0$.
+On $n+3$ the second firing reaches $F_1$ in the same trial. Its copy falls just inside $n+4$.}
+
+\sect{A pulse that fails to pass}
+The second triplet on $n+5$ finds $F_1$ closed. Its age
+$z_1$ at reopening and the excess it gives at expiry satisfy
+\[
+ 0.73159<z_1<0.73161,\qquad
+ 0.34442<J e^{-az_1}h(1-z_1)<0.34445.
+\]
+There is no firing. The relay is open for all of ERROR.
+It receives a second full dose on all three ports. Its
+triplet gain changes from $J$ to $K$. No other relay
+changes its gains. The reader was already at all its caps.
+
+By the first firing on $n+8$, the time from L is in
+$[0.07240959,0.07244196]$. The line is again available.
+The six dose counts are now $(2,1,1,2,2,2)$. A trip from
+rest takes
+\[
+                 e_3=2s+4u\simeq0.98735676 .
+\]
+The omitted pulse never reached the reader. The lasting
+change was made five trials later, one relay downstream.
+
+\pg{A pair and two singles}
+Write $\ep=e_3$. Start with the settings on page~9 and the
+first firing $r\in I_3=[0.07230,0.07323]$ of a new pair.
+The first three trips will use the full latency $\ep$.
+The fourth needs a separate calculation.
+
+\sect{The second firing of the pair}
+M arrives at age $p=d-r>\ep$. At expiry of the return,
+the combined excess is
+\[
+          x=(C(\ep)+C(p))h(1+\ep-R)<0.9 .
+\]
+M continues alone. The firing time from L is now
+\[
+       v=r+1+\ep+L(4e^{-a(1+\ep-p)},x)<d+1 .
+\]
+The gap $v-r$ exceeds $R+s$.
+All six relays copy the firing from rest.
+
+\sect{A useful test for two silent pulses}
+Suppose two arrivals have ages $R-1<\ep<p<R$. At the
+two expiries check
+\[
+ (C(\ep)+C(p))h(1+\ep-R)<0.9,\qquad
+ E(\ep)e^{(\ep-p)/2}+E(p)<0.9.                       \tag{1}
+\]
+The excess initially increases. Between expiries a crossing
+at threshold would have positive slope, since even at its end
+the later pulse supplies current $a>0.45$. Thus (1) rules
+out a firing throughout.
+
+\sect{The first single}
+Apply (1) to $\ep$ and $p=P-v$, the return from the second
+firing and the next L. Both expire before M arrives.
+At that M the remaining excess and the firing time after
+this trial's L are
+\[
+\begin{aligned}
+ x_1&=E(P-v)e^{(1-d)/2}+E(\ep)e^{(1+\ep+v-P-d)/2},\\
+ w&=d+L(4,x_1).
+\end{aligned}
+\]
+This gives $1.42913<w<1.43036$ and $P+w-v>R+s$.
+Again every relay takes the triplet open. On the next
+trial this will cease to be true for exactly one relay.
+
+\pg{One relay is still recovering}
+After the firing at $w$, the next L arrives at age $P-w>R$.
+The return is still active for $j=1+\ep+w-P>0$ at L.
+The total at return expiry is $E(\ep)+4h(j)<0.9$.
+Let $z$ be the time of this second single from its own L.
+Its crossing occurs after the return expires, so
+\[
+        z=L(4,E(\ep)e^{j/2})>j .
+\]
+The factor $e^{j/2}$ expresses the decaying contribution
+at the time of crossing, measured back to L.
+
+\sect{The fourth trip}
+The gap $\Delta=P+z-w$ satisfies $R+u<\Delta<R+s$.
+The faster $F_1$ copies this gap. At $F_2$ the pulse is
+already $\eta=R+s-\Delta$ old at reopening. Its latency
+$f$ and the new length $\ep'$ of the trip are
+\[
+ f=\eta+L(Je^{-a\eta}),\qquad \ep'=\ep+f-s.
+\]
+We have $s<f<1$ and $\Delta+f-s>R+s$, so $F_3$ and all
+later relays take their inputs open. Back at the reader, (1) holds
+for $\ep'$ and $d-z$. The two pulses expire silently. At the
+next L the residue gives
+\[
+\begin{aligned}
+ x_2&=E(d-z)e^{(1+d-P)/2}+E(\ep')e^{(1+\ep'+z-P)/2},\\
+ r'&=L(4,x_2).
+\end{aligned}
+\]
+
+\begin{center}\small
+\begin{tabular}{@{}lr@{\qquad}lr@{}}\toprule
+Time & Enclosure & Time & Enclosure\\\midrule
+$v$&$[2.31080,2.31266]$&$\eta$&$[0.04023,0.04150]$\\
+$w$&$[1.42913,1.43036]$&$\ep'$&$[1.04665,1.04853]$\\
+$z$&$[0.13907,0.13911]$&$r'$&$[0.07234,0.07320]$\\\bottomrule
+\end{tabular}
+\end{center}
+
+The new $r'$ lies strictly in $I_3$. Even the shortened
+gap $P+r'-z-(f-s)$ at the later relays exceeds $R+s$.
+The next trip starts fully recovered. The four returns land
+on their respective trials. All relay gains stay fixed.
+This proves the infinite repetition of $211$.\proofend
+
+\pg{Do the firing times also repeat?}
+Call the two maps from $r$ to $r'$ on pages 7 and 10--11
+$T_2$ and $T_3$. A repeating count need not give repeating
+times. In this example both maps contract. Times relative
+to L converge to a unique pattern in each interval.
+
+\sect{Derivative checks}
+The crossings used in these maps are strict and their
+orders are fixed throughout the stated intervals. At
+$t=L(G,x)$ the partial derivatives are
+\[
+ L_x=\frac{-e^{-t/2}}{Ga e^{-at}-0.45},\qquad
+ L_G=\frac{-h(t)}{Ga e^{-at}-0.45}.
+\]
+For $T_2$ differentiate $B(p)$ and put $x=E(e_2)e^{(1+e_2+w-P)/2}$.
+The result is
+\[
+ T_2'=L_x(4,x)\frac{x}{2}
+        (1-B'(d-r))(1-B'(P-v)).
+\]
+For $T_3$ the second firing comes after the expiry of the
+return. Put $V=v-r$ and $p=d-r$. At the crossing
+\[
+ E(\ep)e^{(1+\ep-V)/2}+C(p)h(V-R)=0.9 .
+\]
+This gives the first of the following derivatives. The second
+accounts for the timing change at $F_2$.
+\[
+ \frac{dv}{dr}=1+\frac{aC(p)h(V-R)}{4a e^{-a(v-d)}-0.45},
+ \qquad
+ \frac{df}{d\eta}=1+\frac{0.9a}{Ja e^{-af}-0.45}.
+\]
+Apply the chain rule to $x_1,w,z,\eta,\ep',x_2,r'$ in that
+order. Outward bounds on the full starting intervals give
+\[
+ -0.071<T_2'<-0.066,\qquad -0.194<T_3'<-0.188 .
+\]
+
+\sect{A difference that never vanishes exactly}
+When the single's return is lost, the paired trial $n+8$
+starts outside $I_0$ and inside $I$. The intact one starts
+inside $I_0$. Since $T_2$ is strictly decreasing, different
+first firing times stay different under every further
+iteration. Their order reverses at each block and their
+distance falls by a factor below $0.071$. This completes
+Theorem~1.\proofend
+
+\pg{What the loop can distinguish}
+A reader firing goes through six cells before returning.
+In the two-trial regime each cell receives every triplet
+after reopening. In the three-trial regime the fourth trip
+finds $F_2$ still closed. That contact affects the very next
+paired trial. A change in the timing of the reader has reached
+the line and changed the time needed to return.
+
+\begin{center}
+\begin{tikzpicture}[x=1.38cm,y=1cm,font=\sffamily\small]
+\foreach \x in {0,...,5}{
+\node[slate] at (\x+.5,3.8){\the\numexpr46+\x\relax};
+\foreach \y in {.38,1.15,2.23,3}{
+\draw[linec](\x,\y)--(\x+1,\y);
+\draw[linec](\x,\y-.07)--(\x,\y+.07);}}
+\foreach \y/\name in {3/{$D$},2.23/{$F_6$},1.15/{$D$},.38/{$F_6$}}{
+\node[navy,anchor=east] at (-.12,\y+.18){\name};}
+\node[navy,anchor=east] at (-.8,2.8){Intact};
+\node[rust,anchor=east] at (-.8,.93){Second lost};
+\foreach \x in {0,2,4}{
+\foreach \t in {.10455,2.194735,4.308405}{
+\draw[navy,line width=1.2pt](\x+\t/3.332866,3)--++(0,.39);
+\draw[teal,line width=1.2pt]({\x+(\t+1.115642)/3.332866},2.23)--++(0,.39);}}
+\foreach \x in {0,3}{
+\foreach \t/\v in {.072766/1.060123,2.311735/3.299092,4.762613/5.749970,6.804821/7.852411}{
+\draw[rust,line width=1.2pt](\x+\t/3.332866,1.15)--++(0,.39);
+\draw[teal,line width=1.2pt](\x+\v/3.332866,.38)--++(0,.39);}}
+\end{tikzpicture}
+\end{center}
+\note{Six trials at the two limiting rhythms, aligned to the
+phases after a loss on trial 38. Tick positions show times
+within each trial. The rows contain nine or eight firings.}
+
+\sect{Counting at the exit}
+Once the repetitions start, every six trials contain nine
+firings of $F_6$ in the intact loop, nine after loss of the
+first return, eight after loss of the second, and six with
+the wire cut. Equal totals need not mean equal phases.
+The loss of the single's return preserves even the trial
+counts and still changes the following arrival times.
+
+\sect{What is supplied}
+The ring gives the same L and M pulses every trial. A
+20-cell ring has four trials per turn. A 25-cell ring has
+five. In the latter the very same source cell starts paired
+and single trials on successive turns. In the former, three
+turns cover four blocks of the three-trial regime.
+
+The firing that comes back has a physical effect without
+anyone counting. A separate observer could label the
+phases or count over six trials. The construction contains
+no register of those labels and makes no claim that a
+further cell can resolve an arbitrarily small time difference.
+
+\pg{Checks and limits}
+\sect{Reproduction}
+Keep the earlier scripts in the same directory. With
+Python 3.10 or later and assertions enabled, run
+\begin{flushleft}\small\ttfamily
+python3 -I -B again.py\\
+python3 -I -B again\_graph.py
+\end{flushleft}
+Compare with \texttt{again.txt} and \texttt{again\_graph.txt}.
+
+\sect{The finite part of the proof}
+The first script uses outward decimal intervals at 80 digits
+and the arithmetic in \texttt{trace.py}. Newton iteration proposes
+crossings. Strict opposite signs certify the brackets. Higher
+initial charge or stronger input advances a rising crossing,
+so the two opposite corners enclose the root. For silence
+the script checks the final slope or bounds both terms of
+the response separately on 32 subintervals.
+
+The check tracks each protected MARK through its useful
+width, including cap contact. A pulse shortly before firing
+can put its entire MARK in FAST. ERROR exposure is integrated
+only during admission. All contacts on the same port are
+more than $1.25$ apart. At each entry into a repeating
+regime the check verifies the relay settings, absence of
+a pending return and admission from rest along the line.
+The continuation bounds then apply for all later trials.
+
+\sect{A separate replay}
+The second script constructs the wires and runs every cell
+in firing order. It splits the local equations at sensor
+transitions, expiries and changes of admission. It checks
+600 trials in each of five histories on each of the 27- and
+32-cell graphs. This floating-point calculation uses no
+intervals or maps from the first program.
+
+\sect{Scope}
+{\small The \href{\base/model/CELL.md}{cell laws},
+\href{\papers/direct.pdf}{source ring} and
+\href{\papers/feedback.pdf}{previous experiment} are from
+revision \texttt{2e3a6448daf2}. The nominal work bound is
+below 241, keeping the energy gate open. All times use the
+model's units. These calculations give no general tolerance
+to noise or independent changes of cell parameters. There is
+no new Lean proof or hardware measurement.}
+
+\boxline{\small\textbf{Research roles and AI use.} Nicolas Breuillaud
+coordinates Kernel R. He proposed the study of clocks
+that R cells can start and renew. ChatGPT (OpenAI)
+developed the construction and proofs, wrote the paper and
+code and ran the checks. Independent review is welcome.}
+\end{document}

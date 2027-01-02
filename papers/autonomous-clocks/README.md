@@ -22,11 +22,25 @@
 
 [Companion, 14 pages](feedback.pdf) · [LaTeX](feedback.tex) · **What stops the next pair?** · 2 January 2027
 
+[Companion, 14 pages](again.pdf) · [LaTeX](again.tex) · **What brings the pair back?** · 2 January 2027
+
 A pulse comes back before the cell has reopened. The main unit cannot hear it yet. The sensors can. Their response brings the reopening forward far enough for the end of that very pulse to get through.
 
 Now let a signal travel. When it meets a wave, the firing that records the meeting sends out the next pair of signals. After the launch, nobody has to read a count, test an interval or call a restart routine.
 
 The [single-layer construction](fronts.pdf) removes the extra banks. The same 36-hop example uses 8,425 cells and preserves all four tick dates. On an all-marked map, one to ten ticks can give the same final relay, date and arriving pulses. Page 3 gives the exact message size for comparing two counts at a common exit.
+
+## What brings the pair back?
+
+One triplet starts 27 cells. The reader sends each firing through six relays and hears the last one. Starting on trial 24 it fires twice, once, twice, once, indefinitely. The source sends the same two pulses on every trial. Cut the return wire after the rhythm has settled and only single firings remain.
+
+- [Pages 2–3](again.pdf#page=2) give the theorem and the wiring. A ring of 20 cells supplies four trials per turn. Adding five cells gives five trials per turn and preserves the times of all inputs to the reader.
+- [Pages 4–7](again.pdf#page=4) follow the cells from rest. On a paired trial two pulses are still active when the reader reopens. Each falls short of threshold on its own. Together they produce the second firing. The return from the single firing on the next trial leaves charge that helps start another pair.
+- [Pages 8–9](again.pdf#page=8) remove one delivery in each of three copies. Losing the first return of a pair reverses the phase. Losing the second changes the rate. Losing the return from a single firing changes the times while preserving every count.
+- [Pages 10–12](again.pdf#page=10) prove that after loss of the second return the reader settles into a pair every three trials. They also show why two histories with the same counts can keep different firing times even as the difference shrinks.
+- [Page 13](again.pdf#page=13) follows the effect back through the relays. Over six trials the last relay fires nine times in the intact loop, eight after the change of rate and six with the wire cut.
+
+The [interval calculation](again.py) checks the finite transitions and the bounds that let the proof continue indefinitely. The [event replay](again_graph.py) follows each wire for 600 trials in five histories on each of the 27- and 32-cell graphs.
 
 ## What stops the next pair?
 
@@ -143,7 +157,7 @@ From this directory, use Python 3.10+ with assertions enabled. Keep the scripts 
 
 ```sh
 set -e
-for name in oscillator wires reunion fronts divider trace direct ranging range_bounds pace pace_graph invariant invariant_graph speed speed_graph margin margin_graph enough enough_graph feedback feedback_graph renewal paths
+for name in oscillator wires reunion fronts divider trace direct ranging range_bounds pace pace_graph invariant invariant_graph speed speed_graph margin margin_graph enough enough_graph feedback feedback_graph again again_graph renewal paths
 do
     python3 -I -B "$name.py" > "actual-$name.txt"
     diff -u "$name.txt" "actual-$name.txt"
@@ -173,6 +187,8 @@ done
 | [enough_graph.py](enough_graph.py) | Two launches, 801 laps each, delayed or silent relay and the removal of one silent contact | [Output](enough_graph.txt) |
 | [feedback.py](feedback.py) | Acquisition, sixth receipt, critical gain and the last doublet after a pause | [Output](feedback.txt) |
 | [feedback_graph.py](feedback_graph.py) | One launch, 64 sets of losses, the two boundary cases and continued withholding | [Output](feedback_graph.txt) |
+| [again.py](again.py) | Acquisition, three single losses, relay gains and bounds for both recurring rhythms | [Output](again.txt) |
+| [again_graph.py](again_graph.py) | Five histories on two ring sizes, with every cell followed for 600 trials | [Output](again_graph.txt) |
 | [renewal.py](renewal.py) | Waiting-time series and out-and-back sampling | [Output](renewal.txt) |
 | [paths.py](paths.py) | Conditional sampling on prescribed paths | [Output](paths.txt) |
 
@@ -184,7 +200,7 @@ Use pdfLaTeX with the packages in [layout.tex](layout.tex) and TikZ. The figures
 
 ```sh
 set -e
-for name in paper fronts divider direct ranging pace invariant speed margin enough feedback
+for name in paper fronts divider direct ranging pace invariant speed margin enough feedback again
 do
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"

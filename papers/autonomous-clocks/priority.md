@@ -30,6 +30,8 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 
 [What stops the next pair?](feedback.pdf) closes a loop through the follower of the [earlier reader](enough.pdf#page=10). The same wire carries an early pulse that helps set the comparison time and a late pulse that can change the next comparison. The [sixth receipt](feedback.pdf#page=9) links recovery to the exposed part of a sensor's ERROR phase. The [gain boundary](feedback.pdf#page=10) then decides whether any further pair can occur as the relay answers faster and faster.
 
+[What brings the pair back?](again.pdf) uses the [ordinary ring](direct.pdf) as a source and sends every firing of the reader back through six relays. The [earlier feedback experiment](feedback.pdf) allowed the pairs to end permanently. Here the charge left by one return helps the next pair form even after all gains have settled. On the same wire, [three separate omissions](again.pdf#page=8) distinguish a shift of phase, a change of rate and a change of firing times that preserves every count.
+
 ## Questions for review
 
 1. Does the first-return calculation continue to hold for the chosen gain and sensor dynamics throughout the stated timing window? Which inequality fails first outside it?
@@ -49,6 +51,7 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 15. Does the reliable first-firing bound survive a reset that lets the same relay fire again with the same uncertain threshold? A precise rule for recovery under a changed threshold would be needed.
 16. Can the follower’s response change the next test on the same graph? Can such feedback preserve a useful timing distinction under small independent parameter changes?
 17. Can a return from the follower also change the relay's own response time? Can the same cells repeatedly stop and restore doublets without an external reset?
+18. Can interactions inside one intact circuit change the rate of returning pairs and then restore the original rate, without losing a pulse or resetting any cell?
 
 [Was it the clock or the journey?](pace.pdf) answers question 7 on launch selection and parts of questions 8–9 for nominal cells and a finite set of histories. Repeated journeys on separate lanes do not yet handle simultaneous traffic on the same cells.
 
@@ -59,5 +62,7 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 [The local cutoff](enough.pdf#page=7) answers a version of question 14 in which the first useful test depends on the state of the reader. A faster reply can fail on the very next lap. [The two interventions](enough.pdf#page=9) separate the actual response from the predicted one. Selection for an arbitrary prescribed margin and a general lower bound on reporting time remain open.
 
 [The feedback experiment](feedback.pdf#page=13) answers the first part of question 16 for the comparison made on the next trial. The two sources and the relay follow the same trajectory in every intervention. The proof covers nominal cells and specified losses on one wire. Stability under independent parameter changes remains open.
+
+[The six relays](again.pdf#page=3) answer question 17 for a loop with its own return path. Pairs stop and resume indefinitely after one launch. In a separate experiment, [one lost delivery](again.pdf#page=9) changes the gain of the first relay five trials later. The second relay then receives [one triplet in every four](again.pdf#page=11) before reopening. The source keeps its original pace in all cases.
 
 The fifth question and the robustness of the third cell are open here. The travelling-clock proofs condition on routes chosen independently of the marks.
