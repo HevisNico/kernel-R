@@ -1,0 +1,163 @@
+\newcommand{\rtitle}{Does a tick have to leave a count?}
+\newcommand{\rsubject}{A single layer of travelling signals and a bound on exit memory}
+\input{layout}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\newcommand{\pf}{\key{Proof.}}
+\newcommand{\note}[1]{\par{\small\itshape\color{slate}#1}\par}
+\begin{document}
+\thispagestyle{first}
+\pdfbookmark[1]{\rtitle}{opening}
+{\color{sea}\caps{Kernel R \enspace / \enspace Pulse networks}}\hfill
+{\color{slate}\small\sffamily Companion note for independent review}\par\vspace{11pt}
+{\raggedright\bfseries\color{navy}\fontsize{26}{30}\selectfont
+\rtitle\par}
+\vspace{6pt}{\large\itshape One layer of cells and a limit on what the exit can tell us\par}
+\vspace{9pt}{\color{linec}\hrule height .9pt}\vspace{7pt}
+{\color{navy}\textbf{Kernel R}}\hfill{\color{slate}1 January 2027}\par
+\vspace{8pt}
+Two signals reach the same cell at the same time in separate runs.
+One has ticked once. The other has ticked ten times. Even the two
+pulses that trigger the last cell can be identical. Where did the
+difference go?
+
+In \emph{Who starts the next tick?} a meeting launches another
+pair of rays in a fresh bank of cells. Old waves keep spreading.
+The bank prevents them from starting a false tick. We can remove
+every extra bank. The new rays themselves separate the old wave
+from the part of the grid the marker can still reach.
+
+\begin{center}
+\begin{tikzpicture}[x=.68cm,y=.57cm,>=Latex,font=\sffamily\small]
+\fill[light](3,2)rectangle(9,6);
+\draw[slate!28,step=1] (0,0)grid(9,6);
+\foreach \x in {4,6,8}{\draw[rust,->,thick](\x,.78)--(\x,1.88);}
+\foreach \y in {3,5}{\draw[rust,->,thick](1.8,\y)--(2.87,\y);}
+\draw[teal,line width=1.6pt,->](3,2)--(9.4,2);
+\draw[teal,line width=1.6pt,->](3,2)--(3,6.45);
+\draw[navy,very thick,->](0,0)--(2,0)--(2,2)--(4,2)--(4,4)--(6,4)--(6,5)--(8,5);
+\fill[navy](0,0)circle(3pt);
+\fill[teal](3,2)circle(4pt);
+\node[teal,fill=white,inner sep=1pt] at (3,.85){Tick};
+\node[navy,anchor=west] at (10.1,5.25){The marker turns};
+\node[teal,anchor=west] at (10.1,3.55){Two new boundaries};
+\node[rust,anchor=west] at (10.1,1.85){One old input};
+\node[rust,anchor=west] at (10.1,1.05){falls short};
+\end{tikzpicture}
+\end{center}
+\note{A boundary relay receives two deliveries. Across that boundary an old
+wave can supply only one delivery to each of several other cells.
+None of those cells fires. The shaded region starts a fresh search.}
+
+\key{Result.}For any fixed marks and turns, twelve candidate cells
+per nonroot site suffice to reproduce the entire sequence of marker
+positions and tick dates at nominal delays. Exactly one cell fires at
+each site. No cell is recycled.
+
+\boxline{The number of past meetings can grow without increasing the
+local alphabet. To compare two counts exactly at the exit, the
+number of distinguishable messages must grow. We give its exact
+value for a common map on page~3.}
+
+\pg{How the new boundary stops an old wave}
+Use the fresh middle-port gate of the main paper, page~5.
+One pulse stays silent and increases its gain. A second pulse
+nine units later triggers FIRE. In each direction send one of five
+signals. Three are ordinary, a blank, a wave or a marker. A ray can
+be plain or carry the marker. Even a blank uses a pulse.
+
+\sect{Twelve cells per site}
+Eight cells represent pairs of ordinary signals, excluding two
+markers. An eastbound ordinary signal supplies one row at delay 1.
+A northbound one supplies a column at delay 10. Another four cells
+represent a ray's direction and tag. A ray goes only to its own
+cell, twice, at delays 1 and 10.
+
+A ray continues straight and sends a blank into the interior.
+If tagged, its marker follows the chosen turn, either on that ray
+or in place of the blank. A ray ignores local marks. For an ordinary
+pair the wave condition is a local mark or an incoming wave.
+Without a marker send two copies of that condition, wave or blank.
+With a marker and no wave condition send the marker along the turn
+and a blank the other way. At a meeting send only two new rays,
+one tagged. The root sends the same pair. Stop at the patch edge.
+
+\sect{Why a single layer suffices}
+\key{Proof.}Order sites by the sum of their coordinates. At each
+step the unique marker continues once. It must leave both axes
+of a launch before another meeting. The successive launches
+therefore increase strictly in both coordinates.
+
+For a nonroot site $z$, let $r$ be the latest previous launch
+weakly southwest of $z$. This label is for the proof alone.
+If $z$ is strictly inside the quadrant of $r$, both parents belong
+to that search, including any parent on its boundary. A later
+launch below either parent would also be below $z$. Both incoming
+signals are ordinary. Exactly one intersection fires.
+
+On an axis of $r$ a ray arrives from $r$ or its preceding relay.
+An older launch lies strictly below both new coordinates and
+cannot send a second ray to that site. The other parent, if present,
+is outside the new quadrant. Its signal cannot carry the unique
+marker and reaches each ordinary candidate at most once.
+Only the ray cell fires. This proves the induction, including
+the case where the marker turns away from a ray.
+
+In either case the winning cell receives the same two dates as in
+the fresh bank. Its outgoing signals agree inside the new search.
+Induction gives the claimed equality through the terminal hop.\proofend
+
+\pg{How much memory must reach the exit?}
+Fix $m\ge1$. Two channels use the same mark map, with spreading
+enabled, and independent choices of route to $(m,m+1)$. A fixed
+deterministic comparator sees only one final message per channel.
+Include in that message every distinction it can use, even timing.
+It has no separate access to the paths or their wiring.
+
+\key{Theorem.}Exactly $m$ distinguishable messages per channel
+are necessary and sufficient for deciding equality of the two tick
+counts on all such pairs. The lower bound already holds on one map.
+
+\pf Mark every interior site. For $1\le k\le m$ take the route
+\[
+           (EN)^{k-1} E^{m-k+1} N^{m-k+2}.
+\]
+Each initial pair ticks. The long east run and the first subsequent
+north step give one further tick. Every remaining north step stays
+on the new boundary. The last relay is always the tagged north ray
+at $(m,m+1)$, with the same input dates and the same FIRE date.
+All counts from 1 to $m$ occur.
+
+If one channel sent the same message for two counts, fix the
+other channel at the first count. The comparator would have to
+give two answers to the same inputs. Conversely each tick uses up
+at least one east step. A zero count is possible exactly when the
+whole interior rectangle is empty, a property shared by both routes.
+Thus the counts are both zero or both in $1,\ldots,m$. Sending the
+residue modulo $m$ suffices.\proofend
+
+The bound is $\lceil\log_2 m\rceil$ bits per exit. Sufficiency is
+a statement about codes. The single layer does not implement that
+encoder. Reading the absolute count across unknown maps would
+also have to distinguish zero, requiring $m+1$ messages.
+
+\sect{A check with model pulses}
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+36 hops & Cells & Deliveries wired & FIREs & Tick hops\\\midrule
+Column banks &109,657&615,611&1,500&8, 16, 22, 32\\
+Single layer &8,425&40,487&703&8, 16, 22, 32\\\bottomrule
+\end{tabular}
+\end{center}
+For $V=(n+1)(n+2)/2$ sites the allocation is $1+12(V-1)$.
+\texttt{fronts.py} also checks 55 routes from the proof, 72 further
+circuits and 65,536 symbolic cases at depth five. The timing bound
+on page~5 of the main paper preserves hop indices through depth 36
+under delay errors up to $0.005$. Exact dates can change.
+
+\boxline{\small\textbf{Research roles and AI use.} Nicolas Breuillaud
+coordinates Kernel R. He proposed the question of an autonomous
+clock. ChatGPT (OpenAI) developed the construction and proofs,
+wrote the text and code, and ran the checks. Independent review is welcome.}
+\end{document}

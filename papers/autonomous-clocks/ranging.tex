@@ -1,0 +1,547 @@
+\newcommand{\rtitle}{How far is a reply?}
+\newcommand{\rsubject}{Reciprocal ranging and oriented loops in Kernel R}
+\input{layout}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\newcommand{\pf}{\key{Proof.}}
+\newcommand{\note}[1]{\par{\small\itshape\color{slate}#1}\par}
+\begin{document}
+\thispagestyle{first}
+\pdfbookmark[1]{\rtitle}{opening}
+{\color{sea}\caps{Kernel R \enspace / \enspace Pulse networks}}\hfill
+{\color{slate}\small\sffamily Companion note for independent review}\par\vspace{11pt}
+{\raggedright\bfseries\color{navy}\fontsize{26}{30}\selectfont
+\rtitle\par}
+\vspace{6pt}{\large\itshape What two stations can learn from a silence\par}
+\vspace{9pt}{\color{linec}\hrule height .9pt}\vspace{7pt}
+{\color{navy}\textbf{Kernel R}}\hfill{\color{slate}1 January 2027}\par
+\vspace{8pt}
+\newcommand{\base}{https://github.com/HevisNico/kernel-R/blob/21686dd5de822d8fa59301336fbcf14292d32349}
+A sends a pulse. B sends one back. The reply reaches a closed
+cell at A and expires before it reopens. Nothing fires there.
+Yet the cell can retain how long the reply took.
+
+We construct two stations that acquire the same trace without
+synchronizing clocks. The messages carry neither dates nor
+coordinates. A fixed circuit can turn the trace into one, two,
+three or four firings and preserve a copy of that result.
+All wires deliver immediately.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\sffamily\small]
+\foreach \offset/\lab in {0/Balanced,7/Circulating}{
+\begin{scope}[xshift=\offset cm]
+\foreach \x/\y/\n in {0/2.5/A,3.8/2.5/B,3.8/0/C,0/0/D}{
+\node[draw=navy,circle,minimum size=6.5mm,text=navy,fill=mist] (\n) at (\x,\y){\n};}
+\draw[slate!45,thick](A)--(C)(B)--(D);
+\draw[teal,->,very thick](A)--(B);
+\draw[teal,->,very thick](C)--(D);
+\ifnum\offset=0
+\draw[teal,->,very thick](C)--(B)(A)--(D);
+\else
+\draw[teal,->,very thick](B)--(C)(D)--(A);
+\fi
+\node[navy,fill=white,inner sep=3pt] at (1.9,1.25){\lab};
+\end{scope}}
+\end{tikzpicture}
+\end{center}
+\note{An arrow marks the quicker direction. Every link carries
+signals both ways. The two diagonals are symmetric. Positions on
+the page have no role in the dynamics.}
+
+All six pairs in the left network give exactly the same return
+times as their counterparts on the right. Send a pulse around
+the boundary in each direction and the networks become
+distinguishable. In the first network the two local readings are
+both two. In the second they are one and four.
+
+\boxline{Subtract the turnaround and the return fixes a sum.
+Under explicit routing conditions half that sum is a metric.
+Even its exact values can leave the difference between
+opposite loops undetermined.}
+
+\pg{One launch, two records}
+A station has a sender and a group of initially identical cells
+that record the exchange. A local trigger excites all of them on
+their three ports. The resulting firings coincide in the nominal
+model. Call these cells the writers. Only the sender starts a link.
+A writer's output stays local.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=.95cm,>=Latex,font=\sffamily\small]
+\node[navy] at (0,.5){A};
+\node[navy] at (8,.5){B};
+\draw[linec](0,0)--(0,-4.55)(8,0)--(8,-4.55);
+\draw[teal,thick,->](0,0)--(8,-1.05)node[pos=.50,above,sloped]{$p$};
+\draw[navy,very thick](8,-1.05)--(8,-1.65)node[midway,right]{$\tau$};
+\draw[teal,thick,->](8,-1.65)--(0,-2.7)node[pos=.50,above,sloped]{$q$};
+\draw[navy,very thick](0,-2.7)--(0,-3.3)node[midway,left]{$\tau$};
+\draw[teal,thick,->](0,-3.3)--(8,-4.35)node[pos=.50,above,sloped]{$p'$};
+\foreach \x/\y in {0/0,8/-1.65,0/-2.7,8/-4.35}
+\fill[teal](\x,\y)circle(3pt);
+\node[anchor=east,navy] at (-.15,0){Arm A};
+\node[anchor=west,navy] at (8.15,-1.65){Arm B};
+\node[anchor=east,rust] at (-.15,-2.7){Write A};
+\node[anchor=west,rust] at (8.15,-4.35){Write B};
+\end{tikzpicture}
+\end{center}
+\note{The vertical direction gives event order. A dark segment is
+an ordinary cell's response time. No station reads this diagram
+or needs the date of the other station's launch.}
+
+The first forward arrival triggers B. The return goes to the
+middle ports of A's writers and simultaneously triggers a fresh
+sender at A. Its pulse completes the exchange at B. Write $p,q,p'$
+for durations through the three directed links and $\tau$ for
+the local turnaround. The spans at the writers are
+\[
+           D_A=p+\tau+q,\qquad D_B=q+\tau+p'.
+\]
+Thus $D_B-D_A=p'-p$. Reciprocity requires repeatability of
+the forward traversal. It allows $p\ne q$. The two clocks never
+need a common origin.
+
+\sect{What is supplied}
+The circuits are finite, with a fresh lane for each traversal.
+A repeated link is a copy of the same connections in fresh cells.
+The wiring assigns roles and destinations. It contains no timing
+constants. One initial batch launches the entire experiment.
+No external event starts the return or the probes. The physical
+time, power supply and response laws come from Kernel R.
+
+\pg{How the reply writes its own duration}
+Use the nominal \href{\base/model/CELL.md}{R cell} at rest and
+READY, with energy 50, input gains $(0.3,1.2,0.3)$ and recovery
+rate $b=0.08$. Put $a=\ln4$ and $Q=\ln(5/2)$. A pulse of age
+$t\in[0,1)$ has current $ae^{-at}$. Its response above rest per
+unit gain while admitted is
+\[
+ h(t)=\frac{a}{a-1/2}(e^{-t/2}-e^{-at}).
+\]
+The three-port launch fires at $1.8h(\tau)=0.9$, giving
+$\tau\simeq0.666573251$. FAST lasts one unit after FIRE.
+SLOW then accumulates the integral $Q$ of the rate $b$.
+
+\key{Proposition 1.}A writer stores a strictly increasing function of $D$
+in its middle gain over a finite window, approximately
+$9.678170<D<10.015670$. The reply never reaches the open main unit.
+
+\pf The middle sensor still receives the pulse. At ages 0.02 to
+0.04 its MARK increases recovery by 0.1. The mean age of that
+dose is $\mu=0.02+1/M-0.02/(e^{0.02M}-1)$, where
+$M=\ln(5/4)/0.02$. Integrating through reopening gives its lag
+from the reply
+\[
+ z(D)=\frac{Q-0.08(D-1)+0.1\mu}{0.18}.
+\]
+The exact interval is $1.10<z(D)<1.25$. This verifies full MARK
+and expiry of the current at age 1. Only the remaining part
+of ERROR acts on the log gain. With $E=\ln4/0.15$,
+\[
+ \boxed{g(D)=1.2\exp\!\left(0.8[e^{-E(z(D)-1.10)}-0.25]\right).}
+\]
+Both the lag as a function of duration and the dose as a function
+of lag decrease strictly. Their composition increases. The gain
+remains below its cap. Once the sensor returns to rest no further
+change occurs in silence.\proofend
+
+For a gain strictly inside the range one can recover the span by
+\[
+  z=1.10-\frac{\ln(0.25+\ln(g/1.2)/0.8)}{E},\qquad
+  D=1+\frac{Q+0.1\mu-0.18z}{0.08}.
+\]
+
+\boxline{This is a local measuring range. A later or earlier return
+can expose all or none of ERROR. Converting the gain to a number
+requires calibration. The circuit can use the gain directly.}
+
+\pg{Four journeys with the same number of firings}
+One directed link consists of six ordinary relays followed by a
+terminal cell. Each ordinary relay receives a triplet and fires
+once. The terminal has an additional history.
+
+\begin{center}
+\begin{tikzpicture}[x=1.48cm,y=.95cm,>=Latex,font=\sffamily\small]
+\foreach \x/\lab in {0/S,1/1,2/2,3/3,4/4,5/5,6/6,7/T}{
+\node[draw=navy,text=navy,circle,fill=mist,minimum size=6mm] (n\x) at (\x,0){\lab};}
+\foreach \x/\y in {0/1,1/2,2/3,3/4,4/5,5/6}{\draw[navy,->](n\x)--(n\y);}
+\draw[navy,->](n6)--(n7)node[pos=.3,below]{\scriptsize 0,1};
+\draw[teal,->,thick](n0) to[bend left=22]node[above]{port 0}(n7);
+\draw[rust,->,thick](n3) to[bend right=32]node[below]{port 2}(n7);
+\end{tikzpicture}
+\end{center}
+\note{Example with $k=3$. The terminal receives its first weak
+contact from the sender S. The second weak contact comes from
+relay $6-k$, taking relay 0 to mean S. Both contacts are immediate.}
+
+At the terminal each weak contact has gain 0.3. Even together
+they fall short of threshold. Their sensors complete ERROR.
+The first contact thus raises the gain on port 0 before relay 6
+excites ports 0 and 1 together. Port 2 has contributed residual
+charge. At this last arrival the excess is
+\[
+ r_k=0.3h(1)\big(e^{-(6\tau-1)/2}+e^{-(k\tau-1)/2}\big).
+\]
+The link duration is $\ell_k=6\tau+u_k$, where
+\[
+ r_k e^{-u_k/2}+(1.2+0.3e^{0.6})h(u_k)=0.9.
+\]
+Only the source of the second weak contact moves. For $k=6$
+the two weak pulses arrive together on distinct ports.
+
+\begin{center}\small
+\begin{tabular}{@{}rrrrc@{}}
+\toprule
+$k$ & One link $\ell_k$ & $D=2\ell_k+\tau$ & Stored $g$ & Outputs at A and B\\\midrule
+3&4.540571&9.747715&1.282037&1000\\
+4&4.573155&9.812883&1.391151&1100\\
+5&4.597774&9.862120&1.503947&1110\\
+6&4.616155&9.898883&1.612030&1111\\\bottomrule
+\end{tabular}
+\end{center}
+The two directions in each row use the same link type.
+All four routes have the same number of relay firings.
+Counting them would give the same answer in all four cases.
+
+\pg{Reading the gain with more cells}
+Use four copies of the writer. Each encounters exactly the same
+exchange. The returning FIRE also launches a local chain of
+nine ordinary cells. Its pulses operate the four probes. Omitting
+the chain leaves the analog record untouched.
+
+\sect{Four questions about one gain}
+The ninth relay sends a middle pulse to each writer. It also
+sends both side pulses to the first and one side pulse to the
+second. The third and fourth receive one side pulse respectively
+two and five relay steps before the ninth. Every writer has
+reopened by the first of these contacts.
+
+For a single side pulse $j$ steps ahead, the excess at expiry of
+the test pulse on the hypothetical open trajectory is
+\[
+                  h(1)\left[g+0.3e^{-j\tau/2}\right].
+\]
+The same formula covers simultaneous arrival at $j=0$. While
+the test pulse is active the response increases through the
+threshold or stays below it. A sufficient check is given on
+page~10. For the last three writers the nominal gain thresholds
+are approximately $1.31387$, $1.45983$ and $1.55719$.
+The first writer always answers in the stated range and confirms
+that a probe arrived.
+
+\sect{How a new cell distinguishes a reply from the launch}
+Each writer feeds the middle port of a separate flag cell.
+The initial FIRE sends one pulse. It stays silent there because
+$1.2h(1)<0.9$. Its exposed ERROR raises gain to $1.2e^{0.6}$.
+If the writer fires again under the probe, the flag now fires
+because $1.2e^{0.6}h(1)>0.9$. The two arrivals are far enough
+apart for the auxiliary to recover.
+
+A final fresh cell receives the flag on its middle port. It
+keeps gain $1.2$ for a zero and $1.2e^{0.6}$ for a one.
+No cell must count the flags. The pattern is physically available
+to subsequent circuits after activity stops.
+
+\boxline{The flag is an event. The last gain is a record. The
+original gain is reported before probing, since measurement
+can change it. The thresholds are part of the design.}
+
+\pg{When the two stations disagree}
+Two different failures give the stations unequal readings.
+The first changes a path. The second keeps the paths intact.
+
+\sect{Change only the last traversal}
+Use $k=3$ in both directions. Replace only the third traversal
+by the $k=6$ link. B's reading shifts by
+$\ell_6-\ell_3\simeq0.075584$. A has already received its reply.
+A records 1000 and B records 1100. The return formula on page~2
+locates the discrepancy without assigning any part of it to
+an offset between clocks.
+
+\sect{Change only the past of the instrument}
+Keep all three links at $k=3$. In the circuit, the initial launch
+precedes the trigger at A by six ordinary relays. Send one extra
+pulse from that launch to port 2 of A's writers. This weak pulse
+has no outgoing FIRE. The physical senders and routes receive
+exactly their old inputs.
+
+The early pulse raises a side gain of each writer and leaves some
+charge. Its arming FIRE now precedes the sender's FIRE.
+The sender-to-return duration is unchanged. The interval actually
+experienced by the writer is longer.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrcc@{}}
+\toprule
+Run & A sender to reply & A writer to reply & A flags & B flags\\\midrule
+Matched & 9.747715 & 9.747715 & 1000 & 1000\\
+Last link changed & 9.747715 & 9.747715 & 1000 & 1100\\
+Prior pulse at A & 9.747715 & 9.936207 & 1111 & 1000\\\bottomrule
+\end{tabular}
+\end{center}
+For this intervention the stored middle gain at A changes from
+$1.282037$ to $1.749862$. The prior side gain can also affect
+the subsequent probe. The unprobed state already shows the
+change. The disagreement occurs with exactly equal physical
+return durations at A and B.
+
+\boxline{The protocol dispenses with synchronized clocks.
+It still requires reproducible paths, matched arming and
+calibrated local response. A disagreement alone cannot tell
+which assumption failed.}
+
+\pg{Comparing two paths with no upper range setting}
+The analog record has a finite window. There is also a way to ask
+which of two signals returned first, however long both journeys
+last. We give up the numerical value and assume that any unequal
+arrival dates differ by at least $4\tau$. For example, take paths
+built from groups of four ordinary relays. No upper length is
+used by the comparator.
+
+\key{Proposition 2.}One fixed circuit can distinguish $X<Y$,
+$X=Y$ and $X>Y$ under this separation assumption.
+
+\pf To test $X\le Y$, send $X$ to the left and middle ports of
+one cell. Send $Y$ through two more ordinary relays to its middle
+port. The arrivals are now separated by at least $2\tau>1.25$.
+The first batch is silent since $1.5h(1)<0.9$. It raises the
+middle gain. Write $H=h(1)$. Through age 0.04 of the second
+batch, excess is at most
+$1.5H e^{-(2\tau-1)/2}+2.49h(0.04)<0.842$.
+At expiry its open value is at least $1.2e^{0.6}H>0.9$.
+Thus the second batch fires after MARK. The left gain rises from 0.3 to
+$0.3e^{0.6}$ exactly when $X$ was first after the offset. This
+is precisely $X\le Y$. When the left pulse comes second its
+ERROR is protected.
+
+A separate cell receives the same two dates on its middle port
+alone. It fires on the second and starts a chain of 30 relays.
+Relays 22, 26 and 30 probe the original left port. Even the first
+probe comes after full recovery, since $22\tau>1+R_0$ with
+$R_0=1+Q/0.08$. Put $\rho=e^{-(4\tau-1)/2}$. The excess
+under the first two probes on either branch and all three on the
+lower branch is bounded by
+\[
+        0.3H(e^{1.2}+\rho e^{0.6}+\rho^2)<0.720 .
+\]
+Each earlier tail contributes at most $\rho$ times the preceding
+peak bound. After two silent doses the third probe sees gains
+$0.3e^{1.2}$ and $0.3e^{1.8}$. Only the upper branch fires since
+$0.3e^{1.8}H>1$ on the open trajectory.
+A flag converts that second firing of the original cell to a one.
+
+Swap the two routes in a second copy. The two flags give
+$(1,0)$, $(1,1)$ and $(0,1)$ for earlier, equal and later.\proofend
+
+\note{The circuit uses a fixed local offset to separate a tie.
+Near ties outside the assumption are unresolved. Fresh cells
+serve one comparison. The check covers all ordered pairs of
+test paths of four through 48 relays in steps of four.}
+
+\pg{When a return defines a distance}
+Let $p_{ij}>0$ be a reproducible directed transmission time
+from $i$ to $j$ for distinct stations. Treat turnaround as a
+separate, calibrated cost. Define
+\[
+             d_{ij}=\frac{p_{ij}+p_{ji}}{2},
+             \qquad d_{ii}=0 .
+\]
+In the matched nominal exchange $d_{ij}=(D_i-\tau)/2$.
+The measurement is in units of propagation time. Its value
+need not equal either one-way time.
+
+\key{Proposition 3.}If the directed times satisfy the triangle
+inequality, $d$ is a metric. Positive shortest-path costs on a
+strongly connected finite graph are one such example.
+
+\pf Add $p_{ik}\le p_{ij}+p_{jk}$ and
+$p_{ki}\le p_{kj}+p_{ji}$, then divide by two. Symmetry and
+strict positivity away from the diagonal follow directly.\proofend
+
+\sect{What pair measurements leave open}
+Set $a_{ij}=(p_{ij}-p_{ji})/2$. For an oriented loop $L$,
+the time difference between the two traversals is
+\[
+                \Delta(L)=2\sum_{(i,j)\in L}a_{ij}.
+\]
+Suppose a common time unit is available and change the zero
+at each station by $s_i$. Then $p'_{ij}=p_{ij}+s_j-s_i$.
+The pair sums and all $\Delta(L)$ remain unchanged.
+
+\key{Proposition 4.}On a connected graph with both directions
+available, all edge times can be made symmetric by such offsets
+exactly when every loop difference vanishes.
+
+\pf A symmetric assignment has zero differences. Conversely,
+fix one root and define $s_j$ by summing $-a$ along a path from
+the root to $j$. Vanishing loop sums make this independent of
+the path. Now $s_j-s_i=-a_{ij}$ on every edge.\proofend
+
+\sect{How many loops suffice?}
+On a connected graph with $n$ stations and $m$ undirected links,
+choose a spanning tree. By the same path construction we can
+make its $n-1$ links symmetric. Each extra edge $i\to j$ closes
+one loop $L$ with the tree path back. In this choice of zeros,
+\[
+              p'_{ij}=d_{ij}+\Delta(L)/2,\qquad
+              p'_{ji}=d_{ij}-\Delta(L)/2.
+\]
+Thus $m$ pair means and $m-n+1$ loop differences determine all
+directed times up to offsets. Each extra edge can vary its skew
+independently near symmetric positive costs, so fewer independent
+linear loop measurements cannot suffice in general.
+
+\note{The reconstructed times are clock readings in a convention.
+A change of zeros need not preserve positivity. The circuits
+test fixed routes, which in general can violate the triangle inequality.}
+
+\pg{Six identical returns, two different networks}
+Build a complete graph on A, B, C and D as on page~1. Each
+boundary pair has a quick link $x=\ell_3$ and a slow link
+$y=\ell_5$. Both diagonals use $\ell_4$ both ways. Route each
+query directly. Every single link is quicker than any two links
+in series, so the times are shortest-path costs.
+
+In the balanced network the quick directions alternate along
+the boundary. Each direction around it takes $2x+2y$.
+In the circulating network all quick directions point clockwise.
+The times are $4x$ and $4y$. Every boundary pair still measures
+$x+y+\tau$ and both diagonals measure $2\ell_4+\tau$.
+The complete pairwise metric is identical in the two networks.
+
+\sect{Testing the loop with the same cells}
+A four-link journey would exceed the writer's window. Start a
+local two-link reference $x+y$ at the same launch as the loop.
+Its terminal triggers the writers. Send the completed loop
+through two ordinary relays to their middle ports. For a loop
+of duration $P$, the writer therefore measures
+\[
+           (P+2\tau)-(x+y+\tau)=P-x-y+\tau .
+\]
+This reference is fixed across all tests. It shifts both directions
+by the same amount, preserving their difference.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrcc@{}}
+\toprule
+Network & Clockwise & Reverse & Clockwise flags & Reverse flags\\\midrule
+Balanced & 9.804918 & 9.804918 & 1100 & 1100\\
+Circulating & 9.690513 & 9.919323 & 1000 & 1111\\\bottomrule
+\end{tabular}
+\end{center}
+\note{Values are the two spans after the reference shift.
+Each test uses a fresh circuit. Each flag pattern can be kept
+as a row of gains.}
+
+In the second network the absolute loop difference is
+$4(y-x)\simeq0.228810$ in the model's units. No changes of clock
+origins can remove it. In the first network one offset for A
+and C and another for B and D suffice to symmetrize every link.
+
+\sect{Recovering all twelve readings}
+Take the tree AB, AC, AD. For each of ABC, ABD and ACD
+use a single $\ell_4$ reference in place of $x+y$. The diagonal
+then cancels from the nominal span. In the listed order and its
+reverse each triangle gives 1100 and 1100 in the balanced case,
+1000 and 1110 in the circulating case.
+
+Inverting the analog gains gives the six pair means and the
+three triangle differences. Applying page~8 recovers all twelve
+directed times up to offsets. This calculation is performed
+after the run. The discrete flags alone distinguish these two
+networks. The ambiguity of the pair data survives even with
+perfect precision.
+
+\pg{How far can the cells vary?}
+The nominal calculations use a common set of rates. We also
+enclose independent initial charge, auxiliary charge, log gain
+and recovery offsets of at most $10^{-5}$ in magnitude. All
+units start READY. The per-port gain cap, sensor input gain
+and three sensor rates may each vary by $0.3\%$ about nominal.
+Pulse shape, thresholds and main leak stay nominal.
+
+\sect{The inequalities behind the test}
+The sensor starts MARK between ages 0.0199 and 0.0201. It is
+back at rest before 1.254. A triplet fires between 0.6665 and
+0.66665. For a terminal cell, bound both residuals on page~4
+by substituting the endpoints of the relay interval. Even the
+overlapping weak pulses at $k=5$ stay silent. Their ports
+are distinct. Each ERROR is complete before the main batch.
+
+For an active gain $G$ and excess $r$ at arrival, a sufficient
+condition for the excess to increase up to expiry is
+$G h'(1)>r/2$, since $h'$ decreases on the unit interval.
+The link and probe calculations check this inequality. The
+return bound allows separate latencies for the sender and each
+writer. It verifies reopening strictly inside ERROR before
+using the partial dose formula. The gain cap stays inactive.
+
+\begin{center}\small
+\begin{tabular}{@{}lrc@{}}
+\toprule
+Case & Enclosed gain before probe & Flags\\\midrule
+Both links 3 & $[1.267930,1.296902]$ & 1000\\
+Both links 4 & $[1.371534,1.411871]$ & 1100\\
+Both links 5 & $[1.478382,1.531015]$ & 1110\\
+Both links 6 & $[1.580537,1.645448]$ & 1111\\\midrule
+All quick loop & $[1.200838,1.224922]$ & 1000\\
+Balanced loop & $[1.355069,1.397521]$ & 1100\\
+All slow loop & $[1.644490,1.725152]$ & 1111\\\bottomrule
+\end{tabular}
+\end{center}
+These bounds guarantee agreement of the indicated discrete
+outputs. Independent perturbations need not give identical
+analog gains. Exact equality of the pairwise metrics is a
+nominal statement. The history intervention on page~6 and
+the comparator on page~7 are also nominal.
+
+\pg{Reproduction and scope}
+\sect{What runs inside the network}
+\texttt{ranging.py} builds a list of destinations and port
+subsets. It starts with one pending batch. Each cell computes
+its own threshold crossing and supplies immediate deliveries.
+The simulator uses dates to integrate the equations. No wire
+carries a timestamp. The analysis that inverts a gain or counts
+flag cells runs only after the circuit has stopped.
+
+The checks include all sixteen pairs of link types with and
+without probes, two controls for disagreement, the six pairs
+in each network, triangle reconstruction, both loop directions and
+144 ordered comparisons. \texttt{range\_bounds.py} uses the
+decimal interval operations in \texttt{trace.py} to enclose the
+cases on page~10, the triangles and the mixed 3--5 pair. Its endpoint checks
+use 70-digit decimal arithmetic and outward neighbours.
+
+\sect{What has been supplied}
+The circuits require local physical dynamics, power, a trigger,
+a graph and fresh cells for distinct roles and traversals. The
+probe thresholds and local reference branches are supplied.
+The per-cell work bound is below 500 at the stated settings.
+A calibrated inversion gives a continuous reading only in its
+window. No claim is made of a spatial embedding, a universal
+speed or a protocol that can be reused indefinitely without
+rearming. The checks are analytic and numerical. There is no
+new Lean certification or hardware result.
+
+\sect{Prior work}
+{\small
+The \href{\base/model/CELL.md}{cell laws} and
+\href{\base/proof/lean/KernelR/Hybrid.lean}{router interface} are
+from Kernel R, revision \texttt{21686dd5de82}. The companion
+\emph{What sets the pace?} studies duration ratios with immediate
+wires. For radar time and distance see V.~Perlick,
+\arx{0708.0170}{\emph{On the radar method in general-relativistic
+spacetimes}}. For clock synchronization by signal exchange see
+E.~Minguzzi, \arx{1009.3005}{\emph{Synchronization of clocks in
+relativity theory and computer science}}. The metric and loop
+arguments use elementary facts about directed costs and potential
+differences. The proposed tests concern their realization and
+limits in this cell model.}
+
+\boxline{\small\textbf{Research roles and AI use.} Nicolas Breuillaud
+coordinates Kernel R. He proposed deriving clocks and distances
+from interactions between cells.
+ChatGPT (OpenAI) developed the constructions and proofs,
+wrote the paper and code, ran the checks and reviewed prior work.
+Independent review is welcome.}
+\end{document}

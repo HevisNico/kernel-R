@@ -1,0 +1,610 @@
+\newcommand{\rtitle}{What can a changing clock still tell us?}
+\newcommand{\rsubject}{Indistinguishable clocks, learned order and bounded changes of event indices}
+\input{layout}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\newcommand{\pf}{\key{Proof.}}
+\newcommand{\note}[1]{\par{\small\itshape\color{slate}#1}\par}
+\newcommand{\base}{https://github.com/HevisNico/kernel-R/blob/21686dd5de822d8fa59301336fbcf14292d32349}
+\newcommand{\datehere}{2 January 2027}
+\renewcommand{\ft}{\fancyfoot[L]{\color{slate}\sffamily\footnotesize Kernel R \enspace / \enspace \datehere}
+\fancyfoot[R]{\color{navy}\sffamily\footnotesize\bfseries\thepage}}
+\ft
+\begin{document}
+\thispagestyle{first}
+\pdfbookmark[1]{\rtitle}{opening}
+{\color{sea}\caps{Kernel R \enspace / \enspace Pulse networks}}\hfill
+{\color{slate}\small\sffamily Companion note for independent review}\par\vspace{11pt}
+{\raggedright\bfseries\color{navy}\fontsize{23}{28}\selectfont
+\rtitle\par}
+\vspace{6pt}{\large\itshape When the clock, the paths and the reference all learn\par}
+\vspace{9pt}{\color{linec}\hrule height .9pt}\vspace{7pt}
+{\color{navy}\textbf{Kernel R}}\hfill{\color{slate}\datehere}\par
+\vspace{8pt}
+The third pulse settled the question in our previous experiment.
+A relay could shorten the journey once. The clock kept gaining
+time on every lap. Eventually the two explanations separated.
+
+Here every visible pulse arrives at exactly the same instant in
+two experiments. So does every pulse on the reference branch.
+Inside the network the two clocks eventually disagree about
+the length of every successive interval.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\sffamily\small]
+\foreach \y/\col/\name in {0/teal/First clock,-1/rust/Second clock}{
+\node[anchor=east,navy] at (-.35,\y){\name};
+\draw[linec,thick](-.1,\y)--(9.2,\y);
+\foreach \x in {0,2.4,4.4,6.8,8.8}{
+\pgfmathsetmacro{\dx}{\x-\y*(.22+.1*cos(180*round(\x/2.2)))}
+\draw[\col,line width=1.6pt](\dx,\y-.08)--(\dx,\y+.26);}}
+\foreach \y/\name in {-2.2/First exit,-2.8/Second exit}{
+\node[anchor=east,navy] at (-.35,\y){\name};
+\draw[linec,thick](-.1,\y)--(9.2,\y);
+\foreach \x in {.45,2.85,4.85,7.25,9.25}
+\draw[navy,line width=1.6pt](\x,\y-.08)--(\x,\y+.26);}
+\end{tikzpicture}
+\end{center}
+\note{Each row shows five successive events. The upper rows are
+hidden, the lower rows accessible. The differences in the shifts are exaggerated for clarity.}
+
+What can the next cell retain? In this circuit it can remember
+which of two signals led, even after an unequal history of its
+own. The port that arrived late eventually reaches its cap.
+Two pairs in the opposite order can erase this distinction.
+
+There is also a result for networks whose clocks never settle.
+Record where each incoming event falls among the local ticks.
+With bounded travel and bounded tick gaps, these correspondences
+determine the relative histories up to a common change of time
+and bounded errors. Pages~9--11 give the precise converse.
+
+\boxline{The impossibility concerns complete received trains.
+The positive result concerns relations among events. Only one
+of those relations is stored by the single cell below.}
+
+\pg{What is allowed to change?}
+Two sorts of change matter here. A clock can change physically.
+It can fire earlier because its input gain has grown. A record
+of the very same events can also be expressed on a different
+scale. Only the first change affects what a cell does next.
+
+\sect{The physical experiment}
+Use the nominal \href{\base/model/CELL.md}{R equations}.
+Every cell starts at rest, READY throughout, with energy 50,
+gains $(0.3,1.2,0.3)$ and recovery rate $b=0.08$.
+One launch site is excited on all three ports. Every subsequent
+contact is due at the FIRE that sends it. The graph supplies
+destinations and ports.
+
+A triplet contacts all three ports. With $a=\ln4$ and $Q=\ln(5/2)$,
+a pulse supplies current $ae^{-at}$ at ages $0\le t<1$.
+For combined gain $G$ and excess $x$ at admission, the open
+response above rest at age $t$ is
+\[
+  x e^{-t/2}+G h(t),\qquad
+  h(t)=\frac{a}{a-1/2}(e^{-t/2}-e^{-at}).
+\]
+Write $H=h(1)$ and $U(G)$ for the first crossing of $0.9$
+from $x=0$, when it exists. An ordinary recovered relay takes
+$\tau=U(1.8)\simeq0.666573251$.
+
+After FIRE, FAST lasts one unit and SLOW requires an integral
+$Q$ of $b$. With fixed $b$, protection lasts $R(b)=1+Q/b$.
+At reopening the main unit starts at rest. A surviving pulse
+has its original age.
+
+\sect{Two ways an input changes its receiver}
+At ages $0.02$ to $0.04$ a wholly protected MARK increases
+$b$ by $0.1$ up to $1.1$. At ages $1.10$ to $1.25$ a fully
+exposed ERROR adds $0.6$ to log gain on the contacted port
+up to gain 4. For reopening lag $z>0$ the exposed log dose is
+\[
+  F(z)=0.8\max\{0,\exp[-a\max(0,z-1.10)/0.15]-0.25\}.
+\]
+Ordinary triplets fire after MARK and protect ERROR. A silent
+pulse on an open side port can change how that same cell
+responds on every later journey.
+
+\note{Common response laws, energy and the graph remain assumptions.
+No comparison branch is guaranteed a known time of flight.}
+
+\pg{A change that every reference misses}
+Let $s_n$ be a train reaching a hidden cell X. Each FIRE of X
+contacts both Y cells. Only the outputs of the two Y cells are visible here.
+All main contacts are triplets. One private branch sends a
+single middle contact to X, or a copy of the contact to
+each Y. The branch starts at the same event $s_n$.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\sffamily\small]
+\foreach \p/\label in {0/Before the split,7/After the split}{
+\begin{scope}[xshift=\p cm]
+\node[navy] at (2.4,1.75){\label};
+\foreach \x/\y/\n/\lab in {0/0/s/S,2/0/x/X,4.3/.8/l/Y,4.3/-.8/r/Y}
+\node[draw=navy,fill=mist,text=navy,circle,minimum size=6mm] (\n) at (\x,\y){\lab};
+\draw[navy,->](s)--(x);
+\foreach \n in {l,r}{
+\draw[navy,->](x)--(\n);
+\draw[teal,->,thick](\n)--++(1.1,0);}
+\ifnum\p=0
+\draw[rust,->,thick](s.north) to[bend left=56]node[above]{\scriptsize 2 steps}(x.north);
+\else
+\draw[rust,->,thick](s.north) to[bend left=21]node[above]{\scriptsize 3 steps}(l.west);
+\draw[rust,->,thick](s.south) to[bend right=21](r.west);
+\fi
+\end{scope}}
+\end{tikzpicture}
+\end{center}
+\note{A red branch contains ordinary relays. Its last FIRE reaches
+the indicated middle ports. S denotes a source event. The green
+arrows are the observation boundary.}
+
+\key{Theorem 1.}The two histories give identical visible trains,
+although all sufficiently late corresponding intervals at X
+differ between them.
+
+\pf Let G receive a triplet at $s_n$ and the private middle
+contact at $s_n+2\tau$. Write $u_n$ for its triplet latency.
+Page~4 checks that the extra contact stays silent. In the first
+history X is G. Each Y is ordinary. Its output occurs at
+\[
+                         s_n+u_n+\tau .
+\]
+In the second X is ordinary. Each Y receives its triplets at
+$s_n+\tau$ and its private contacts at $s_n+3\tau$. Its entire
+input is G's input translated by $\tau$. The charge, gain and
+recovery histories translate with it. Energy stays in the
+open operating range. Both outputs occur at $s_n+\tau+u_n$.
+
+Consequently any deterministic downstream circuit starting in
+the same state receives exactly the same inputs forever, even
+if the circuit itself learns. The difference of the two hidden
+intervals is $u_{n+1}-u_n$. The next page bounds it away from
+zero after acquisition.\proofend
+
+\note{Any finite number of identical heads can be fed this way.
+A private-branch tap or a probe directly at X changes the
+observation boundary and is outside the assertion.}
+
+\pg{Why the hidden intervals keep differing}
+Take a 59-cell ring with taps 0 and 25. One early pulse prepares
+cell 0 on the middle port, optionally with the left port as well.
+After its first clearing FIRE, the latency of cell 0 is
+\[
+ v=U(0.6+1.2e^{0.6})\quad\text{or}\quad
+ v=U(0.3+1.5e^{0.6}).
+\]
+The two source gaps therefore alternate between $25\tau$
+and $33\tau+v$. They exceed $16.66$. All ordinary relays
+recover, including the cells after G since the latency change
+is below $0.51$. The launch is specified on page~5.
+
+\sect{Entry into the continuing regime}
+At G the main triplet sees middle gain $g$ and side gain sum
+$0.6$. The middle echo arrives $2\tau$ after the triplet.
+The sensor has recovered. The interval calculation in
+\texttt{invariant.py} gives the following prefix.
+\begin{center}\small
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$n$ & $u_n$ & Middle gain after echo & $b$ after echo\\\midrule
+0 &0.666573&1.200000&0.18\\
+8 &0.666573&1.200000&0.98\\
+9 &0.666573&1.430185&1.08\\
+10&0.515506&2.605967&1.10\\
+11&0.257641&4.000000&1.10\\\bottomrule
+\end{tabular}
+\end{center}
+Through echo 10 no residual survives. Echo 11 leaves a tail.
+The next latency is in $I=(0.164,0.165)$.
+
+\sect{Induction}
+For $u_n\in I$, let $z=R(1.1)+u_n-2\tau$. The excess at echo
+expiry is $e=4e^{-az}h(1-z)<0.9$. At the next triplet after
+a source gap $L$ the residual is $x=e\exp[(1-L+2\tau)/2]$.
+Bracketing the crossing of $xe^{-t/2}+4.6h(t)$ gives
+\[
+ \begin{array}{ll}
+ L=25\tau & 0.164620<u_{n+1}<0.164624,\\
+ L=33\tau+v & 0.164698<u_{n+1}<0.164704 .
+ \end{array}
+\]
+Both bands lie inside $I$. They alternate, so
+$|u_{n+1}-u_n|>0.00007$ for every $n\ge13$.
+The sum of these signed discrepancies telescopes to a bounded
+endpoint difference. The mean periods still agree.
+
+\boxline{Saturation fixes gain and recovery. It leaves a variable
+residual charge. That charge changes the next firing date.}
+
+\pg{Let the paths and the reader learn too}
+Attach a five-cell line to each Y. The last cells feed the
+left and right ports of a single comparison cell. There is no
+clock wire to that cell. Its only inputs after preparation are
+the two trains. Call the paths L and R.
+
+\sect{One graph, one launch per run}
+The graph contains two alternative source rings, one for each
+private routing on page~3. Their X, both Y cells, both paths
+and the comparison cell are shared. Excite exactly one root.
+Its FIRE launches 30 ordinary relays followed by cell 0 of
+the selected ring. The same FIRE also supplies the following
+contacts directly, as specified by the chosen root.
+\begin{itemize}
+\item Ring cell 0 receives the middle pulse with or without the
+left pulse. This selects one of the two source periods.
+\item On either line the first four relays all receive a middle
+pulse or all receive none. Each terminal receives a middle
+pulse, optionally with a left pulse.
+\item The comparison cell may receive one pulse on either
+side, both or neither. The two sides can start the comparison
+with unequal gains.
+\end{itemize}
+All preparatory contacts stay silent since $1.5H<0.9$.
+Their sensors finish before the first measurement. An ordinary
+cell keeps latency $\tau$. The two prepared latencies, including
+the possible first residual, lie in
+\[
+           M=(0.3115,0.3116),\qquad J=(0.2772,0.2774).
+\]
+Indeed the old excess is below $0.9\exp[(1-30\tau)/2]<0.00007$.
+The crossing inequalities enclose this first response too.
+
+\sect{Three cases}
+If the first four preparations differ between lines, the
+trained line leads by $4(\tau-m)$ plus a terminal difference,
+with $m\in M$. Thus the lead lies in $(1.3854,1.4547)$.
+If the preparations agree, select identical terminal contacts
+and the two arrivals coincide exactly. The mixed terminal
+choices on otherwise equal lines are outside this experiment.
+There are twelve permitted pairs of lines. Multiplying by
+two ring preparations, four reader histories and two private
+routings gives 192 launch sites.
+
+\note{A source gap exceeds $16.66$. The changing G latency costs
+less than $0.51$, and variation on a given line costs less than
+$0.001$. Successive first arrivals remain more than 16 apart.}
+
+\pg{The port that arrived late}
+The next argument permits arbitrary changes of pace and lead
+within its bounds. The cell receives pairs. First arrivals are
+at least 16 apart. In each pair the same side leads by any
+amount $s\in[1.29,1.46]$, or all pairs are ties. Start with
+$b=0.08$ and each side independently at gain $0.3$ or
+$0.3e^{0.6}$. The first pair sees a recovered cell with excess
+at most $0.0011$.
+
+\key{Theorem 2.}After 36 pairs, continued inputs of the same
+kind preserve the following distinctions.
+\begin{center}\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+History & Left gain & Right gain\\\midrule
+Left always leads & $0.3e^{1.8}$ & $4$\\
+Right always leads & $4$ & $0.3e^{1.8}$\\
+Always tied & below $2$ & below $2$\\\bottomrule
+\end{tabular}
+\end{center}
+
+\pf Between pairs even a FIRE at the end of the last pulse
+allows full recovery since $16-1.46-1>R(0.08)$. An unfired
+tail leaves at most $0.9e^{-6.77}<0.0011$ at the next pair.
+
+Write $g_k=0.3e^{0.6k}$. An early input with gain at most
+$g_2$ remains silent since $0.0011+g_2H<0.9$. It receives
+its whole ERROR dose before the other pulse arrives. By pair
+four at the latest its gain is $g_3$. It then fires at latency
+$0.64<v<0.655$. Its own ERROR is protected forever under
+this ordering.
+
+\sect{What happens to the late contact}
+Its MARK ends before FAST ends, since $s+0.04<v+1$.
+It adds $0.1$ to $b$ until capped. Even at the fastest
+reopening the lag is
+\[
+              R(1.1)+v-s>1.0129 .
+\]
+The late current expires before admission. From pair 14 at the
+latest $b=1.1$ and this lag is below $1.20$. The tail of
+ERROR contributes at least $0.117$ to log gain per pair until
+clipping. The 23 doses from pair 14 through 36 suffice even
+from $0.3$.
+
+For a tie both gains advance together by full doses until the
+sum fires. Starting at indices $(0,0),(0,1),(1,0),(1,1)$, the
+first firing leaves each index at most three. Later responses
+repeat, with both gains below 2.\proofend
+
+\pg{How the record is lost}
+The previous result assumes an unchanged winner. Once the late
+port is at its cap, let it arrive first for two pairs, keeping the
+same timing bounds. Its new latency lies in $(0.193,0.195)$.
+For the other port,
+\[
+           0.56<z=R(1.1)+v-s<0.75 .
+\]
+Even at gain 4 its tail gives at most
+$4e^{-0.56a}h(0.44)<0.9$. It stays silent and receives the
+full log dose $0.6$. Since $0.3e^{1.8}e^{1.2}>4$, the two
+pairs suffice to cap it.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\sffamily\small]
+\foreach \x/\lab/\l/\r in {0/Left leads/1.814894/4,4.75/One reversed pair/3.307/4,9.5/Two reversed pairs/4/4}{
+\begin{scope}[xshift=\x cm]
+\node[navy] at (1,2.4){\lab};
+\foreach \i/\g/\col/\name in {0/\l/teal/L,1.3/\r/rust/R}{
+\fill[mist] (\i,0) rectangle ++(.75,2);
+\fill[\col] (\i,0) rectangle ++(.75,{.5*\g});
+\node[navy] at (\i+.375,-.27){\name};
+}
+\end{scope}}
+\draw[slate,->](2.6,.9)--(4.1,.9);
+\draw[slate,->](7.35,.9)--(8.85,.9);
+\end{tikzpicture}
+\end{center}
+\note{Gains on the two side ports. A full bar represents gain 4.
+The second and third panels are responses to a separate input
+test. The fixed graph on page~5 keeps its original order.}
+
+\sect{A limit even with perfect readout of the firings}
+Once both sides are capped and recovered, swap the port labels
+while keeping all arrival dates. Every first pulse contributes
+with gain 4. Every late pulse leaves the same residual whichever
+side delivered it. The side sensors recover before the next
+pair. Thus from the same capped state, even future switches of
+the winner give identical main firing dates for fixed pair dates.
+
+This concerns main firings and gain records. An observer of
+the input ports, or of the sensor modes during a pair, still
+has access to the order. The earlier firing histories have
+not been erased from a recorder that already copied them.
+
+\boxline{The interaction that writes a distinction can also use
+up the capacity to keep it. The input order can remain perfectly
+well defined after the cell ceases to report it.}
+
+\pg{Which observations could ever distinguish two histories?}
+We now separate two questions that the circuit makes easy to
+confuse. The results from this page onward concern observation
+models. A network of cells need not realize every history
+allowed by these models.
+
+\sect{If only the scale of a record changes}
+Fix the identity of the events, their locations and message
+matches. At each station allow any strictly increasing change
+of the displayed dates, independently of other stations.
+
+\key{Proposition 3.}For a finite record the complete invariant
+is the local order, including ties, together with the fixed
+event and message data.
+
+\pf Every increasing map preserves the local comparisons.
+Conversely match the distinct dates in order at each station.
+Linear interpolation between successive matches, extended
+with positive slopes at the ends, gives the required changes
+of scale.\proofend
+
+For example $(0,1,2)$ and $(0,1,100)$ have the same order.
+Their interval ratios differ. Actually changing the physical
+gaps can alter a threshold crossing. Proposition 3 applies to
+how recorded events are labelled.
+
+\sect{If the route itself can change}
+Suppose two proposed emission trains have increasing dates
+$t_n$ and $t'_n$ in a common analytical unit. Allow any ordered
+delivery with flight time in $[0,D]$ for each pulse. The trains
+can give exactly the same infinite arrival sequence if and
+only if
+\[
+                       \sup_n |t_n-t'_n|\le D.
+\]
+Indeed each common arrival has to lie in both allowed intervals.
+Conversely choose $B_n=\max(t_n,t'_n)$. This sequence is strictly
+increasing and attains the smallest uniform budget. The model
+allows zero delay. With strictly positive delay any larger
+budget suffices by adding a constant.
+
+\boxline{A bounded change of journey can conceal an interval
+difference at every step if its signed sum stays bounded.
+It cannot conceal two unequal limiting mean periods forever.
+The circuit on pages~3--4 realizes the first possibility using
+only cell interactions.}
+
+\pg{A comparison that needs no stable period}
+Each station $i$ has a sequence of ticks $t_i(n)$, indexed
+from zero. A directed link $ij$ delivers one signal from each
+tick, in order, at $t_i(n)+d_{ij}(n)$. No tick needs to know
+its number. For the analysis assume, in some common unit,
+\[
+   0<a_0\le t_i(n+1)-t_i(n)\le b_0<\infty,
+   \qquad 0\le d_{ij}(n)\le D<\infty .
+\]
+The graph is finite. Neither gaps nor flights need converge.
+The observable is a comparison of events local to $j$,
+\[
+ F_{ij}(n)=\max\{k:t_j(k)\le t_i(n)+d_{ij}(n)\}.
+\]
+It is the index of the last local tick at or before receipt.
+Ignore finite prefixes before the first local tick. The two
+streams have to be distinguishable. An analyst can index them
+from their order. A physical implementation that stores all
+indices would need its own memory.
+
+\sect{Keep the correspondence up to bounded error}
+Write $F\sim G$ if $|F(n)-G(n)|$ stays bounded, with a bound
+independent of $n$. The key observation is
+\[
+            -b_0<t_j(F_{ij}(n))-t_i(n)\le D .
+\]
+Thus any bounded changes to the flights give equivalent maps
+for fixed tick trains. A bounded shift in the input index also
+changes the output by only a bounded number of ticks. Indeed
+an input shift of $k$ steps changes the emission date by at most
+$b_0|k|$, and at most $1+(b_0|k|+D)/a_0$ destination ticks
+can separate the arrivals.
+
+\sect{A loop test without averages}
+Follow a path by composing the maps. At each edge the difference
+between the selected tick dates is bounded by
+$K=\max(b_0,D)$. On a loop of $m$ links starting and ending at
+$i$ the composite $F_L$ satisfies
+\[
+                     |F_L(n)-n|\le mK/a_0 .
+\]
+Every fixed loop therefore returns the original index up to a
+bounded error. Two routes to the same station give equivalent maps.
+An unbounded error rules out at least one of the assumptions.
+
+\note{A bounded change in an index can still matter to a cell.
+This equivalence deliberately forgets finite shifts. It answers a
+different question from the exact observation on page~3.}
+
+\pg{What these maps determine}
+\key{Theorem 4.}Consider two histories on the same connected
+network under the conditions of page~9. Connectivity is needed
+only after forgetting the directions. The following statements
+are equivalent.
+\begin{enumerate}
+\item On every observed edge $F_{ij}\sim F'_{ij}$.
+\item One increasing change of time $h$ carries all the ticks
+of the first history within bounded error of the corresponding
+ticks of the second,
+\[
+                   h(t_i(n))=t'_i(n)+O(1).
+\]
+Here $h$ and its inverse are Lipschitz, so both have bounded
+stretch. The same $h$ works at every station.
+\end{enumerate}
+
+\pf Suppose the second statement holds. If $k=F_{ij}(n)$,
+then $t_j(k)$ and $t_i(n)$ are within $K$. Bounded stretch
+and bounded errors put $t'_j(k)$ within a constant of $t'_i(n)$.
+By page~9 the same is true of $t'_j(F'_{ij}(n))$. The positive
+lower bound on primed gaps implies $|k-F'_{ij}(n)|=O(1)$.
+
+Conversely choose one root station. Match its ticks exactly
+by linear interpolation, extending the first segment to the
+left. The two gap bounds keep all slopes bounded above and
+away from zero. Call this change of time $h$.
+
+Assume $h$ already works at $i$. For a neighbouring station
+$j$ and any sufficiently late tick $m$ of $j$, choose an index
+$n$ of $i$ with $|t_i(n)-t_j(m)|\le b_0$.
+If the edge points from $i$ to $j$, then
+$F_{ij}(n)=m+O(1)$, hence $F'_{ij}(n)=m+O(1)$.
+If it points the other way, the corresponding relations are
+$F_{ji}(m)=n+O(1)$ and $F'_{ji}(m)=n+O(1)$.
+
+In either case the primed upper gap bound and page~9 give
+$t'_j(m)=t'_i(n)+O(1)$. Bounded stretch now gives
+$h(t_j(m))=t'_j(m)+O(1)$. Propagate along a spanning tree.
+There are only finitely many bounds to combine.\proofend
+
+\boxline{The maps capture the relative progress of the clocks
+at this resolution. An entire network can change pace together
+in ways their comparisons cannot separate. Individual bounded
+departures from that common change are also invisible here.}
+
+\pg{More information than a ratio}
+If $t_i(n)/n\to P_i$ and $t_j(n)/n\to P_j$, the bound on page~9
+gives
+\[
+                       F_{ij}(n)/n\longrightarrow P_i/P_j .
+\]
+Indeed $t_j(F_{ij}(n))/n$ tends to $P_i$, and division by
+$t_j(F_{ij}(n))/F_{ij}(n)$ gives the result. The classes also
+distinguish some clocks with the same limiting period.
+
+\sect{Equal rates, growing separation}
+Take $t_A(n)=4n$. Compare a second copy of A with a clock
+$t_B(k)=4(k+\lfloor\sqrt{k}\rfloor)$. Both mean periods are 4.
+Give each transmission a flight of one unit. At $n=m^2+m$
+the comparison with a copy gives $n$, while
+\[
+                         F_{AB}(m^2+m)=m^2 .
+\]
+The discrepancy is $m$, which no bounded change of journey
+can remove. At tick 40,200 it is already 200 ticks.
+
+\sect{Even the ratio need not exist}
+Keep A and give B successive blocks of $2^{2^k}$ gaps for
+$k=0,1,\ldots$, alternating gap 4 and gap 8. The length of each
+new block eventually dominates the sum of all previous lengths.
+At block endpoints the B index divided by the simultaneous A
+index therefore approaches 1 and $1/2$ on alternate subsequences.
+A bounded flight changes these indices by at most a constant.
+There is no limiting ratio.
+
+\begin{center}\small
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+Block & 0 & 1 & 2 & 3 & 4\\\midrule
+A tick & 2 & 10 & 26 & 538 & 66,074\\
+B tick & 2 & 6 & 22 & 278 & 65,814\\\bottomrule
+\end{tabular}
+\end{center}
+With a third variable clock and varying flights, the numerical
+example in \texttt{invariant.py} gives a maximum loop discrepancy
+of three ticks over 40,000 starts. The theorem supplies a uniform
+bound beyond any finite check.
+
+\boxline{These are examples of event streams satisfying the
+observation assumptions. The finite R circuit demonstrates
+exact concealment and a local order record. We have not shown
+that it generates these growing blocks or stores an infinite map.}
+
+\pg{Reproduction and scope}
+\sect{One graph and two checks}
+\texttt{invariant\_graph.py} constructs 394 cells with fixed
+destinations and ports. It launches each of 192 roots separately.
+The event queue contains only contacts generated by firings.
+Across the 96 matched pairs the two Y trains, all line firings
+and the comparison cell's firings agree to within $10^{-9}$
+in floating point. The proof of exact agreement is on page~3.
+
+The graph test checks 44 pairs of arrivals per launch, with
+64 left leads, 64 right leads and 64 tied histories across
+launches. A separate set of 48 input tests reverses the order
+after 36 pairs. These tests are separate from the graph launch.
+
+\texttt{invariant.py} uses the 70-digit decimal interval arithmetic
+of \texttt{trace.py} for entry and continuation. Before the
+first nonzero echo residual, dead time at rest may be removed.
+Afterwards the code encloses the two gap families separately.
+It also checks the comparison margins, reversal and the integer
+examples on page~11. Use Python 3.10 or later with assertions
+enabled, the neighbouring files and the standard library.
+
+\sect{What remains supplied}
+The circuits require local physical time, a power source,
+specified wiring and nominal laws. The ceiling and pulse shape
+are fixed. Independent histories of the comparison cell are
+restricted to the preparations on page~5. Its stored answer
+is a state distinction. No further cell is assumed to perform
+a numerical gain comparison. The proofs concern the model.
+There is no new Lean certification or hardware result.
+
+\sect{Prior work}
+{\small
+The \href{\base/model/CELL.md}{cell laws} and
+\href{\base/proof/lean/KernelR/Hybrid.lean}{router interface}
+use Kernel R revision \texttt{21686dd5de82}. The companion
+\emph{Was it the clock or the journey?} gives the single-change
+case. For event order see L.~Lamport,
+\href{https://doi.org/10.1145/359545.359563}{\emph{Time, Clocks,
+and the Ordering of Events in a Distributed System}}.
+For local clocks and event networks see S.~Lall, C.~Cascaval,
+M.~Izzard and T.~Spalink,
+\arx{2308.00144}{\emph{Logical Synchrony and the bittide Mechanism}}.
+The question here is what bounded flight changes can hide,
+and what a specific plastic cell can retain.}
+
+\boxline{\small\textbf{Research roles and AI use.} Nicolas Breuillaud
+coordinates Kernel R. He proposed asking what remains invariant
+when the clock, the route and every reference depend on history.
+ChatGPT (OpenAI) developed the arguments and circuits, wrote
+the paper and code, ran the checks and reviewed related work.
+Independent review is welcome.}
+\end{document}

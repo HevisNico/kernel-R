@@ -1,0 +1,715 @@
+\newcommand{\rtitle}{When is a cell close enough to act?}
+\newcommand{\rsubject}{A local test of relay latency, its changing cutoff and the effect of a silent pulse}
+\input{layout}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\newcommand{\pf}{\key{Proof.}}
+\newcommand{\note}[1]{\par{\small\itshape\color{slate}#1}\par}
+\newcommand{\base}{https://github.com/HevisNico/kernel-R/blob/205e80f1e58e392f2cc60afe1bb883eada54f6ff}
+\newcommand{\papers}{\base/papers/autonomous-clocks}
+\newcommand{\datehere}{2 January 2027}
+\renewcommand{\ft}{\fancyfoot[L]{\color{slate}\sffamily\footnotesize Kernel R \enspace / \enspace \datehere}
+\fancyfoot[R]{\color{navy}\sffamily\footnotesize\bfseries\thepage}}
+\ft
+\begin{document}
+\thispagestyle{first}
+\pdfbookmark[1]{\rtitle}{opening}
+{\color{sea}\caps{Kernel R \enspace / \enspace Pulse networks}}\hfill
+{\color{slate}\small\sffamily Companion note for independent review}\par\vspace{11pt}
+{\raggedright\bfseries\color{navy}\fontsize{23}{28}\selectfont
+\rtitle\par}
+\vspace{6pt}{\large\itshape How a silent pulse can decide the next two responses\par}
+\vspace{9pt}{\color{linec}\hrule height .9pt}\vspace{7pt}
+{\color{navy}\textbf{Kernel R}}\hfill{\color{slate}\datehere}\par
+\vspace{8pt}
+On lap 593 a relay answers a test. Another cell fires twice.
+On lap 594 the relay answers sooner. The same cell fires only once.
+
+Go back one lap. Remove a pulse that reached the second cell
+without making it fire again. Keep both tests, both answers and
+every other input to that cell exactly as they were.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\sffamily\small]
+\foreach \x/\n in {0/592,3.55/593,7.1/594}{
+\node[navy] at (\x+1.45,2.95){Lap \n};
+\foreach \y in {2,.48}{
+\draw[linec](\x,\y)--(\x+2.9,\y);
+\draw[navy,line width=1.5pt](\x+.38,\y)--(\x+.38,\y+.48);}}
+\node[anchor=east,navy] at (-.22,2.2){Intact};
+\node[anchor=east,navy] at (-.22,.68){One loss};
+\foreach \x/\y in {3.55/2,7.1/.48}{
+\draw[teal,line width=2.1pt](\x+2.25,\y)--(\x+2.25,\y+.48);
+\node[teal] at (\x+1.45,\y-.34){Two firings};}
+\foreach \x/\y in {7.1/2,3.55/.48}{
+\node[slate] at (\x+1.45,\y-.34){One firing};}
+\draw[slate,dashed,->](1.52,2.62)--(1.52,2.05);
+\draw[rust,thick](1.40,.64)--(1.64,.88) (1.64,.64)--(1.40,.88);
+\node[slate] at (1.45,1.66){Pulse received};
+\node[rust] at (1.45,.14){Pulse omitted};
+\end{tikzpicture}
+\end{center}
+\note{One reader, two histories. The vertical strokes are its own
+firings. The arrow marks its late input. The plots separate the
+laps and show order only. The reader sends every firing to a
+single further cell.}
+
+The late pulse usually arrives while the reader is closed.
+If enough of it remains when the reader reopens, the reader
+fires again. If it falls just short, some charge survives into
+the next lap. A second firing clears that advantage.
+
+The difference reaches another cell. Its recovery rate changes
+on the first pair of firings. It starts to emit pairs itself
+on the third.
+
+\boxline{There is no prescribed accuracy in this experiment.
+We can calculate the latest useful arrival from the reader's
+state before the answer. What the reader does with this answer
+changes how early the next one has to be.}
+
+\pg{What counts as an action?}
+A \href{\papers/margin.pdf}{previous circuit} brings four relays
+ever closer to firing when a test arrives. An observer can
+choose a favourable lap afterwards. Can a cell select a lap
+itself and make a difference to its neighbour?
+
+Call two firings of the same reader on one lap a \emph{doublet}.
+The first is driven by an incoming pair of simultaneous pulses.
+The second comes from a different port. Each firing sends the
+same three pulses to a private follower. That follower has no
+other input. A doublet is an action here because of what those
+pulses do to it.
+
+\sect{Two ways of observing the relay}
+One ring supplies the test. Another supplies the drive that
+brings the relay $A_1$ near threshold. Readers $H_0,H_1,H_3$
+hear the second ring's hub and the test. Reader $D$ hears the
+actual firing of $A_1$ and a later copy of the test.
+
+\key{Theorem 1.}There is one graph of 69 nominal R cells with
+the following properties. Start it with one triplet at either
+of two sites. Number tests from zero.
+
+\begin{enumerate}
+\item From lap one onwards, the charge missing at $A_1$ just
+before the test and its time to fire after the test decrease
+strictly to zero.
+\item The three $H$ readers receive identical pairs of inputs
+on every lap. With start 8, $H_3$ first doubles on lap 277,
+$H_0$ on lap 724 and $H_1$ never does. Their earlier contacts
+differ.
+\item With start 8, $D$ first doubles on lap 593. Removing
+only the test delivery to $A_1$ on that lap delays its firing
+enough to prevent the doublet. Omitting only the preceding
+late input to $D$ reverses the next two decisions.
+\item Each follower changes recovery on the first doublet
+and copies exactly the third and every subsequent doublet.
+Page~8 gives both starts and the eventual patterns.
+\end{enumerate}
+
+\boxline{The wiring, cell laws, power and launch are supplied.
+All wire deliveries are immediate. The graph receives no lap
+number, tolerance, instruction to compare or later intervention
+in either intact run. The omissions test the explanation.}
+
+\pg{The graph, wire by wire}
+All cells start READY at rest with gains $(0.3,1.2,0.3)$ in
+left, middle, right order, recovery $b=0.08$ and energy 50.
+A wire carries a pulse to each named port on every firing.
+An unqualified connection carries a triplet to all three ports.
+Use L, M and R for the individual ports.
+
+\sect{Fifteen cells to launch both rings}
+Give a triplet at time zero to root 5 or root 8. Both lead into
+one common line of eight cells. Cell 8 of the line drives
+terminals $U_C,U_A$. Cell 2 also sends LR to $U_C$. Root 8
+sends L directly to $U_A$. Root 5 drives three private cells
+in series and the last sends L to $U_A$.
+
+\sect{Two rings of 21 and 24 cells}
+Each terminal drives its own hub and sends M to each of its
+gates. A hub drives a line of two cells. The second sends M
+back to that hub and LM to each gate. In C the sole gate fires
+at the test dates $T_n$. In A there are four gates. Send R
+from the test to $A_1$ and from each $A_j$ to $A_{j+1}$ for
+$j<4$. In each ring the last gate drives 17 cells in series.
+The last of those drives its own hub.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\sffamily\small,
+cell/.style={draw=navy,fill=mist,text=navy,minimum height=7mm,minimum width=14mm}]
+\node[cell] (a) at (0,1.45){A hub};
+\node[cell] (h) at (6,1.45){$H_i$};
+\node[cell] (f) at (10.6,1.45){$F_i$};
+\node[cell] (c) at (0,0){Test};
+\node[cell] (k) at (3.1,0){$K$};
+\node[cell] (d) at (6,-.65){$D$};
+\node[cell] (g) at (0,-1.37){$A_1$};
+\node[cell] (b) at (10.6,-.65){$F_D$};
+\draw[->,navy](a)--node[above]{LM}(h);
+\draw[->,navy](g)--(6,-1.37)node[midway,below]{LM}--(d.south);
+\draw[->,teal](c.south)--node[right]{R}(g);
+\draw[->,teal](c.north)--(0,.68)--node[above]{R}(6,.68)--(h.south);
+\draw[->,navy](c)--node[above,font=\sffamily\scriptsize]{via 2}(k);
+\draw[->,teal](k.south)--(3.1,-.65)--node[above]{R}(d);
+\draw[->,navy](h)--node[above]{Triplet}(f);
+\draw[->,navy](d)--node[above]{Triplet}(b);
+\end{tikzpicture}
+\end{center}
+\note{The nine remaining cells. $K$ receives M from $U_C$ and LM
+from the second of the 17 cells returning from the test.
+The three copies of the upper route have separate followers.}
+
+Both roots send L to $H_1$ and $H_3$. Cells 2 and 4 of the common
+line also send L to $H_3$. Neither $H_0$ nor $D$ has a primer.
+No reader or follower sends anything back to the rings.
+
+\pg{How the relay approaches threshold}
+Write $x=q-0.1$ for excess charge in READY. A pulse of
+age $t$ supplies $ae^{-at}$ for $0\le t<1$, with $a=\ln4$.
+Its contribution at gain one, admitted from arrival, is
+\[
+ h(t)=\frac{a}{a-1/2}(e^{-t/2}-e^{-at}),\qquad H=h(1).
+\]
+It then decays at rate $1/2$. Firing requires $x=0.9$.
+An ordinary triplet from rest takes $\tau\simeq0.666573251$,
+where $1.8h(\tau)=0.9$. Write $d=2\tau$.
+
+A sensor marks at ages $0.02$ to $0.04$. Under protection this
+adds $0.1$ to $b$. Its ERROR at ages $1.10$ to $1.25$ adds $0.6$
+to log gain if the cell stays READY. The caps are $1.1$ and
+gain 4. Every primer here is silent. The terminal with prior
+input of total gain $c$, arriving $k\tau$ before its triplet,
+has latency $w=w(k,c)$ determined by
+\[
+ cH e^{(1-k\tau-w)/2}+[1.8+c(e^{0.6}-1)]h(w)=0.9 .
+\]
+Thus the A hub fires $s_0=w(j,0.3)-w(6,0.6)$ after the C hub,
+where $j$ is the chosen root. This gives $0.11930528$ for
+start 8 and $0.09363347$ for start 5.
+
+\sect{Four advances on one lap}
+At a gate the M primer gives $1.2H<0.9$. The LM input arrives
+$3\tau$ later. Set $G=0.3+1.2e^{0.6}$ and
+\[
+ B_x(t)=xe^{-t/2}+Gh(t),\quad B_x(v_x)=0.9,\qquad
+ x=\begin{cases}1.2H e^{(1-3\tau)/2}&n=0,\\0&n\ge1.\end{cases}
+\]
+The unaided latency $v_x$ is about $0.182169$ on lap zero and
+$v\simeq0.367685469$ thereafter. If the test leads the
+unaided date by $s$, let $r_0=s$ and, for $j=1,\ldots,4$, solve
+\[
+ B_x(v_x-r_j)+0.3h(r_{j-1}-r_j)=0.9,\qquad 0<r_j<r_{j-1}.
+\]
+The gate is still short on arrival and would exceed threshold
+by its unaided date. Both terms increase until the crossing.
+The initial shortfall at $A_1$ is $\Delta=0.9-B_x(v_x-s)$.
+The actual latency is $\ell=s-r_1$. Transit to $A_4$ takes $s-r_4$.
+
+\boxline{The two hubs send their drives through equal paths
+of duration $d$. This is why the difference $s$ between their
+firing dates also measures the lead of the test over the
+unaided firing date at $A_1$.}
+
+\pg{Why every later lap is available}
+For $0<s<0.12$, differentiating one advance $r=\phi_x(s)$ gives
+\[
+ 0.08<\phi'_x(s)=
+ \frac{0.3h'(s-r)}{B'_x(v_x-r)+0.3h'(s-r)}<0.21 .
+\]
+Use the endpoints of $[v_x-0.12,v_x]$ and $[0,0.12]$ to bound
+the derivatives. Here $h'=ae^{-at}-h/2$ decreases and stays
+positive. Thus $0.08^4s<r_4<0.21^4s<0.00024$.
+
+\sect{The return to a hub}
+After firing, admission closes for one unit in FAST, then for
+an integral $Q=\ln(5/2)$ of $b$ in SLOW. Reopening sets $x=0$.
+The shortest and longest closures are $R=1+Q/1.1$ and
+$R_0=1+Q/0.08$. Both hubs get the same private M echo at age
+$d$. Page~6 gives the calculation of its effect. The first
+echo expires under protection. The excess $E$ at echo expiry
+is always below $0.873$ and the echo never fires the hub.
+
+Put $m_x=19\tau+v_x$. The returning triplet arrives at age
+$z=m_x$ in C and $z=m_x-r_4$ in A. With $J$ the updated middle
+gain plus $0.6$, the next hub firing is at age $Z_n(z)=z+u$,
+\[
+ E e^{(1+d-Z_n)/2}+Jh(u)=0.9,\qquad
+ Z'_n=1+\frac{E e^{(1+d-Z_n)/2}}{2(Jae^{-au}-0.45)} .
+\]
+On lap zero $z>12.846>R_0$. Later $z>13.032$. The residual
+at the triplet is below $0.0044$, so $0.16<u\le\tau$ and
+$1\le Z'_n<1.005$. The two hubs retain identical echo states.
+For example, the maximal echo expiry charge is bounded by
+$4e^{-a(R-d)}h(1-R+d)<0.873$.
+
+\sect{Subtract the two return times}
+The next hub difference is $s_{n+1}=s_n-Z_n(m_x)+Z_n(m_x-r_4)$.
+Hence
+\[
+ 1-1.005(0.21)^4<s_{n+1}/s_n<1-(0.08)^4 .
+\]
+This closes the induction. Every hub period exceeds $13.192$.
+The returning lines can lose at most $0.00024$ of this
+gap from changes of $r_4$. Subtracting $\tau$ still leaves
+more than $R_0$ for recovery. At a gate $v_x-0.12>0.04$. A right MARK may straddle
+firing, but only $b$ changes. All ERROR sections following
+a gate firing are protected. With $x=0$ from lap one, both
+$\Delta$ and $\ell$ strictly decrease to zero.\proofend
+
+\pg{How the readers acquire different responses}
+Measure from each reader's LM arrival. The right input comes
+at age $c$. For the $H$ readers, $c=d+v_x-s$. For $D$ it is
+$d+v_K-\ell$. The gate $K$ has the same response law as the C
+gate, with primer gap $5\tau+v_x$ on lap zero. Hence $v_K=v$
+on all subsequent laps.
+
+\sect{What happens on the first attempt}
+At $H_0$ and $D$ the first LM gives only $1.5H<0.9$. Even the
+upper bound $1.5H e^{(1-c)/2}+0.3H$ on the charge during the
+next pulse is below $0.9$. Every port gets a full ERROR dose.
+
+For $H_1,H_3$ each L primer arrives $d$ after the previous one.
+Starting from zero, its expiry excess obeys
+$e_{j+1}=e_j e^{-d/2}+0.3 e^{0.6j}H$ for $j=0,1,2$.
+Even replacing $e^{-d/2}$ by $e^{(1-d)/2}$ in the last step
+of each bound keeps the peak below threshold. Both readers
+now fire on their first LM input. This protects both LM ports
+through ERROR. The lasting LM gains are therefore
+\[
+ J_0=J_D=1.5e^{0.6},\qquad J_1=1.2+0.3e^{0.6},\qquad
+ J_3=1.2+0.3e^{1.8}.
+\]
+One prior pulse lets $H_1$ succeed at once. That success
+prevents the larger gain acquired by $H_0$.
+
+\sect{Timing an input during protection}
+Let $p$ be its arrival age from FIRE and $z$ its age at
+reopening. For $k$ simultaneous marks set $b'=b+f$ with
+$f=\min(0.1k,1.1-b)$. If wholly in FAST, $z=1+Q/b'-p$.
+In SLOW put $M=\ln(1.25)/0.02$. Integrating the MARK up to the
+cap gives
+\[
+ w=\frac{-\ln(1-2f/k)}M,\quad
+ \mu=0.02+\frac1M-\frac{w}{e^{Mw}-1},\quad
+ z=\frac{Q-b(p-1)+f\mu}{b'} .
+\]
+Here $\mu$ is the mean delivery age of the increase in $b$.
+At the cap use $z=R-p$. In these cases $z>0.04$. A silent
+input of gain $g$ leaves $g e^{-az}h(1-z)$ if $z<1$, else zero.
+For an exposed ERROR the log dose before capping is
+$0.8\max(0,e^{-a\max(0,z-1.10)/0.15}-0.25)$.
+Using $k=1,p=d$ also gives the hub bounds on page~5.
+
+\pg{A cutoff fixed before the answer arrives}
+By lap 20 each reader has $b=1.1$ and right gain 4. Suppose
+it fires $u$ after LM. The right signal arrives $p=c-u$ after
+that firing. In the range used here $0<R-p<1$ whenever the
+tail can matter. If kept in READY after reopening, the tail
+alone would reach
+\[
+             E(p)=4e^{-a(R-p)}h(1-R+p)
+\]
+at expiry. Set $E=0$ for $p\le R-1$. The positive branch has
+$E'=a+(a-1/2)E>0$. There is a unique $p_*\simeq1.34580670$
+with $E(p_*)=0.9$. A second firing occurs for $p>p_*$ and is
+absent for $p<p_*$. All decisions below are strict.
+
+\begin{center}
+\begin{tikzpicture}[x=4.75cm,y=1cm,>=Latex,font=\sffamily\small]
+\fill[mist](.3182,0)rectangle(2.1512,.48);
+\draw[slate,->](-.04,0)--(2.80,0);
+\draw[navy,very thick](.3182,0)--(.3182,.58);
+\node[navy,above] at (.3182,.58){First firing};
+\node[navy] at (1.20,.24){Admission closed};
+\draw[slate,dashed](2.1512,-.68)--(2.1512,.58);
+\node[navy,above] at (2.1512,.58){Reopens};
+\draw[rust,line width=2pt](1.664,-.46)--(2.1512,-.46);
+\draw[teal,line width=2pt](2.1512,-.46)--(2.664,-.46);
+\node[slate,anchor=east] at (1.60,-.46){Right pulse};
+\node[teal,below] at (2.4076,-.52){Usable tail};
+\draw[navy](0,-.08)--(0,.08);
+\node[navy,below] at (0,-.08){LM};
+\end{tikzpicture}
+\end{center}
+\note{Reader $D$ on lap 593, start 8. Times are relative to the
+arrival from $A_1$. Only the green part can charge the reader.}
+
+\sect{Fix the past and vary the arrival}
+For $H_i$ take the C hub firing as origin and let $\delta=s$.
+For $D$ take the test as origin and let $\delta=\ell$. In both
+cases LM reaches the reader at $\delta$ and R at $d+v$.
+Let $X$ be the reader's excess at the origin. Put
+$L=d+v-p_*\simeq0.35502527$.
+
+\key{Proposition 2.}On these laps, a doublet occurs precisely
+on the early side of the following boundary, with equality
+excluded. Use the increasing branch of $h$ on $[0,1]$.
+\[
+ \boxed{\quad \delta<\Theta_J(X)
+       = L-h^{-1}\!\left(\frac{0.9-Xe^{-L/2}}{J}\right) .\quad}
+\]
+\pf The first firing has to occur before $L$ for the right
+pulse to have enough time left at reopening. Until that first
+firing the charge at time $L$ would be $Xe^{-L/2}+Jh(L-\delta)$.
+Its crossing is upward and $0<\delta<L$ throughout the trials.
+Inverting this inequality gives the claim.\proofend
+
+\sect{What a silent input leaves}
+For LM arrivals $P$ apart, a right pulse that falls short
+leaves excess $E(p)e^{(1+c-P)/2}$ at the next LM. A successful
+one leaves zero. Both $J$ and the right gain are fixed by then.
+The cutoff increases strictly with $X$.
+
+\boxline{The number $\Theta_J(X)$ is calculated here to audit
+the cell. No port delivers it. The cell runs the same equations
+after either outcome.}
+
+\pg{Which test gets through first?}
+Each reader begins by doubling on alternate laps. The last
+column gives the lap on which a doublet first begins an
+uninterrupted run. The fourth column gives the first doublet
+of its follower. All entries are lap numbers.
+\begin{center}\small
+\begin{tabular}{@{}ccrrr@{}}\toprule
+Start & Reader & First & First copy & Every lap from\\\midrule
+8 & $H_3$ &277&281&289\\
+8 & $D$   &593&597&625\\
+8 & $H_0$ &724&728&756\\\midrule
+5 & $H_3$ &122&126&136\\
+5 & $D$   &439&443&471\\
+5 & $H_0$ &570&574&602\\\bottomrule
+\end{tabular}
+\end{center}
+
+\sect{A finite calculation with an infinite continuation}
+Use the two root latencies on page~4. For the first $H$ arrival
+the time since the selected root fired is $9\tau+w(j,0.3)$.
+Decay the last primer excess to that date. For $D$ use zero.
+On lap zero the two initially silent readers take their doses
+as on page~6. Subsequently solve $xe^{-u/2}+Jh(u)=0.9$ with
+the excess $x$ at LM. Apply the right pulse and carry any
+residue forward. The interval calculation checks each step
+through lap 800 for both starts, including the first 20 laps.
+
+The LM gaps $P$ exceed $13.192$. For $H$ these are A periods.
+For $D$ add the change in $\ell$ to the test gap. After lap zero
+that gap exceeds $13.19224$ and $|\ell_{n+1}-\ell_n|<0.00024$
+by page~5. Thus $x<0.9e^{(1+d+v-13.192)/2}<0.0049$ on
+later laps. This gives
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}\toprule
+Reader & LM gain & Bounds on $u$ & $\Theta_J(0)$\\\midrule
+$H_3$ &3.01489424&$(0.276,0.280)$&0.07543194\\
+$D,H_0$ &2.73317820&$(0.317,0.321)$&0.03482898\\
+$H_1$ &1.74663564&$(0.700,0.722)$&$-0.36695929$\\\bottomrule
+\end{tabular}
+\end{center}
+For $H_1$, $p<d+v-0.700<p_*$ forever. On lap 800 both
+starts have $s<0.034$. Every later $\ell<s$ and $s$ itself
+lie below the other cutoffs even at zero charge. The right
+pulse then succeeds on every lap. This proves continuation.
+
+\pg{What the reader actually hears}
+\sect{A prediction can survive a missing relay}
+At the first $H_0$ doublet on lap 724 of start 8, omit only
+the M component of the LM drive to $A_1$. Its shortfall at
+the test rises from $0.06215659$ to about $0.798915$.
+The two remaining side pulses contribute at most $0.6H<0.9$.
+The relay stays silent on this trial. Yet $H_0$ still doubles.
+Its two inputs have not changed. The same test works at $H_3$.
+
+\sect{Make the reader depend on the relay}
+Reader $D$ receives LM from $A_1$ itself. On lap 593 freeze the
+execution just before the test. In one copy omit only the test's
+right contact at $A_1$. The two pretest shortfalls both equal
+$0.07818225$ to eight decimal places. They give
+\begin{center}\small
+\begin{tabular}{@{}lrrcr@{}}\toprule
+Contact & $A_1$ latency & $D$ cutoff & Firings of $D$ & Follower $b$\\\midrule
+Delivered &0.03677917&0.03682537&2&0.38\\
+Omitted   &0.04580371&0.03682537&1&0.08\\\bottomrule
+\end{tabular}
+\end{center}
+The later copy from $K$ and $D$'s past are identical.
+Without the contact the latency is $s$ instead of $s-r_1$.
+On intact laps the monotone relation on page~4 converts this
+particular cutoff to a shortfall of about $0.07828466$.
+That conversion assumes the test actually arrives at $A_1$.
+
+\sect{Change a single silent input instead}
+Keep both rings intact. Omit only the pulse from $K$ to $D$
+on lap 592. The missing pulse would have left $D$ short of a
+second firing. Recovery and all gains are already at their
+respective lasting values. Only the residual charge used in
+the next comparison changes.
+\begin{center}\small
+\begin{tabular}{@{}rrrrcc@{}}\toprule
+& &\multicolumn{2}{c}{Cutoff before the answer}&\multicolumn{2}{c}{Doublet}\\
+Lap & Latency & Intact & One loss & Intact & One loss\\\midrule
+593&0.03677917&0.03682537&0.03482898&Yes&No\\
+594&0.03671742&0.03482898&0.03681603&No&Yes\\\bottomrule
+\end{tabular}
+\end{center}
+The same reversal holds for $H_0$ on laps 724 and 725 when
+only its right input on lap 723 is lost. A rule using only
+the current shortfall, even with an arbitrary fixed cutoff,
+cannot give the two different answers on the same lap.
+
+\pg{What one more cell can do with the pair}
+The follower hears only its reader. No signal tells it which
+firing is first or which lap is under way. Let $S$ be the gap
+between the two firings of a doublet. From page~8,
+$p<d+v-0.276<1.425$. After reopening the time of the second
+firing solves
+\[
+ 4e^{-a(R-p)}h(S-R)=0.9,\qquad 2.25<S<2.346 .
+\]
+Indeed even at $p=1.425$ the left side at $S=2.25$ is below
+threshold. At the other extreme the limiting crossing at
+expiry has $S=1+p_*$. As $p$ increases the crossing is earlier.
+
+\sect{Three changes of recovery}
+Regular firings of a reader on consecutive laps are more than
+$13.12$ apart, and more than $R_0+\tau$ apart before the first
+doublet. The follower normally fires after $\tau$. The next
+triplet in a doublet reaches it in SLOW, at age $S-\tau$ for
+the first two doublets. Use page~6 with three simultaneous
+marks. The bounds below are rounded outwards.
+\begin{center}\small
+\begin{tabular}{@{}crrl@{}}\toprule
+Doublet & New $b$ & Reopening lag & Effect of second triplet\\\midrule
+1 &0.38&$(2.291,2.312)$&Expires under protection\\
+2 &0.68&$(0.980,1.035)$&Silent, full ERROR dose\\
+3 &0.98&$(0.181,0.251)$&Second firing\\\bottomrule
+\end{tabular}
+\end{center}
+After the first, the input expires and ERROR ends before
+reopening. After the second, the admitted charge is below
+$0.02$ and ERROR falls in READY on all ports. The new drive
+is $1.8e^{0.6}$. The excess left by the next regular input
+date is below $0.0044$. Its firing latency lies in
+$(0.247,0.251)$, giving the third row. Even the shortest
+remaining tail there crosses threshold.
+
+From then on $2.25-0.251>1+Q/0.98$. The second triplet arrives
+after reopening and produces another firing. All three ports
+stay protected through each ERROR. There is ample time before
+the next regular triplet since
+$13.12-2.346-1>1+Q/0.38$. Thus the follower copies the third
+and all later doublets. This finishes Theorem~1.\proofend
+
+\boxline{The first pair alters recovery immediately. Its effect
+on the follower's own firing count becomes visible two pairs
+later. The intervening single pulses do not erase it.}
+
+\pg{How long does one silent pulse matter?}
+Follow the two copies on page~9 beyond lap 594. All future
+inputs to $D$ coincide. The copies continue to answer on
+opposite laps. Each success removes the small advance that
+would have helped on the next lap. Each near miss restores it.
+
+\begin{center}
+\begin{tikzpicture}[x=.349cm,y=1cm,font=\sffamily\small]
+\foreach \x/\lab in {0/593,4/597,8/601,12/605,16/609,20/613,24/617,28/621,32/625,36/629}
+  \node[slate,font=\sffamily\scriptsize] at (\x,2.50){\lab};
+\foreach \y/\lab in {1.97/{$D$ intact},1.53/{$D$ loss},.80/{$F_D$ intact},.36/{$F_D$ loss}}{
+  \node[anchor=east,navy] at (-.9,\y){\lab};
+  \draw[linec](0,\y)--(36,\y);}
+\foreach \x in {0,2,...,32}{\fill[teal](\x,1.97)circle(2.5pt);}
+\foreach \x in {1,3,...,31}{\fill[rust](\x,1.53)circle(2.5pt);}
+\foreach \x in {4,6,...,32}{\fill[teal](\x,.80)circle(2.5pt);}
+\foreach \x in {5,7,...,31}{\fill[rust](\x,.36)circle(2.5pt);}
+\draw[slate,dashed](32.5,.1)--(32.5,2.24);
+\foreach \x in {33,34,35,36}{
+  \foreach \y in {1.97,.80}{\fill[teal](\x,\y)circle(2.5pt);}
+  \foreach \y in {1.53,.36}{\fill[rust](\x,\y)circle(2.5pt);}}
+\end{tikzpicture}
+\end{center}
+\note{Each dot is a doublet. Start 8, with or without the single
+right input to $D$ on lap 592. Single firings are left unmarked.
+The dashed line precedes the first pair common to both copies.}
+
+\key{Proposition 3.}Omit the right input to one reader on the
+lap preceding its first doublet. The table gives the inclusive
+ranges on which exactly one copy doubles. The last column gives
+the first lap from which the two readers and their followers
+have identical firing dates again.
+\begin{center}\small
+\begin{tabular}{@{}ccrrr@{}}\toprule
+Start & Reader & Reader differs & Follower differs & Same dates\\\midrule
+8 & $H_3$ &277--289&281--289&291\\
+8 & $D$ &593--625&597--625&627\\
+8 & $H_0$ &724--756&728--756&758\\\midrule
+5 & $H_3$ &122--135&126--135&137\\
+5 & $D$ &439--471&443--471&473\\
+5 & $H_0$ &570--602&574--602&604\\\bottomrule
+\end{tabular}
+\end{center}
+
+\pf The interval recurrence on page~8 gives the two lists
+through their first common doublet. The follower law removes
+the first two entries of each list. On the common lap one
+reader still has residual charge and fires earlier. Both now
+reset. Both followers have learned the same gains and $b=0.98$
+and also reset. All sensors finish before the next pair of
+inputs. The identical future inputs now give identical firing
+dates by induction. Energy can differ but stays above the
+actuation threshold in both runs.\proofend
+
+\boxline{One silent pulse changes 33 consecutive decisions at
+$D$ and 29 at its follower. The later firing trains alone
+cannot tell which history took place.}
+
+\pg{Could a cell simply wait in silence?}
+There is a constraint on using the very first firing as a
+signal. It comes from the same gain change that helps a
+reader respond.
+
+\key{Proposition 4.}Take a nominal cell from rest with its
+power gate open. Fix a port on which arrivals are at least
+$1.25$ apart. Call an arrival at $t$ uncovered if the cell
+never fires in $[t-R_0,t+1.25]$, restricted to times since
+birth. Over the entire run there are at most three uncovered
+arrivals on a side port and at most one on the middle port.
+Both bounds are attained.
+
+\pf At an uncovered arrival the cell has recovered even from
+the longest possible protection. The sensor is fresh. Admission
+stays open for the entire pulse and the full ERROR section.
+Each such arrival therefore increases log gain by $0.6$ up
+to the cap. No other input can decrease the gain or subtract
+charge in READY. After the indicated number of doses, one
+full pulse from rest would give
+\[
+ 0.3 e^{1.8} H>1.012\qquad\text{or}\qquad
+ 1.2 e^{0.6} H>1.219 ,
+\]
+respectively. Another uncovered arrival is impossible. For
+sharpness give just three side pulses or one middle pulse,
+20 units apart, with the other ports empty. The residual
+before each new pulse is at most $0.9e^{-9.5}$. Even added
+to the last pulse's full contribution it leaves the cell
+below threshold. Stop the input there.\proofend
+
+In particular a cell that has yet to fire must respond by
+the end of the fourth isolated side pulse or the second
+middle pulse. A continuously connected cell cannot save
+its very first response for lap 593 in this experiment.
+
+\sect{A consequence for a continuing source}
+For a train with gaps above $13.19$, any one firing can cover
+at most two arrivals, since $2(13.19)>R_0+1.25$. Among $N$
+such consecutive arrivals at a side port, at least
+$\lceil(N-3)/2\rceil$ firings are therefore needed in their
+combined windows. This counts events. It does not assign
+a cause to each firing.
+
+Even without the $1.25$ spacing, infinitely many legal arrivals
+on one port force infinitely many firings in a continuing
+execution. Otherwise the cell eventually stays READY. The
+sensor must keep cycling, since once it stays READY a fresh
+pulse makes it mark. Full ERROR doses then bring the gain to
+its cap and a subsequent pulse forces a firing. Thus activity
+continues along any fixed path fed by a recurring source.
+
+\pg{What it costs to reach the first doublet}
+For the test that first leads to a doublet, the table counts
+all firings strictly before $T_n$. The time origin is the
+one external triplet. The last column measures the missing
+charge at $A_1$ immediately before that test.
+\begin{center}\small
+\begin{tabular}{@{}ccrrrr@{}}\toprule
+Start & Reader & Lap & Test date & Prior firings & Shortfall\\\midrule
+8 & $H_3$ &277&3,666.63631&14,977&0.13609552\\
+8 & $D$ &593&7,836.71696&32,659&0.07818225\\
+8 & $H_0$ &724&9,565.45293&40,223&0.06215659\\\midrule
+5 & $H_3$ &122&1,621.18536&6,610&0.13629579\\
+5 & $D$ &439&5,804.46247&24,346&0.07815995\\
+5 & $H_0$ &570&7,533.19843&31,910&0.06213888\\\bottomrule
+\end{tabular}
+\end{center}
+
+\sect{Counting the firings in the graph}
+Write $a_i$ for each reader's earlier doublets and $B=11,14$
+for the two launches respectively. For the rows above the
+count is
+\[
+ B+54n+8+\sum_i\big[a_i+\max(0,a_i-2)\big].
+\]
+The two rings give 45 firings per lap. The nine other active
+cells normally give nine more. On lap zero $D,H_0$ and their
+followers give none. On the current lap both hubs and their
+two outgoing relays have fired. So have all three $H$ readers
+and their followers. These twelve firings less the four missing
+ones give eight. The extra firings in earlier laps account for
+the sum. The graph replay counts each event directly.
+
+\sect{What happens between a test and its record?}
+At lap 593, $A_1$ fires after $0.03677917$ units. Reader $D$
+needs another $u$ for its first firing and another $S$ for
+its second. The follower's three marks start $0.02$ later and
+end at $0.04$. Its recovery change is therefore complete
+between $2.62$ and $2.75$ units after the test. The answer's
+flight, its recognition and the preparation have different
+costs.
+
+\boxline{Both launches give the very same test dates. For
+reader $D$, moving the launch saves 154 laps before the first
+pair. The test dates alone cannot tell a downstream cell which
+of those two laps to use.}
+
+\pg{Checks and limits}
+\sect{Two ways to repeat the experiment}
+Run the following from the paper directory with assertions
+enabled, using Python 3.10 or later.
+\begin{flushleft}\small\ttfamily
+python3 -I -B enough.py\\
+python3 -I -B enough\_graph.py
+\end{flushleft}
+Compare with \texttt{enough.txt} and \texttt{enough\_graph.txt}.
+The first program uses outward decimal intervals from
+\texttt{trace.py} with 44 digits. Floating point proposes
+brackets. Opposite strict interval signs certify the roots.
+For $s$ it evaluates the return at the interval centre and
+adds the input radius, since the derivative lies in $(0,1)$.
+The flight correction has derivative magnitude below $0.002$.
+The test dates start at $12\tau+w(6,0.6)+v_x$ on lap zero
+and advance by the C period plus the change in gate latency.
+
+The second program uses the wiring tools and pulse function from
+\texttt{ranging.py}. It schedules firings directly and replaces
+a gate's pending firing when a new contact advances it. The
+replay checks 801 laps per launch, copying the queue and cell
+states for each intervention. The lap labels and observation
+windows belong to the checks. No wire reads them.
+
+\sect{Scope and sources}
+{\small
+The \href{\base/model/CELL.md}{cell equations},
+\href{\papers/direct.pdf}{private echo} and
+\href{\papers/margin.pdf}{four advances} are from Kernel R
+revision \texttt{205e80f1e58e}. The nominal work bound is
+below 241, keeping the energy gate open. Same-port inputs
+allow the sensors to finish. Simultaneous fan-out acts on
+distinct ports or cells. In the trial without the contact
+at $A_1$, the other gates already cross transversely when
+their right inputs arrive.
+
+The construction uses exact nominal dynamics. Its cutoff
+depends on the path from the test, the cell law and past
+contacts. It does not select an arbitrary requested accuracy,
+explain why one accuracy should be preferred, or guarantee
+that variations of the cells preserve the lap numbers.
+Can the effect on the follower feed back to change the next
+test while keeping the selection reliable? There is no new
+Lean proof or hardware measurement.}
+
+\boxline{\small\textbf{Research roles and AI use.} Nicolas Breuillaud
+coordinates Kernel R. He asked whether a circuit could decide
+when it was close enough to act without a supplied precision
+target. ChatGPT (OpenAI) developed the construction and proofs,
+wrote the paper and code and ran the checks. Independent
+review is welcome.}
+\end{document}
