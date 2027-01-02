@@ -12,15 +12,27 @@
 
 [Companion, 11 pages](pace.pdf) · [LaTeX](pace.tex) · **Was it the clock or the journey?** · 2 January 2027
 
+[Companion, 12 pages](invariant.pdf) · [LaTeX](invariant.tex) · **What can a changing clock still tell us?** · 2 January 2027
+
 A pulse comes back before the cell has reopened. The main unit cannot hear it yet. The sensors can. Their response brings the reopening forward far enough for the end of that very pulse to get through.
 
 Now let a signal travel. When it meets a wave, the firing that records the meeting sends out the next pair of signals. After the launch, nobody has to read a count, test an interval or call a restart routine.
 
 The [single-layer construction](fronts.pdf) removes the extra banks. The same 36-hop example uses 8,425 cells and preserves all four tick dates. On an all-marked map, one to ten ticks can give the same final relay, date and arriving pulses. Page 3 gives the exact message size for comparing two counts at a common exit.
 
+## What can a changing clock still tell us?
+
+[The third pulse settled the earlier example.](pace.pdf) Can any number of pulses settle it if every reference is affected by the same hidden change?
+
+- [Pages 3–4](invariant.pdf#page=3) move a learning operation across a split. The two hidden clocks disagree on every sufficiently late interval. Both visible trains agree exactly forever. Adding more copies of the reference cannot reveal the change.
+- [Pages 5–7](invariant.pdf#page=5) give a comparison cell with a history of its own. For repeated arrivals in the stated ranges, the late port reaches its cap. Two pairs in reverse order can bring both ports to the cap and erase the distinction.
+- [Pages 8–11](invariant.pdf#page=8) ask where the successive arrivals from one clock fall among another clock’s ticks. With ordered delivery, bounded flights and tick gaps bounded above and away from zero, these correspondences determine relative progress up to a common change of time with bounded stretch in both directions and bounded errors. No mean period is required.
+
+The [graph replay](invariant_graph.py) uses 192 launch sites on one 394-cell graph. The [interval checks](invariant.py) support the continuing response and the order record. The general correspondence theorem concerns indexed observations. The example cell retains a local order distinction.
+
 ## Was it the clock or the journey?
 
-In [the new experiment](pace.pdf), the first two pulses reach a receiver at exactly the same dates in two different histories. A clock cell has learned to fire earlier in one case. A relay learns between journeys in the other. The third arrival separates the histories. A side port keeps the answer as the clock continues to run.
+In [this experiment](pace.pdf), the first two pulses reach a receiver at exactly the same dates in two different histories. A clock cell has learned to fire earlier in one case. A relay learns between journeys in the other. The third arrival separates the histories. A side port keeps the answer as the clock continues to run.
 
 - [Pages 2–4](pace.pdf#page=2) give the two circuits and the receiver. It also receives a one-time copy of the first pulse. No transmission delay is supplied.
 - [Page 5](pace.pdf#page=5) gives a sharp bound for exact arrival intervals when the net change of travel time is bounded. An unbounded drift can conceal a period change forever in the observation model.
@@ -79,7 +91,7 @@ From this directory, use Python 3.10+ with assertions enabled. Keep the scripts 
 
 ```sh
 set -e
-for name in oscillator wires reunion fronts divider trace direct ranging range_bounds pace pace_graph renewal paths
+for name in oscillator wires reunion fronts divider trace direct ranging range_bounds pace pace_graph invariant invariant_graph renewal paths
 do
     python3 -I -B "$name.py" > "actual-$name.txt"
     diff -u "$name.txt" "actual-$name.txt"
@@ -99,6 +111,8 @@ done
 | [range_bounds.py](range_bounds.py) | Independent interval bounds on gains and flag patterns | [Output](range_bounds.txt) |
 | [pace.py](pace.py) | Interval bounds for matched arrivals, third-pulse decision and continuing witness bands | [Output](pace.txt) |
 | [pace_graph.py](pace_graph.py) | Event replay from a single launch, sixteen station pairs and four third-pulse cases | [Output](pace_graph.txt) |
+| [invariant.py](invariant.py) | Echo induction, order and saturation bounds, examples of relative tick indices | [Output](invariant.txt) |
+| [invariant_graph.py](invariant_graph.py) | 96 matched histories, 192 launches and 48 separate reversal tests | [Output](invariant_graph.txt) |
 | [renewal.py](renewal.py) | Waiting-time series and out-and-back sampling | [Output](renewal.txt) |
 | [paths.py](paths.py) | Conditional sampling on prescribed paths | [Output](paths.txt) |
 
@@ -110,7 +124,7 @@ Use pdfLaTeX with the packages in [layout.tex](layout.tex) and TikZ. The figures
 
 ```sh
 set -e
-for name in paper fronts divider direct ranging pace
+for name in paper fronts divider direct ranging pace invariant
 do
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"

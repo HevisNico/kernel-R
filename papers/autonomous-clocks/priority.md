@@ -20,6 +20,8 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 
 [Was it the clock or the journey?](pace.pdf) relates a change of transmission time to the difference between successive received intervals and the source period. For context see [RFC 3393](https://datatracker.ietf.org/doc/html/rfc3393) on differences of one-way delays and Freris, Graham and Kumar, [Fundamental Limits on Synchronizing Clocks Over Networks](https://ieeexplore.ieee.org/document/5605654) on rates, offsets and link times. The special question here is whether the same R learning rule can produce an exact ambiguity, distinguish the histories on a third pulse and retain the result while the source runs. Pages 6–9 address a separate repeated experiment on physical lanes that can be used again.
 
+[What can a changing clock still tell us?](invariant.pdf) distinguishes the physical effect of learning from a change in the labels on a record. For earlier work on order and local clocks see Lamport, [Time, Clocks, and the Ordering of Events in a Distributed System](https://doi.org/10.1145/359545.359563), and Lall, Cascaval, Izzard and Spalink, [Logical Synchrony and the bittide Mechanism](https://arxiv.org/abs/2308.00144). Pages 3–7 exhibit a hidden change that no downstream processor can identify and an order distinction a single R cell can retain. Pages 9–11 characterize the relative tick histories determined by local correspondences up to bounded index errors.
+
 ## Questions for review
 
 1. Does the first-return calculation continue to hold for the chosen gain and sensor dynamics throughout the stated timing window? Which inequality fails first outside it?
@@ -32,7 +34,10 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 8. Can both stations renew their records and use the same physical links again without outside rearming? How does repeated contact affect the measured difference around a loop?
 9. If local rates also differ, which combinations of returns and loops can distinguish a change of rate from a change of route?
 10. Can the two stations use one shared lane in each direction without a prior schedule or a collision detector? Can they recover continuous ratios when all local reference branches are also plastic?
+11. Can a finite adaptive network preserve a changing order through arbitrarily many reversals? Under what conditions can its firings expose an unbounded discrepancy in the tick correspondence without a supplied counter?
 
-[The latest companion](pace.pdf) answers question 7 on launch selection and parts of questions 8–9 for nominal cells and a finite set of histories. Repeated journeys on separate lanes do not yet handle simultaneous traffic on the same cells.
+[Was it the clock or the journey?](pace.pdf) answers question 7 on launch selection and parts of questions 8–9 for nominal cells and a finite set of histories. Repeated journeys on separate lanes do not yet handle simultaneous traffic on the same cells.
+
+[The new example](invariant.pdf) gives a limit for question 10. Absolute internal intervals can remain hidden forever even with precise observations of two output trains. The correspondence result uses bounded travel times and complete, ordered delivery.
 
 The fifth question and the robustness of the third cell are open here. The travelling-clock proofs condition on routes chosen independently of the marks.
