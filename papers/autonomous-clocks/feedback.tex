@@ -1,0 +1,683 @@
+\newcommand{\rtitle}{What stops the next pair?}
+\newcommand{\rsubject}{Feedback, missing returns and the boundary between a pause and the last doublet}
+\input{layout}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\newcommand{\pf}{\key{Proof.}}
+\newcommand{\note}[1]{\par{\small\itshape\color{slate}#1}\par}
+\newcommand{\base}{https://github.com/HevisNico/kernel-R/blob/f33768aebf48a05af8a2a631e085b6482d991199}
+\newcommand{\papers}{\base/papers/autonomous-clocks}
+\newcommand{\datehere}{2 January 2027}
+\renewcommand{\ft}{\fancyfoot[L]{\color{slate}\sffamily\footnotesize Kernel R \enspace / \enspace \datehere}
+\fancyfoot[R]{\color{navy}\sffamily\footnotesize\bfseries\thepage}}
+\ft
+\begin{document}
+\thispagestyle{first}
+\pdfbookmark[1]{\rtitle}{opening}
+{\color{sea}\caps{Kernel R \enspace / \enspace Pulse networks}}\hfill
+{\color{slate}\small\sffamily Companion note for independent review}\par\vspace{11pt}
+{\raggedright\bfseries\color{navy}\fontsize{23}{28}\selectfont
+\rtitle\par}
+\vspace{6pt}{\large\itshape How the reply changes the next trial\par}
+\vspace{9pt}{\color{linec}\hrule height .9pt}\vspace{7pt}
+{\color{navy}\textbf{Kernel R}}\hfill{\color{slate}\datehere}\par
+\vspace{8pt}
+A cell fires twice. Its neighbour fires twice in turn. This time
+a wire brings both pulses back to the cell that helps decide
+whether there will be another pair.
+
+On lap 13, let just the second pulse on that wire go missing.
+Through lap 71 every cell still fires at exactly the same times.
+On lap 72 the circuit with the missing pulse produces an extra pair.
+
+\begin{center}
+\begin{tikzpicture}[x=1.38cm,y=1cm,font=\sffamily\small]
+\foreach \x/\n in {0/13,1/64,2/66,3/68,4/70,5/71,6/72,7/73}{
+\node[navy] at (\x,2.85){\n};
+\foreach \y in {.65,2}{
+\draw[linec](\x-.36,\y)--(\x+.36,\y);
+\draw[navy,line width=1.3pt](\x-.24,\y)--(\x-.24,\y+.38);}}
+\foreach \x in {0,...,5}{
+\draw[teal,line width=1.7pt](\x+.18,2)--(\x+.18,2.38);}
+\foreach \x in {0,...,6}{
+\draw[teal,line width=1.7pt](\x+.18,.65)--(\x+.18,1.03);}
+\draw[rust,thick](.1,.24)--(.26,.46) (.26,.24)--(.1,.46);
+\draw[slate,dashed](5.5,.27)--(5.5,2.58);
+\node[anchor=east,navy] at (-.57,2.2){Intact};
+\node[anchor=east,navy] at (-.57,.85){One loss};
+\node[teal] at (5,1.64){Sixth};
+\node[teal] at (6,.29){Sixth};
+\node[anchor=east,navy] at (-.57,2.85){Lap};
+\end{tikzpicture}
+\end{center}
+\note{Selected laps. The strokes show firings of the neighbour.
+The cross marks a lost delivery after the pulse was emitted.
+The sixth late pulse actually received arrives one lap later
+in the lower run.}
+
+The first five late arrivals change recovery. When a sixth gets
+through, the receiving cell reopens early enough to increase
+the gain of the return port. On the next trial the ordinary
+pulse on that same wire has more effect. It advances the signal
+that would have produced another pair.
+
+How long does the interruption last? In one experiment, the
+sixth arrival comes on lap 208. Another pair appears on lap
+4,117. Move the sixth arrival to lap 209 and there is no
+further pair. Single firings continue in both runs.
+
+\boxline{The number received determines when the pairs pause.
+The time of the sixth receipt determines whether they ever
+resume. Both distinctions arise in the same three cells.}
+
+\pg{The experiment and the claim}
+A \href{\papers/enough.pdf}{previous circuit} has a reader $D$
+that sometimes fires twice on a trial. Its follower $F$ learns
+to copy these doublets. A third cell $K$ supplies a comparison
+pulse. Here every firing of $F$ goes to $K$. Only the wiring
+and launch are supplied. No cell receives a date, an index or
+an instruction to stop.
+
+Call the first delivery from $F$ on each lap the early return.
+When $F$ fires a second time, call its delivery the late return.
+They go to the very same port. To test causality we may delete
+chosen late deliveries. Every early return is kept. Once the
+sixth late return has arrived we leave all deliveries intact.
+
+\key{Theorem 1.}The graph on page~3 starts from nominal rest
+with one triplet. Number the tests from zero.
+
+\begin{enumerate}
+\item In the intact circuit $D$ doubles exactly on laps
+\[
+           11,\ 12,\ 13,\ 64,\ 66,\ 68,\ 70,\ 71,\ 1718.
+\]
+$F$ doubles on the same laps except the first two.
+\item With any specified omissions as above, the firing dates
+of every cell through lap 71 are unchanged. From lap 71,
+$D$ and $F$ double on every lap up to and including the sixth
+receipt. If that receipt never comes, they continue indefinitely.
+\item If the sixth receipt is on lap $m$, the next lap gives
+one firing each. For $71\le m\le208$ there is exactly one
+later doublet at each of $D,F$. For $m\ge209$ there are none.
+All regular firings continue.
+\end{enumerate}
+
+\sect{What the comparison holds fixed}
+The relay being timed answers every test. Its latency decreases
+to zero from lap one onwards, independently of any losses.
+The loop changes how the next answer is judged. It has no wire
+back to either source ring.
+
+\boxline{Omitting just the late return on lap 71 changes the
+decision on lap 72. Omitting just the one on lap 13 has the
+same effect. One comparison isolates the next trial. The other
+asks how long an unseen change can survive.}
+
+\pg{A graph of 63 ordinary cells}
+Use the \href{\base/model/CELL.md}{nominal R laws}. Every cell
+starts READY at rest with left, middle and right gains
+$(0.3,1.2,0.3)$, recovery rate $b=0.08$ and energy 50. A wire
+delivers one pulse immediately to each named port on every
+firing. An unlabelled connection drives all three ports.
+
+\sect{Eleven cells to start two rings}
+At time zero give a triplet to the root. It drives eight cells
+in series. The last drives two terminals $U_C,U_A$. Cell 2 of
+the line also sends LR to $U_C$. The root also sends L to $U_A$.
+
+\sect{The two rings use 23 and 26 cells}
+Each terminal drives its hub and sends M to each of its gates.
+The hub drives two relays in series. Relay 2 sends M back to the
+hub and LM to all its gates. The C ring's sole gate emits the
+tests at $T_n$. The A ring has four gates. Send R from the
+test to $A_1$ and from each $A_j$ to $A_{j+1}$ for $j<4$.
+Each last gate drives 19 ordinary relays in series. The last
+relay drives the same ring's hub.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\sffamily\small,
+cell/.style={draw=navy,fill=mist,text=navy,minimum width=12mm,minimum height=8mm}]
+\node[cell] (a) at (0,0){$A_1$};
+\node[cell] (d) at (4.25,0){$D$};
+\node[cell] (f) at (9.5,0){$F$};
+\node[cell] (k) at (4.25,-1.85){$K$};
+\draw[navy,->](a)--node[above]{LM}(d);
+\draw[navy,->](d)--node[above]{Triplet}(f);
+\draw[teal,->,thick](k)--node[left]{R}(d);
+\draw[rust,->,thick](f.south)--(9.5,-1.85)--node[above]{Both returns on R}(k.east);
+\draw[navy,->](0,-1.85)node[above]{C relay 2}--node[above,pos=.65]{LM}(k.west);
+\draw[navy,->](4.25,-3.04)node[left]{$U_C$}--node[right]{L}(k.south);
+\end{tikzpicture}
+\end{center}
+\note{The three cells that close the loop. Here C relay 2 means
+the second of the 19 relays after the test. The red wire carries
+every pulse from $F$ with no distinction between the two.}
+
+Relative to the earlier experiment, keep start 8, omit the
+three other readers and their followers, lengthen each return
+line by two cells and move the primer at $K$ from M to L.
+The timing comparisons below all use this one fixed graph.
+
+\pg{What arrives from the rings}
+In READY the excess $x=q-0.1$ leaks at rate $1/2$. A raw pulse
+supplies $ae^{-at}$ for $0\le t<1$, $a=\ln4$. At gain one its
+contribution, if admitted throughout, is
+\[
+ h(t)=\frac{a}{a-1/2}(e^{-t/2}-e^{-at}),\qquad H=h(1).
+\]
+It then decays at rate $1/2$. Firing requires $x=0.9$.
+Let $1.8h(\tau)=0.9$, $d=2\tau$ and $G=0.3+1.2e^{0.6}$.
+The two rings are the \href{\papers/enough.pdf}{earlier source}
+with two more ordinary steps in each return. We record the
+reduction to make the change of period explicit.
+
+\sect{Preparation and transit}
+The terminal latencies solve
+\[
+ c_0 H e^{(1-j\tau-w)/2}+[1.8+c_0(e^{0.6}-1)]h(w)=0.9 .
+\]
+Use $(j,c_0)=(6,0.6)$ in C and $(8,0.3)$ in A. The A hub fires
+$s_0=w_A-w_C\simeq0.11930528$ after the C hub. Set
+$B_x(t)=xe^{-t/2}+Gh(t)$ and $B_x(v_x)=0.9$.
+The M primer leaves $x=1.2H e^{(1-3\tau)/2}$ at the first
+LM drive. Later $x=0$ and $v_x=v\simeq0.36768547$.
+
+Given the hub difference $s$, set $r_0=s$ and solve
+\[
+ B_x(v_x-r_j)+0.3h(r_{j-1}-r_j)=0.9,\qquad 0<r_j<r_{j-1}
+\]
+for the four gates in succession. The relay $A_1$ fires at
+$T_n+\ell_n$ with $\ell_n=s-r_1$.
+
+\sect{One more lap}
+The hub's private echo arrives at age $d$. With excess $E_h$
+at echo expiry and updated triplet gain $J_h$, its next firing
+at age $Z(z)$ satisfies
+\[
+ E_h e^{(1+d-Z)/2}+J_h h(Z-z)=0.9,\quad z=21\tau+v_x
+\]
+in C. In A use $z-r_4$. The earlier bounds apply since the
+extra steps only reduce the residual. Each advance has derivative
+in $(0.08,0.21)$ and $1\le Z'<1.005$. Thus
+$s'=s-Z(z)+Z(z-r_4)$ lies strictly between
+$(1-1.005(0.21)^4)s$ and $(1-0.08^4)s$.
+
+\pg{Three local response laws}
+The preceding bounds imply that from lap one
+$\ell_n\downarrow0$ with decrements below $0.00024$.
+Test gaps exceed $14.52$. From lap 11 the C period is
+$P\simeq14.53000545$. The hub's echo port has gain 4 and its
+recovery rate has reached $1.1$. On each such lap
+$J_h=4.6$ and $E_h=4e^{-a(R-d)}h(1-R+d)$, where $R$ is
+defined below.
+
+\sect{The duration of protection}
+After firing, admission closes for one unit in FAST, then for
+an integral $Q=\ln(5/2)$ of $b$ in SLOW. At reopening $x=0$.
+With fixed $b$, closure lasts $1+Q/b$, between
+$R=1+Q/1.1$ and $R_0=1+Q/0.08$.
+
+A sensor's MARK at ages $0.02$ to $0.04$ raises $b$ under
+protection. For $j$ simultaneous pulses at age $p$ from
+firing, let $l=\min(0.1j,1.1-b)$ and $M=\ln(1.25)/0.02$.
+For a MARK wholly in SLOW, integration up to the cap gives
+the pulse age $z$ at reopening,
+\[
+ w_0=\frac{-\ln(1-2l/j)}M,\quad
+ \mu=0.02+\frac1M-\frac{w_0}{e^{Mw_0}-1},\quad
+ z=\frac{Q-b(p-1)+l\mu}{b+l}.
+\]
+In FAST use $z=1+Q/(b+l)-p$. At the cap use $R-p$.
+
+\sect{What survives at reopening}
+A pulse of gain $g$ leaves zero if $z\ge1$. For $0<z<1$
+the excess at expiry, continued without a new firing, is
+$g e^{-az}h(1-z)$. At $D$ with $b=1.1$ and right gain 4
+write this as
+\[
+ E(p)=4e^{-a(R-p)}h(1-R+p),\qquad E(p_*)=0.9 .
+\]
+On this branch $E'=a+(a-1/2)E>0$. Thus $D$ doubles for
+$p>p_*\simeq1.34580670$ and stays single for $p<p_*$.
+
+\sect{What the port learns}
+ERROR spans ages $1.10$ to $1.25$. If a silent pulse first
+finds admission open at age $z$ and the cell remains READY,
+its log gain increases, up to gain 4, by
+\[
+ A(z)=0.8\max(0,e^{-a\max(0,z-1.10)/0.15}-0.25).
+\]
+If instead admission closes at age $y$ during ERROR, the
+earlier exposed part gives $B(y)=0.6-A(y)$.
+
+\pg{What the early return does}
+Measure each lap from $T_n$. The first firing of $D$ is at
+$r=\ell_n+u$, where $u$ is its latency from LM. The first
+firing of $F$ follows after $f_n$. Put
+\[
+ w=d-r-f_n,\qquad y=k-r-f_n ,
+\]
+where $k$ is the firing time of $K$. Thus $w$ is the age of
+the early return at the LM drive to $K$ and $y$ its age
+when $K$ fires. The early return precedes that drive.
+
+\begin{center}
+\begin{tikzpicture}[x=3.7cm,y=1cm,>=Latex,font=\sffamily\small]
+\draw[slate,->](-.1,0)--(3.62,0);
+\foreach \x/\lab in {0/Test,.657/{$F$},1.753/{$K$},3.003/{$F$ again}}{
+\draw[navy,thick](\x,-.06)--(\x,.37);
+\node[navy,above] at (\x,.37){\lab};}
+\foreach \x/\lab in {.407/{$D$},1.333/LM,2.753/{$D$ again}}{
+\draw[navy,thick](\x,.05)--(\x,-.36);
+\node[navy,below] at (\x,-.36){\lab};}
+\draw[teal,<->](.657,1.11)--node[fill=white]{$y$}(1.753,1.11);
+\draw[rust,<->](1.753,1.11)--node[fill=white]{$p_L$}(3.003,1.11);
+\end{tikzpicture}
+\end{center}
+\note{Lap 71, rounded times. Both firings of $F$ land on the
+right port of $K$. The first helps $K$ fire. The second arrives
+$p_L$ after that firing, while $K$ is protected.}
+
+\sect{The comparison}
+A single L primer gives $K$ an LM gain $J=1.2+0.3e^{0.6}$.
+Write $g$ for its right gain and let $\psi(y)=h(y)$ through
+age one, $H e^{(1-y)/2}$ thereafter. When no old charge
+remains, $y=Y(w,g)$ is determined by
+\[
+               g\psi(y)+Jh(y-w)=0.9 .
+\]
+The right pulse alone stays below threshold. Both contributions
+rise until its expiry. Beyond expiry the slope at threshold
+is $Ja e^{-a(y-w)}-0.45>0$ in the ranges used here.
+Any early ERROR dose $B(y)$ acts after that pulse has expired.
+
+After acquisition $F$ responds in $f\simeq0.25008297$ to
+each firing of $D$. The comparison pulse reaches $D$ at
+time $p=y+f$ after $D$'s first firing. A doublet therefore
+requires $y>c=p_*-f\simeq1.09572373$ for the strict tests.
+
+\boxline{Increasing $g$ makes $K$ fire earlier. This shortens
+the part of its pulse still available to $D$ at reopening.
+Strengthening the return can suppress the very next pair.}
+
+\pg{The first five late arrivals}
+On lap zero no early return arrives. The primer at $K$ precedes
+LM by $5\tau+v_x$. Its excess at LM is
+$0.3H e^{(1-5\tau-v_x)/2}$. Solve for $k$ with that excess
+and drive $J$. At $D$, the first LM gives only $1.5H<0.9$.
+Even adding $0.3H$ to the residue present when $K$ fires
+leaves $D$ short. Full ERROR doses give the lasting LM gain
+$J_D=1.5e^{0.6}$. Put $J_Dh(U)=0.9$, so $U\simeq0.32019629$.
+
+\sect{How the follower learns}
+On subsequent laps solve $xe^{-u/2}+J_D h(u)=0.9$ for the
+excess $x$ at LM. Apply the right pulse using page~5.
+A failure leaves the admitted excess at expiry to decay until
+the next LM. A second firing clears it. Once $D$ doubles,
+the second triplet reaches $F$ after the first triplet by
+the separation of the two firings of $D$.
+
+On laps 11 and 12, $F$ accepts the first triplet but gives
+no second firing. The first late triplet changes $b_F$ to
+$0.38$. The next changes it to $0.68$ and exposes ERROR on
+all ports. The drive is now $1.8e^{0.6}$. The doublet on lap
+13 raises $b_F$ to $0.98$ and produces two firings. Later
+triplets arrive after reopening, with $1.8e^{0.6}h(f)=0.9$.
+
+\begin{center}\small
+\begin{tabular}{@{}rrrr@{}}\toprule
+Lap & Late age $p_L$ at $K$ & Smallest $z$ & $b_K$ if all received\\\midrule
+13&1.502283&4.883728&0.18\\
+64&1.249833&3.122442&0.28\\
+66&1.249108&2.235535&0.38\\
+68&1.248378&1.718479&0.48\\
+70&1.247650&1.379968&0.58\\\bottomrule
+\end{tabular}
+\end{center}
+These are all the late returns before lap 71. The interval
+recurrence checks all earlier receipt counts for each row.
+In every case $z>1.25$. The pulse expires, ERROR ends and
+the main unit reopens before the next early return. The only
+change relevant to later trials is $0.1$ added to $b_K$.
+
+The early return on lap 13 has $y\simeq1.147558$. Its
+partially exposed ERROR raises $g$ from $0.3$ to about
+$0.39874118$. This change occurs even if the late pulse
+is lost. It accounts for the first long interruption.
+
+\pg{Why the pairs continue while a return is missing}
+Lap 70 clears $D$ in every history. While the pairs continue,
+$r=\ell_n+U$, so $w=d-r-f$ grows by less than $0.00024$ per
+lap and lies in $(0.675,0.763)$. Before the sixth receipt
+the only change of gain at $K$ comes from the early return.
+Check the late arrivals below to close this induction.
+
+\sect{The early pulse regulates its own influence}
+From laps 71 through 98 the interval check gives
+$c<Y(w,g)<1.10$. On lap 99 the age exceeds $1.10$ for the
+first time in this stretch. In that case the port gains
+$B(y)$ in log units. For $y>1$ the response equation gives
+\[
+ -Y_{\log g}=\rho=\frac{0.9-Jh(y-w)}{Ja e^{-a(y-w)}-0.45},
+ \qquad Y_w=1+\rho/2 .
+\]
+On $1.097\le y\le1.102$ the argument $y-w$ lies in
+$[0.334,0.427]$, so $0.17<\rho<0.37$.
+
+\key{Claim.}From lap 99, as long as a sixth receipt is pending,
+$1.098<y<1.1005$.
+
+\pf The check gives the initial inclusion. First change $\log g$
+at fixed $w$. For $1.10<y<1.1005$ the derivative of the dose
+is between $7.35$ and $7.4$. The new crossing age falls by
+at least $0.17(7.35)(y-1.10)>y-1.10$ and by less than
+$0.37(7.4)(0.0005)<0.002$. A starting age at most $1.10$
+does not move. Increasing $w$ to its next value then adds
+less than $1.185(0.00024)<0.0005$. These bounds keep both
+moves strictly inside the wider interval used to derive them.
+This proves the claim.\proofend
+
+\sect{The second return}
+The second firing of $D$ is $v_L$ after the pulse from $K$,
+where $4e^{-a(R-y-f)}h(v_L-R+y+f)=0.9$. Thus the late return
+reaches $K$ at age $p_L=f+v_L$. This age decreases with $y$.
+Its limiting upper value is $1+f$ at $y=c$. At $y=1.1005$
+it exceeds $1.239$. Therefore
+\[
+                  1.239<p_L<1.2501 .
+\]
+The separation at $D$ exceeds $c+1.239$. This lets $F$ reopen
+before each second triplet. For each of the first five receipts
+the formula on page~5 gives $z>1.25$, as required.
+
+\pg{What the sixth pulse changes}
+The wire counts nothing. Each late pulse that reaches $K$
+raises $b_K$ by $0.1$. The first five take it from $0.08$
+to $0.58$. The sixth takes it to $0.68$. For the range on
+page~8 this puts reopening strictly inside ERROR,
+\[
+           1.138<z<1.149,\qquad 1.36<e^{A(z)}<1.44 .
+\]
+The pulse has already expired. The gain change will affect
+the early pulse on the next lap.
+
+\begin{center}
+\begin{tikzpicture}[x=18cm,y=1cm,>=Latex,font=\sffamily\small]
+\fill[mist](.10,.25)rectangle(.25,1.98);
+\foreach \y/\t/\lab in {1.56/.38/Fifth,.65/.14/Sixth}{
+\node[navy,anchor=east] at (-.017,\y){\lab};
+\draw[slate,->](0,\y)--(.47,\y);
+\draw[teal,line width=1.8pt](\t,\y-.18)--(\t,\y+.18);
+\node[teal,anchor=west] at (\t+.004,\y+.27){Opens};}
+\draw[navy,dashed](.10,.18)--(.10,2.1) (.25,.18)--(.25,2.1);
+\node[navy] at (.175,2.3){ERROR};
+\foreach \x/\lab in {0/1.00,.10/1.10,.25/1.25,.4/1.40}
+\node[slate] at (\x,-.03){\lab};
+\end{tikzpicture}
+\end{center}
+\note{Ages from the late arrival in the intact run. The fifth
+and sixth reopenings occur at ages 1.37997 and 1.13864.
+The raw pulse itself ends at age 1.}
+
+\sect{The next trial must be single}
+Let $g_m$ be the gain after receipt six, including any early
+dose on that lap. The early gain before the late dose is between
+$0.3987$ and $0.58$. The upper bound follows from the response
+equation at $y\ge1.098$, $w<0.763$, and the finite initial
+check. Hence $0.54<g_m<0.85$.
+
+At age $c$ of the next early return the increase in the right
+contribution over the preceding crossing exceeds
+$0.36(0.3987)\psi(c)$. The decrease of the LM contribution
+is at most $Ja(1.1005-c+0.00024)$, strictly smaller.
+Here $D$ has just reset, so that the only change in $w$
+comes from $\ell$. Thus $K$ fires before age $c$. The pulse
+reaches $D$ too early for a doublet.
+
+\boxline{Five receipts leave the next decision unchanged.
+The sixth changes it even if the late pulse that writes the
+gain is completely gone before the main unit reopens.}
+
+\pg{Will a pair ever return?}
+We now hold $g=g_m$ fixed while there is no doublet. This
+is consistent because $y\le c<1.10$ in that case. Put
+\[
+ w=d-r-f,\qquad p(r)=Y(w,g)+f,\qquad k(r)=r+p(r).
+\]
+If $D$ stays single, let $r'=\Phi_g(r,\ell')$ be its next
+first firing time relative to the next test. Decay the excess
+from the expiry of the current comparison pulse to that firing,
+\[
+ J_D h(r'-\ell')+E(p(r))\,e^{(1+k(r)-P-r')/2}=0.9. \tag{1}
+\]
+Here $\ell_n\le\ell_{71}<0.087$ and $u\le U<0.321$, so
+$r<0.408$. Initially $u=U$. On each step the estimates
+below give $k<1.814$. A residual at most $0.9e^{(1+1.814-P)/2}$
+then keeps the next latency $u$ above $0.318$.
+
+\sect{The sensitivity of one quiet lap}
+For $0.318\le r\le0.408$, $0.675<w<0.766$. The age $k-d$
+at the crossing of $K$ lies in $(0.04,0.48)$ by substitution.
+The slope after right expiry exceeds $0.79$ at threshold.
+On either side of expiry,
+\[
+ \lambda=-p'(r)=
+ \frac{Jh'(y-w)}{Jh'(y-w)+g\psi'(y)},\qquad 0.5<\lambda<1.31 .
+\]
+Before expiry use $Jh'(0.48)>0.85h'(0.675)$. Afterwards
+use the slope bound. Thus $E(p)e^{k/2}$ decreases with $r$.
+After factoring out $e^{k/2}$ its derivative is
+$-\lambda E'+(1-\lambda)E/2$, of magnitude below $3.12$.
+The slope of (1) in $r'$ exceeds $1.95$. Consequently
+\[
+              0\le \partial_r\Phi_g<0.01 .
+\]
+The bounds extend across the join by continuity. The map
+increases in $\ell'$.
+
+\sect{The limiting contact}
+At the boundary $p=p_*$ the hypothetical expiry excess
+equals $0.9$. Put $\ell'=0$ and $r'=r=U_*$ in (1). Solve
+also for the corresponding gain at $K$,
+\[
+ J_Dh(U_*)+0.9e^{(1+p_*-P)/2}=0.9,\qquad
+ g_*=\frac{0.9-Jh(p_*-d+U_*)}{\psi(c)}.
+\]
+This gives $U_*\simeq0.31917028$ and $g_*\simeq0.58373584$.
+
+\pg{A pause or the last doublet}
+\key{Proposition 2.}After receipt six there is no later
+doublet if $g_m>g_*$. There is exactly one if $g_m<g_*$.
+The possible receipts in this graph avoid equality.
+
+\sect{Above the boundary}
+At $r=U_*$ the larger gain makes $p<p_*$. This remains true
+for every $r\ge U_*$ in the range of page~10. At $U_*$ the
+expiry contribution in (1) is strictly smaller than at the
+limiting contact. Therefore $\Phi_g(U_*,0)>U_*$. Monotonicity
+keeps $r$ above $U_*$ forever, starting with $\ell+U$ after
+the doublet. Every trial is single.
+
+\sect{Below the boundary}
+There is a unique $r_b\in(U_*,0.408)$ with $p(r_b)=p_*$,
+by monotonicity and the endpoint bounds. At this contact
+\[
+ J_Dh(r_b)+0.9e^{(1+p_*-P)/2}>0.9,
+ \qquad \Phi_g(r_b,0)<r_b .
+\]
+If all later trials were single, their $r$ values would stay
+at least $r_b$. Let $L$ be their limit superior. As
+$\ell_n\to0$, continuity and monotonicity give
+$L=\Phi_g(L,0)$. But the derivative bound on page~10 gives
+\[
+ \Phi_g(L,0)\le\Phi_g(r_b,0)+0.01(L-r_b)<L .
+\]
+This contradiction forces a doublet. At an exact contact
+at expiry, a single firing obeys (1) by continuity. If a
+second firing occurs, its late return has $p_L=1+f$ and
+the bound below includes it.
+
+\sect{Why a seventh receipt ends the pairs}
+At the first new doublet, $y$ can exceed $c$ by at most
+$1.31(U-0.318+0.00024)$, so it remains below $1.10$.
+The age range on page~8 applies again. Recovery at $K$ changes
+from $0.68$ to $0.78$. Now $z<1.10$. The late pulse is silent
+even if a tail enters, since $g_m<g_*<0.59$. Full ERROR
+takes the gain above $0.98$ and below $1.08$.
+
+For $r\ge0.318$ even gain $0.59$ would force $K$ to fire
+before age $c$. A residual at $K$ only makes that first
+response earlier. It is below $0.9e^{(1+3.4-P)/2}$ at the
+next return, too small to fire with the right input alone.
+Thereafter the comparison remains early and $D$ stays single.
+This proves the proposition.\proofend
+
+\pg{Locating the change between two trials}
+Let $g_n$ be the gain before the early pulse on a lap with
+fewer than six prior receipts. Up to and including the sixth
+receipt $D$ starts the lap with no residual from its preceding
+doublet, for $n\ge71$. Compute
+\[
+ y_n=Y(d-\ell_n-U-f,g_n),\qquad \bar g_n=g_ne^{B(y_n)} .
+\]
+Carry $\bar g_n$ to the next lap if a sixth return has yet
+to arrive. To test a sixth receipt on this lap, use the same
+state and compute $\bar g_n e^{A(z_n)}$ with $b_K=0.58$
+before the late MARK. This accounts for every possible date
+without enumerating the earlier loss histories.
+
+\begin{center}\small
+\begin{tabular}{@{}rrrr@{}}\toprule
+Sixth receipt & Early age $y$ & Reopening lag $z$ & Gain after receipt\\\midrule
+71&1.09577727&1.13864394&0.57137679\\
+77&1.09670485&1.14048678&0.56600135\\
+98&1.09988743&1.14677466&0.54868781\\
+99&1.10003653&1.14706792&0.54806523\\
+208&1.10007079&1.14713528&0.58354418\\
+209&1.10007066&1.14713504&0.58384971\\
+250&1.10006570&1.14712529&0.59604956\\\bottomrule
+\end{tabular}
+\end{center}
+
+The listed gains fall, then rise. A conclusion from the
+endpoints alone would be unsafe. For each integer from 71
+through 250 the interval check compares the gain directly
+with $g_*$. All through 208 are below it. All from 209
+through 250 are above. After lap 250 the early gain exceeds
+$0.43$ and cannot decrease. The late multiplier exceeds
+$1.36$, so every still later sixth receipt gives
+$g_m>0.43(1.36)>g_*$. This finishes the timing classification.
+
+\sect{Two histories with the same total}
+Keep the first five returns. Withhold the later ones until
+lap 208 in one copy and 209 in another. In the first copy
+the next pair comes on lap 4,117. In the second copy lap 209
+is itself the last pair. In both copies $D$ emits 146
+doublets altogether.
+
+\boxline{The two histories have the same number of doublets.
+Their last doublets are 3,908 laps apart. Neither run stops
+the source, the relay or the regular firings.}
+
+\pg{What can be read from a loss?}
+Take just the six late returns of the intact run through lap
+71. Delete any subset and allow every delivery afterwards.
+For a loss count $j$ the sixth receipt now comes on lap
+$71+j$. The first five protected doses depend only on how
+many have arrived. They affect neither the firing dates nor
+the other gains. Hence the next $j$ trials give exactly $j$
+more pairs before the pause.
+
+\begin{center}\small
+\begin{tabular}{@{}rrrrr@{}}\toprule
+Lost & Subsets & Sixth receipt & Last doublet & Total at $D$\\\midrule
+0&1&71&1,718&9\\
+1&6&72&1,676&10\\
+2&15&73&1,638&11\\
+3&20&74&1,602&12\\
+4&15&75&1,569&13\\
+5&6&76&1,537&14\\
+6&1&77&1,508&15\\\bottomrule
+\end{tabular}
+\end{center}
+
+\sect{One wire changes the next comparison}
+On lap 72, after either all six receipts or just five, $A_1$
+fires $0.08668623$ after the test. The first firings of $D$
+and $F$ are identical. The early return reaches two different
+gains at $K$.
+\begin{center}\small
+\begin{tabular}{@{}lrrcc@{}}\toprule
+Through lap 71 & Gain & $K$ after test & Firings of $D$ & Firings of $F$\\\midrule
+All six &0.57137679&1.65847376&1&1\\
+Any five&0.39874118&1.75289793&2&2\\\bottomrule
+\end{tabular}
+\end{center}
+
+\sect{What is lost}
+All six ways of losing one pulse give the same future firing
+dates. Once lap 71 has cleared, the sensors finish and the
+next inputs reach recovered cells. At a given loss count the
+rates and gains match and the charges used in the next trial
+match. Energy need not coincide, but it never gates actuation.
+Induction gives identical firing trains thereafter.
+
+The seven counts are distinguishable by the length of the
+additional run of pairs. Neither the reader nor the follower
+has to decode that length for the feedback to work. A separate
+cell that stores the numerical count is outside this result.
+
+\pg{Checks and limits}
+\sect{Reproduction}
+Use Python 3.10 or later with assertions enabled in the paper
+directory. Keep the earlier scripts in place.
+\begin{flushleft}\small\ttfamily
+python3 -I -B feedback.py\\
+python3 -I -B feedback\_graph.py
+\end{flushleft}
+Compare with \texttt{feedback.txt} and \texttt{feedback\_graph.txt}.
+The first program uses outward decimal intervals at 44 digits.
+Floating point proposes root brackets. Opposite strict interval
+signs certify them. The lead is propagated about its centre
+using the derivative bound on page~4. For the early gain update
+the derivative in $g$ is $e^{B(y)}(1-B'(y)\rho)$ when $y>1.10$.
+The program bounds this derivative before centring the update.
+
+To locate the first pair after a pause, use $u>0.31916$.
+At that latency, even the largest possible old contribution
+keeps the excess below threshold,
+\[
+ J_D h(0.31916)+0.9e^{(1+U+p_*+0.00024-P-0.31916)/2}<0.9 .
+\]
+Here the old firing date is at most $\ell_n+U$ and
+$\ell_n-\ell_{n+1}<0.00024$. Trials that still fail at this
+lower bound need no finer charge calculation. The check resumes
+(1) two laps before the bound loses its sign. On lap 4,117
+the excess $p-p_*$ lies between $1.45$ and $1.49$ times $10^{-7}$.
+
+The second program builds all 63 cells and processes their
+firings in time order. It checks all 64 loss sets through lap
+78 and one representative per count through 1,750. The two
+boundary cases and a run with every late return suppressed
+from lap 71 are replayed through 4,150. These are floating-point
+checks. The infinite conclusions use the bounds above.
+
+\sect{Scope}
+{\small
+The \href{\base/model/CELL.md}{cell laws},
+\href{\papers/enough.pdf}{source and reader} and
+\href{\papers/direct.pdf}{private echo} are from Kernel R
+revision \texttt{f33768aebf48}. The nominal work bound is
+below 241. Same-port inputs are more than 1.25 apart.
+Only late deliveries on the specified feedback wire are
+removed. The result gives no tolerance to arbitrary loss,
+fabrication error or noise. There is no new Lean proof or
+hardware measurement.}
+
+\boxline{\small\textbf{Research roles and AI use.} Nicolas Breuillaud
+coordinates Kernel R. He asked how an action could change
+the conditions of the next trial. ChatGPT (OpenAI) developed
+the construction and proofs, wrote the paper and code and
+ran the checks. Independent review is welcome.}
+\end{document}

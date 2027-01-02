@@ -28,6 +28,8 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 
 [When is a cell close enough to act?](enough.pdf) combines the [protected pulse tail](direct.pdf#page=3) with the [approach to threshold](margin.pdf#page=6). The question is whether a reader can act on the time an actual relay takes to fire, without being sent a tolerance. Its response changes its own cutoff on the next lap. Removing one silent input reveals how long this dependence can last and when the future firing dates cease to distinguish the histories.
 
+[What stops the next pair?](feedback.pdf) closes a loop through the follower of the [earlier reader](enough.pdf#page=10). The same wire carries an early pulse that helps set the comparison time and a late pulse that can change the next comparison. The [sixth receipt](feedback.pdf#page=9) links recovery to the exposed part of a sensor's ERROR phase. The [gain boundary](feedback.pdf#page=10) then decides whether any further pair can occur as the relay answers faster and faster.
+
 ## Questions for review
 
 1. Does the first-return calculation continue to hold for the chosen gain and sensor dynamics throughout the stated timing window? Which inequality fails first outside it?
@@ -46,6 +48,7 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 14. Can the circuit choose the first test below a given margin by its own firings? Must a separate pulse reporting the omission take longer as the margin shrinks, or is that cost particular to these two rings?
 15. Does the reliable first-firing bound survive a reset that lets the same relay fire again with the same uncertain threshold? A precise rule for recovery under a changed threshold would be needed.
 16. Can the follower’s response change the next test on the same graph? Can such feedback preserve a useful timing distinction under small independent parameter changes?
+17. Can a return from the follower also change the relay's own response time? Can the same cells repeatedly stop and restore doublets without an external reset?
 
 [Was it the clock or the journey?](pace.pdf) answers question 7 on launch selection and parts of questions 8–9 for nominal cells and a finite set of histories. Repeated journeys on separate lanes do not yet handle simultaneous traffic on the same cells.
 
@@ -54,5 +57,7 @@ The [two-cell clock](divider.pdf) is related to mode locking in excitable system
 [The common threshold assignment](margin.pdf#page=11) answers the first part of question 12 when relays retire after firing, the background is fixed and all threshold assignments are admissible. It leaves the optimal achievable tolerance open.
 
 [The local cutoff](enough.pdf#page=7) answers a version of question 14 in which the first useful test depends on the state of the reader. A faster reply can fail on the very next lap. [The two interventions](enough.pdf#page=9) separate the actual response from the predicted one. Selection for an arbitrary prescribed margin and a general lower bound on reporting time remain open.
+
+[The feedback experiment](feedback.pdf#page=13) answers the first part of question 16 for the comparison made on the next trial. The two sources and the relay follow the same trajectory in every intervention. The proof covers nominal cells and specified losses on one wire. Stability under independent parameter changes remains open.
 
 The fifth question and the robustness of the third cell are open here. The travelling-clock proofs condition on routes chosen independently of the marks.

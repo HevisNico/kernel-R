@@ -20,11 +20,25 @@
 
 [Companion, 14 pages](enough.pdf) · [LaTeX](enough.tex) · **When is a cell close enough to act?** · 2 January 2027
 
+[Companion, 14 pages](feedback.pdf) · [LaTeX](feedback.tex) · **What stops the next pair?** · 2 January 2027
+
 A pulse comes back before the cell has reopened. The main unit cannot hear it yet. The sensors can. Their response brings the reopening forward far enough for the end of that very pulse to get through.
 
 Now let a signal travel. When it meets a wave, the firing that records the meeting sends out the next pair of signals. After the launch, nobody has to read a count, test an interval or call a restart routine.
 
 The [single-layer construction](fronts.pdf) removes the extra banks. The same 36-hop example uses 8,425 cells and preserves all four tick dates. On an all-marked map, one to ten ticks can give the same final relay, date and arriving pulses. Page 3 gives the exact message size for comparing two counts at a common exit.
+
+## What stops the next pair?
+
+The follower now sends every firing back to the cell that supplies the comparison pulse. Omit just the delivery of its second firing on lap 13. Every cell still fires at the same times through lap 71. On lap 72 the relay answers at the same instant in both runs. The reader and its follower each fire once in the intact circuit and twice in the copy.
+
+- [Pages 2–3](feedback.pdf#page=2) give the theorem and all 63 cells. One triplet starts the intact circuit. The experiments with lost deliveries test the effect of the feedback wire.
+- [Pages 4–7](feedback.pdf#page=4) follow the two source rings and the first five late returns. Each late return speeds recovery at the receiving cell. The firing dates stay unchanged.
+- [Pages 8–9](feedback.pdf#page=8) show why the sixth late return prevents a doublet on the next trial. Its pulse has expired by the time the cell reopens. The sensor is still active and raises the gain used by the next early return.
+- [Pages 10–12](feedback.pdf#page=10) separate a pause from a permanent end to doublets. A sixth receipt on lap 208 allows one last pair on lap 4,117. A sixth receipt on lap 209 ends the pairs on that very lap. The reader produces 146 pairs in either run. Single firings continue.
+- [Page 13](feedback.pdf#page=13) covers all 64 ways to keep or lose the first six late returns. Each loss adds one more consecutive pair before the pause. The subsequent firing dates reveal how many deliveries were lost. They cannot identify which ones.
+
+The [interval calculation](feedback.py) checks the gain boundary and the dates of the last pairs. The [event replay](feedback_graph.py) follows individual firings through lap 4,150 in the two boundary cases. The proof of what happens beyond the replay uses the local response equations.
 
 ## When is a cell close enough to act?
 
@@ -129,7 +143,7 @@ From this directory, use Python 3.10+ with assertions enabled. Keep the scripts 
 
 ```sh
 set -e
-for name in oscillator wires reunion fronts divider trace direct ranging range_bounds pace pace_graph invariant invariant_graph speed speed_graph margin margin_graph enough enough_graph renewal paths
+for name in oscillator wires reunion fronts divider trace direct ranging range_bounds pace pace_graph invariant invariant_graph speed speed_graph margin margin_graph enough enough_graph feedback feedback_graph renewal paths
 do
     python3 -I -B "$name.py" > "actual-$name.txt"
     diff -u "$name.txt" "actual-$name.txt"
@@ -157,6 +171,8 @@ done
 | [margin_graph.py](margin_graph.py) | One omitted contact on lap 11 or 1,000 with crossed and private echoes | [Output](margin_graph.txt) |
 | [enough.py](enough.py) | State-dependent cutoffs, first doublets, follower responses and return to common firing dates | [Output](enough.txt) |
 | [enough_graph.py](enough_graph.py) | Two launches, 801 laps each, delayed or silent relay and the removal of one silent contact | [Output](enough_graph.txt) |
+| [feedback.py](feedback.py) | Acquisition, sixth receipt, critical gain and the last doublet after a pause | [Output](feedback.txt) |
+| [feedback_graph.py](feedback_graph.py) | One launch, 64 sets of losses, the two boundary cases and continued withholding | [Output](feedback_graph.txt) |
 | [renewal.py](renewal.py) | Waiting-time series and out-and-back sampling | [Output](renewal.txt) |
 | [paths.py](paths.py) | Conditional sampling on prescribed paths | [Output](paths.txt) |
 
@@ -168,7 +184,7 @@ Use pdfLaTeX with the packages in [layout.tex](layout.tex) and TikZ. The figures
 
 ```sh
 set -e
-for name in paper fronts divider direct ranging pace invariant speed margin enough
+for name in paper fronts divider direct ranging pace invariant speed margin enough feedback
 do
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"
     pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode "$name.tex"
